@@ -63,6 +63,7 @@ import com.questionbank.app.domain.question.QuestionCardRules
 import com.questionbank.app.domain.question.SavedGroup
 import com.questionbank.app.media.ImagePipeline
 import com.questionbank.app.media.ImageScope
+import com.questionbank.app.ui.components.NotYetMenuItem
 import com.questionbank.app.ui.format.toBengali
 import com.questionbank.app.ui.theme.LocalDarkTheme
 import com.questionbank.app.ui.theme.QuestionCardPalette
@@ -229,6 +230,10 @@ fun QuestionCard(
                             if (onCopy != null) {
                                 DropdownMenuItem(text = { Text("সম্পূর্ণ গ্রুপ কপি") }, onClick = { menuOpen = false; onCopy() })
                             }
+                            // ReviewFix10 (plan D2): listed only, grey and disabled: these have no function yet.
+                            NotYetMenuItem("কাট")
+                            NotYetMenuItem("এর পরে পেস্ট")
+                            NotYetMenuItem("এর আগে পেস্ট")
                             if (onDelete != null) {
                                 DropdownMenuItem(
                                     text = { Text("সম্পূর্ণ গ্রুপ মুছুন", color = MaterialTheme.colorScheme.error) },

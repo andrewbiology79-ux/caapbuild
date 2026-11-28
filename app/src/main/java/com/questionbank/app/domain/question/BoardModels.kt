@@ -34,8 +34,14 @@ data class BoardFilter(
     val categoryId: String? = null,
     val rating: Int? = null,
     val questionTypeId: String? = null,
+    /** ReviewFix10: the "উদ্দীপকের ক্যাটাগরি" filter (a category linked to the card's stimulus; for a stimulus-less single question: to that question). */
+    val stimulusCategoryId: String? = null,
 ) {
-    val isEmpty: Boolean get() = boardCode == null && year == null && categoryId == null && rating == null && questionTypeId == null
+    val isEmpty: Boolean get() = activeCount == 0
+
+    /** How many of the filter fields are set (shown as the badge on the header Filter icon). The sort order is not a filter and is not counted. */
+    val activeCount: Int
+        get() = listOf<Any?>(boardCode, year, categoryId, rating, questionTypeId, stimulusCategoryId).count { it != null }
 
     /** True when one of [tags] fits the filter. Callers test [isEmpty] first: an empty filter fits any non-empty list. */
     fun matches(tags: List<BoardTag>): Boolean =

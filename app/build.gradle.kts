@@ -13,8 +13,8 @@ android {
         applicationId = "com.questionbank.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 57
-        versionName = "0.2.52-letter-gap"
+        versionCode = 58
+        versionName = "0.2.53-filter-and-menus"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

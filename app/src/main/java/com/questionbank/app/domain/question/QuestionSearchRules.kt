@@ -95,7 +95,10 @@ object QuestionSearchRules {
                 val categoryOk = filter.categoryId == null || filter.categoryId in q.categoryIds
                 val ratingOk = filter.rating == null || q.rating == filter.rating
                 val typeOk = filter.questionTypeId == null || q.questionTypeId == filter.questionTypeId
-                textOk && boardOk && categoryOk && ratingOk && typeOk
+                // ReviewFix10: same source as the card's "উদ্দীপক ক্যাটাগরি" control: the stimulus links, or the question's own links when there is no stimulus.
+                val stimulusCategoryOk = filter.stimulusCategoryId == null ||
+                    (if (stimulusId != null) filter.stimulusCategoryId in group.stimulusCategoryIds else filter.stimulusCategoryId in q.categoryIds)
+                textOk && boardOk && categoryOk && ratingOk && typeOk && stimulusCategoryOk
             }
             if (kept.isEmpty()) null else group.copy(subQuestions = kept)
         }

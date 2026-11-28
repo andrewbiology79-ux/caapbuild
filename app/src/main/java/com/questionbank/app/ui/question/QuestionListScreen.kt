@@ -34,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,11 +48,15 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.questionbank.app.domain.question.BoardItem
+import com.questionbank.app.domain.question.CardSortRules
 import com.questionbank.app.domain.question.SavedGroup
 import com.questionbank.app.domain.question.QuestionGroupKey
 import com.questionbank.app.data.local.entity.TypeCqQuestionCategoriesEntity
 import com.questionbank.app.ui.components.AppHeader
 import com.questionbank.app.ui.components.Breadcrumb
+import com.questionbank.app.ui.components.CloseGlyph
+import com.questionbank.app.ui.components.FilterHeaderButton
+import com.questionbank.app.ui.components.SearchGlyph
 import com.questionbank.app.ui.format.toBengali
 import com.questionbank.app.ui.format.toBengaliDigits
 import com.questionbank.app.ui.theme.HeaderDark
@@ -92,7 +97,10 @@ fun QuestionListScreen(
     val query = viewModel.query
     // Search results replace the list only while the text is not empty (or a board / year filter is on) and its first result has arrived; otherwise the normal list stays.
     val filter = viewModel.filter
-    val showSearch = searchOpen && (query.isNotBlank() || !filter.isEmpty) && searchState != SearchUiState.Idle
+    // ReviewFix10: the filter works without the search box and stays after the search is closed, so the results show whenever a text or a filter is on.
+    val showSearch = (query.isNotBlank() || !filter.isEmpty) && searchState != SearchUiState.Idle
+    val sort = viewModel.sort
+    var filterSheetOpen by rememberSaveable { mutableStateOf(false) }
 
     // Back closes the search first (the innermost handler wins over the navigation Back).
     BackHandler(enabled = searchOpen) { viewModel.closeSearch() }
@@ -124,24 +132,32 @@ fun QuestionListScreen(
         }
     }
 
-    val visibleGroups = if (showSearch) (searchState as? SearchUiState.Results)?.groups.orEmpty() else groups.orEmpty()
+    val typeOrder = questionTypeCatalog.map { it.questionTypeId }
+    val sortedGroups = remember(groups, sort, typeOrder) { groups?.let { CardSortRules.sort(it, sort, typeOrder) } }
+    val visibleGroups = remember(showSearch, searchState, groups, sort, typeOrder) {
+        CardSortRules.sort(if (showSearch) (searchState as? SearchUiState.Results)?.groups.orEmpty() else groups.orEmpty(), sort, typeOrder)
+    }
     Scaffold(
         topBar = {
             if (searchOpen) {
-                Column {
-                    SearchHeader(query = query, onQueryChange = viewModel::onQueryChange, onClose = viewModel::closeSearch)
-                    BoardFilterBar(filter = filter, boards = boardCatalog, onChange = viewModel::changeFilter)
-                    QuestionFilterBar(filter = filter, categories = categoryCatalog, types = questionTypeCatalog, onChange = viewModel::changeFilter)
-                }
+                SearchHeader(
+                    query = query,
+                    onQueryChange = viewModel::onQueryChange,
+                    onClose = viewModel::closeSearch,
+                    filterCount = filter.activeCount,
+                    onFilter = { filterSheetOpen = true },
+                )
             } else {
                 AppHeader(
                     title = "প্রশ্ন",
                     onBack = onBack,
                     actions = {
+                        FilterHeaderButton(activeCount = filter.activeCount, onClick = { filterSheetOpen = true })
                         IconButton(
                             onClick = viewModel::openSearch,
                             modifier = Modifier.semantics { contentDescription = "খুঁজুন" },
-                        ) { Text("🔍", fontSize = 18.sp) }
+                        ) { SearchGlyph() }
+                        TypeCqHeaderMenu(selectedCount = selectedKeys.size)
                     },
                 )
             }
@@ -188,11 +204,24 @@ fun QuestionListScreen(
                     searchState, boardCatalog, categoryCatalog, onEdit, onDelete, onCopy,
                     selectedKeys, toggleSelection, visibleGroups, imagePipeline, saveCategories,
                 ) else ListBody(
-                    groups, boardCatalog, categoryCatalog, onEdit, onDelete, onCopy,
+                    sortedGroups, boardCatalog, categoryCatalog, onEdit, onDelete, onCopy,
                     selectedKeys, toggleSelection, imagePipeline, saveCategories,
                 )
             }
         }
+    }
+    if (filterSheetOpen) {
+        TypeCqFilterSheet(
+            filter = filter,
+            sort = sort,
+            boards = boardCatalog,
+            categories = categoryCatalog,
+            types = questionTypeCatalog,
+            onFilterChange = viewModel::changeFilter,
+            onSortChange = viewModel::changeSort,
+            onClearFilter = viewModel::clearFilter,
+            onDismiss = { filterSheetOpen = false },
+        )
     }
 }
 
@@ -269,9 +298,15 @@ private fun CardList(
     }
 }
 
-/** Header while searching: back arrow (closes the search), the text box with the keyboard open at once, and a clear button. */
+/** Header while searching: back arrow (closes the search), the text box with the keyboard open at once, a clear button, and the Filter button. */
 @Composable
-private fun SearchHeader(query: String, onQueryChange: (String) -> Unit, onClose: () -> Unit) {
+private fun SearchHeader(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onClose: () -> Unit,
+    filterCount: Int,
+    onFilter: () -> Unit,
+) {
     val container = if (LocalDarkTheme.current) HeaderDark else HeaderLight
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
@@ -307,9 +342,10 @@ private fun SearchHeader(query: String, onQueryChange: (String) -> Unit, onClose
             )
             if (query.isNotEmpty()) {
                 IconButton(onClick = { onQueryChange("") }, modifier = Modifier.semantics { contentDescription = "লেখা মুছুন" }) {
-                    Text("✕", fontSize = 18.sp, color = Color.White)
+                    CloseGlyph()
                 }
             }
+            FilterHeaderButton(activeCount = filterCount, onClick = onFilter)
         }
     }
 }

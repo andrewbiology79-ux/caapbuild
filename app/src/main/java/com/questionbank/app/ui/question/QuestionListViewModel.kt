@@ -10,6 +10,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.questionbank.app.domain.question.BoardFilter
 import com.questionbank.app.domain.question.BoardItem
+import com.questionbank.app.domain.question.CardSort
 import com.questionbank.app.domain.question.SavedGroup
 import com.questionbank.app.domain.question.SearchOutcome
 import com.questionbank.app.domain.question.SaveResult
@@ -77,8 +78,14 @@ class QuestionListViewModel(
         private set
     var query by mutableStateOf("")
         private set
-    /** v0.2.30c-3: the board / year filter of the search. Empty = no filter. Cleared when the search is closed. */
+    /**
+     * The filter (board, year, categories, rating, question type). Empty = no filter. ReviewFix10: independent of the search box: it
+     * works without a search text and stays when the search is closed, until [clearFilter].
+     */
     var filter by mutableStateOf(BoardFilter())
+        private set
+    /** ReviewFix10: the order of the cards. Not a filter: [clearFilter] does not reset it. */
+    var sort by mutableStateOf(CardSort.DEFAULT)
         private set
     var deleteMessage by mutableStateOf("")
         private set
@@ -114,11 +121,19 @@ class QuestionListViewModel(
     fun closeSearch() {
         searchOpen = false
         query = ""
-        filter = BoardFilter()
     }
 
     fun changeFilter(value: BoardFilter) {
         filter = value
+    }
+
+    /** "সব ফিল্টার মুছুন": clears the filters only; the sort order stays. */
+    fun clearFilter() {
+        filter = BoardFilter()
+    }
+
+    fun changeSort(value: CardSort) {
+        sort = value
     }
 
     fun onQueryChange(text: String) {

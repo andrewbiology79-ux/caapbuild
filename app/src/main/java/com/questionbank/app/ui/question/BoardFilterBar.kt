@@ -46,7 +46,14 @@ fun yearFilterLabel(filter: BoardFilter): String = "সাল: ${filter.year?.to
  * dialog each; "ফিল্টার মুছুন" clears both. [onChange] gets the new filter at once; the search runs on every change.
  */
 @Composable
-fun BoardFilterBar(filter: BoardFilter, boards: List<BoardItem>, onChange: (BoardFilter) -> Unit, modifier: Modifier = Modifier) {
+fun BoardFilterBar(
+    filter: BoardFilter,
+    boards: List<BoardItem>,
+    onChange: (BoardFilter) -> Unit,
+    modifier: Modifier = Modifier,
+    /** ReviewFix10: false inside the filter panel, which has its own "সব ফিল্টার মুছুন" button. */
+    showClear: Boolean = true,
+) {
     var pickBoard by rememberSaveable { mutableStateOf(false) }
     var pickYear by rememberSaveable { mutableStateOf(false) }
     Row(
@@ -60,7 +67,7 @@ fun BoardFilterBar(filter: BoardFilter, boards: List<BoardItem>, onChange: (Boar
     ) {
         FilterChip(selected = filter.boardCode != null, onClick = { pickBoard = true }, label = { Text(boardFilterLabel(filter, boards)) })
         FilterChip(selected = filter.year != null, onClick = { pickYear = true }, label = { Text(yearFilterLabel(filter)) })
-        if (!filter.isEmpty) {
+        if (showClear && !filter.isEmpty) {
             TextButton(onClick = { onChange(BoardFilter()) }) { Text("ফিল্টার মুছুন") }
         }
     }
