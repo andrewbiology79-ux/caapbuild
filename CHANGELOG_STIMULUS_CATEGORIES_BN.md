@@ -108,3 +108,15 @@
 - দাগ: "গ. · ৩ নম্বর" শিরোনাম বাদ; "গ." বামের সরু কলামে, প্রশ্নের লেখা ঠিক তার পাশ থেকে শুরু (পুরোনো অ্যাপের মতো)। কার্ডে নম্বর দেখানো হয় না (ডাটা অক্ষত)।
 - Profile অ্যাপ তথ্য: ZIP/প্ল্যান নাম ReviewFix7; Version 0.2.50-card-legacy-look / code 55।
 - Status: SOURCE EDIT — NOT COMPILED / NOT TESTED / NOT DEVICE-VERIFIED।
+
+## ReviewFix8 (২৮ নভেম্বর ২০২৬)
+- দাগের অক্ষর ("গ.") ও প্রশ্নের লেখার মাঝের ফাঁক কমানো (৬dp→৩dp, সর্বনিম্ন কলাম ২২dp→১৬dp)।
+- "রেফারেন্স ডেটা" বিষয়-তালিকার উপরের বাটন থেকে সরিয়ে Profile-এ নতুন কার্ড "রেফারেন্স ডেটা" (ProfileScreen.onOpenReferences → Routes.REFERENCE_HOME)। স্ক্রিন নিজে অপরিবর্তিত।
+- Profile অ্যাপ তথ্য: ZIP/প্ল্যান নাম ReviewFix8; Version 0.2.51-reference-in-profile / code 56।
+- Status: SOURCE EDIT — NOT COMPILED / NOT TESTED / NOT DEVICE-VERIFIED।
+
+## ReviewFix9 (২৮ নভেম্বর ২০২৬)
+- দাগের অক্ষর ("ক.") ও প্রশ্নের লেখার ফাঁক আরও কমানো: সর্বনিম্ন কলাম ১৬dp→১৪dp (spacing ৩dp অপরিবর্তিত)। পুরোনো অ্যাপে অক্ষরের শুরু থেকে লেখার শুরু ≈২০dp; এখন ≈১৭dp।
+- উদ্দীপক ক্যাটাগরির লেখার রং: মালিক বললেন পরে করা হবে — এই ধাপে করা হয়নি।
+- Profile অ্যাপ তথ্য: ZIP/প্ল্যান নাম ReviewFix9; Version 0.2.52-letter-gap / code 57।
+- Status: SOURCE EDIT — NOT COMPILED / NOT TESTED / NOT DEVICE-VERIFIED।

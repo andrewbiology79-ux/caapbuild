@@ -13,8 +13,8 @@ android {
         applicationId = "com.questionbank.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 55
-        versionName = "0.2.50-card-legacy-look"
+        versionCode = 57
+        versionName = "0.2.52-letter-gap"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

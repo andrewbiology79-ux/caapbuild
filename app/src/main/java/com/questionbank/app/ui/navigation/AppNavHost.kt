@@ -239,7 +239,6 @@ fun AppNavHost() {
                         labels = SUBJECT_LABELS,
                         onItemClick = { navController.navigate(Routes.chapters(it.id)) },
                         onBack = null,
-                        onManageReferences = { navController.navigate(Routes.REFERENCE_HOME) },
                     )
                 }
 
@@ -574,6 +573,7 @@ fun AppNavHost() {
                         settings = container.appSettings,
                         backupStatus = backupStatusLine(container.backupPrefs),
                         onOpenCategories = { navController.navigate(Routes.PROFILE_CATEGORIES) },
+                        onOpenReferences = { navController.navigate(Routes.REFERENCE_HOME) },
                         onOpenBackup = { navController.navigate(Routes.BACKUP) },
                         onOpenMedia = { navController.navigate(Routes.MEDIA_LIBRARY) },
                         onOpenSettings = { navController.navigate(Routes.SETTINGS) },

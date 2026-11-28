@@ -39,6 +39,7 @@ fun ProfileScreen(
     settings: AppSettings,
     backupStatus: String,
     onOpenCategories: () -> Unit,
+    onOpenReferences: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenMedia: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -61,6 +62,11 @@ fun ProfileScreen(
             SectionCard("ক্যাটাগরি") {
                 Text("প্রশ্নপত্রের ক্যাটাগরি তৈরি, নাম পরিবর্তন, সাজানো এবং ক্যাটাগরি বা তার ভেতরের প্রশ্নপত্র মুছে ফেলা।")
                 Button(onClick = onOpenCategories) { Text("ক্যাটাগরি পরিচালনা") }
+            }
+
+            SectionCard("রেফারেন্স ডেটা") {
+                Text("প্রশ্নের শ্রেণি (Question type), বোর্ড ও ক্যাটাগরির তালিকা পরিচালনা।")
+                Button(onClick = onOpenReferences) { Text("রেফারেন্স ডেটা খুলুন") }
             }
 
             SectionCard("ব্যাকআপ ও রিস্টোর") {

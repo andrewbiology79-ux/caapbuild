@@ -584,12 +584,12 @@ private fun QuestionCardSubQuestion(
         // wrapped lines stay in the text column. The marks ("৩ নম্বর") are not shown on the card.
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
             verticalAlignment = Alignment.Top,
         ) {
             Text(
                 question.label?.letter?.let { "$it." } ?: "প্রশ্ন",
-                modifier = Modifier.widthIn(min = 22.dp),
+                modifier = Modifier.widthIn(min = 14.dp),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
                 color = if (dark) QuestionCardPalette.DarkBoardText else QuestionCardPalette.LightBoardText,
