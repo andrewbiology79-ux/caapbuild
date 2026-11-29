@@ -77,6 +77,9 @@ data class ImportDocument(
     val errorCount: Int get() = questions.count { it.hasErrors }
     val warningCount: Int get() = questions.count { !it.hasErrors && it.hasWarnings }
 
+    /** Findings 2026-11-29, issue 3: warnings about the file as a whole are counted apart from the question warnings. */
+    val fileWarningCount: Int get() = fileIssues.count { it.severity == ImportSeverity.WARNING }
+
     /** Every image file name used by the file's questions, lower-cased and de-duplicated (folder matching ignores case, plan part 4). */
     val allImageFilesLower: Set<String> get() = questions.flatMap { it.imageFiles }.map { it.lowercase() }.toSet()
 }

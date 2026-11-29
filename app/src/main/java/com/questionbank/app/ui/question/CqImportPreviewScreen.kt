@@ -52,6 +52,7 @@ internal fun importSummaryLine(c: PreviewCounts): String = buildString {
     append("${c.total.toBengali()}টি প্রশ্ন")
     if (c.blocked > 0) append(" · ${c.blocked.toBengali()}টিতে ভুল")
     if (c.warned > 0) append(" · ${c.warned.toBengali()}টিতে সতর্কতা")
+    if (c.fileWarnings > 0) append(" · ফাইলে ${c.fileWarnings.toBengali()}টি সতর্কতা")
 }
 
 /**

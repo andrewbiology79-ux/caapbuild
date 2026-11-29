@@ -79,7 +79,8 @@ class CqImportBoardsTest {
         val archived = builtin + board("OLD", "ঢাকা", custom = true, archived = true)
         assertEquals(BoardMatch.Found("DHA"), CqImportBoards.match("ঢাকা", archived))
         val onlyArchived = listOf(board("OLD", "ঢাকা", custom = true, archived = true))
-        assertEquals(BoardMatch.Found("OLD"), CqImportBoards.match("ঢাকা", onlyArchived))
+        // Findings 2026-11-29, issue 5: an archived board is never picked silently.
+        assertEquals(BoardMatch.ArchivedOnly(listOf("OLD")), CqImportBoards.match("ঢাকা", onlyArchived))
     }
 
     // ------------------------------------------------------------------ the "new boards" list
@@ -177,5 +178,27 @@ class CqImportBoardsTest {
         assertEquals(listOf(BoardTag("NDC", 2022)), draft.draft.stimulusBoards)
         assertTrue(draft.canAdd)
         assertNull(CqImportBoards.writtenBoards(doc.questions[1]).firstOrNull { it.isBlank() })
+    }
+
+    // --- Findings 2026-11-29, issue 5: archived boards ---
+    @Test fun onlyArchivedMatchIsNotAutoFoundAndIsListedAsANewBoardWithItsCandidate() {
+        val cat = builtin + board("OLD", "পুরোনো কলেজ", custom = true, archived = true)
+        assertEquals(BoardMatch.ArchivedOnly(listOf("OLD")), CqImportBoards.match("পুরোনো কলেজ", cat))
+        val list = CqImportBoards.newBoards(listOf(q(1, stimulusBoards = listOf("পুরোনো কলেজ"))), cat)
+        assertEquals(listOf("OLD"), list.single().archivedCodes)
+        assertTrue(list.single().ambiguousCodes.isEmpty())
+    }
+
+    @Test fun anArchivedOnlyBoardStaysUnresolvedUntilThePersonDecides() {
+        val cat = builtin + board("OLD", "পুরোনো কলেজ", custom = true, archived = true)
+        assertEquals(BoardResolution.Unresolved, CqImportBoards.resolver(cat, emptyMap())("পুরোনো কলেজ"))
+        val key = com.questionbank.app.domain.question.BoardRules.boardMatchKey("পুরোনো কলেজ")
+        assertEquals(BoardResolution.Code("OLD"), CqImportBoards.resolver(cat, mapOf(key to BoardDecision.MapTo("OLD")))("পুরোনো কলেজ"))
+    }
+
+    @Test fun anActiveBoardBeatsAnArchivedOneAndSuggestionsSkipArchived() {
+        val cat = builtin + board("OLD", "ঢাকা শহর কলেজ", custom = true, archived = true)
+        assertEquals(BoardMatch.Found("DHA"), CqImportBoards.match("ঢাকা", builtin + board("OLD", "ঢাকা", custom = true, archived = true)))
+        assertTrue(CqImportBoards.suggestions("ঢাকা শহর", cat).none { it.code == "OLD" })
     }
 }

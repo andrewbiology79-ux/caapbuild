@@ -12,6 +12,12 @@ sealed interface BoardMatch {
     data class Ambiguous(val codes: List<String>) : BoardMatch
 
     data object NotFound : BoardMatch
+
+    /**
+     * Findings 2026-11-29, issue 5: the only boards that fit are archived. The normal board picker does not offer an archived board,
+     * so the import must not choose one silently: the person decides (like for an unknown board), and [codes] are shown as candidates.
+     */
+    data class ArchivedOnly(val codes: List<String>) : BoardMatch
 }
 
 /** What the draft does with one written board (plan 13.2). */
@@ -43,6 +49,8 @@ data class NewBoard(
     val questionCount: Int,
     /** Codes of the boards that fit more than one way; empty when the board is simply unknown. */
     val ambiguousCodes: List<String>,
+    /** Codes of archived boards that fit the name (the only fit); empty otherwise. Step 5ক shows them as "আর্কাইভ করা বোর্ড". */
+    val archivedCodes: List<String> = emptyList(),
 )
 
 /**
@@ -52,7 +60,7 @@ data class NewBoard(
 object CqImportBoards {
     /**
      * Compares both the NAME and the CODE of every catalog board with [written], by [BoardRules.boardMatchKey]. An active board is
-     * preferred to an archived one with the same key. A board made before the name-as-code rule (code "NDC", name "নটর ডেম কলেজ")
+     * preferred to an archived one with the same key; when only archived boards fit the result is [BoardMatch.ArchivedOnly], never an automatic [BoardMatch.Found]. A board made before the name-as-code rule (code "NDC", name "নটর ডেম কলেজ")
      * is found by its name and keeps its code.
      */
     fun match(written: String, catalog: List<BoardItem>): BoardMatch {
@@ -60,7 +68,8 @@ object CqImportBoards {
         if (key.isEmpty()) return BoardMatch.NotFound
         val hits = catalog.filter { key == BoardRules.boardMatchKey(it.code) || key == BoardRules.boardMatchKey(it.displayName) }
         val active = hits.filter { !it.isArchived }
-        val codes = (if (active.isNotEmpty()) active else hits).map { it.code }.distinct()
+        if (active.isEmpty() && hits.isNotEmpty()) return BoardMatch.ArchivedOnly(hits.map { it.code }.distinct())
+        val codes = active.map { it.code }.distinct()
         return when {
             codes.isEmpty() -> BoardMatch.NotFound
             codes.size == 1 -> BoardMatch.Found(codes.single())
@@ -77,7 +86,7 @@ object CqImportBoards {
      * in the order they first appear, with the number of questions that write it.
      */
     fun newBoards(questions: List<ImportQuestion>, catalog: List<BoardItem>): List<NewBoard> {
-        class Acc(val name: String, var count: Int, var ambiguous: List<String>)
+        class Acc(val name: String, var count: Int, var ambiguous: List<String>, val archived: List<String>)
         val byKey = LinkedHashMap<String, Acc>()
         for (question in questions) {
             val seenInThisQuestion = HashSet<String>()
@@ -87,12 +96,12 @@ object CqImportBoards {
                 val key = BoardRules.boardMatchKey(written)
                 if (key.isEmpty()) continue
                 val acc = byKey.getOrPut(key) {
-                    Acc(BoardRules.cleanName(written) ?: written.trim(), 0, (m as? BoardMatch.Ambiguous)?.codes.orEmpty())
+                    Acc(BoardRules.cleanName(written) ?: written.trim(), 0, (m as? BoardMatch.Ambiguous)?.codes.orEmpty(), (m as? BoardMatch.ArchivedOnly)?.codes.orEmpty())
                 }
                 if (seenInThisQuestion.add(key)) acc.count++
             }
         }
-        return byKey.map { (key, acc) -> NewBoard(acc.name, key, acc.count, acc.ambiguous) }
+        return byKey.map { (key, acc) -> NewBoard(acc.name, key, acc.count, acc.ambiguous, acc.archived) }
     }
 
     /**
@@ -105,7 +114,7 @@ object CqImportBoards {
         val words = key.split(' ').filter { it.length >= 3 }.toSet()
         return catalog.filter { board ->
             val other = BoardRules.boardMatchKey(board.displayName)
-            other.isNotEmpty() && other != key &&
+            !board.isArchived && other.isNotEmpty() && other != key &&
                 (other.contains(key) || key.contains(other) || other.split(' ').any { it in words })
         }.take(limit)
     }

@@ -147,4 +147,16 @@ class CqImportPreviewTest {
         assertEquals("৫টি প্রশ্ন", importSummaryLine(PreviewCounts(5, 0, 0)))
         assertEquals("৫টি প্রশ্ন · ১টিতে সতর্কতা", importSummaryLine(PreviewCounts(5, 0, 1)))
     }
+
+    // --- Findings 2026-11-29, issue 3: file-level warnings are counted apart ---
+    @Test fun fileWarningsAreCountedApartFromQuestionWarnings() {
+        val ok = CqImportPreview.build(question(listOf(sub(CqLabel.KA)), index = 1), known)
+        assertEquals(PreviewCounts(total = 1, blocked = 0, warned = 0, fileWarnings = 2), CqImportPreview.counts(listOf(ok), fileWarnings = 2))
+        assertEquals(PreviewCounts(1, 0, 0), CqImportPreview.counts(listOf(ok)))
+    }
+
+    @Test fun theSummaryLineShowsFileWarnings() {
+        assertEquals("৫টি প্রশ্ন · ফাইলে ২টি সতর্কতা", importSummaryLine(PreviewCounts(5, 0, 0, 2)))
+        assertEquals("৫টি প্রশ্ন · ১টিতে সতর্কতা · ফাইলে ১টি সতর্কতা", importSummaryLine(PreviewCounts(5, 0, 1, 1)))
+    }
 }

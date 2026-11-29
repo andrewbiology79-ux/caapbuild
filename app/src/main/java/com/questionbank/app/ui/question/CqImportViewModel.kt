@@ -93,7 +93,7 @@ class CqImportViewModel(
                 ImportPageState.Ready(
                     jsonName = r.jsonName,
                     items = items,
-                    counts = CqImportPreview.counts(items),
+                    counts = CqImportPreview.counts(items, r.document.fileWarningCount),
                     fileIssues = r.document.fileIssues,
                     aiNotes = r.document.aiNotes,
                     imageFiles = r.images,

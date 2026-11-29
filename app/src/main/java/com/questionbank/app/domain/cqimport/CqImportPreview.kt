@@ -26,7 +26,7 @@ data class PreviewItem(
 }
 
 /** Numbers for the one-line summary above the preview (the page formats them in Bengali). */
-data class PreviewCounts(val total: Int, val blocked: Int, val warned: Int)
+data class PreviewCounts(val total: Int, val blocked: Int, val warned: Int, val fileWarnings: Int = 0)
 
 /**
  * Step 5 of the plan 2026-11-29: turns the drafts of step 4 / 4ক into what the preview page draws. Pure Kotlin; no Android.
@@ -49,10 +49,12 @@ object CqImportPreview {
     fun buildAll(document: ImportDocument, resolution: (String) -> BoardResolution): List<PreviewItem> =
         document.questions.map { build(it, resolution) }
 
-    fun counts(items: List<PreviewItem>): PreviewCounts = PreviewCounts(
+    /** [warned] counts only the questions that can be added (a blocked question is already in [PreviewCounts.blocked]); file warnings are counted apart. */
+    fun counts(items: List<PreviewItem>, fileWarnings: Int = 0): PreviewCounts = PreviewCounts(
         total = items.size,
         blocked = items.count { !it.canAdd },
         warned = items.count { it.canAdd && it.warnings.isNotEmpty() },
+        fileWarnings = fileWarnings,
     )
 
     fun errorsOf(draft: ImportDraft): List<String> = buildList {
