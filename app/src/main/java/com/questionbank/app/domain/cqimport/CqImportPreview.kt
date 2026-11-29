@@ -61,7 +61,7 @@ object CqImportPreview {
         draft.source.issues.filter { it.severity == ImportSeverity.ERROR }.forEach { add(it.message) }
         draft.notes.filter { it.severity == ImportSeverity.ERROR }.forEach { add(it.message) }
         draft.unresolvedBoards.forEach {
-            add("বোর্ড \"$it\" অ্যাপে নেই। যোগ/মেলান/বাদ দেওয়ার সুবিধা পরের ধাপে আসছে; তার আগে এই প্রশ্ন যুক্ত হবে না।")
+            add("বোর্ড \"$it\" অ্যাপে নেই। "নতুন বোর্ড" অংশে যোগ/মেলান/বাদ দিন; তার আগে এই প্রশ্ন যুক্ত হবে না।")
         }
     }
 

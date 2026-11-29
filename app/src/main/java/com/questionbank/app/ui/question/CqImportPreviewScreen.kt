@@ -16,6 +16,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -28,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,7 +43,10 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
+import com.questionbank.app.domain.cqimport.BoardDecision
+import com.questionbank.app.domain.cqimport.CqImportBoards
 import com.questionbank.app.domain.cqimport.ImportSeverity
+import com.questionbank.app.domain.cqimport.NewBoard
 import com.questionbank.app.domain.cqimport.PreviewCounts
 import com.questionbank.app.domain.cqimport.PreviewItem
 import com.questionbank.app.media.ImagePipeline
@@ -89,7 +95,11 @@ fun CqImportPreviewScreen(
                         CircularProgressIndicator(Modifier.align(Alignment.Center))
                     is ImportPageState.Problem -> ProblemBody(s.message, onRetry = viewModel::refresh)
                     is ImportPageState.Choose -> ChooseBody(s.names, onPick = viewModel::choose)
-                    is ImportPageState.Ready -> ReadyBody(s, imagePipeline, onOtherFile = viewModel::chooseAgain)
+                    is ImportPageState.Ready -> ReadyBody(
+                        s, imagePipeline, onOtherFile = viewModel::chooseAgain,
+                        onAddBoard = viewModel::addBoard, onMapBoard = viewModel::mapBoard,
+                        onDropBoard = viewModel::dropBoard, onUndoBoard = viewModel::undoBoardDecision,
+                    )
                 }
             }
         }
@@ -126,7 +136,15 @@ private fun ChooseBody(names: List<String>, onPick: (String) -> Unit) {
 }
 
 @Composable
-private fun ReadyBody(state: ImportPageState.Ready, imagePipeline: ImagePipeline, onOtherFile: () -> Unit) {
+private fun ReadyBody(
+    state: ImportPageState.Ready,
+    imagePipeline: ImagePipeline,
+    onOtherFile: () -> Unit,
+    onAddBoard: (String) -> Unit,
+    onMapBoard: (String, String) -> Unit,
+    onDropBoard: (String) -> Unit,
+    onUndoBoard: (String) -> Unit,
+) {
     // Running number over the cards, so a question without a stimulus (one card per block) still counts every card.
     val firstNumber = remember(state.items) {
         var next = 1
@@ -139,6 +157,9 @@ private fun ReadyBody(state: ImportPageState.Ready, imagePipeline: ImagePipeline
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item(key = "summary") { SummaryBlock(state, onOtherFile) }
+            if (state.newBoards.isNotEmpty()) {
+                item(key = "newBoards") { NewBoardsPanel(state, onAddBoard, onMapBoard, onDropBoard, onUndoBoard) }
+            }
             items(state.items.size, key = { state.items[it].draft.source.index }) { i ->
                 PreviewItemBlock(state.items[i], firstNumber[i], state, imagePipeline)
             }
@@ -157,7 +178,7 @@ private fun SummaryBlock(state: ImportPageState.Ready, onOtherFile: () -> Unit) 
             Text(importSummaryLine(state.counts), fontWeight = FontWeight.SemiBold)
             Text("ফাইল: ${state.jsonName}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
-                "এটি শুধু প্রিভিউ — ডাটাবেসে এখনো কিছুই লেখা হয়নি।",
+                "এটি শুধু প্রিভিউ — কোনো প্রশ্ন এখনো যুক্ত হয়নি।",
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -207,4 +228,82 @@ private fun IssueLine(isError: Boolean, message: String) {
         fontSize = 12.sp,
         color = if (isError) MaterialTheme.colorScheme.error else Color(0xFFB26A00),
     )
+}
+
+/** Step 5ক of the plan 2026-11-29: "নতুন বোর্ড (অ্যাপে নেই)": one row per written board that is not (or not clearly) in the catalog. */
+@Composable
+private fun NewBoardsPanel(
+    state: ImportPageState.Ready,
+    onAdd: (String) -> Unit,
+    onMap: (String, String) -> Unit,
+    onDrop: (String) -> Unit,
+    onUndo: (String) -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("নতুন বোর্ড (অ্যাপে নেই)", fontWeight = FontWeight.SemiBold)
+            Text(
+                "প্রতিটি বোর্ডের জন্য একটি সিদ্ধান্ত দিন। সিদ্ধান্ত না দিলে সেই বোর্ডের প্রশ্ন যুক্ত হবে না। শুধু \"যোগ করুন\" চাপলে বোর্ড তালিকায় যোগ হয়।",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            state.boardMessage?.let { IssueLine(true, it) }
+            state.newBoards.forEach { nb -> NewBoardRow(nb, state, onAdd, onMap, onDrop, onUndo) }
+        }
+    }
+}
+
+@Composable
+private fun NewBoardRow(
+    nb: NewBoard,
+    state: ImportPageState.Ready,
+    onAdd: (String) -> Unit,
+    onMap: (String, String) -> Unit,
+    onDrop: (String) -> Unit,
+    onUndo: (String) -> Unit,
+) {
+    val decision = state.decisions[nb.key]
+    var menuOpen by remember(nb.key) { mutableStateOf(false) }
+    // Candidates for "মেলান": the boards that fit more than one way, the archived ones that fit, then near names. Archived ones are marked.
+    val candidates = remember(nb.key, state.boards) {
+        (nb.ambiguousCodes + nb.archivedCodes).mapNotNull { code -> state.boards.firstOrNull { it.code == code } } +
+            CqImportBoards.suggestions(nb.name, state.boards, limit = 5)
+    }.distinctBy { it.code }.ifEmpty { state.boards.filter { !it.isArchived } } // nothing close: offer every active board
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("${nb.name} — ${nb.questionCount.toBengali()}টি প্রশ্নে", fontWeight = FontWeight.Medium)
+        if (nb.ambiguousCodes.isNotEmpty()) Text("একাধিক বোর্ডের সঙ্গে মিলছে; কোনটি, বেছে নিন।", fontSize = 12.sp, color = Color(0xFFB26A00))
+        if (nb.archivedCodes.isNotEmpty()) Text("শুধু আর্কাইভ করা বোর্ডের সঙ্গে মিলছে; ব্যবহার করতে \"মেলান\" দিয়ে বাছুন।", fontSize = 12.sp, color = Color(0xFFB26A00))
+        when (decision) {
+            is BoardDecision.MapTo -> {
+                val shown = state.boards.firstOrNull { it.code == decision.code }?.displayName ?: decision.code
+                Text("✓ মেলানো হয়েছে: $shown", fontSize = 12.sp)
+                TextButton(onClick = { onUndo(nb.key) }, contentPadding = PaddingValues(0.dp)) { Text("বদলান", fontSize = 12.sp) }
+            }
+            BoardDecision.Drop -> {
+                Text("✓ বাদ দেওয়া হয়েছে (প্রশ্ন যুক্ত হবে, এই বোর্ড ট্যাগ ছাড়া)", fontSize = 12.sp)
+                TextButton(onClick = { onUndo(nb.key) }, contentPadding = PaddingValues(0.dp)) { Text("বদলান", fontSize = 12.sp) }
+            }
+            null -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (nb.ambiguousCodes.isEmpty() && nb.archivedCodes.isEmpty()) {
+                    Button(onClick = { onAdd(nb.name) }) { Text("যোগ করুন") }
+                }
+                Box {
+                    OutlinedButton(onClick = { menuOpen = true }, enabled = candidates.isNotEmpty()) { Text("মেলান") }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        candidates.forEach { board ->
+                            DropdownMenuItem(
+                                text = { Text(board.displayName + if (board.isArchived) " (আর্কাইভ)" else "") },
+                                onClick = { menuOpen = false; onMap(nb.key, board.code) },
+                            )
+                        }
+                    }
+                }
+                OutlinedButton(onClick = { onDrop(nb.key) }) { Text("বাদ দিন") }
+            }
+        }
+    }
 }
