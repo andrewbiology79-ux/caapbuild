@@ -13,6 +13,9 @@ sealed interface FolderLoadResult {
      * [images] maps [FolderImageMatcher.key] of a JSON image name to the real file, for every picture found and readable.
      */
     data class Loaded(val jsonFile: File, val document: ImportDocument, val images: Map<String, File>) : FolderLoadResult
+
+    /** The folder has more than one JSON file (plan Q২): the window shows [jsonNames] and the person picks one; then [CqImportFolder.load] is called with `jsonName`. */
+    data class ChooseJson(val folder: File, val jsonNames: List<String>) : FolderLoadResult
 }
 
 /**
@@ -29,10 +32,13 @@ object CqImportFolder {
     /**
      * @param isReadable decides whether a matched picture is a good image file (the Android window passes a bounds-only decode);
      *   the default only refuses an empty file.
+     * @param jsonName the JSON file the person picked when the folder holds several; null = the folder's only JSON (with several
+     *   and no name the result is [FolderLoadResult.ChooseJson]).
      */
     fun load(
         folder: File = defaultFolder(),
         isReadable: (File) -> Boolean = { it.length() > 0L },
+        jsonName: String? = null,
     ): FolderLoadResult {
         val searched = "খোঁজা হয়েছে: ${folder.path}"
         if (!folder.exists()) return FolderLoadResult.Problem("ফোল্ডার পাওয়া যায়নি। $searched")
@@ -43,10 +49,12 @@ object CqImportFolder {
 
         val jsons = files.filter { it.extension.equals("json", ignoreCase = true) }
         if (jsons.isEmpty()) return FolderLoadResult.Problem("ফোল্ডারে কোনো JSON ফাইল নেই। $searched")
-        if (jsons.size > 1) {
-            return FolderLoadResult.Problem("ফোল্ডারে ${jsons.size}টি JSON ফাইল আছে; শুধু একটি রাখুন: ${jsons.joinToString(", ") { it.name }}")
+        val jsonFile = when {
+            jsonName != null -> jsons.firstOrNull { it.name == jsonName }
+                ?: return FolderLoadResult.Problem("JSON ফাইল পাওয়া যায়নি: $jsonName। $searched")
+            jsons.size > 1 -> return FolderLoadResult.ChooseJson(folder, jsons.map { it.name })
+            else -> jsons.single()
         }
-        val jsonFile = jsons.single()
         val text = try {
             jsonFile.readText(Charsets.UTF_8)
         } catch (e: IOException) {

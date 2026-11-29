@@ -39,15 +39,49 @@ class CqImportFolderTest {
         assertTrue(problem(CqImportFolder.load(f)).contains("ফোল্ডার নয়"))
     }
 
-    @Test fun noJsonAndManyJsonAreProblems() {
+    @Test fun noJsonIsAProblem() {
         val dir = tmp.newFolder("a")
         File(dir, "a.png").writeBytes(byteArrayOf(1))
         assertTrue(problem(CqImportFolder.load(dir)).contains("কোনো JSON ফাইল নেই"))
-        File(dir, "one.json").writeText(json)
+    }
+
+    /** Plan Q২ (step 5): several JSON files -> the person picks one; the names are listed in file-name order. */
+    @Test fun manyJsonFilesAskThePersonToChoose() {
+        val dir = tmp.newFolder("m")
         File(dir, "two.JSON").writeText(json)
-        val msg = problem(CqImportFolder.load(dir))
-        assertTrue(msg.contains("2টি JSON"))
-        assertTrue(msg.contains("one.json") && msg.contains("two.JSON"))
+        File(dir, "one.json").writeText(json)
+        File(dir, "q1_stim_top_1.png").writeBytes(byteArrayOf(1))
+        val r = CqImportFolder.load(dir)
+        if (r !is FolderLoadResult.ChooseJson) fail("expected ChooseJson")
+        r as FolderLoadResult.ChooseJson
+        assertEquals(listOf("one.json", "two.JSON"), r.jsonNames)
+        assertEquals(dir, r.folder)
+    }
+
+    @Test fun aChosenJsonIsLoadedEvenWhenThereAreSeveral() {
+        val dir = tmp.newFolder("p")
+        File(dir, "one.json").writeText(json)
+        File(dir, "two.json").writeText("{ broken")
+        File(dir, "q1_stim_top_1.png").writeBytes(byteArrayOf(1))
+        val r = CqImportFolder.load(dir, jsonName = "one.json") as FolderLoadResult.Loaded
+        assertEquals("one.json", r.jsonFile.name)
+        assertEquals(1, r.document.questions.size)
+        // The other file is not read at all: choosing it shows its own error.
+        assertTrue(problem(CqImportFolder.load(dir, jsonName = "two.json")).startsWith("two.json:"))
+    }
+
+    @Test fun aChosenJsonThatIsGoneIsAProblem() {
+        val dir = tmp.newFolder("g")
+        File(dir, "one.json").writeText(json)
+        val msg = problem(CqImportFolder.load(dir, jsonName = "gone.json"))
+        assertTrue(msg.contains("gone.json") && msg.contains("খোঁজা হয়েছে"))
+    }
+
+    @Test fun aSingleJsonNeedsNoChoice() {
+        val dir = tmp.newFolder("s")
+        File(dir, "only.json").writeText(json)
+        File(dir, "q1_stim_top_1.png").writeBytes(byteArrayOf(1))
+        assertEquals("only.json", (CqImportFolder.load(dir) as FolderLoadResult.Loaded).jsonFile.name)
     }
 
     @Test fun anUnreadableJsonNamesTheFile() {

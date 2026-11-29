@@ -82,6 +82,7 @@ fun QuestionListScreen(
     imagePipeline: ImagePipeline,
     onBack: () -> Unit,
     onCrumbClick: (Int) -> Unit,
+    onCreateFromFolder: (() -> Unit)? = null,
 ) {
     val groups by viewModel.groups.collectAsState()
     val topicPath by viewModel.topicPath.collectAsState()
@@ -157,7 +158,7 @@ fun QuestionListScreen(
                             onClick = viewModel::openSearch,
                             modifier = Modifier.semantics { contentDescription = "খুঁজুন" },
                         ) { SearchGlyph() }
-                        TypeCqHeaderMenu(selectedCount = selectedKeys.size)
+                        TypeCqHeaderMenu(selectedCount = selectedKeys.size, onCreateFromFolder = onCreateFromFolder)
                     },
                 )
             }

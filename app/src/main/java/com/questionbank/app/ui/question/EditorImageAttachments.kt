@@ -24,6 +24,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +38,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import com.questionbank.app.domain.cqimport.CqImportDraftAdapter
 import com.questionbank.app.domain.question.QuestionStimulusImage
 import com.questionbank.app.media.ImagePipeline
 import com.questionbank.app.media.ImageScope
@@ -44,6 +46,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 @Composable
 fun StimulusImageAttachments(
@@ -116,6 +119,17 @@ fun StimulusImageAttachments(
     }
 }
 
+/**
+ * Preview of "ফোল্ডার থেকে প্রশ্ন তৈরি কর" (plan 2026-11-29, step 5): [FolderImageMatcher.key] of a picture -> the real file in the import
+ * folder. Empty everywhere else. A picture id that is still a file reference ([CqImportDraftAdapter.isPending]) is read from this map;
+ * every other id goes through the image pipeline exactly as before.
+ */
+internal val LocalImportImageFiles = compositionLocalOf<Map<String, File>> { emptyMap() }
+
+private suspend fun fileForCardImage(pipeline: ImagePipeline, imageId: String, imageScope: ImageScope, pending: Map<String, File>): File? =
+    if (CqImportDraftAdapter.isPending(imageId)) pending[CqImportDraftAdapter.pendingKey(imageId)]
+    else pipeline.fileForImage(imageId, imageScope)
+
 private sealed interface ThumbnailState {
     object Loading : ThumbnailState
     object Missing : ThumbnailState
@@ -131,10 +145,11 @@ internal fun MediaThumbnail(
     contentScale: ContentScale = ContentScale.Crop,
 ) {
     // Loading and Missing are different states: while the file is still being read nothing is claimed about it.
-    val state by produceState<ThumbnailState>(initialValue = ThumbnailState.Loading, imageId, imageScope) {
+    val pendingFiles = LocalImportImageFiles.current
+    val state by produceState<ThumbnailState>(initialValue = ThumbnailState.Loading, imageId, imageScope, pendingFiles) {
         value = withContext(Dispatchers.IO) {
             try {
-                val file = pipeline.fileForImage(imageId, imageScope) ?: return@withContext ThumbnailState.Missing
+                val file = fileForCardImage(pipeline, imageId, imageScope, pendingFiles) ?: return@withContext ThumbnailState.Missing
                 val cacheKey = "${file.absolutePath}|${file.lastModified()}|${file.length()}|4"
                 val cached = ThumbnailCache.get(cacheKey)
                 if (cached != null) return@withContext ThumbnailState.Ready(cached)
@@ -171,15 +186,17 @@ internal fun MediaFullWidthImage(
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val targetWidthPx = with(LocalDensity.current) { maxWidth.roundToPx().coerceAtLeast(1) }
+        val pendingFiles = LocalImportImageFiles.current
         val state by produceState<ThumbnailState>(
             initialValue = ThumbnailState.Loading,
             imageId,
             imageScope,
             targetWidthPx,
+            pendingFiles,
         ) {
             value = withContext(Dispatchers.IO) {
                 try {
-                    val file = pipeline.fileForImage(imageId, imageScope)
+                    val file = fileForCardImage(pipeline, imageId, imageScope, pendingFiles)
                         ?: return@withContext ThumbnailState.Missing
                     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                     BitmapFactory.decodeFile(file.absolutePath, bounds)

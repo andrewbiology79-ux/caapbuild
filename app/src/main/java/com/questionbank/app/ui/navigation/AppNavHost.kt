@@ -78,6 +78,9 @@ import com.questionbank.app.ui.question.FilterDesignScreen
 import com.questionbank.app.ui.question.QuestionEditScreen
 import com.questionbank.app.ui.question.ChapterCqWorkspaceScreen
 import com.questionbank.app.ui.question.QuestionEditViewModel
+import com.questionbank.app.ui.question.CqImportPreviewScreen
+import com.questionbank.app.ui.question.CqImportViewModel
+import com.questionbank.app.ui.question.ImportStorageAccess
 import com.questionbank.app.ui.question.QuestionEditorScreen
 import com.questionbank.app.ui.question.QuestionEditorViewModel
 import com.questionbank.app.ui.question.QuestionListScreen
@@ -119,6 +122,7 @@ object Routes {
     const val QUESTION_EDITOR = "type_cq/topics/{topicId}/questions/new"
     const val QUESTION_EDIT = "type_cq/topics/{topicId}/questions/edit/{groupKey}"
     const val QUESTION_DETAIL = "type_cq/topics/{topicId}/questions/detail/{groupKey}"
+    const val QUESTION_IMPORT = "type_cq/topics/{topicId}/questions/import"
     const val REFERENCE_HOME = "type_cq/references"
     const val QUESTION_TYPES = "type_cq/references/question_types"
     const val BOARDS = "type_cq/references/boards"
@@ -132,6 +136,7 @@ object Routes {
     fun questions(topicId: String) = "type_cq/topics/$topicId/questions"
     fun questionEditor(topicId: String) = "type_cq/topics/$topicId/questions/new"
     fun questionEdit(topicId: String, groupKey: String) = "type_cq/topics/$topicId/questions/edit/$groupKey"
+    fun questionImport(topicId: String) = "type_cq/topics/$topicId/questions/import"
     fun questionDetail(topicId: String, groupKey: String) = "type_cq/topics/$topicId/questions/detail/$groupKey"
     fun chapterCqChapters(subjectId: String) = "chapter_cq/subjects/$subjectId/chapters"
     fun chapterCqQuestions(subjectId: String, chapterId: String) = "chapter_cq/subjects/$subjectId/chapters/$chapterId/questions"
@@ -190,7 +195,7 @@ fun AppNavHost() {
     val currentDestination = backStackEntry?.destination
     val currentRoute = currentDestination?.route
     // The editor is full screen: more room for typing, and no tab switch in the middle of a question.
-    val showBottomBar = currentRoute != Routes.QUESTION_EDITOR && currentRoute != Routes.QUESTION_EDIT
+    val showBottomBar = currentRoute != Routes.QUESTION_EDITOR && currentRoute != Routes.QUESTION_EDIT && currentRoute != Routes.QUESTION_IMPORT
 
     // Back at the very first screen asks before leaving (design 39.3).
     var showExitDialog by rememberSaveable { mutableStateOf(false) }
@@ -402,6 +407,26 @@ fun AppNavHost() {
                                 1 -> navController.popBackStack(Routes.CHAPTERS, false)
                             }
                         },
+                        onCreateFromFolder = { navController.navigate(Routes.questionImport(topicId)) },
+                    )
+                }
+
+                composable(
+                    route = Routes.QUESTION_IMPORT,
+                    arguments = listOf(navArgument("topicId") { type = NavType.StringType }),
+                ) {
+                    val vm: CqImportViewModel = viewModel(
+                        factory = CqImportViewModel.factory {
+                            CqImportViewModel(
+                                repository = questionRepo,
+                                isReadable = ImportStorageAccess::isDecodableImage,
+                            )
+                        }
+                    )
+                    CqImportPreviewScreen(
+                        viewModel = vm,
+                        imagePipeline = container.imagePipeline,
+                        onBack = { navController.popBackStack() },
                     )
                 }
 
