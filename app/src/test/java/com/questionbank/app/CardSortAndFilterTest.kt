@@ -121,6 +121,8 @@ class CardSortAndFilterTest {
         assertEquals("নির্বাচিত কপি করুন (২টি)", labels[2])
         assertEquals("নির্বাচিত কাট করুন (২টি)", labels[3])
         assertEquals("নির্বাচিত ডিলিট করুন (২টি)", labels[5])
+        assertEquals("ফোল্ডার থেকে প্রশ্ন তৈরি কর", labels[com.questionbank.app.ui.question.CREATE_FROM_FOLDER_MENU_INDEX])
+        assertEquals("অ্যাপ থেকে ফোল্ডারে সিঙ্ক করুন", labels[7])
         assertEquals("নির্বাচিত কপি করুন (০টি)", typeCqHeaderMenuLabels(0)[2])
     }
 }

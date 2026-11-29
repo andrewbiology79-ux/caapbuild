@@ -2,6 +2,7 @@ package com.questionbank.app.ui.question
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,24 +29,41 @@ fun typeCqHeaderMenuLabels(selectedCount: Int): List<String> {
         "নির্বাচিত কাট করুন (${n}টি)",
         "পেস্ট করুন",
         "নির্বাচিত ডিলিট করুন (${n}টি)",
-        "ফোল্ডার থেকে সিঙ্ক করুন",
+        "ফোল্ডার থেকে প্রশ্ন তৈরি কর",
         "অ্যাপ থেকে ফোল্ডারে সিঙ্ক করুন",
     )
 }
 
+/** Index of the "ফোল্ডার থেকে প্রশ্ন তৈরি কর" option in [typeCqHeaderMenuLabels] (plan 2026-11-29, step 1). */
+const val CREATE_FROM_FOLDER_MENU_INDEX = 6
+
 /**
- * Three-dot menu of the Type CQ list header (ReviewFix10, plan D1-D6). Every option is only listed for now: grey, disabled, no function.
+ * Three-dot menu of the Type CQ list header (ReviewFix10, plan D1-D6). Every option is only listed for now: grey, disabled, no function,
+ * except "ফোল্ডার থেকে প্রশ্ন তৈরি কর", which works as soon as [onCreateFromFolder] is given (plan 2026-11-29, step 1; the window itself
+ * is built in the later steps). While it is null the option stays grey like the others.
  * [selectedCount] is the number of selected cards, shown in the options that will work on the selection.
  */
 @Composable
-fun TypeCqHeaderMenu(selectedCount: Int) {
+fun TypeCqHeaderMenu(selectedCount: Int, onCreateFromFolder: (() -> Unit)? = null) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }, modifier = Modifier.semantics { contentDescription = "আরও বিকল্প" }) {
             Text("⋮", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            typeCqHeaderMenuLabels(selectedCount).forEach { label -> NotYetMenuItem(label) }
+            typeCqHeaderMenuLabels(selectedCount).forEachIndexed { index, label ->
+                if (index == CREATE_FROM_FOLDER_MENU_INDEX && onCreateFromFolder != null) {
+                    DropdownMenuItem(
+                        text = { Text(label) },
+                        onClick = {
+                            open = false
+                            onCreateFromFolder()
+                        },
+                    )
+                } else {
+                    NotYetMenuItem(label)
+                }
+            }
         }
     }
 }

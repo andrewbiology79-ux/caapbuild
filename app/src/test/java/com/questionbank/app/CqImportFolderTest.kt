@@ -1,0 +1,89 @@
+package com.questionbank.app
+
+import com.questionbank.app.domain.cqimport.CqImportFolder
+import com.questionbank.app.domain.cqimport.FolderImageMatcher
+import com.questionbank.app.domain.cqimport.FolderLoadResult
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+/** Step 3 of the plan 2026-11-29: finding the JSON and the pictures in the import folder. Pure JVM with a temporary folder. */
+class CqImportFolderTest {
+    @get:Rule val tmp = TemporaryFolder()
+
+    private val json = """{"version":1,"questions":[{"id":"q1","stimulus":{"text":"u","images":[{"file":"q1_stim_top_1.png","placement":"TOP"}]},"ga":{"text":"a"}}]}"""
+
+    private fun problem(r: FolderLoadResult): String {
+        if (r !is FolderLoadResult.Problem) fail("expected a problem")
+        return (r as FolderLoadResult.Problem).message
+    }
+
+    @Test fun theDefaultFolderPathIsKeptInOnePlace() {
+        assertEquals("/storage/emulated/0/Download/00. QB Collection SQL/00. Create QA", CqImportFolder.DEFAULT_PATH)
+        assertEquals(CqImportFolder.DEFAULT_PATH, CqImportFolder.defaultFolder().path)
+    }
+
+    @Test fun aMissingFolderIsReportedWithThePathSearched() {
+        val missing = File(tmp.root, "nope")
+        val msg = problem(CqImportFolder.load(missing))
+        assertTrue(msg.contains("পাওয়া যায়নি"))
+        assertTrue(msg.contains(missing.path))
+    }
+
+    @Test fun aFileInsteadOfAFolderIsReported() {
+        val f = tmp.newFile("x.txt")
+        assertTrue(problem(CqImportFolder.load(f)).contains("ফোল্ডার নয়"))
+    }
+
+    @Test fun noJsonAndManyJsonAreProblems() {
+        val dir = tmp.newFolder("a")
+        File(dir, "a.png").writeBytes(byteArrayOf(1))
+        assertTrue(problem(CqImportFolder.load(dir)).contains("কোনো JSON ফাইল নেই"))
+        File(dir, "one.json").writeText(json)
+        File(dir, "two.JSON").writeText(json)
+        val msg = problem(CqImportFolder.load(dir))
+        assertTrue(msg.contains("2টি JSON"))
+        assertTrue(msg.contains("one.json") && msg.contains("two.JSON"))
+    }
+
+    @Test fun anUnreadableJsonNamesTheFile() {
+        val dir = tmp.newFolder("b")
+        File(dir, "q.json").writeText("{ broken")
+        val msg = problem(CqImportFolder.load(dir))
+        assertTrue(msg.startsWith("q.json:"))
+        assertTrue(msg.contains("JSON পড়া যায়নি"))
+    }
+
+    @Test fun jsonAndPicturesAreReadAndChecked() {
+        val dir = tmp.newFolder("c")
+        File(dir, "questions.json").writeText(json)
+        File(dir, "Q1_STIM_TOP_1.PNG").writeBytes(byteArrayOf(1, 2, 3))
+        File(dir, "extra.png").writeBytes(byteArrayOf(1))
+        File(dir, "sub").mkdir()
+        val r = CqImportFolder.load(dir) as FolderLoadResult.Loaded
+        assertEquals("questions.json", r.jsonFile.name)
+        assertEquals(0, r.document.errorCount)
+        assertEquals(1, r.document.fileIssues.size) // extra.png is unused
+        assertEquals("Q1_STIM_TOP_1.PNG", r.images.getValue(FolderImageMatcher.key("q1_stim_top_1.png")).name)
+    }
+
+    @Test fun aMissingPictureMakesOnlyThatQuestionWrong() {
+        val dir = tmp.newFolder("d")
+        File(dir, "questions.json").writeText(json)
+        val r = CqImportFolder.load(dir) as FolderLoadResult.Loaded
+        assertEquals(1, r.document.errorCount)
+        assertTrue(r.images.isEmpty())
+    }
+
+    @Test fun anEmptyPictureFileCountsAsBrokenByDefaultAndTheCheckCanBeReplaced() {
+        val dir = tmp.newFolder("e")
+        File(dir, "questions.json").writeText(json)
+        File(dir, "q1_stim_top_1.png").writeBytes(ByteArray(0))
+        assertEquals(1, (CqImportFolder.load(dir) as FolderLoadResult.Loaded).document.errorCount)
+        assertEquals(0, (CqImportFolder.load(dir, isReadable = { true }) as FolderLoadResult.Loaded).document.errorCount)
+    }
+}

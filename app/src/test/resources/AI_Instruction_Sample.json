@@ -1,0 +1,142 @@
+{
+  "_ai_instructions": {
+
+    "purpose": "You are helping to prepare data for a Bengali question-bank Android app (Type CQ = Creative Question, 'সৃজনশীল প্রশ্ন'). Read the source questions given by the user (images, PDF or text) and produce ONE JSON file in exactly the structure shown in this file's 'version' + 'questions' keys below. The app reads that JSON, matches it with image files in a folder, and builds question cards.",
+
+    "output_rules": [
+      "Output ONLY valid JSON. No markdown code fences, no explanation before or after, no comments.",
+      "Top level keys of your output: 'version' (always 1), 'questions' (array), and optionally '_images_needed' (see image_rules) and '_issues' (array of short notes; [] when there are none).",
+      "Do NOT copy this '_ai_instructions' block into your output.",
+      "Any key starting with an underscore (_) is a note and is ignored by the app. Do not use any other key names than those listed in 'structure'; a misspelled key produces a warning in the app.",
+      "Keep all Bengali text exactly as in the source. Do not translate, correct, summarise or invent content. Keep Bengali digits as in the source.",
+      "A JSON string cannot contain a real line break. For a new line inside any text write <br> (two in a row = blank line).",
+      "Inside a JSON string write a double quote as \\\" and a backslash as \\\\ . This matters for LaTeX: write \\\\frac{a}{b}, \\\\sqrt{x}, \\\\theta, \\\\times (never a single backslash).",
+      "Mathematics and chemistry: use KaTeX-compatible LaTeX. Inline formula between single dollar signs: $v = u + at$. Big formula on its own line between double dollar signs: $$s = ut + \\\\frac{1}{2}at^2$$. Plain Bengali words stay outside the dollar signs. Numbers inside a formula use ordinary digits (0-9).",
+      "UNITS ARE ALWAYS LaTeX. Write every unit with \\\\text{...} inside dollar signs, never as plain text. A number with its unit goes into ONE formula with a thin space: $20\\\\,\\\\text{m/s}$, $5\\\\,\\\\text{s}$, $2\\\\,\\\\text{kg}$, $10\\\\,\\\\text{N}$, $4\\\\,\\\\text{m/s}^2$, $9.8\\\\,\\\\text{m/s}^2$, $36\\\\,\\\\text{km/h}$. If the number is written in Bengali digits inside Bengali prose, keep the Bengali digit as plain text and put only the unit in LaTeX: ৫ $\\\\text{s}$-এ, ২ $\\\\text{kg}$. Degrees, percent and ohm: $30^\\\\circ$, $5\\\\%$, $10\\\\,\\\\Omega$.",
+      "ALIGNED FORMULAS: a derivation of several lines (equal signs under each other) goes in ONE display formula with the aligned environment, never as several lines joined with <br>. Pattern: $$\\\\begin{aligned} a &= \\\\frac{v-u}{t} \\\\\\\\ &= \\\\frac{20-0}{5} \\\\\\\\ &= 4\\\\,\\\\text{m/s}^2 \\\\end{aligned}$$ . Put & just before the = sign that must line up, and end each row except the last with a row break, which in JSON is written as four backslashes. Do NOT use <br> inside the aligned block. A single short formula needs no aligned.",
+      "DOLLAR SIGN: the app treats $ as the start/end of a formula. Never write $ for money. Write the amount with the taka sign or a word (৳ ৫০০, ৫০০ টাকা, ১০ ডলার).",
+      "If part of the source is unreadable or missing, leave that text out (or use an empty string) and mention it in an '_issues' array at the top level (e.g. \"q03 gha: solution unreadable\"). Never guess.",
+      "Do NOT output rating, category, topic, chapter or subject. The app user adds those later."
+    ],
+
+    "structure": {
+      "version": "[required] number 1",
+      "questions": "[required] array, at least one question object. Keep the order of the source.",
+      "question.id": "[required] string. q01, q02, q03 ... in source order. Unique. Use only lowercase English letters, digits and underscore, because it is part of the image file names.",
+      "question.stimulus": "[optional] object. The passage/scenario (উদ্দীপক) of the question. Exactly ONE per question. Leave the whole key out if the question has no stimulus.",
+      "stimulus.text": "[required if stimulus exists] the stimulus text. Do not include the label 'উদ্দীপক' or the question number.",
+      "stimulus.reference": "[optional] where the question comes from. EITHER a plain string, OR (preferred) an object with these optional keys: { \"source\": book/chapter/exam name, \"page\": page number as printed, \"question_no\": question number as printed in that book/page, \"note\": anything else }. Copy the numbers exactly as printed (Bengali digits stay Bengali, ranges like ১২৩-১২৪ are fine). Omit keys that are not shown in the source. The app joins the present keys into one line (source, পৃষ্ঠা …, প্রশ্ন নং …, note). A reference belongs to the stimulus, so it only works when the question has a stimulus.",
+      "stimulus.boards": "[optional] array of { \"board\": <code or Bengali name>, \"years\": [<year>, ...] }. See board_rules.",
+      "stimulus.images": "[optional] array of { \"file\": <file name>, \"placement\": \"TOP\" or \"BOTTOM\" }. TOP = picture is above the stimulus text, BOTTOM = picture is below the stimulus text. A stimulus may have only TOP pictures, only BOTTOM pictures, both, or none. Array order = display order.",
+      "question.ka / kha / ga / gha": "[each optional] the four sub-questions ক, খ, গ, ঘ. Include only those present in the source. ka = knowledge (জ্ঞানমূলক, 1 mark), kha = comprehension (অনুধাবনমূলক, 2 marks), ga = application (প্রয়োগমূলক, 3 marks), gha = higher order (উচ্চতর দক্ষতা, 4 marks).",
+      "sub.text": "[required if the sub-question exists] the question text only. Text only — a sub-question has NO images. Do not include the labels ক/খ/গ/ঘ or the mark count.",
+      "sub.answer": "[optional] the SHORT final answer (a word, a number with unit, a one-line result). Not the working steps. Omit the key if the source has none.",
+      "sub.marks": "[optional] number greater than 0. Omit it when the marks are the default (ক 1, খ 2, গ 3, ঘ 4); write it only when the source shows different marks.",
+      "sub.boards": "[optional] same format as stimulus.boards. Boards/years in which THIS sub-question appeared.",
+      "sub.solution": "[optional] array of parts in reading order, from top to bottom. A part is { \"type\": \"text\", \"value\": <text> } or { \"type\": \"image\", \"file\": <file name> }. Text and pictures may be mixed in any order (text, image, text, image ...). Use an image part for any worked solution that is a picture/handwriting/diagram in the source. Omit the key if there is no solution."
+    },
+
+    "board_rules": [
+      "board = code or Bengali name. Codes: DHA ঢাকা, RAJ রাজশাহী, COM কুমিল্লা, JES যশোর, CTG চট্টগ্রাম, BAR বরিশাল, SYL সিলেট, DIN দিনাজপুর, MYM ময়মনসিংহ, MAD মাদ্রাসা, TEC কারিগরি.",
+      "Common source abbreviations: 'ঢা. বো.' = DHA, 'রা. বো.' = RAJ, 'কু. বো.' = COM, 'য. বো.' = JES, 'চ. বো.' = CTG, 'ব. বো.' = BAR, 'সি. বো.' = SYL, 'দি. বো.' = DIN, 'ম. বো.' = MYM.",
+      "years = four-digit numbers written with ordinary digits (2022, not ২০২২). Allowed range 1900-2200.",
+      "Same board in several years: one object with several years. Several boards: several objects.",
+      "A board tag belongs to the part where it is printed: the stimulus tag goes in stimulus.boards, the tag of a sub-question goes in that sub-question's boards.",
+      "NEW BOARDS: if the source names a board/institution that is NOT in the list above (for example a college or school test exam), do NOT skip it and do NOT replace it with a listed board. Write its name exactly as printed, in Bengali, at most 40 characters, in \"board\". Do NOT add a \"code\" key and do NOT abbreviate or shorten the name: the complete name itself is stored as the board code and is printed on the question card, so write the full, clear name (for example \"নটর ডেম কলেজ\", not \"NDC\"). The app will show the human a list of new boards and ask whether to add each one, so a clear name matters.",
+      "Write a listed board in its usual short name (\"ঢাকা\", not \"ঢাকা শিক্ষা বোর্ড, ঢাকা\"). If the printed name is unclear and you cannot tell which board it is, leave the tag out and mention it in '_issues'. Never guess a board."
+    ],
+
+    "image_rules": [
+      "You cannot create image files. The human will crop/save the pictures from the source and name them. YOUR job is to decide the exact file name of every picture and write it in the JSON.",
+      "File name pattern: <question id>_<part>_<number>.<ext>   (all lowercase, English letters, digits and underscores only, no spaces).",
+      "Pictures of the stimulus above the text: q01_stim_top_1.png, q01_stim_top_2.png ... Pictures below the text: q01_stim_bottom_1.png ...",
+      "Pictures inside a solution: q01_<label>_sol_<number>.png with label ka/kha/ga/gha, e.g. q01_ga_sol_1.png, q01_ga_sol_2.png. Number in reading order (top to bottom).",
+      "Use .png unless the user says otherwise (.jpg, .jpeg, .webp are also allowed). Every file name must be unique in the whole file.",
+      "Use a picture ONLY where the source really has a picture (figure, graph, circuit, table drawn as picture, handwritten solution). Plain text must be typed as text, not turned into a picture.",
+      "The stimulus has ONE text, so a picture can only be above it (TOP) or below it (BOTTOM). If a picture sits in the middle of the stimulus text, use BOTTOM and add a note to '_issues'.",
+      "Also add a top-level '_images_needed' array that lists every picture you referenced, so the human can crop them one by one: { \"file\": <file name>, \"where\": <short Bengali or English description: which question, which part, what the picture shows, above/below which text> }. The app ignores this list."
+    ],
+
+    "self_check_before_answering": [
+      "Is the output pure JSON that parses without errors?",
+      "Is 'version' 1 and is every question's 'id' present and unique?",
+      "Does every sub-question that exists have non-empty 'text'? Does a stimulus (if present) have 'text'?",
+      "Does every 'file' name in stimulus.images and solution appear in '_images_needed' and follow the naming pattern? Are there no duplicate file names?",
+      "Is every placement exactly TOP or BOTTOM and every solution part type exactly text or image?",
+      "Are all backslashes doubled and are there no real line breaks inside strings?",
+      "Are there no rating/category/topic keys and no invented content?"
+    ]
+  },
+
+  "version": 1,
+
+  "questions": [
+
+    {
+      "id": "q01",
+      "stimulus": {
+        "text": "রহিম সাহেব একটি গাড়ি চালিয়ে ঢাকা থেকে সিলেট যাচ্ছেন। গাড়িটি স্থির অবস্থা থেকে যাত্রা শুরু করে ৫ $\\text{s}$-এ $20\\,\\text{m/s}$ বেগ অর্জন করে।<br>এখানে ত্বরণ $a = \\frac{v-u}{t}$ সূত্র দিয়ে নির্ণয় করা যায়।",
+        "reference": { "source": "পদার্থবিজ্ঞান, নবম-দশম শ্রেণি", "page": "১২৩", "question_no": "৫" },
+        "boards": [
+          { "board": "DHA", "years": [2022, 2023] },
+          { "board": "RAJ", "years": [2021] }
+        ],
+        "images": [
+          { "file": "q01_stim_top_1.png",    "placement": "TOP" },
+          { "file": "q01_stim_bottom_1.png", "placement": "BOTTOM" }
+        ]
+      },
+      "ka": {
+        "text": "ত্বরণ কাকে বলে?",
+        "answer": "বেগ পরিবর্তনের হারকে ত্বরণ বলে।",
+        "boards": [ { "board": "DHA", "years": [2022] } ]
+      },
+      "kha": {
+        "text": "সমবেগ ও সমত্বরণের মধ্যে পার্থক্য ব্যাখ্যা করো।",
+        "solution": [
+          { "type": "text", "value": "সমবেগে বেগের মান ও দিক অপরিবর্তিত থাকে, আর সমত্বরণে বেগ সময়ের সাথে সমহারে পরিবর্তিত হয়।" }
+        ]
+      },
+      "ga": {
+        "text": "উদ্দীপকের গাড়িটির ত্বরণ নির্ণয় করো।",
+        "answer": "$4\\,\\text{m/s}^2$",
+        "marks": 3,
+        "boards": [ { "board": "DHA", "years": [2022, 2023] } ],
+        "solution": [
+          { "type": "text",  "value": "এখানে, $u = 0$, $v = 20\\,\\text{m/s}$, $t = 5\\,\\text{s}$<br>আমরা জানি, $a = \\frac{v-u}{t}$" },
+          { "type": "image", "file": "q01_ga_sol_1.png" },
+          { "type": "text",  "value": "$$\\begin{aligned} a &= \\frac{v-u}{t} \\\\ &= \\frac{20-0}{5} \\\\ &= 4\\,\\text{m/s}^2 \\end{aligned}$$<br>নির্ণেয় ত্বরণ $4\\,\\text{m/s}^2$।" }
+        ]
+      },
+      "gha": {
+        "text": "গাড়িটি ২০ $\\text{s}$-এ কত দূরত্ব অতিক্রম করবে বিশ্লেষণ করো।",
+        "solution": [
+          { "type": "image", "file": "q01_gha_sol_1.png" }
+        ]
+      }
+    },
+
+    {
+      "id": "q02",
+      "stimulus": {
+        "text": "একটি বস্তুর ভর ২ $\\text{kg}$ এবং তার উপর ১০ $\\text{N}$ বল প্রযুক্ত হলো।",
+        "reference": "ঘরে বসে অনুশীলন, পৃষ্ঠা ৪৫, প্রশ্ন ২",
+        "boards": [ { "board": "নটর ডেম কলেজ", "years": [2022] } ]
+      },
+      "ga": {
+        "text": "বস্তুটির ত্বরণ কত?",
+        "answer": "$5\\,\\text{m/s}^2$"
+      }
+    }
+
+  ],
+
+  "_images_needed": [
+    { "file": "q01_stim_top_1.png",    "where": "প্রশ্ন ১, উদ্দীপকের উপরের ছবি: রাস্তায় চলমান গাড়ির চিত্র" },
+    { "file": "q01_stim_bottom_1.png", "where": "প্রশ্ন ১, উদ্দীপকের লেখার নিচের ছবি: বেগ-সময় লেখচিত্র" },
+    { "file": "q01_ga_sol_1.png",      "where": "প্রশ্ন ১ (গ)-এর সমাধান, প্রথম লেখার পরের ছবি: হাতে আঁকা চিত্র" },
+    { "file": "q01_gha_sol_1.png",     "where": "প্রশ্ন ১ (ঘ)-এর সমাধান: পুরো সমাধানের ছবি" }
+  ],
+
+  "_issues": []
+}
