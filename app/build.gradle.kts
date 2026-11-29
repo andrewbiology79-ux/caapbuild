@@ -13,8 +13,8 @@ android {
         applicationId = "com.questionbank.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 58
-        versionName = "0.2.53-filter-and-menus"
+        versionCode = 59
+        versionName = "0.2.54-create-filter-design"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

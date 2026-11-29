@@ -70,9 +70,11 @@ import com.questionbank.app.ui.hierarchy.ReferenceRow
 import com.questionbank.app.ui.profile.ProfileScreen
 import com.questionbank.app.ui.profile.PaperCategoryManagementScreen
 import com.questionbank.app.ui.settings.SettingsScreen
+import com.questionbank.app.ui.paper.CreateDesignScreen
 import com.questionbank.app.ui.paper.PaperBuilderScreen
 import com.questionbank.app.ui.media.ImageLibraryScreen
 import com.questionbank.app.domain.question.QuestionGroupKey
+import com.questionbank.app.ui.question.FilterDesignScreen
 import com.questionbank.app.ui.question.QuestionEditScreen
 import com.questionbank.app.ui.question.ChapterCqWorkspaceScreen
 import com.questionbank.app.ui.question.QuestionEditViewModel
@@ -95,11 +97,15 @@ object Routes {
     const val TAB_PROFILE = "tab/profile"
 
     const val CREATE_HOME = "create/home"
+    /** The current working paper builder, reached from the ⋮ menu of the design-only Create window. */
+    const val CREATE_CURRENT = "create/current"
     const val CHAPTER_CQ_HOME = "chapter_cq/home"
     const val CHAPTER_CQ_SUBJECTS = "chapter_cq/subjects"
     const val CHAPTER_CQ_CHAPTERS = "chapter_cq/subjects/{subjectId}/chapters"
     const val CHAPTER_CQ_QUESTIONS = "chapter_cq/subjects/{subjectId}/chapters/{chapterId}/questions"
     const val FILTER_HOME = "filter/home"
+    /** The current working global search, reached from the ⋮ menu of the design-only Filter window. */
+    const val FILTER_CURRENT = "filter/current"
     const val PROFILE_HOME = "profile/home"
     const val PROFILE_CATEGORIES = "profile/categories"
     const val BACKUP = "profile/backup"
@@ -216,6 +222,9 @@ fun AppNavHost() {
         ) {
             navigation(startDestination = Routes.CREATE_HOME, route = Routes.TAB_CREATE) {
                 composable(Routes.CREATE_HOME) {
+                    CreateDesignScreen(onOpenCurrent = { navController.navigate(Routes.CREATE_CURRENT) })
+                }
+                composable(Routes.CREATE_CURRENT) {
                     PaperBuilderScreen(repository = container.papers)
                 }
             }
@@ -549,6 +558,9 @@ fun AppNavHost() {
 
             navigation(startDestination = Routes.FILTER_HOME, route = Routes.TAB_FILTER) {
                 composable(Routes.FILTER_HOME) {
+                    FilterDesignScreen(onOpenCurrent = { navController.navigate(Routes.FILTER_CURRENT) })
+                }
+                composable(Routes.FILTER_CURRENT) {
                     GlobalSearchScreen(
                         searchUseCase = container.globalQuestionSearch,
                         boardsFlow = container.typeCqQuestions.observeBoards(),

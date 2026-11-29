@@ -1,3 +1,9 @@
+# সর্বশেষ সোর্স প্রার্থী — Create ও Filter ডিজাইন (২৯ নভেম্বর ২০২৬)
+
+Version **0.2.54-create-filter-design (code 59)**: Create ও Filter উইন্ডোর শুধু ডিজাইন (ধূসর = কোনো ফাংশন নেই)। বিস্তারিত `CHANGELOG_CREATE_FILTER_DESIGN_BN.md`। Database অপরিবর্তিত (v2)। **Compile/test/ফোনে যাচাই হয়নি।**
+
+---
+
 # সর্বশেষ সোর্স প্রার্থী — Step 3 / B2 (২৮ নভেম্বর ২০২৬)
 
 এই source update-এ Type CQ কার্ডের **উদ্দীপক ক্যাটাগরি Dropdown** এবং আলাদা stimulus-category link যোগ হয়েছে। Version: **0.2.46-stimulus-categories (code 51)**। বিস্তারিত `CHANGELOG_STIMULUS_CATEGORIES_BN.md` এবং `BUILD_STATUS.txt`।
