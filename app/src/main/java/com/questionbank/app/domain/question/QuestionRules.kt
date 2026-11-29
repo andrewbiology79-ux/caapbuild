@@ -65,14 +65,17 @@ object QuestionRules {
         }
         if (items.isEmpty()) return Checked.Empty
         val wanted = input.ratings
-        val stimulusRating = if (stimulus.isNotEmpty() || reference.isNotEmpty()) wanted?.stimulus else null
+        // A stimulus record exists when it has text, a reference or a picture (the repository makes the record by the same rule),
+        // so its rating and board tags must be kept for a picture-only stimulus too.
+        val hasStimulus = stimulus.isNotEmpty() || reference.isNotEmpty() || input.stimulusImages.isNotEmpty()
+        val stimulusRating = if (hasStimulus) wanted?.stimulus else null
         val ratings = LinkedHashMap<CqLabel, Int?>()
         if (wanted != null) {
             for (item in items) {
                 if (wanted.byLabel.containsKey(item.label)) ratings[item.label] = wanted.byLabel[item.label]
             }
         }
-        val stimulusBoards = if ((stimulus.isNotEmpty() || reference.isNotEmpty()) && wantedBoards != null) BoardRules.normalizeTags(wantedBoards.stimulus) else emptyList()
+        val stimulusBoards = if (hasStimulus && wantedBoards != null) BoardRules.normalizeTags(wantedBoards.stimulus) else emptyList()
         val boards = LinkedHashMap<CqLabel, List<BoardTag>>()
         if (wantedBoards != null) {
             for (item in items) {

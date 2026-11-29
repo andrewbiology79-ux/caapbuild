@@ -123,7 +123,7 @@ class CqImportViewModel(
         // Keep what is on the screen while a refresh runs; show the spinner only the first time.
         if (read.value is Read.Idle) read.value = Read.Loading
         job = viewModelScope.launch {
-            val result = withContext(io) { CqImportFolder.load(folder, isReadable, jsonName) }
+            val result = withContext(io) { CqImportFolder.load(folder, isReadable, jsonName, createIfMissing = true) }
             read.value = when (result) {
                 is FolderLoadResult.Problem -> Read.Problem(result.message)
                 is FolderLoadResult.ChooseJson -> Read.Choose(result.jsonNames)

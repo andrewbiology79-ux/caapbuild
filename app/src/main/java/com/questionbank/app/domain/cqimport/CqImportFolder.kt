@@ -39,9 +39,17 @@ object CqImportFolder {
         folder: File = defaultFolder(),
         isReadable: (File) -> Boolean = { it.length() > 0L },
         jsonName: String? = null,
+        createIfMissing: Boolean = false,
     ): FolderLoadResult {
         val searched = "খোঁজা হয়েছে: ${folder.path}"
-        if (!folder.exists()) return FolderLoadResult.Problem("ফোল্ডার পাওয়া যায়নি। $searched")
+        if (!folder.exists()) {
+            // The app only creates the empty folder (never any file in it); if it cannot, the person is told and can create it by hand.
+            val created = createIfMissing && try { folder.mkdirs() } catch (_: SecurityException) { false }
+            return FolderLoadResult.Problem(
+                if (created) "ফোল্ডার ছিল না, তাই তৈরি করা হয়েছে। এতে JSON ফাইল ও ছবি রেখে \"আবার চেষ্টা\" চাপুন। $searched"
+                else "ফোল্ডার পাওয়া যায়নি" + (if (createIfMissing) " এবং তৈরি করা যায়নি (অনুমতি দেওয়া আছে?)" else "") + "। $searched",
+            )
+        }
         if (!folder.isDirectory) return FolderLoadResult.Problem("এই পথটি ফোল্ডার নয়। $searched")
         val entries = folder.listFiles()
             ?: return FolderLoadResult.Problem("ফোল্ডার পড়া যায়নি (সব ফাইলের অনুমতি দেওয়া আছে?)। $searched")

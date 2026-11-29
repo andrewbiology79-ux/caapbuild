@@ -34,6 +34,26 @@ class CqImportFolderTest {
         assertTrue(msg.contains(missing.path))
     }
 
+    @Test fun aMissingFolderIsCreatedEmptyWhenAsked() {
+        val missing = File(tmp.root, "a/b/Create QA")
+        val msg = problem(CqImportFolder.load(missing, createIfMissing = true))
+        assertTrue(msg.contains("তৈরি করা হয়েছে"))
+        assertTrue(missing.isDirectory)
+        assertEquals(0, missing.listFiles()!!.size)
+    }
+
+    @Test fun aMissingFolderIsNotCreatedByDefault() {
+        val missing = File(tmp.root, "keep-missing")
+        problem(CqImportFolder.load(missing))
+        assertTrue(!missing.exists())
+    }
+
+    @Test fun aFolderThatCannotBeCreatedIsReported() {
+        val blocker = tmp.newFile("blocker")
+        val msg = problem(CqImportFolder.load(File(blocker, "sub"), createIfMissing = true))
+        assertTrue(msg.contains("তৈরি করা যায়নি"))
+    }
+
     @Test fun aFileInsteadOfAFolderIsReported() {
         val f = tmp.newFile("x.txt")
         assertTrue(problem(CqImportFolder.load(f)).contains("ফোল্ডার নয়"))

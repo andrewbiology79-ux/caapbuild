@@ -3,7 +3,11 @@ package com.questionbank.app
 import com.questionbank.app.data.local.SeedData
 import com.questionbank.app.domain.question.CqLabel
 import com.questionbank.app.domain.question.DraftText
+import com.questionbank.app.domain.question.BoardTag
+import com.questionbank.app.domain.question.BoardsInput
 import com.questionbank.app.domain.question.QuestionGroupInput
+import com.questionbank.app.domain.question.QuestionStimulusImage
+import com.questionbank.app.domain.question.RatingsInput
 import com.questionbank.app.domain.question.QuestionRules
 import com.questionbank.app.domain.question.SubQuestionInput
 import org.junit.Assert.assertEquals
@@ -102,4 +106,21 @@ class QuestionRulesTest {
         assertTrue(DraftText(stimulus = "  ", texts = listOf("", " ", "", "")).isBlank)
         assertTrue(!DraftText(answers = listOf("", "", "x", "")).isBlank)
     }
+
+    // --- Issue 1 (2026-11-29 findings): a stimulus with only a picture must keep its board tags and rating. ---
+    private val stimTag = BoardTag("DHK", 2020)
+    private fun stimulusCase(text: String = "", reference: String = "", images: Boolean = false) = QuestionGroupInput(
+        topicId = "t1", stimulusText = text, subQuestions = listOf(SubQuestionInput(CqLabel.KA, "প্রশ্ন", "")),
+        ratings = RatingsInput(stimulus = 4), boards = BoardsInput(stimulus = listOf(stimTag)), referenceText = reference,
+        stimulusImages = if (images) listOf(QuestionStimulusImage("img1")) else emptyList(),
+    )
+
+    private fun ok(input: QuestionGroupInput) = QuestionRules.check(input) as QuestionRules.Checked.Ok
+
+    @Test fun stimulusTextOnlyKeepsBoardAndRating() { val r = ok(stimulusCase(text = "উদ্দীপক")); assertEquals(listOf(stimTag), r.stimulusBoards); assertEquals(4, r.stimulusRating) }
+    @Test fun stimulusImageOnlyKeepsBoardAndRating() { val r = ok(stimulusCase(images = true)); assertEquals(listOf(stimTag), r.stimulusBoards); assertEquals(4, r.stimulusRating) }
+    @Test fun stimulusReferenceOnlyKeepsBoardAndRating() { val r = ok(stimulusCase(reference = "সূত্র")); assertEquals(listOf(stimTag), r.stimulusBoards); assertEquals(4, r.stimulusRating) }
+    @Test fun stimulusTextAndImageKeepsBoardAndRating() { val r = ok(stimulusCase(text = "উদ্দীপক", images = true)); assertEquals(listOf(stimTag), r.stimulusBoards); assertEquals(4, r.stimulusRating) }
+    @Test fun stimulusImageAndReferenceKeepsBoardAndRating() { val r = ok(stimulusCase(reference = "সূত্র", images = true)); assertEquals(listOf(stimTag), r.stimulusBoards); assertEquals(4, r.stimulusRating) }
+    @Test fun noStimulusAtAllDropsStimulusBoardAndRating() { val r = ok(stimulusCase()); assertTrue(r.stimulusBoards.isEmpty()); assertEquals(null, r.stimulusRating) }
 }
