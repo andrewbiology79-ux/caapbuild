@@ -73,6 +73,13 @@ interface TypeCqQuestionRepository {
     /** Adds a custom board (code A-Z, 0-9, "_"; name any text). Nothing is written when the code or the name is bad or already taken. */
     suspend fun addCustomBoard(rawCode: String, rawName: String): AddBoardResult
 
+    /**
+     * Plan 2026-11-29 part 13.2: adds a custom board from its NAME only; the code is the cleaned name ([BoardRules.customBoardCode]).
+     * Refused ([AddBoardResult.NameExists] / [AddBoardResult.CodeExists]) when a board with the same name or code exists, comparing like
+     * [BoardRules.boardMatchKey] (case, extra spaces, "বোর্ড" and a last "বো." ignored). Nothing else is changed.
+     */
+    suspend fun addBoardByName(rawName: String): AddBoardResult
+
     suspend fun loadDraft(topicId: String): DraftText?
     /** A blank draft removes the stored draft. Failures are swallowed on purpose: a draft must never break typing. */
     suspend fun saveDraft(topicId: String, draft: DraftText)

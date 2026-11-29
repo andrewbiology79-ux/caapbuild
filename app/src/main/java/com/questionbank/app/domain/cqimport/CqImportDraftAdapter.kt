@@ -64,17 +64,21 @@ object CqImportDraftAdapter {
     /** The [FolderImageMatcher.key] inside a pending id. */
     fun pendingKey(imageId: String): String = imageId.removePrefix(PENDING_PREFIX)
 
-    fun toDraft(question: ImportQuestion, resolveBoard: (String) -> String?): ImportDraft {
+    /** Simple form: [resolveBoard] gives the board code of a written board, or null when it is not matched (then it is unresolved). */
+    fun toDraft(question: ImportQuestion, resolveBoard: (String) -> String?): ImportDraft =
+        toDraftWith(question) { written -> resolveBoard(written)?.let { BoardResolution.Code(it) } ?: BoardResolution.Unresolved }
+
+    /** Full form (step 4ক): [resolution] can also say "drop this board" ([BoardResolution.Dropped]). See [CqImportBoards.resolver]. */
+    fun toDraftWith(question: ImportQuestion, resolution: (String) -> BoardResolution): ImportDraft {
         val unresolved = LinkedHashSet<String>()
         fun tags(refs: List<ImportBoardRef>): List<BoardTag> {
             val out = ArrayList<BoardTag>()
             for (ref in refs) {
-                val code = resolveBoard(ref.board)
-                if (code == null) {
-                    unresolved += ref.board
-                    continue
+                when (val r = resolution(ref.board)) {
+                    is BoardResolution.Code -> for (year in ref.years) out += BoardTag(r.code, year)
+                    BoardResolution.Dropped -> Unit
+                    BoardResolution.Unresolved -> unresolved += ref.board
                 }
-                for (year in ref.years) out += BoardTag(code, year)
             }
             return out.distinct()
         }

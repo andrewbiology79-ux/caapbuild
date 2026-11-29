@@ -260,7 +260,7 @@ class CqImportDraftAdapterTest {
         assertNotNull(swapped)
         assertFalse(CqImportDraftAdapter.hasPendingImages(swapped!!))
         assertEquals(listOf("img-A", "img-B"), swapped.stimulusImages!!.map { it.imageId })
-        assertEquals(listOf("TOP", "BOTTOM"), swapped.stimulusImages!!.map { it.placement })
+        assertEquals(listOf("TOP", "BOTTOM"), swapped.stimulusImages.map { it.placement })
         assertEquals("img-S", swapped.solutionPartsByLabel!![CqLabel.GA.ordinal][1].imageId)
     }
 

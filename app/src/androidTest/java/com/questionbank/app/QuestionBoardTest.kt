@@ -206,6 +206,29 @@ class QuestionBoardTest {
     }
 
     @Test
+    fun aBoardAddedByNameHasTheNameAsItsCodeAndRefusesTheSameNameInAnySpelling() = runBlocking {
+        val added = repo.addBoardByName("  নটর   ডেম কলেজ ")
+        assertTrue("expected Added but was $added", added is AddBoardResult.Added)
+        val item = (added as AddBoardResult.Added).board
+        assertEquals("নটর ডেম কলেজ", item.code)
+        assertEquals("নটর ডেম কলেজ", item.displayName)
+        assertTrue(item.isCustom && !item.isArchived)
+        assertEquals(12, repo.observeBoards().first().size)
+
+        assertEquals(AddBoardResult.NameExists, repo.addBoardByName("নটর ডেম কলেজ বোর্ড")) // the word বোর্ড is ignored
+        assertEquals(AddBoardResult.NameExists, repo.addBoardByName("ঢাকা বোর্ড")) // a built-in name
+        assertEquals(AddBoardResult.CodeExists, repo.addBoardByName("dha")) // a built-in code, any case
+        assertEquals(AddBoardResult.BadName, repo.addBoardByName("ঢাকা/১"))
+        assertEquals(AddBoardResult.BadName, repo.addBoardByName("   "))
+        assertEquals(12L, count("SELECT COUNT(*) FROM board_catalog"))
+        assertEquals(11L, count("SELECT COUNT(*) FROM board_catalog WHERE board_kind = 'BUILTIN'"))
+
+        val tag = BoardTag("নটর ডেম কলেজ", 2022)
+        saveOk("", BoardsInput(byLabel = mapOf(CqLabel.KA to listOf(tag))), CqLabel.KA to "কলেজের প্রশ্ন")
+        assertEquals(listOf(tag), newest().subQuestions[0].boards)
+    }
+
+    @Test
     fun loadGroupAndSearchCarryTheBoards() = runBlocking {
         saveOk("উদ্দীপক", BoardsInput(stimulus = listOf(raj2020), byLabel = mapOf(CqLabel.KA to listOf(dhaka2019))), CqLabel.KA to "আলোর প্রতিফলন")
         val key = QuestionGroupKey.of(newest())!!

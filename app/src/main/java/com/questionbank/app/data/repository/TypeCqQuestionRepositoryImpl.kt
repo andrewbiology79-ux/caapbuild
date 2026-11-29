@@ -585,30 +585,53 @@ class TypeCqQuestionRepositoryImpl(
             val existing = dao.boardsOnce()
             if (existing.any { it.code == code }) return AddBoardResult.CodeExists
             if (existing.any { it.displayName.trim().lowercase() == name.lowercase() }) return AddBoardResult.NameExists
-            beforeWrite()
-            val now = clock()
-            val row = BoardCatalogEntity(
-                boardId = "brd_" + newId(),
-                code = code,
-                displayName = name,
-                boardKind = "CUSTOM",
-                isArchived = 0L,
-                sortOrder = dao.maxBoardSortOrder() + 1,
-                createdAt = now,
-                updatedAt = now,
-            )
-            dao.insertBoard(row)
-            // Read-back: "added" is reported only when the catalog really holds the board.
-            val stored = dao.boardsOnce().firstOrNull { it.code == code }
-            if (stored != null && stored.displayName == name && stored.boardKind == "CUSTOM") {
-                AddBoardResult.Added(toItem(stored))
-            } else {
-                AddBoardResult.Failed("read-back mismatch")
-            }
+            writeCustomBoard(code, name)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             AddBoardResult.Failed(e.message ?: e.javaClass.simpleName)
+        }
+    }
+
+    override suspend fun addBoardByName(rawName: String): AddBoardResult {
+        val name = BoardRules.customBoardName(rawName) ?: return AddBoardResult.BadName
+        val code = BoardRules.customBoardCode(name) ?: return AddBoardResult.BadName
+        return try {
+            val existing = dao.boardsOnce()
+            if (existing.any { it.code.equals(code, ignoreCase = true) }) return AddBoardResult.CodeExists
+            val key = BoardRules.boardMatchKey(name)
+            if (existing.any { BoardRules.boardMatchKey(it.displayName) == key || BoardRules.boardMatchKey(it.code) == key }) {
+                return AddBoardResult.NameExists
+            }
+            writeCustomBoard(code, name)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AddBoardResult.Failed(e.message ?: e.javaClass.simpleName)
+        }
+    }
+
+    /** The insert and the read-back shared by both ways of adding a custom board. The caller has checked that code and name are free. */
+    private suspend fun writeCustomBoard(code: String, name: String): AddBoardResult {
+        beforeWrite()
+        val now = clock()
+        val row = BoardCatalogEntity(
+            boardId = "brd_" + newId(),
+            code = code,
+            displayName = name,
+            boardKind = "CUSTOM",
+            isArchived = 0L,
+            sortOrder = dao.maxBoardSortOrder() + 1,
+            createdAt = now,
+            updatedAt = now,
+        )
+        dao.insertBoard(row)
+        // Read-back: "added" is reported only when the catalog really holds the board.
+        val stored = dao.boardsOnce().firstOrNull { it.code == code }
+        return if (stored != null && stored.displayName == name && stored.boardKind == "CUSTOM") {
+            AddBoardResult.Added(toItem(stored))
+        } else {
+            AddBoardResult.Failed("read-back mismatch")
         }
     }
 

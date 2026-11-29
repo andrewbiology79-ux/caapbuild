@@ -131,4 +131,44 @@ object BoardRules {
         if (name.isEmpty() || name.length > MAX_NAME_LENGTH) return null
         return name
     }
+
+    /**
+     * Plan 2026-11-29 part 13.2: the name of a board made from now on, which is also its code (the card chip shows the code, and a
+     * college's initials are not readable). Same cleaning as [cleanName]; in addition only letters (Bengali or English), digits,
+     * spaces and ( ) . - _ are allowed. Case is NOT changed. Null when empty, longer than [MAX_NAME_LENGTH] or with another character.
+     * The 11 built-in codes (DHA ...) and boards made before this rule (short codes) are not touched by it.
+     */
+    fun customBoardName(raw: String): String? {
+        val name = cleanName(raw) ?: return null
+        return if (name.all { isAllowedNameChar(it) }) name else null
+    }
+
+    /** The code of a board made from the name [raw] (plan 13.2): the cleaned name itself, or null when the name is not usable. */
+    fun customBoardCode(raw: String): String? = customBoardName(raw)
+
+    private fun isAllowedNameChar(c: Char): Boolean {
+        if (c == ' ' || c == '(' || c == ')' || c == '.' || c == '-' || c == '_') return true
+        if (c == '\u200C' || c == '\u200D') return true // zero-width (non-)joiner, used inside Bengali words
+        if (c.isLetterOrDigit()) return true
+        val type = Character.getType(c)
+        // Bengali vowel signs and the hasanta are combining marks, not letters.
+        return type == Character.NON_SPACING_MARK.toInt() || type == Character.COMBINING_SPACING_MARK.toInt()
+    }
+
+    private const val BOARD_WORD = "বোর্ড"
+    private const val BOARD_ABBREVIATION = "বো."
+
+    /**
+     * The key two board spellings are compared by (plan 13.2): Unicode NFC, lower case, runs of spaces made one, the word "বোর্ড"
+     * dropped, and a last word "বো." dropped. "ঢাকা বোর্ড", "ঢাকা বো." and "ঢাকা" give the same key. When nothing is left
+     * (the text was only "বোর্ড") the cleaned text itself is the key.
+     */
+    fun boardMatchKey(raw: String): String {
+        val clean = BanglaText.normalize(raw).trim().replace(SPACES, " ").lowercase()
+        val words = clean.split(' ').filter { it.isNotEmpty() }.toMutableList()
+        words.removeAll { it == BOARD_WORD }
+        if (words.isNotEmpty() && words.last() == BOARD_ABBREVIATION) words.removeAt(words.lastIndex)
+        val key = words.joinToString(" ")
+        return if (key.isEmpty()) clean else key
+    }
 }
