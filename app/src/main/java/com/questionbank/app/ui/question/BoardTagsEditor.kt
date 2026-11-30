@@ -178,12 +178,15 @@ fun EdBoardPill(
     enabled: Boolean,
     onChange: (List<BoardTag>) -> Unit,
     onAddBoard: suspend (String, String) -> AddBoardResult,
+    /** Type CQ (plan 2026-11-29, step 5ক): the dialog asks for the name only (name = code) and calls [onAddBoard] with a blank code. Chapter CQ keeps code + name. */
+    nameOnly: Boolean = false,
 ) {
     BoardPickerButton(
         tags = tags,
         boards = boards,
         enabled = enabled,
         onAddBoard = onAddBoard,
+        nameOnly = nameOnly,
         onSelect = { onChange(BoardRules.addTag(tags, it)) },
     )
 }
@@ -195,6 +198,7 @@ private fun BoardPickerButton(
     enabled: Boolean,
     onAddBoard: suspend (String, String) -> AddBoardResult,
     onSelect: (BoardTag) -> Unit,
+    nameOnly: Boolean = false,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     var yearBoard by remember { mutableStateOf<BoardItem?>(null) }
@@ -249,6 +253,7 @@ private fun BoardPickerButton(
     }
     if (addBoardOpen) {
         NewBoardWindow(
+            nameOnly = nameOnly,
             onAddBoard = onAddBoard,
             onAdded = { board ->
                 addBoardOpen = false
@@ -343,6 +348,7 @@ private fun BoardYearWindow(
 /** Legacy add-board card: code and name side-by-side, followed by equal Save / Cancel buttons. */
 @Composable
 private fun NewBoardWindow(
+    nameOnly: Boolean,
     onAddBoard: suspend (String, String) -> AddBoardResult,
     onAdded: (BoardItem) -> Unit,
     onClose: () -> Unit,
@@ -363,18 +369,20 @@ private fun NewBoardWindow(
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("নতুন বোর্ড যুক্ত করুন", color = LegacyBlueDark, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BoardTextInput(
-                        value = code,
-                        onValueChange = { code = it.take(BoardRules.MAX_CODE_LENGTH + 5).uppercase(); error = null },
-                        placeholder = "কোড (যেমন: CTB)",
-                        modifier = Modifier.width(112.dp),
-                        keyboardType = KeyboardType.Ascii,
-                        capitalization = KeyboardCapitalization.Characters,
-                    )
+                    if (!nameOnly) {
+                        BoardTextInput(
+                            value = code,
+                            onValueChange = { code = it.take(BoardRules.MAX_CODE_LENGTH + 5).uppercase(); error = null },
+                            placeholder = "কোড (যেমন: CTB)",
+                            modifier = Modifier.width(112.dp),
+                            keyboardType = KeyboardType.Ascii,
+                            capitalization = KeyboardCapitalization.Characters,
+                        )
+                    }
                     BoardTextInput(
                         value = name,
                         onValueChange = { name = it.take(BoardRules.MAX_NAME_LENGTH + 10); error = null },
-                        placeholder = "নাম (যেমন: চট্টগ্রাম বোর্ড)",
+                        placeholder = if (nameOnly) "বোর্ডের নাম (যেমন: চট্টগ্রাম বোর্ড)" else "নাম (যেমন: চট্টগ্রাম বোর্ড)",
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -383,9 +391,9 @@ private fun NewBoardWindow(
                     BlueActionButton(text = if (busy) "সংরক্ষণ হচ্ছে…" else "সংরক্ষণ", enabled = !busy, modifier = Modifier.weight(1f)) {
                         busy = true
                         scope.launch {
-                            when (val result = onAddBoard(code, name)) {
+                            when (val result = onAddBoard(if (nameOnly) "" else code, name)) {
                                 is AddBoardResult.Added -> onAdded(result.board)
-                                else -> error = addBoardMessage(result)
+                                else -> error = addBoardMessage(result, nameOnly)
                             }
                             busy = false
                         }
@@ -443,10 +451,12 @@ private fun WhiteActionButton(text: String, enabled: Boolean, modifier: Modifier
     ) { Text(text, color = Color(0xFF1B1F2A), fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
 }
 
-private fun addBoardMessage(result: AddBoardResult): String = when (result) {
+private fun addBoardMessage(result: AddBoardResult, nameOnly: Boolean = false): String = when (result) {
     is AddBoardResult.Added -> ""
     AddBoardResult.BadCode -> "সংক্ষিপ্ত কোডটি A-Z, 0-9 বা _ দিয়ে লিখুন (সর্বোচ্চ ${BoardRules.MAX_CODE_LENGTH.toBengali()} অক্ষর)।"
-    AddBoardResult.BadName -> "বোর্ডের নাম লিখুন (সর্বোচ্চ ${BoardRules.MAX_NAME_LENGTH.toBengali()} অক্ষর)।"
+    AddBoardResult.BadName ->
+        if (nameOnly) "বোর্ডের নাম লিখুন (সর্বোচ্চ ${BoardRules.MAX_NAME_LENGTH.toBengali()} অক্ষর; বাংলা/ইংরেজি অক্ষর, সংখ্যা, স্পেস এবং ( ) . - _ চলবে)।"
+        else "বোর্ডের নাম লিখুন (সর্বোচ্চ ${BoardRules.MAX_NAME_LENGTH.toBengali()} অক্ষর)।"
     AddBoardResult.CodeExists -> "এই কোডের বোর্ড আগে থেকেই আছে।"
     AddBoardResult.NameExists -> "এই নামে বোর্ড আগে থেকেই আছে।"
     is AddBoardResult.Failed -> "বোর্ড যোগ করা যায়নি; আবার চেষ্টা করুন।"

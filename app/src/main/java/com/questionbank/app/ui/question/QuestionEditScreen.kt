@@ -200,7 +200,7 @@ fun QuestionEditScreen(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text("উদ্দীপক *", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            EdBoardPill(viewModel.stimulusBoards, catalog, !viewModel.saving, viewModel::changeStimulusBoards, viewModel::addBoard)
+                            EdBoardPill(viewModel.stimulusBoards, catalog, !viewModel.saving, viewModel::changeStimulusBoards, viewModel::addBoard, nameOnly = true)
                             EdIconButton(
                                 EdIcon.EYE, "উদ্দীপকের প্রিভিউ", { stimulusPreviewOpen = !stimulusPreviewOpen },
                                 enabled = !viewModel.saving, selected = stimulusPreviewOpen,
@@ -320,7 +320,7 @@ fun QuestionEditScreen(
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            EdBoardPill(viewModel.boards[i], catalog, !viewModel.saving, { viewModel.changeBoards(label, it) }, viewModel::addBoard)
+                            EdBoardPill(viewModel.boards[i], catalog, !viewModel.saving, { viewModel.changeBoards(label, it) }, viewModel::addBoard, nameOnly = true)
                             EdIconButton(
                                 EdIcon.EYE, "${label.letter}) প্রশ্নের প্রিভিউ", { questionPreviewOpen = !questionPreviewOpen },
                                 enabled = !viewModel.saving, selected = questionPreviewOpen,

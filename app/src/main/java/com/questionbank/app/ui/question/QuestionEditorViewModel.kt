@@ -289,7 +289,9 @@ class QuestionEditorViewModel(
     fun changeBoards(index: Int, value: List<BoardTag>) =
         change(draft.copy(boards = draft.boards.toMutableList().also { it[index] = value }), "boards-$index")
 
-    suspend fun addBoard(code: String, name: String): AddBoardResult = repository.addCustomBoard(code, name)
+    /** A blank [code] is the name-only dialog (name = code, plan 2026-11-29 step 5ক); a given code keeps the old code + name way. */
+    suspend fun addBoard(code: String, name: String): AddBoardResult =
+        if (code.isBlank()) repository.addBoardByName(name) else repository.addCustomBoard(code, name)
 
     private fun <T> swappedList(list: List<T>, a: Int, b: Int): List<T> =
         list.toMutableList().also { val t = it[a]; it[a] = it[b]; it[b] = t }
