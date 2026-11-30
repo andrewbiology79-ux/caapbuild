@@ -159,4 +159,54 @@ class CqImportPreviewTest {
         assertEquals("৫টি প্রশ্ন · ফাইলে ২টি সতর্কতা", importSummaryLine(PreviewCounts(5, 0, 0, 2)))
         assertEquals("৫টি প্রশ্ন · ১টিতে সতর্কতা · ফাইলে ১টি সতর্কতা", importSummaryLine(PreviewCounts(5, 0, 1, 1)))
     }
+
+    // --- Step 6 (6.6): cards can be removed from the import and brought back ---
+    @Test fun splitKeepsTheOrderAndSeparatesTheRemovedQuestions() {
+        val all = listOf(1, 2, 3).map { CqImportPreview.build(question(listOf(sub(CqLabel.KA)), index = it), known) }
+        val split = CqImportPreview.split(all, setOf(2))
+        assertEquals(listOf(1, 3), split.kept.map { it.draft.source.index })
+        assertEquals(listOf(2), split.removed.map { it.draft.source.index })
+        assertEquals(3, CqImportPreview.counts(split.kept + split.removed).total)
+        assertEquals(2, CqImportPreview.counts(split.kept).total)
+    }
+
+    @Test fun splitWithNothingRemovedKeepsEverything() {
+        val all = listOf(1, 2).map { CqImportPreview.build(question(listOf(sub(CqLabel.KA)), index = it), known) }
+        val split = CqImportPreview.split(all, emptySet())
+        assertEquals(2, split.kept.size)
+        assertTrue(split.removed.isEmpty())
+        assertTrue(CqImportPreview.split(all, setOf(9)).removed.isEmpty())
+    }
+
+    // --- Step 6 (6.5): a question the person edited is judged again by the text rules ---
+    private val blocked get() = CqImportPreview.build(
+        question(listOf(sub(CqLabel.KA)), issues = listOf(com.questionbank.app.domain.cqimport.ImportIssue(com.questionbank.app.domain.cqimport.ImportSeverity.ERROR, "ভুল")), index = 4),
+        known,
+    )
+
+    @Test fun anEditedQuestionDropsTheOldFileErrorsAndKeepsTheFileWarnings() {
+        val item = blocked
+        assertFalse(item.canAdd)
+        val fixed = CqImportPreview.withEditedDraft(item, item.draft.draft.copy(texts = listOf("নতুন প্রশ্ন", "", "", "")), emptySet())
+        assertTrue(fixed.canAdd)
+        assertTrue(fixed.edited)
+        assertTrue(fixed.errors.isEmpty())
+        assertEquals(4, fixed.draft.source.index)
+    }
+
+    @Test fun anEditedQuestionWithoutAnyTextIsBlocked() {
+        val item = CqImportPreview.build(question(listOf(sub(CqLabel.KA)), index = 5), known)
+        val empty = CqImportPreview.withEditedDraft(item, item.draft.draft.copy(texts = listOf("", "", "", "")), emptySet())
+        assertFalse(empty.canAdd)
+        assertTrue(empty.errors.isNotEmpty())
+    }
+
+    @Test fun anEditedQuestionNeedsEveryPictureItUsesToBeInTheFolder() {
+        val item = CqImportPreview.build(question(listOf(sub(CqLabel.KA)), index = 6), known)
+        val pending = com.questionbank.app.domain.cqimport.CqImportDraftAdapter.pendingImageId("a.png")
+        val withImage = item.draft.draft.copy(stimulusImages = listOf(com.questionbank.app.domain.question.QuestionStimulusImage(pending)))
+        val key = com.questionbank.app.domain.cqimport.CqImportDraftAdapter.pendingKey(pending)
+        assertFalse(CqImportPreview.withEditedDraft(item, withImage, emptySet()).canAdd)
+        assertTrue(CqImportPreview.withEditedDraft(item, withImage, setOf(key)).canAdd)
+    }
 }

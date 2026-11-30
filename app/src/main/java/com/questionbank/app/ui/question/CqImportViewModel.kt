@@ -16,6 +16,7 @@ import com.questionbank.app.domain.cqimport.PreviewItem
 import com.questionbank.app.domain.cqimport.CqImportPreview
 import com.questionbank.app.domain.question.AddBoardResult
 import com.questionbank.app.domain.question.BoardItem
+import com.questionbank.app.domain.question.DraftText
 import com.questionbank.app.domain.question.TypeCqQuestionRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -56,8 +57,13 @@ sealed interface ImportPageState {
         val newBoards: List<NewBoard> = emptyList(),
         val decisions: Map<String, BoardDecision> = emptyMap(),
         val boardMessage: String? = null,
+        /** Step 6: the questions the person left out of the import (file position + name), in file order. */
+        val removed: List<RemovedItem> = emptyList(),
     ) : ImportPageState
 }
+
+/** A question the person left out of the import; [index] is its position in the file. */
+data class RemovedItem(val index: Int, val name: String)
 
 /**
  * Step 5 of the plan 2026-11-29: reads the import folder and builds the preview. Nothing is written to the database here
@@ -93,16 +99,29 @@ class CqImportViewModel(
     private val decisions = MutableStateFlow<Map<String, BoardDecision>>(emptyMap())
     private val boardMessage = MutableStateFlow<String?>(null)
 
-    val state: StateFlow<ImportPageState> = combine<Read, List<BoardItem>?, Map<String, BoardDecision>, String?, ImportPageState>(
-        read, catalog, decisions, boardMessage,
-    ) { r, boards, decided, message ->
+    /** Step 6: file positions of the questions the person removed from the preview (in memory only; a fresh read of the folder clears them). */
+    private val removedIndexes = MutableStateFlow<Set<Int>>(emptySet())
+
+    /** Step 6: the drafts the person changed in the editor, by file position. In memory only; a fresh read of the folder clears them. */
+    private val editedDrafts = MutableStateFlow<Map<Int, DraftText>>(emptyMap())
+
+    private val personChoices = combine(removedIndexes, editedDrafts) { gone, edits -> gone to edits }
+
+    val state: StateFlow<ImportPageState> = combine<Read, List<BoardItem>?, Map<String, BoardDecision>, String?, Pair<Set<Int>, Map<Int, DraftText>>, ImportPageState>(
+        read, catalog, decisions, boardMessage, personChoices,
+    ) { r, boards, decided, message, choices ->
+        val (gone, edits) = choices
         when (r) {
             Read.Idle -> ImportPageState.Idle
             Read.Loading -> ImportPageState.Loading
             is Read.Problem -> ImportPageState.Problem(r.message)
             is Read.Choose -> ImportPageState.Choose(r.names)
             is Read.Done -> if (boards == null) ImportPageState.Loading else {
-                val items = CqImportPreview.buildAll(r.document, CqImportBoards.resolver(boards, decided))
+                val built = CqImportPreview.buildAll(r.document, CqImportBoards.resolver(boards, decided)).map { item ->
+                    edits[item.draft.source.index]?.let { CqImportPreview.withEditedDraft(item, it, r.images.keys) } ?: item
+                }
+                val split = CqImportPreview.split(built, gone)
+                val items = split.kept
                 ImportPageState.Ready(
                     jsonName = r.jsonName,
                     items = items,
@@ -111,9 +130,11 @@ class CqImportViewModel(
                     aiNotes = r.document.aiNotes,
                     imageFiles = r.images,
                     boards = boards,
-                    newBoards = CqImportBoards.newBoards(r.document.questions, boards),
+                    // A removed or edited question no longer asks for a board decision (its board tags are whatever the person chose).
+                    newBoards = CqImportBoards.newBoards(r.document.questions.filter { it.index !in gone && it.index !in edits }, boards),
                     decisions = decided,
                     boardMessage = message,
+                    removed = split.removed.map { RemovedItem(it.draft.source.index, it.displayName) },
                 )
             }
         }
@@ -150,6 +171,30 @@ class CqImportViewModel(
         decisions.value = decisions.value + (key to BoardDecision.Drop)
     }
 
+    /** "বাদ দিন" on a card: the question is left out of the import (nothing is deleted from the file). */
+    fun removeQuestion(index: Int) {
+        removedIndexes.value = removedIndexes.value + index
+    }
+
+    /** "ফিরিয়ে আনুন": the question is part of the import again. */
+    fun restoreQuestion(index: Int) {
+        removedIndexes.value = removedIndexes.value - index
+    }
+
+    /** The draft the editor starts from for the question at file position [index], or null when it is not on the page. */
+    fun draftOf(index: Int): DraftText? =
+        (state.value as? ImportPageState.Ready)?.items?.firstOrNull { it.draft.source.index == index }?.draft?.draft
+
+    /** Step 6: the person confirmed the editor; the edited draft replaces the converted one for this question. */
+    fun applyEdit(index: Int, draft: DraftText) {
+        editedDrafts.value = editedDrafts.value + (index to draft)
+    }
+
+    /** "মূল ফাইলের মতো করুন": the edit is forgotten and the question is the one read from the file again. */
+    fun revertEdit(index: Int) {
+        editedDrafts.value = editedDrafts.value - index
+    }
+
     /** "বদলান": forgets the decision for [key], the board waits again. */
     fun undoBoardDecision(key: String) {
         boardMessage.value = null
@@ -168,6 +213,8 @@ class CqImportViewModel(
     /** Forgets the pick and shows the list again ("অন্য ফাইল"). */
     fun chooseAgain() {
         chosenJson = null
+        removedIndexes.value = emptySet()
+        editedDrafts.value = emptyMap()
         load(null)
     }
 

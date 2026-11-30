@@ -14,16 +14,21 @@ import com.questionbank.app.domain.question.SavedSubQuestion
  *   same. Empty when no block has text (the page then shows only the reasons).
  * @property errors why this question will not be added (parser, folder check, conversion, unresolved boards).
  * @property warnings what the person should look at; the question is still created.
+ * @property edited true when the person changed this question in the editor (step 6): it is then judged by [CqImportPreview.withEditedDraft].
  */
 data class PreviewItem(
     val draft: ImportDraft,
     val cards: List<SavedGroup>,
     val errors: List<String>,
     val warnings: List<String>,
+    val edited: Boolean = false,
 ) {
     val canAdd: Boolean get() = draft.canAdd
     val displayName: String get() = draft.source.displayName
 }
+
+/** Step 6 of the plan 2026-11-29 (6.6): the cards the person left out of the import, kept apart so "ফিরিয়ে আনুন" can bring them back. */
+data class PreviewSplit(val kept: List<PreviewItem>, val removed: List<PreviewItem>)
 
 /** Numbers for the one-line summary above the preview (the page formats them in Bengali). */
 data class PreviewCounts(val total: Int, val blocked: Int, val warned: Int, val fileWarnings: Int = 0)
@@ -48,6 +53,42 @@ object CqImportPreview {
 
     fun buildAll(document: ImportDocument, resolution: (String) -> BoardResolution): List<PreviewItem> =
         document.questions.map { build(it, resolution) }
+
+    /**
+     * Step 6 of the plan 2026-11-29 (6.5): the person changed [item] in the editor, so the edited draft replaces the converted one.
+     * The errors of the file (a missing text, an unknown board) were about the old content and are dropped; the edited draft is judged
+     * again by the same text rules the save uses, and every picture it still uses must be a picture found in the folder
+     * ([availableImageKeys], the [FolderImageMatcher.key]s). The warnings of the file stay.
+     */
+    fun withEditedDraft(item: PreviewItem, edited: com.questionbank.app.domain.question.DraftText, availableImageKeys: Set<String>): PreviewItem {
+        val problems = ArrayList<ImportIssue>()
+        fun error(message: String) { problems += ImportIssue(ImportSeverity.ERROR, message) }
+        when (val c = com.questionbank.app.domain.question.QuestionRules.check(CqImportDraftAdapter.toGroupInput("", edited, allowPending = true))) {
+            is com.questionbank.app.domain.question.QuestionRules.Checked.Ok -> Unit
+            com.questionbank.app.domain.question.QuestionRules.Checked.Empty -> error("কমপক্ষে একটি প্রশ্নের লেখা দিন।")
+            is com.questionbank.app.domain.question.QuestionRules.Checked.MissingText -> error("${c.label.letter}) এর উত্তর লেখা আছে, কিন্তু প্রশ্ন খালি।")
+            is com.questionbank.app.domain.question.QuestionRules.Checked.TooLong -> error("${c.field} অনেক বড়।")
+            else -> error("সম্পাদিত প্রশ্নটি নিয়ম মানছে না (রেটিং, বোর্ড বা ক্যাটাগরি দেখুন)।")
+        }
+        val keys = CqImportDraftAdapter.pendingKeysOf(edited)
+        keys.filter { it !in availableImageKeys }.forEach { error("ছবি ফোল্ডারে পাওয়া যায়নি বা নষ্ট: $it") }
+        val warnings = item.draft.source.issues.filter { it.severity == ImportSeverity.WARNING }
+        val draft = ImportDraft(
+            source = item.draft.source.copy(issues = warnings),
+            draft = edited,
+            droppedLabels = emptyList(),
+            unresolvedBoards = emptyList(),
+            pendingImageKeys = keys,
+            notes = problems,
+        )
+        return PreviewItem(draft, cardsOf(draft), errorsOf(draft), warningsOf(draft), edited = true)
+    }
+
+    /** Splits the built items by the file position ([ImportQuestion.index]) of the questions the person removed; the order is kept. */
+    fun split(all: List<PreviewItem>, removedIndexes: Set<Int>): PreviewSplit {
+        val (gone, kept) = all.partition { it.draft.source.index in removedIndexes }
+        return PreviewSplit(kept = kept, removed = gone)
+    }
 
     /** [warned] counts only the questions that can be added (a blocked question is already in [PreviewCounts.blocked]); file warnings are counted apart. */
     fun counts(items: List<PreviewItem>, fileWarnings: Int = 0): PreviewCounts = PreviewCounts(

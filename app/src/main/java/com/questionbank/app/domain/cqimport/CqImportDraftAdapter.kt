@@ -213,8 +213,9 @@ object CqImportDraftAdapter {
      * The existing save input for [draft], built exactly like QuestionEditorViewModel.save builds it. Refuses (IllegalArgumentException)
      * a draft that still has pending pictures: call [withImportedImages] first.
      */
-    fun toGroupInput(topicId: String, draft: DraftText, editorDraftKey: String? = null): QuestionGroupInput {
-        require(!hasPendingImages(draft)) { "ছবি এখনো আমদানি হয়নি: ${pendingKeysOf(draft).joinToString(", ")}" }
+    fun toGroupInput(topicId: String, draft: DraftText, editorDraftKey: String? = null, allowPending: Boolean = false): QuestionGroupInput {
+        // allowPending is only for checking a draft against the text rules (step 6); a draft that is saved never has pending pictures.
+        require(allowPending || !hasPendingImages(draft)) { "ছবি এখনো আমদানি হয়নি: ${pendingKeysOf(draft).joinToString(", ")}" }
         return QuestionGroupInput(
             topicId = topicId,
             stimulusText = draft.stimulus,

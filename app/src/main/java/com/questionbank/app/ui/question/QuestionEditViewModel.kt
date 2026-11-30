@@ -668,9 +668,7 @@ class QuestionEditViewModel(
         solutionPartsByLabel = solutionPartsByLabel.toMutableList().also { it[index] = next }
     }
 
-    /** A blank [code] is the name-only dialog (name = code, plan 2026-11-29 step 5ক); a given code keeps the old code + name way. */
-    suspend fun addBoard(code: String, name: String): AddBoardResult =
-        if (code.isBlank()) repository.addBoardByName(name) else repository.addCustomBoard(code, name)
+    suspend fun addBoard(code: String, name: String): AddBoardResult = repository.addCustomBoard(code, name)
 
     fun save(onSaved: () -> Unit) {
         if (saving || finished || load != EditLoad.READY) return

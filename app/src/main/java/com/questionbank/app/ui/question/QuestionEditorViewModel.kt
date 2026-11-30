@@ -45,6 +45,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 
+/**
+ * Step 6 of the plan 2026-11-29: the editor opened from the import preview. The draft is [initial]; nothing is written to the database
+ * (no draft copy of the topic, no save), and "save" hands the edited draft to [onConfirm].
+ */
+class ImportEditSession(val initial: DraftText, val onConfirm: (DraftText) -> Unit)
+
 /** Draft state shown under the title. */
 enum class DraftStatus { NONE, WAITING, SAVED }
 
@@ -69,6 +75,7 @@ class QuestionEditorViewModel(
     private val editorDraftRepository: EditorDraftRepository? = null,
     defaultEditorMode: EditorMode = EditorMode.MINIMUM,
     private val addCategoryAction: suspend (String) -> Boolean = { false },
+    private val importEdit: ImportEditSession? = null,
 ) : ViewModel() {
 
     var loaded by mutableStateOf(false)
@@ -106,8 +113,14 @@ class QuestionEditorViewModel(
     private var writer: Job? = null
 
     init {
-        startWriter()
-        viewModelScope.launch {
+        if (importEdit != null) {
+            // Import-preview mode: start from the given draft, never touch the topic's own draft or the database.
+            draft = importEdit.initial
+            history.reset(importEdit.initial)
+            editorMode = EditorMode.FULL
+            loaded = true
+        } else startWriter()
+        if (importEdit == null) viewModelScope.launch {
             val canonical = runCatching { editorDraftRepository?.load("type_cq", topicId)?.let(EditorSessionDraftCodec::decode) }
                 .getOrNull()?.takeIf { it.scope == CanonicalEditorScope.TYPE_CQ && it.ownerId == topicId }
             canonicalDraftTemplate = canonical
@@ -289,9 +302,7 @@ class QuestionEditorViewModel(
     fun changeBoards(index: Int, value: List<BoardTag>) =
         change(draft.copy(boards = draft.boards.toMutableList().also { it[index] = value }), "boards-$index")
 
-    /** A blank [code] is the name-only dialog (name = code, plan 2026-11-29 step 5ক); a given code keeps the old code + name way. */
-    suspend fun addBoard(code: String, name: String): AddBoardResult =
-        if (code.isBlank()) repository.addBoardByName(name) else repository.addCustomBoard(code, name)
+    suspend fun addBoard(code: String, name: String): AddBoardResult = repository.addCustomBoard(code, name)
 
     private fun <T> swappedList(list: List<T>, a: Int, b: Int): List<T> =
         list.toMutableList().also { val t = it[a]; it[a] = it[b]; it[b] = t }
@@ -343,7 +354,7 @@ class QuestionEditorViewModel(
         if (saving || !loaded || editorMode == mode) return
         editorMode = mode
         // Mode is part of the durable editor session, not the question record.
-        pending.trySend(draft)
+        if (importEdit == null) pending.trySend(draft)
     }
 
     fun undo() {
@@ -361,7 +372,7 @@ class QuestionEditorViewModel(
         result = null
         restoredFromDraft = false
         draftStatus = DraftStatus.WAITING
-        pending.trySend(value)
+        if (importEdit == null) pending.trySend(value)
         scheduleDuplicateCheck()
     }
 
@@ -405,12 +416,17 @@ class QuestionEditorViewModel(
         draft = next
         result = null
         restoredFromDraft = false
-        draftStatus = DraftStatus.WAITING
-        pending.trySend(next)
+        if (importEdit == null) draftStatus = DraftStatus.WAITING
+        if (importEdit == null) pending.trySend(next)
     }
 
     fun save(onSaved: () -> Unit) {
         if (saving || !loaded) return
+        if (importEdit != null) {
+            importEdit.onConfirm(draft)
+            onSaved()
+            return
+        }
         saving = true
         val snapshot = draft
         ActivityLog.action("CREATE", "SAVE (✓) pressed", "topic=$topicId")

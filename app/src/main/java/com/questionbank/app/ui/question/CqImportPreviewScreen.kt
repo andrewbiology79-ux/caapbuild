@@ -71,6 +71,7 @@ fun CqImportPreviewScreen(
     viewModel: CqImportViewModel,
     imagePipeline: ImagePipeline,
     onBack: () -> Unit,
+    onEditQuestion: (Int) -> Unit = {},
 ) {
     val context = LocalContext.current
     val state by viewModel.state.collectAsState()
@@ -99,6 +100,8 @@ fun CqImportPreviewScreen(
                         s, imagePipeline, onOtherFile = viewModel::chooseAgain,
                         onAddBoard = viewModel::addBoard, onMapBoard = viewModel::mapBoard,
                         onDropBoard = viewModel::dropBoard, onUndoBoard = viewModel::undoBoardDecision,
+                        onRemoveQuestion = viewModel::removeQuestion, onRestoreQuestion = viewModel::restoreQuestion,
+                        onEditQuestion = onEditQuestion, onRevertEdit = viewModel::revertEdit,
                     )
                 }
             }
@@ -144,6 +147,10 @@ private fun ReadyBody(
     onMapBoard: (String, String) -> Unit,
     onDropBoard: (String) -> Unit,
     onUndoBoard: (String) -> Unit,
+    onRemoveQuestion: (Int) -> Unit,
+    onRestoreQuestion: (Int) -> Unit,
+    onEditQuestion: (Int) -> Unit,
+    onRevertEdit: (Int) -> Unit,
 ) {
     // Running number over the cards, so a question without a stimulus (one card per block) still counts every card.
     val firstNumber = remember(state.items) {
@@ -160,8 +167,11 @@ private fun ReadyBody(
             if (state.newBoards.isNotEmpty()) {
                 item(key = "newBoards") { NewBoardsPanel(state, onAddBoard, onMapBoard, onDropBoard, onUndoBoard) }
             }
+            if (state.removed.isNotEmpty()) {
+                item(key = "removed") { RemovedPanel(state.removed, onRestoreQuestion) }
+            }
             items(state.items.size, key = { state.items[it].draft.source.index }) { i ->
-                PreviewItemBlock(state.items[i], firstNumber[i], state, imagePipeline)
+                PreviewItemBlock(state.items[i], firstNumber[i], state, imagePipeline, onRemoveQuestion, onEditQuestion, onRevertEdit)
             }
         }
     }
@@ -193,7 +203,15 @@ private fun SummaryBlock(state: ImportPageState.Ready, onOtherFile: () -> Unit) 
 }
 
 @Composable
-private fun PreviewItemBlock(item: PreviewItem, firstNumber: Int, state: ImportPageState.Ready, imagePipeline: ImagePipeline) {
+private fun PreviewItemBlock(
+    item: PreviewItem,
+    firstNumber: Int,
+    state: ImportPageState.Ready,
+    imagePipeline: ImagePipeline,
+    onRemove: (Int) -> Unit,
+    onEdit: (Int) -> Unit,
+    onRevert: (Int) -> Unit,
+) {
     val red = MaterialTheme.colorScheme.error
     val frame = if (item.canAdd) Modifier else Modifier.border(BorderStroke(2.dp, red), RoundedCornerShape(14.dp)).padding(6.dp)
     Column(
@@ -202,11 +220,18 @@ private fun PreviewItemBlock(item: PreviewItem, firstNumber: Int, state: ImportP
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (item.canAdd) "✓ ${item.displayName}" else "✖ ${item.displayName} — যুক্ত হবে না",
+                (if (item.canAdd) "✓ ${item.displayName}" else "✖ ${item.displayName} — যুক্ত হবে না") + (if (item.edited) " (সম্পাদিত)" else ""),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = if (item.canAdd) MaterialTheme.colorScheme.onSurfaceVariant else red,
+                modifier = Modifier.weight(1f),
             )
+            TextButton(onClick = { onEdit(item.draft.source.index) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
+                Text("সম্পাদনা", fontSize = 12.sp)
+            }
+            TextButton(onClick = { onRemove(item.draft.source.index) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
+                Text("বাদ দিন", fontSize = 12.sp)
+            }
         }
         item.cards.forEachIndexed { offset, group ->
             QuestionCard(
@@ -218,6 +243,11 @@ private fun PreviewItemBlock(item: PreviewItem, firstNumber: Int, state: ImportP
         }
         item.errors.forEach { IssueLine(true, it) }
         item.warnings.forEach { IssueLine(false, it) }
+        if (item.edited) {
+            TextButton(onClick = { onRevert(item.draft.source.index) }, contentPadding = PaddingValues(0.dp)) {
+                Text("মূল ফাইলের মতো করুন", fontSize = 12.sp)
+            }
+        }
     }
 }
 
@@ -303,6 +333,28 @@ private fun NewBoardRow(
                     }
                 }
                 OutlinedButton(onClick = { onDrop(nb.key) }) { Text("বাদ দিন") }
+            }
+        }
+    }
+}
+
+/** Step 6 of the plan 2026-11-29 (6.6): the questions the person left out; each one can be brought back. */
+@Composable
+private fun RemovedPanel(removed: List<RemovedItem>, onRestore: (Int) -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("বাদ দেওয়া প্রশ্ন (${removed.size.toBengali()}টি) — এগুলো যুক্ত হবে না", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            removed.forEach { r ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(r.name, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { onRestore(r.index) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
+                        Text("ফিরিয়ে আনুন", fontSize = 12.sp)
+                    }
+                }
             }
         }
     }

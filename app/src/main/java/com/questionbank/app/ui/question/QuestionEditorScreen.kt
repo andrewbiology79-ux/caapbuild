@@ -239,7 +239,7 @@ fun QuestionEditorScreen(
                             Text("উদ্দীপক", color = Color(0xFF2A3BB0), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            EdBoardPill(draft.stimulusBoards, boards, !busy, viewModel::changeStimulusBoards, viewModel::addBoard, nameOnly = true)
+                            EdBoardPill(draft.stimulusBoards, boards, !busy, viewModel::changeStimulusBoards, viewModel::addBoard)
                             EdIconButton(
                                 EdIcon.EYE, "উদ্দীপকের প্রিভিউ", { stimulusPreviewOpen = !stimulusPreviewOpen },
                                 selected = stimulusPreviewOpen,
@@ -391,7 +391,7 @@ private fun QuestionBlockCard(
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                EdBoardPill(draft.boards[index], boards, !busy, { viewModel.changeBoards(index, it) }, viewModel::addBoard, nameOnly = true)
+                EdBoardPill(draft.boards[index], boards, !busy, { viewModel.changeBoards(index, it) }, viewModel::addBoard)
                 EdIconButton(
                     EdIcon.EYE, "${label.letter}) প্রশ্নের প্রিভিউ", { questionPreviewOpen = !questionPreviewOpen },
                     selected = questionPreviewOpen,

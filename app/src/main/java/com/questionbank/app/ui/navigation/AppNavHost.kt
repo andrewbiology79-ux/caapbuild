@@ -80,6 +80,9 @@ import com.questionbank.app.ui.question.ChapterCqWorkspaceScreen
 import com.questionbank.app.ui.question.QuestionEditViewModel
 import com.questionbank.app.ui.question.CqImportPreviewScreen
 import com.questionbank.app.ui.question.CqImportViewModel
+import com.questionbank.app.ui.question.ImportEditSession
+import com.questionbank.app.ui.question.ImportPageState
+import com.questionbank.app.ui.question.LocalImportImageFiles
 import com.questionbank.app.ui.question.ImportStorageAccess
 import com.questionbank.app.ui.question.QuestionEditorScreen
 import com.questionbank.app.ui.question.QuestionEditorViewModel
@@ -123,6 +126,7 @@ object Routes {
     const val QUESTION_EDIT = "type_cq/topics/{topicId}/questions/edit/{groupKey}"
     const val QUESTION_DETAIL = "type_cq/topics/{topicId}/questions/detail/{groupKey}"
     const val QUESTION_IMPORT = "type_cq/topics/{topicId}/questions/import"
+    const val QUESTION_IMPORT_EDIT = "type_cq/topics/{topicId}/questions/import/edit/{index}"
     const val REFERENCE_HOME = "type_cq/references"
     const val QUESTION_TYPES = "type_cq/references/question_types"
     const val BOARDS = "type_cq/references/boards"
@@ -137,6 +141,7 @@ object Routes {
     fun questionEditor(topicId: String) = "type_cq/topics/$topicId/questions/new"
     fun questionEdit(topicId: String, groupKey: String) = "type_cq/topics/$topicId/questions/edit/$groupKey"
     fun questionImport(topicId: String) = "type_cq/topics/$topicId/questions/import"
+    fun questionImportEdit(topicId: String, index: Int) = "type_cq/topics/$topicId/questions/import/edit/$index"
     fun questionDetail(topicId: String, groupKey: String) = "type_cq/topics/$topicId/questions/detail/$groupKey"
     fun chapterCqChapters(subjectId: String) = "chapter_cq/subjects/$subjectId/chapters"
     fun chapterCqQuestions(subjectId: String, chapterId: String) = "chapter_cq/subjects/$subjectId/chapters/$chapterId/questions"
@@ -195,7 +200,7 @@ fun AppNavHost() {
     val currentDestination = backStackEntry?.destination
     val currentRoute = currentDestination?.route
     // The editor is full screen: more room for typing, and no tab switch in the middle of a question.
-    val showBottomBar = currentRoute != Routes.QUESTION_EDITOR && currentRoute != Routes.QUESTION_EDIT && currentRoute != Routes.QUESTION_IMPORT
+    val showBottomBar = currentRoute != Routes.QUESTION_EDITOR && currentRoute != Routes.QUESTION_EDIT && currentRoute != Routes.QUESTION_IMPORT && currentRoute != Routes.QUESTION_IMPORT_EDIT
 
     // Back at the very first screen asks before leaving (design 39.3).
     var showExitDialog by rememberSaveable { mutableStateOf(false) }
@@ -414,7 +419,8 @@ fun AppNavHost() {
                 composable(
                     route = Routes.QUESTION_IMPORT,
                     arguments = listOf(navArgument("topicId") { type = NavType.StringType }),
-                ) {
+                ) { entry ->
+                    val topicId = entry.arguments?.getString("topicId").orEmpty()
                     val vm: CqImportViewModel = viewModel(
                         factory = CqImportViewModel.factory {
                             CqImportViewModel(
@@ -427,7 +433,55 @@ fun AppNavHost() {
                         viewModel = vm,
                         imagePipeline = container.imagePipeline,
                         onBack = { navController.popBackStack() },
+                        onEditQuestion = { index -> navController.navigate(Routes.questionImportEdit(topicId, index)) },
                     )
+                }
+
+                // Step 6 of the plan 2026-11-29: the existing editor, opened on one preview question. It writes nothing to the database;
+                // "save" hands the edited draft back to the import page (CqImportViewModel of the import route's back-stack entry).
+                composable(
+                    route = Routes.QUESTION_IMPORT_EDIT,
+                    arguments = listOf(
+                        navArgument("topicId") { type = NavType.StringType },
+                        navArgument("index") { type = NavType.IntType },
+                    ),
+                ) { entry ->
+                    val topicId = entry.arguments?.getString("topicId").orEmpty()
+                    val index = entry.arguments?.getInt("index") ?: 0
+                    val importEntry = remember(entry) { runCatching { navController.getBackStackEntry(Routes.QUESTION_IMPORT) }.getOrNull() }
+                    if (importEntry == null) {
+                        androidx.compose.runtime.LaunchedEffect(Unit) { navController.popBackStack() }
+                    } else {
+                        val importVm: CqImportViewModel = viewModel(viewModelStoreOwner = importEntry)
+                        val importState by importVm.state.collectAsState()
+                        val initial = remember(entry) { importVm.draftOf(index) }
+                        if (initial == null) {
+                            androidx.compose.runtime.LaunchedEffect(Unit) { navController.popBackStack() }
+                        } else {
+                            val vm: QuestionEditorViewModel = viewModel(
+                                factory = QuestionEditorViewModel.factory {
+                                    QuestionEditorViewModel(
+                                        topicId, questionRepo, container.appScope, container.typeCqData.observeQuestionTypes(),
+                                        categoriesFlow = container.typeCqData.observeCategories(),
+                                        addCategoryAction = { name -> container.typeCqData.addCategory(name) },
+                                        importEdit = ImportEditSession(initial) { edited -> importVm.applyEdit(index, edited) },
+                                    )
+                                }
+                            )
+                            val editorTopicName by questionRepo.observeTopicName(topicId).collectAsState(initial = null)
+                            androidx.compose.runtime.CompositionLocalProvider(
+                                LocalImportImageFiles provides ((importState as? ImportPageState.Ready)?.imageFiles ?: emptyMap()),
+                            ) {
+                                QuestionEditorScreen(
+                                    viewModel = vm,
+                                    imagePipeline = container.imagePipeline,
+                                    topicName = editorTopicName,
+                                    onSaved = { navController.popBackStack() },
+                                    onBack = { navController.popBackStack() },
+                                )
+                            }
+                        }
+                    }
                 }
 
                 composable(
