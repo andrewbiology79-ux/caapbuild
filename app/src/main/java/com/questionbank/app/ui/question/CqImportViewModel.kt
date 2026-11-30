@@ -7,7 +7,12 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.questionbank.app.domain.cqimport.BoardDecision
 import com.questionbank.app.domain.cqimport.CqImportBoards
 import com.questionbank.app.domain.cqimport.NewBoard
+import com.questionbank.app.domain.cqimport.CqImportDuplicates
 import com.questionbank.app.domain.cqimport.CqImportFolder
+import com.questionbank.app.domain.cqimport.CqImportSaver
+import com.questionbank.app.domain.cqimport.DuplicateKind
+import com.questionbank.app.domain.cqimport.ImportSaveReport
+import com.questionbank.app.domain.question.SavedGroup
 import com.questionbank.app.domain.cqimport.FolderLoadResult
 import com.questionbank.app.domain.cqimport.ImportDocument
 import com.questionbank.app.domain.cqimport.ImportIssue
@@ -25,6 +30,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -59,6 +65,10 @@ sealed interface ImportPageState {
         val boardMessage: String? = null,
         /** Step 6: the questions the person left out of the import (file position + name), in file order. */
         val removed: List<RemovedItem> = emptyList(),
+        /** Step 7-2: possible duplicates by file position (a warning only), "যুক্ত করুন" progress (done to total, null = not running) and the last result. */
+        val duplicates: Map<Int, DuplicateKind> = emptyMap(),
+        val saving: Pair<Int, Int>? = null,
+        val result: ImportSaveReport? = null,
     ) : ImportPageState
 }
 
@@ -73,6 +83,10 @@ data class RemovedItem(val index: Int, val name: String)
  */
 class CqImportViewModel(
     private val repository: TypeCqQuestionRepository,
+    /** The topic the page was opened from (plan 1.4): every question is added there. */
+    private val topicId: String,
+    /** Imports one folder picture into the app's image store and returns its image id ([ImagePipeline.importImage] with sha256 reuse in the app). */
+    private val importPicture: suspend (File) -> String = { error("ছবি আমদানির ব্যবস্থা দেওয়া হয়নি") },
     private val folder: File = CqImportFolder.defaultFolder(),
     private val isReadable: (File) -> Boolean = { it.length() > 0L },
     private val io: CoroutineDispatcher = Dispatchers.IO,
@@ -105,12 +119,36 @@ class CqImportViewModel(
     /** Step 6: the drafts the person changed in the editor, by file position. In memory only; a fresh read of the folder clears them. */
     private val editedDrafts = MutableStateFlow<Map<Int, DraftText>>(emptyMap())
 
-    private val personChoices = combine(removedIndexes, editedDrafts) { gone, edits -> gone to edits }
+    /** Step 7-2: file positions that are saved in the database now; the page no longer shows them. A fresh read of the folder clears this. */
+    private val addedIndexes = MutableStateFlow<Set<Int>>(emptySet())
 
-    val state: StateFlow<ImportPageState> = combine<Read, List<BoardItem>?, Map<String, BoardDecision>, String?, Pair<Set<Int>, Map<Int, DraftText>>, ImportPageState>(
+    private data class SaveUi(val progress: Pair<Int, Int>? = null, val report: ImportSaveReport? = null)
+
+    private val saveUi = MutableStateFlow(SaveUi())
+
+    /** The cards of the topic now, for the duplicate warning. null until the first emission. */
+    private val existingGroups: StateFlow<List<SavedGroup>?> = repository.observeGroups(topicId)
+        .map<List<SavedGroup>, List<SavedGroup>?> { it }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private data class PersonChoices(
+        val gone: Set<Int>,
+        val edits: Map<Int, DraftText>,
+        val added: Set<Int>,
+        val saveUi: SaveUi,
+        val existing: List<SavedGroup>,
+    )
+
+    private val personChoices = combine(removedIndexes, editedDrafts, addedIndexes, saveUi, existingGroups) { gone, edits, added, ui, existing ->
+        PersonChoices(gone, edits, added, ui, existing.orEmpty())
+    }
+
+    val state: StateFlow<ImportPageState> = combine<Read, List<BoardItem>?, Map<String, BoardDecision>, String?, PersonChoices, ImportPageState>(
         read, catalog, decisions, boardMessage, personChoices,
     ) { r, boards, decided, message, choices ->
-        val (gone, edits) = choices
+        val gone = choices.gone
+        val edits = choices.edits
+        val added = choices.added
         when (r) {
             Read.Idle -> ImportPageState.Idle
             Read.Loading -> ImportPageState.Loading
@@ -120,7 +158,7 @@ class CqImportViewModel(
                 val built = CqImportPreview.buildAll(r.document, CqImportBoards.resolver(boards, decided)).map { item ->
                     edits[item.draft.source.index]?.let { CqImportPreview.withEditedDraft(item, it, r.images.keys) } ?: item
                 }
-                val split = CqImportPreview.split(built, gone)
+                val split = CqImportPreview.split(built.filter { it.draft.source.index !in added }, gone)
                 val items = split.kept
                 ImportPageState.Ready(
                     jsonName = r.jsonName,
@@ -131,10 +169,13 @@ class CqImportViewModel(
                     imageFiles = r.images,
                     boards = boards,
                     // A removed or edited question no longer asks for a board decision (its board tags are whatever the person chose).
-                    newBoards = CqImportBoards.newBoards(r.document.questions.filter { it.index !in gone && it.index !in edits }, boards),
+                    newBoards = CqImportBoards.newBoards(r.document.questions.filter { it.index !in gone && it.index !in edits && it.index !in added }, boards),
                     decisions = decided,
                     boardMessage = message,
                     removed = split.removed.map { RemovedItem(it.draft.source.index, it.displayName) },
+                    duplicates = CqImportDuplicates.find(items, choices.existing),
+                    saving = choices.saveUi.progress,
+                    result = choices.saveUi.report,
                 )
             }
         }
@@ -195,6 +236,42 @@ class CqImportViewModel(
         editedDrafts.value = editedDrafts.value - index
     }
 
+    /**
+     * "যুক্ত করুন" (step 7-2): adds every question that can be added, one by one ([CqImportSaver]); the ones that fail or are blocked stay on the
+     * page (plan 6.7). The questions that were saved leave the page. Does nothing while a run is going.
+     */
+    fun addAll() {
+        val ready = state.value as? ImportPageState.Ready ?: return
+        if (saveUi.value.progress != null) return
+        val items = ready.items
+        val total = items.count { it.canAdd }
+        saveUi.value = SaveUi(progress = 0 to total)
+        viewModelScope.launch {
+            val saver = CqImportSaver(
+                topicId = topicId,
+                catalogCodes = { repository.observeBoards().first().map { it.code }.toSet() },
+                importImage = { key ->
+                    val file = ready.imageFiles[key] ?: error("ছবির ফাইল ফোল্ডারে পাওয়া যায়নি")
+                    withContext(io) { importPicture(file) }
+                },
+                save = { input -> repository.saveGroup(input) },
+            )
+            var report: ImportSaveReport? = null
+            try {
+                report = saver.run(items) { done, all -> saveUi.value = SaveUi(progress = done to all) }
+            } finally {
+                // Questions saved before an unexpected stop stay in the database; if the run did not finish, the page may offer them again (with the duplicate warning).
+                report?.let { addedIndexes.value = addedIndexes.value + it.addedIndexes }
+                saveUi.value = SaveUi(progress = null, report = report)
+            }
+        }
+    }
+
+    /** Closes the result message. */
+    fun dismissResult() {
+        if (saveUi.value.progress == null) saveUi.value = SaveUi()
+    }
+
     /** "বদলান": forgets the decision for [key], the board waits again. */
     fun undoBoardDecision(key: String) {
         boardMessage.value = null
@@ -215,6 +292,9 @@ class CqImportViewModel(
         chosenJson = null
         removedIndexes.value = emptySet()
         editedDrafts.value = emptyMap()
+        // Fresh read: questions that were added already show again, now with the "already in the topic" warning.
+        addedIndexes.value = emptySet()
+        if (saveUi.value.progress == null) saveUi.value = SaveUi()
         load(null)
     }
 

@@ -76,8 +76,14 @@ class ImagePipeline(
         private const val STATUS_CORRUPT = "CORRUPT"
     }
 
-    /** Imports a picked image to private storage, verifies its decoded pixels and digest, then commits metadata. */
-    suspend fun importImage(uri: Uri, scope: ImageScope): String {
+    /**
+     * Imports a picked image to private storage, verifies its decoded pixels and digest, then commits metadata.
+     *
+     * [reuseSameDigest] (step 7-2 of the plan 2026-11-30, part 7: "sha256 মিললে একই ছবি আবার রাখা হবে না"): when a READY picture with the
+     * same digest of the stored JPEG already exists and its file is there, nothing new is stored and that picture's id is returned.
+     * The default is false, so every existing caller behaves exactly as before.
+     */
+    suspend fun importImage(uri: Uri, scope: ImageScope, reuseSameDigest: Boolean = false): String {
         recoveryGate.await()
         return MediaSnapshotCoordinator.withMutation { withContext(Dispatchers.IO) {
         
@@ -110,6 +116,14 @@ class ImagePipeline(
             val height = scaled.height.toLong()
             scaled.recycle()
             val digest = sha256(encoded)
+            if (reuseSameDigest) {
+                val sameId = when (scope) {
+                    ImageScope.TYPE_CQ -> mediaDao.typeImageIdBySha256(digest)
+                    ImageScope.CHAPTER_CQ -> mediaDao.chapterImageIdBySha256(digest)
+                }
+                val sameFile = sameId?.let { metadata(scope, it) }?.let { safeFile(it.relativePath).isFile } == true
+                if (sameId != null && sameFile) return@withContext sameId
+            }
             val size = encoded.length()
             val payload = JSONObject()
                 .put("imageId", id).put("relativePath", relative).put("originalName", displayName)

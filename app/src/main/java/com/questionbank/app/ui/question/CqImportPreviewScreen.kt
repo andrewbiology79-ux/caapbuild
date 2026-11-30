@@ -87,7 +87,11 @@ fun CqImportPreviewScreen(
     val hasAccess = remember(resumeTick) { ImportStorageAccess.hasAllFilesAccess() }
     LaunchedEffect(resumeTick, hasAccess) { if (hasAccess) viewModel.refresh() }
 
-    Scaffold(topBar = { AppHeader(title = "ফোল্ডার থেকে প্রশ্ন", onBack = onBack) }) { innerPadding ->
+    val pageState = state
+    Scaffold(
+        topBar = { AppHeader(title = "ফোল্ডার থেকে প্রশ্ন", onBack = onBack) },
+        bottomBar = { if (hasAccess && pageState is ImportPageState.Ready) AddBar(pageState, onAdd = viewModel::addAll) },
+    ) { innerPadding ->
         Box(Modifier.fillMaxSize().padding(innerPadding)) {
             when {
                 !hasAccess -> PermissionNeeded { ImportStorageAccess.openSettings(context) }
@@ -102,6 +106,7 @@ fun CqImportPreviewScreen(
                         onDropBoard = viewModel::dropBoard, onUndoBoard = viewModel::undoBoardDecision,
                         onRemoveQuestion = viewModel::removeQuestion, onRestoreQuestion = viewModel::restoreQuestion,
                         onEditQuestion = onEditQuestion, onRevertEdit = viewModel::revertEdit,
+                        onDismissResult = viewModel::dismissResult,
                     )
                 }
             }
@@ -151,6 +156,7 @@ private fun ReadyBody(
     onRestoreQuestion: (Int) -> Unit,
     onEditQuestion: (Int) -> Unit,
     onRevertEdit: (Int) -> Unit,
+    onDismissResult: () -> Unit,
 ) {
     // Running number over the cards, so a question without a stimulus (one card per block) still counts every card.
     val firstNumber = remember(state.items) {
@@ -163,7 +169,7 @@ private fun ReadyBody(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            item(key = "summary") { SummaryBlock(state, onOtherFile) }
+            item(key = "summary") { SummaryBlock(state, onOtherFile, onDismissResult) }
             if (state.newBoards.isNotEmpty()) {
                 item(key = "newBoards") { NewBoardsPanel(state, onAddBoard, onMapBoard, onDropBoard, onUndoBoard) }
             }
@@ -178,7 +184,7 @@ private fun ReadyBody(
 }
 
 @Composable
-private fun SummaryBlock(state: ImportPageState.Ready, onOtherFile: () -> Unit) {
+private fun SummaryBlock(state: ImportPageState.Ready, onOtherFile: () -> Unit, onDismissResult: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
@@ -187,11 +193,18 @@ private fun SummaryBlock(state: ImportPageState.Ready, onOtherFile: () -> Unit) 
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(importSummaryLine(state.counts), fontWeight = FontWeight.SemiBold)
             Text("ফাইল: ${state.jsonName}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(
-                "এটি শুধু প্রিভিউ — কোনো প্রশ্ন এখনো যুক্ত হয়নি।",
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            val result = state.result
+            if (result == null) {
+                Text(
+                    "নিচের \"যুক্ত করুন\" চাপলে ✓ চিহ্নিত প্রশ্নগুলো এই টপিকে যোগ হবে; ✖ চিহ্নিতগুলো এখানে থেকে যাবে।",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Text(importResultLine(result), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                importFailureLines(result).forEach { IssueLine(true, it) }
+                TextButton(onClick = onDismissResult, contentPadding = PaddingValues(0.dp)) { Text("বার্তা বন্ধ করুন", fontSize = 12.sp) }
+            }
             state.fileIssues.forEach { IssueLine(it.severity == ImportSeverity.ERROR, it.message) }
             if (state.aiNotes.isNotEmpty()) {
                 Text("এআই-এর নোট:", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
@@ -243,9 +256,33 @@ private fun PreviewItemBlock(
         }
         item.errors.forEach { IssueLine(true, it) }
         item.warnings.forEach { IssueLine(false, it) }
+        state.duplicates[item.draft.source.index]?.let { IssueLine(false, it.message) }
         if (item.edited) {
             TextButton(onClick = { onRevert(item.draft.source.index) }, contentPadding = PaddingValues(0.dp)) {
                 Text("মূল ফাইলের মতো করুন", fontSize = 12.sp)
+            }
+        }
+    }
+}
+
+/** Step 7-2: the bottom bar. "যুক্ত করুন" is the one button that writes the questions; it is grey when nothing can be added or while a run goes. */
+@Composable
+private fun AddBar(state: ImportPageState.Ready, onAdd: () -> Unit) {
+    val addable = state.items.count { it.canAdd }
+    val progress = state.saving
+    androidx.compose.material3.Surface(tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (progress != null) {
+                val (done, total) = progress
+                Text("সংরক্ষণ হচ্ছে… ${done.toBengali()}/${total.toBengali()}", fontSize = 12.sp)
+                androidx.compose.material3.LinearProgressIndicator(
+                    progress = { if (total == 0) 0f else done.toFloat() / total },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                Button(onClick = onAdd, enabled = addable > 0, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (addable > 0) "যুক্ত করুন (${addable.toBengali()}টি প্রশ্ন)" else "যুক্ত করার মতো প্রশ্ন নেই")
+                }
             }
         }
     }

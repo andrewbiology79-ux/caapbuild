@@ -22,6 +22,13 @@ abstract class MediaDataDao {
     @Query("SELECT * FROM type_cq_images WHERE image_id = :id LIMIT 1")
     abstract suspend fun typeImage(id: String): TypeCqImagesEntity?
 
+    /** Step 7-2 of the plan 2026-11-30: the oldest READY picture that has this digest (sha256 of the stored JPEG), or null. */
+    @Query("SELECT image_id FROM type_cq_images WHERE sha256 = :hash AND processing_status = 'READY' ORDER BY created_at, image_id LIMIT 1")
+    abstract suspend fun typeImageIdBySha256(hash: String): String?
+
+    @Query("SELECT image_id FROM chapter_cq_images WHERE sha256 = :hash AND processing_status = 'READY' ORDER BY created_at, image_id LIMIT 1")
+    abstract suspend fun chapterImageIdBySha256(hash: String): String?
+
     @Query("SELECT * FROM chapter_cq_images WHERE image_id = :id LIMIT 1")
     abstract suspend fun chapterImage(id: String): ChapterCqImagesEntity?
 

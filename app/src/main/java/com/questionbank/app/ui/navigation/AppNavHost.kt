@@ -425,6 +425,15 @@ fun AppNavHost() {
                         factory = CqImportViewModel.factory {
                             CqImportViewModel(
                                 repository = questionRepo,
+                                topicId = topicId,
+                                // Step 7-2: a folder picture goes through the normal image import; the same picture (same sha256) is stored once.
+                                importPicture = { file ->
+                                    container.imagePipeline.importImage(
+                                        android.net.Uri.fromFile(file),
+                                        com.questionbank.app.media.ImageScope.TYPE_CQ,
+                                        reuseSameDigest = true,
+                                    )
+                                },
                                 isReadable = ImportStorageAccess::isDecodableImage,
                             )
                         }
