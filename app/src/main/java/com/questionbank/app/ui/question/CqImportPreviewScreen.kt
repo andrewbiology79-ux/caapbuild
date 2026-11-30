@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -43,7 +44,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
+import com.questionbank.app.domain.cqimport.AiInstructionFile
 import com.questionbank.app.domain.cqimport.BoardDecision
+import com.questionbank.app.domain.cqimport.CqImportFolder
 import com.questionbank.app.domain.cqimport.CqImportBoards
 import com.questionbank.app.domain.cqimport.ImportSeverity
 import com.questionbank.app.domain.cqimport.NewBoard
@@ -87,9 +90,22 @@ fun CqImportPreviewScreen(
     val hasAccess = remember(resumeTick) { ImportStorageAccess.hasAllFilesAccess() }
     LaunchedEffect(resumeTick, hasAccess) { if (hasAccess) viewModel.refresh() }
 
+    // Step 7ক: the instruction + sample JSON for another AI. The button is in the header so it is there in every state, also when the
+    // folder is empty or has no JSON yet (which is exactly when the person needs the file).
+    var showAiDialog by remember { mutableStateOf(false) }
+    if (showAiDialog) AiInstructionDialog(hasAccess = hasAccess, onClose = { showAiDialog = false })
+
     val pageState = state
     Scaffold(
-        topBar = { AppHeader(title = "ফোল্ডার থেকে প্রশ্ন", onBack = onBack) },
+        topBar = {
+            AppHeader(
+                title = "ফোল্ডার থেকে প্রশ্ন",
+                onBack = onBack,
+                actions = {
+                    TextButton(onClick = { showAiDialog = true }) { Text("এআই নির্দেশ", fontSize = 12.sp, color = Color.White) }
+                },
+            )
+        },
         bottomBar = { if (hasAccess && pageState is ImportPageState.Ready) AddBar(pageState, onAdd = viewModel::addAll) },
     ) { innerPadding ->
         Box(Modifier.fillMaxSize().padding(innerPadding)) {
@@ -395,4 +411,61 @@ private fun RemovedPanel(removed: List<RemovedItem>, onRestore: (Int) -> Unit) {
             }
         }
     }
+}
+
+/**
+ * Step 7ক of the plan 2026-11-30 (12.1): \"এআই-এর জন্য নির্দেশ ও নমুনা JSON\". Three ways to hand the shipped file to another AI: save it into the
+ * import folder, copy the text, or share the text. Nothing here touches the database or the questions on the page.
+ */
+@Composable
+private fun AiInstructionDialog(hasAccess: Boolean, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val text = remember { AiInstructionAccess.loadText(context) }
+    var message by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("এআই-এর জন্য নির্দেশ ও নমুনা JSON", fontSize = 16.sp) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "প্রশ্নের ছবি বা পিডিএফ অন্য এআইকে দেওয়ার সময় সঙ্গে এই ফাইলটি দিন। এতে এআই-এর জন্য নিয়ম ও একটি নমুনা আছে; এআই ঠিক এই গঠনে JSON বানাবে এবং কোন ছবি কী নামে রাখতে হবে তার তালিকাও দেবে।",
+                    fontSize = 13.sp,
+                )
+                Text(
+                    "ফাইলটি ফোল্ডারে রাখলে এটি নিজেই একটি বৈধ JSON — তখন নমুনা প্রশ্ন তৈরি হবে (পরীক্ষার কাজে লাগে)। নিজের JSON-এর সঙ্গে এটি থাকলে ফাইল বাছার তালিকা আসবে।",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (text == null) {
+                    IssueLine(true, "অ্যাপের ভেতরের ফাইলটি পড়া যায়নি।")
+                } else {
+                    Button(
+                        onClick = {
+                            val r = AiInstructionFile.saveTo(CqImportFolder.defaultFolder(), text)
+                            message = AiInstructionFile.isOk(r) to AiInstructionFile.message(r)
+                        },
+                        enabled = hasAccess,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("\"00. Create QA\" ফোল্ডারে সংরক্ষণ") }
+                    if (!hasAccess) {
+                        Text("সংরক্ষণ করতে \"সব ফাইলের অনুমতি\" লাগবে।", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                message = if (AiInstructionAccess.copy(context, text)) true to "কপি করা হয়েছে।" else false to "কপি করা যায়নি।"
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) { Text("কপি করুন") }
+                        OutlinedButton(
+                            onClick = { if (!AiInstructionAccess.share(context, text)) message = false to "শেয়ার করা যায়নি।" },
+                            modifier = Modifier.weight(1f),
+                        ) { Text("শেয়ার করুন") }
+                    }
+                }
+                message?.let { (ok, msg) -> IssueLine(!ok, msg) }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text("বন্ধ করুন") } },
+    )
 }
