@@ -13,8 +13,8 @@ android {
         applicationId = "com.questionbank.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 71
-        versionName = "0.2.66-create-step-c"
+        versionCode = 72
+        versionName = "0.2.67-create-step-d"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

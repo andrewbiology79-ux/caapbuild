@@ -68,6 +68,9 @@ import com.questionbank.app.domain.repository.ChapterCqRepository
 import com.questionbank.app.domain.repository.TypeCqRepository
 import com.questionbank.app.domain.repository.EditorDraftRepository
 import com.questionbank.app.domain.repository.CategoryRepository
+import com.questionbank.app.data.repository.SelectedQuestionStore
+import com.questionbank.app.domain.paper.SelectedQuestionRef
+import com.questionbank.app.domain.paper.SelectedQuestionScope
 import com.questionbank.app.ui.components.AppHeader
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
@@ -290,6 +293,7 @@ fun ChapterCqWorkspaceScreen(
     draftRepository: EditorDraftRepository,
     draftScope: CoroutineScope,
     imagePipeline: ImagePipeline,
+    selectedQuestionStore: SelectedQuestionStore,
     defaultEditorMode: EditorMode = EditorMode.MINIMUM,
     /** When present, the workspace opens directly on this Chapter_CQ subject/chapter after hierarchy navigation. */
     fixedSubjectId: String? = null,
@@ -324,7 +328,10 @@ fun ChapterCqWorkspaceScreen(
     var editorCloseConfirm by rememberSaveable { mutableStateOf(false) }
     var pendingDeleteQuestionId by rememberSaveable { mutableStateOf<String?>(null) }
     var deleteError by rememberSaveable { mutableStateOf("") }
-    var selectedQuestionIds by remember { mutableStateOf(emptySet<String>()) }
+    val globallySelected by selectedQuestionStore.selected.collectAsState()
+    val selectedChapterGroupIds = remember(globallySelected) {
+        globallySelected.asSequence().filter { it.scope == SelectedQuestionScope.CHAPTER_CQ }.map { it.id }.toSet()
+    }
     var pendingBulkDeleteIds by remember { mutableStateOf<List<String>?>(null) }
     var detailQuestionId by remember { mutableStateOf<String?>(null) }
     var sortMode by rememberSaveable { mutableStateOf("DEFAULT") }
@@ -334,7 +341,7 @@ fun ChapterCqWorkspaceScreen(
     var questionMetadata by remember { mutableStateOf<Map<String, ChapterCqQuestionPresentation>>(emptyMap()) }
     var stimulusMetadata by remember { mutableStateOf<Map<String, ChapterCqStimulusPresentation>>(emptyMap()) }
     var stimulusReferences by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    LaunchedEffect(chapterId) { selectedQuestionIds = emptySet(); searchQuery = ""; searchOpen = false }
+    LaunchedEffect(chapterId) { searchQuery = ""; searchOpen = false }
     BackHandler(enabled = searchOpen) { searchOpen = false; searchQuery = "" }
     LaunchedEffect(cards, chapterId) {
         if (cards.isEmpty()) {
@@ -408,6 +415,12 @@ fun ChapterCqWorkspaceScreen(
             "TYPE" -> filtered.sortedWith(compareBy<ChapterCqQuestionGroupPresentation> { it.questions.minOfOrNull { q -> labelOrder(q.row.label) } ?: 9 }.thenBy { it.key })
             else -> filtered
         }
+    }
+    val selectedQuestionIds = remember(allQuestionGroups, selectedChapterGroupIds) {
+        allQuestionGroups
+            .filter { it.selectionId()?.let(selectedChapterGroupIds::contains) == true }
+            .flatMap { it.allQuestionIds }
+            .toSet()
     }
     val visibleQuestionCount = visibleQuestionGroups.sumOf { it.questions.size }
     var saveError by rememberSaveable { mutableStateOf("") }
@@ -746,7 +759,11 @@ fun ChapterCqWorkspaceScreen(
             confirmButton = { TextButton(onClick = {
                 pendingDeleteQuestionId = null
                 scope.launch {
+                    val selectedGroup = allQuestionGroups.firstOrNull { questionId in it.allQuestionIds }
                     val removed = repository.deleteQuestion(questionId, chapterId)
+                    if (removed) selectedGroup?.selectionId()?.let { id ->
+                        selectedQuestionStore.remove(SelectedQuestionRef(SelectedQuestionScope.CHAPTER_CQ, id))
+                    }
                     deleteError = if (removed) "প্রশ্ন মুছে ফেলা হয়েছে।" else "প্রশ্নটি মুছতে পারেনি; এটি কোনো সংরক্ষিত প্রশ্নপত্রে ব্যবহৃত হতে পারে।"
                 }
             }) { Text("মুছুন") } },
@@ -1112,9 +1129,14 @@ fun ChapterCqWorkspaceScreen(
         confirmButton = { TextButton(onClick = {
             val ids = pendingBulkDeleteIds.orEmpty(); pendingBulkDeleteIds = null
             scope.launch {
+                val affectedGroupIds = allQuestionGroups
+                    .filter { group -> group.allQuestionIds.any(ids.toSet()::contains) }
+                    .mapNotNull { it.selectionId() }
                 val ok = repository.deleteQuestions(ids, chapterId)
                 deleteError = if (ok) "${ids.size} টি প্রশ্ন মুছে ফেলা হয়েছে।" else "নির্বাচিত প্রশ্নগুলো মুছতে পারেনি; সংরক্ষিত প্রশ্নপত্রের reference থাকতে পারে।"
-                if (ok) selectedQuestionIds = emptySet()
+                if (ok) selectedQuestionStore.setSelected(
+                    affectedGroupIds.map { SelectedQuestionRef(SelectedQuestionScope.CHAPTER_CQ, it) }, false,
+                )
             }
         }) { Text("মুছুন") } },
         dismissButton = { TextButton(onClick = { pendingBulkDeleteIds = null }) { Text("বাতিল") } },
@@ -1178,13 +1200,18 @@ fun ChapterCqWorkspaceScreen(
                 }
             }
             if (cards.isNotEmpty()) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(onClick = {
-                    val allIds = cards.map { it.questionId }.toSet()
-                    selectedQuestionIds = if (selectedQuestionIds.containsAll(allIds)) selectedQuestionIds - allIds else selectedQuestionIds + allIds
-                }) { Text(if (cards.isNotEmpty() && selectedQuestionIds.containsAll(cards.map { it.questionId })) "সব নির্বাচন বাতিল" else "সব নির্বাচন") }
+                val visibleGroupRefs = visibleQuestionGroups.mapNotNull { group ->
+                    group.selectionId()?.let { SelectedQuestionRef(SelectedQuestionScope.CHAPTER_CQ, it) }
+                }
+                val allVisibleGroupsSelected = visibleGroupRefs.isNotEmpty() && visibleGroupRefs.all { it.id in selectedChapterGroupIds }
+                TextButton(onClick = { selectedQuestionStore.setSelected(visibleGroupRefs, !allVisibleGroupsSelected) }) {
+                    Text(if (allVisibleGroupsSelected) "সব নির্বাচন বাতিল" else "সব নির্বাচন")
+                }
+                if (globallySelected.isNotEmpty()) Text("নির্বাচিত ${globallySelected.size} টি")
                 if (selectedQuestionIds.isNotEmpty()) {
-                    Text("নির্বাচিত ${selectedQuestionIds.size} টি")
-                    TextButton(onClick = { pendingBulkDeleteIds = selectedQuestionIds.toList() }) { Text("নির্বাচিত মুছুন", color = MaterialTheme.colorScheme.error) }
+                    TextButton(onClick = { pendingBulkDeleteIds = selectedQuestionIds.toList() }) {
+                        Text("নির্বাচিত মুছুন", color = MaterialTheme.colorScheme.error)
+                    }
                 }
             }
             if (chapterId.isBlank()) Text("প্রশ্ন দেখতে বা যোগ করতে একটি অধ্যায় নির্বাচন করুন।")
@@ -1198,7 +1225,11 @@ fun ChapterCqWorkspaceScreen(
                     selectedQuestionIds = selectedQuestionIds,
                     boards = boardItems,
                     imagePipeline = imagePipeline,
-                    onSelectionChange = { checked -> selectedQuestionIds = if (checked) selectedQuestionIds + visibleIds else selectedQuestionIds - visibleIds.toSet() },
+                    onSelectionChange = { checked ->
+                        group.selectionId()?.let { id ->
+                            selectedQuestionStore.setSelected(SelectedQuestionRef(SelectedQuestionScope.CHAPTER_CQ, id), checked)
+                        }
+                    },
                     onEdit = { id -> editingId = id; draftOwnerId = "edit:$id"; draftSaved = false; editorLoading = true; saveError = ""; editorLoadError = ""; editorOpen = true },
                     onView = { id -> detailQuestionId = id },
                     onCopy = { id -> scope.launch { deleteError = if (repository.duplicateQuestion(id, chapterId)) "প্রশ্নের সম্পূর্ণ কপি তৈরি হয়েছে।" else "কপি তৈরি করা যায়নি; archived reference বা data restriction থাকতে পারে।" } },
@@ -1212,3 +1243,8 @@ fun ChapterCqWorkspaceScreen(
         }
     }
 }
+
+
+/** A stimulus with all its parts is one selectable CQ; a stimulus-less row is one CQ by question id. */
+private fun ChapterCqQuestionGroupPresentation.selectionId(): String? =
+    stimulusId?.let { "s-$it" } ?: allQuestionIds.firstOrNull()?.let { "q-$it" }

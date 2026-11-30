@@ -41,6 +41,7 @@ class PaperSelectionRulesTest {
     @Test
     fun textsUseBengaliDigits() {
         assertEquals("২ টি নির্বাচিত", CreateActionTexts.selectedTitle(2))
+        assertEquals("১২ টি প্রশ্ন নির্বাচিত আছে", CreateActionTexts.selectedQuestions(12))
         assertEquals("২টি প্রশ্নপত্র কপি করা আছে", CreateActionTexts.clipboardBanner(PaperClipboard(PaperClipboardMode.COPY, listOf("a", "b"))))
         assertEquals("১টি প্রশ্নপত্র কাট করা আছে", CreateActionTexts.clipboardBanner(PaperClipboard(PaperClipboardMode.CUT, listOf("a"))))
         assertEquals("৩টি প্রশ্নপত্র সরানো হয়েছে", CreateActionTexts.pasted(PaperClipboardMode.CUT, 3))

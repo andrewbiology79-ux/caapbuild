@@ -241,6 +241,14 @@ fun AppNavHost() {
                         viewModel = vm,
                         onOpenCurrent = { navController.navigate(Routes.CREATE_CURRENT) },
                         onOpenPaper = { paper -> navController.navigate(Routes.createPaper(paper.categoryId, paper.paperId)) },
+                        selectedQuestionsStore = container.selectedQuestions,
+                        onSelectQuestions = {
+                            navController.navigate(Routes.TAB_TYPE_CQ) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
                     )
                 }
                 composable(Routes.CREATE_CURRENT) {
@@ -425,9 +433,18 @@ fun AppNavHost() {
                         onEdit = { group ->
                             QuestionGroupKey.of(group)?.let { navController.navigate(Routes.questionEdit(topicId, it)) }
                         },
-                        onDelete = vm::deleteGroup,
+                        onDelete = { group ->
+                            vm.deleteGroup(group) { key ->
+                                container.selectedQuestions.remove(
+                                    com.questionbank.app.domain.paper.SelectedQuestionRef(
+                                        com.questionbank.app.domain.paper.SelectedQuestionScope.TYPE_CQ, key,
+                                    )
+                                )
+                            }
+                        },
                         onCopy = vm::duplicateGroup,
                         imagePipeline = container.imagePipeline,
+                        selectedQuestionStore = container.selectedQuestions,
                         onBack = { navController.popBackStack() },
                         onCrumbClick = { index ->
                             when (index) {
@@ -659,6 +676,7 @@ fun AppNavHost() {
                         draftRepository = container.editorDrafts,
                         draftScope = container.appScope,
                         imagePipeline = container.imagePipeline,
+                        selectedQuestionStore = container.selectedQuestions,
                         defaultEditorMode = container.appSettings.defaultEditorMode,
                         fixedSubjectId = subjectId,
                         fixedChapterId = chapterId,

@@ -60,6 +60,7 @@ import com.questionbank.app.domain.model.PaperCardSummary
 import com.questionbank.app.domain.paper.CreateActionTexts
 import com.questionbank.app.domain.paper.CreateCategory
 import com.questionbank.app.domain.paper.CreateListRules
+import com.questionbank.app.data.repository.SelectedQuestionStore
 import com.questionbank.app.ui.components.AppHeader
 import com.questionbank.app.ui.components.DesignOnlyButton
 import com.questionbank.app.ui.components.DesignOnlyField
@@ -75,8 +76,8 @@ import com.questionbank.app.ui.components.noFunctionColor
  * The Create window (design from the legacy caapbuild app, "তৈরি (Create)").
  *
  * Plan 2026-11-30, step B: the paper LIST works (real cards, search, category chips with counts, tap opens the paper in the
- * current paper builder). Everything that is not wired yet stays grey and does nothing: the ⋮ menu options, the selected-questions
- * banner (step D), "+ নতুন প্রশ্নপত্র" (step E), and the sample paste banner / bottom bar / form below the list (steps C and E).
+ * current paper builder). Step D connects the selected-questions banner to the app-wide Type CQ / Chapter CQ selection store.
+ * The new-paper form remains reserved for step E.
  */
 
 /** Options of the Create header ⋮ menu that still have no function (grey). Step C made the other two work. */
@@ -119,12 +120,15 @@ fun CreateScreen(
     viewModel: CreateViewModel,
     onOpenCurrent: () -> Unit,
     onOpenPaper: (PaperCardSummary) -> Unit,
+    selectedQuestionsStore: SelectedQuestionStore,
+    onSelectQuestions: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     // The search text lives here (so typing never jumps) and is handed to the ViewModel; after a process restart the saved text is re-sent.
     var query by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(query) { viewModel.setQuery(query) }
     val state by viewModel.state.collectAsState()
+    val selectedQuestions by selectedQuestionsStore.selected.collectAsState()
     val message by viewModel.message.collectAsState()
     var picker by remember { mutableStateOf<PickerPurpose?>(null) }
     var deleteConfirm by remember { mutableStateOf(false) }
@@ -213,7 +217,7 @@ fun CreateScreen(
                         )
                     }
                 }
-                item(key = "banner") { SelectedQuestionsBanner() }
+                item(key = "banner") { SelectedQuestionsBanner(selectedQuestions.size, onSelectQuestions) }
                 item(key = "title") {
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(
@@ -474,18 +478,28 @@ private fun GreyCard(modifier: Modifier = Modifier, content: @Composable () -> U
 }
 
 @Composable
-private fun SelectedQuestionsBanner() {
+private fun SelectedQuestionsBanner(selectedCount: Int, onSelectQuestions: () -> Unit) {
     GreyCard {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(
                 modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(designOnlyFill(strong = true)),
                 contentAlignment = Alignment.Center,
-            ) { Text("✓", color = noFunctionColor(), fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+            ) { Text(if (selectedCount > 0) "✓" else "＋", color = if (selectedCount > 0) MaterialTheme.colorScheme.primary else noFunctionColor(), fontSize = 18.sp, fontWeight = FontWeight.Bold) }
             Column(modifier = Modifier.weight(1f)) {
-                Text("কোনো প্রশ্ন নির্বাচন করা হয়নি", color = designOnlyStrongText(), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text("কালেকশন ট্যাবে গিয়ে প্রশ্ন নির্বাচন করুন", color = noFunctionColor(), fontSize = 11.sp)
+                Text(
+                    if (selectedCount > 0) CreateActionTexts.selectedQuestions(selectedCount) else "কোনো প্রশ্ন নির্বাচন করা হয়নি",
+                    color = designOnlyStrongText(), fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    if (selectedCount > 0) "নির্বাচিত প্রশ্নপত্র তৈরির ফর্ম পরবর্তী ধাপে যুক্ত হবে" else "কালেকশন ট্যাবে গিয়ে প্রশ্ন নির্বাচন করুন",
+                    color = noFunctionColor(), fontSize = 11.sp,
+                )
             }
-            DesignOnlyButton("নির্বাচন করো")
+            if (selectedCount > 0) {
+                TextButton(onClick = {}, enabled = false) { Text("+ তৈরি করো") }
+            } else {
+                TextButton(onClick = onSelectQuestions) { Text("নির্বাচন করো") }
+            }
         }
     }
 }

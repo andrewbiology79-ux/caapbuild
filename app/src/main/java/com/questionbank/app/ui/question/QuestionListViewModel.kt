@@ -140,14 +140,17 @@ class QuestionListViewModel(
         query = text
     }
 
-    fun deleteGroup(group: SavedGroup) {
+    fun deleteGroup(group: SavedGroup, onDeleted: ((String) -> Unit)? = null) {
         val key = com.questionbank.app.domain.question.QuestionGroupKey.of(group) ?: run {
             deleteMessage = "প্রশ্ন কার্ডটি শনাক্ত করা যায়নি।"
             return
         }
         viewModelScope.launch {
-            deleteMessage = if (repository.deleteGroup(topicId, key)) "প্রশ্ন কার্ড মুছে ফেলা হয়েছে।" else
-                "কার্ডটি মুছতে পারেনি। প্রশ্নটি কোনো সংরক্ষিত প্রশ্নপত্রে ব্যবহৃত হলে তা মুছতে বাধা দেবে।"
+            val deleted = repository.deleteGroup(topicId, key)
+            deleteMessage = if (deleted) {
+                onDeleted?.invoke(key)
+                "প্রশ্ন কার্ড মুছে ফেলা হয়েছে।"
+            } else "কার্ডটি মুছতে পারেনি। প্রশ্নটি কোনো সংরক্ষিত প্রশ্নপত্রে ব্যবহৃত হলে তা মুছতে বাধা দেবে।"
         }
     }
 

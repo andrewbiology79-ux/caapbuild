@@ -51,6 +51,9 @@ import com.questionbank.app.domain.question.BoardItem
 import com.questionbank.app.domain.question.CardSortRules
 import com.questionbank.app.domain.question.SavedGroup
 import com.questionbank.app.domain.question.QuestionGroupKey
+import com.questionbank.app.domain.paper.SelectedQuestionRef
+import com.questionbank.app.domain.paper.SelectedQuestionScope
+import com.questionbank.app.data.repository.SelectedQuestionStore
 import com.questionbank.app.data.local.entity.TypeCqQuestionCategoriesEntity
 import com.questionbank.app.ui.components.AppHeader
 import com.questionbank.app.ui.components.Breadcrumb
@@ -80,6 +83,7 @@ fun QuestionListScreen(
     onDelete: (SavedGroup) -> Unit,
     onCopy: (SavedGroup) -> Unit,
     imagePipeline: ImagePipeline,
+    selectedQuestionStore: SelectedQuestionStore,
     onBack: () -> Unit,
     onCrumbClick: (Int) -> Unit,
     onCreateFromFolder: (() -> Unit)? = null,
@@ -92,7 +96,13 @@ fun QuestionListScreen(
     val questionTypeCatalog by viewModel.questionTypeCatalog.collectAsState()
     val snackbar = remember { SnackbarHostState() }
     val deleteMessage = viewModel.deleteMessage
-    var selectedKeys by remember { mutableStateOf(emptySet<String>()) }
+    val globallySelected by selectedQuestionStore.selected.collectAsState()
+    val selectedKeys = remember(globallySelected) {
+        globallySelected.asSequence()
+            .filter { it.scope == SelectedQuestionScope.TYPE_CQ }
+            .map { it.id }
+            .toSet()
+    }
 
     val searchOpen = viewModel.searchOpen
     val query = viewModel.query
@@ -105,13 +115,6 @@ fun QuestionListScreen(
 
     // Back closes the search first (the innermost handler wins over the navigation Back).
     BackHandler(enabled = searchOpen) { viewModel.closeSearch() }
-    LaunchedEffect(groups, selectedKeys) {
-        if (groups != null) {
-            val available = groups.orEmpty().mapNotNull { QuestionGroupKey.of(it) }.toSet()
-            if (!available.containsAll(selectedKeys)) selectedKeys = selectedKeys.intersect(available)
-        }
-    }
-
     LaunchedEffect(savedCount) {
         if (savedCount > 0) {
             snackbar.showSnackbar("${savedCount.toBengali()} টি প্রশ্ন সংরক্ষিত হয়েছে ✓")
@@ -158,7 +161,7 @@ fun QuestionListScreen(
                             onClick = viewModel::openSearch,
                             modifier = Modifier.semantics { contentDescription = "খুঁজুন" },
                         ) { SearchGlyph() }
-                        TypeCqHeaderMenu(selectedCount = selectedKeys.size, onCreateFromFolder = onCreateFromFolder)
+                        TypeCqHeaderMenu(selectedCount = globallySelected.size, onCreateFromFolder = onCreateFromFolder)
                     },
                 )
             }
@@ -190,14 +193,16 @@ fun QuestionListScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text("নির্বাচিত: ${selectedKeys.size.toBengali()}", fontSize = 12.sp)
+                    Text("নির্বাচিত: ${globallySelected.size.toBengali()}", fontSize = 12.sp)
                     Text(
                         if (showSearch) "${foundLine(visibleGroups)} / $totalText" else totalText,
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                val toggleSelection: (String) -> Unit = { key -> selectedKeys = if (key in selectedKeys) selectedKeys - key else selectedKeys + key }
+                val toggleSelection: (String) -> Unit = { key ->
+                    selectedQuestionStore.toggle(SelectedQuestionRef(SelectedQuestionScope.TYPE_CQ, key))
+                }
                 val saveCategories: (SavedGroup, List<String>, (Boolean) -> Unit) -> Unit = { group, ids, result ->
                     viewModel.setStimulusCategories(group, ids, result)
                 }

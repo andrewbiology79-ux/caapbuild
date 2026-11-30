@@ -22,9 +22,9 @@ Code: `domain/cqimport/*` (pure Kotlin: parser, folder reader, picture matcher, 
 
 ## Create window (plan 2026-11-30)
 
-Steps A (foundation), B (paper list) and C (selection mode, copy / cut / paste, move, delete) are done.
+Steps A (foundation), B (paper list), C (paper selection / copy / cut / paste / delete) and D (global Type CQ + Chapter CQ selection) have code complete status; CI and phone verification remain pending.
 Grey parts of the screen have no function yet. Code: `ui/paper/CreateScreen.kt`, `CreateViewModel.kt`, `domain/paper/*` (pure Kotlin rules),
-tests `CreateListRulesTest`, `PaperSelectionRulesTest`, `PaperLabelRulesTest`, `PaperClipboardRulesTest`, `PdfExportFolderTest`.
+tests `CreateListRulesTest`, `PaperSelectionRulesTest`, `SelectedQuestionRulesTest`, `PaperLabelRulesTest`, `PaperClipboardRulesTest`, `PdfExportFolderTest`. The global CQ selection is stored in `app_metadata` (`create:selected_questions:v1`) without a schema migration.
 
 ## Build / test
 

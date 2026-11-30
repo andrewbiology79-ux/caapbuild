@@ -17,6 +17,7 @@ import com.questionbank.app.data.repository.MediaRepositoryImpl
 import com.questionbank.app.data.repository.TypeCqRepositoryImpl
 import com.questionbank.app.data.repository.GlobalQuestionSearchRepositoryImpl
 import com.questionbank.app.data.repository.EditorDraftRepositoryImpl
+import com.questionbank.app.data.repository.SelectedQuestionStore
 import com.questionbank.app.domain.repository.ChapterCqRepository
 import com.questionbank.app.domain.repository.PaperRepository
 import com.questionbank.app.domain.repository.CategoryRepository
@@ -103,6 +104,9 @@ class AppContainer(private val appContext: Context) {
     val chapterCq: ChapterCqRepository by lazy { ChapterCqRepositoryImpl(database.chapterCqDataDao()) { database.forceFullSync() } }
     /** Copy / cut clipboard of the Create list (step C). Lives here so it survives a tab change; it is lost when the app process ends. */
     val paperClipboard = kotlinx.coroutines.flow.MutableStateFlow<com.questionbank.app.domain.paper.PaperClipboard?>(null)
+
+    /** Global Type CQ + Chapter CQ selection (step D), persisted in app_metadata without changing the Room schema. */
+    val selectedQuestions: SelectedQuestionStore by lazy { SelectedQuestionStore(database.sharedDataDao(), appScope) { database.forceFullSync() } }
 
     val papers: PaperRepository by lazy {
         PaperRepositoryImpl(

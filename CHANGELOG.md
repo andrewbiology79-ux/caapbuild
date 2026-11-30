@@ -1,3 +1,10 @@
+## 0.2.67 - Create window, step D (global CQ selection)
+* `SelectedQuestionRules` (pure Kotlin): source-scoped IDs (`TYPE_CQ` / `CHAPTER_CQ`), ordered toggle / set / remove, and compact JSON persistence encoding. An identical raw ID in the two source tables remains two separate selections.
+* `SelectedQuestionStore`: one app-wide state shared by Create, Type CQ and Chapter CQ; stores the selected references in the existing `app_metadata` row (`create:selected_questions:v1`). No Room schema or migration change.
+* Type CQ question cards and Chapter CQ stimulus/question group cards now read and write the shared store. Successful deletion removes the corresponding selected card.
+* Create banner now shows the real selected-CQ total. With no selection, “নির্বাচন করো” opens the Type CQ collection; “+ তৈরি করো” remains disabled until step E supplies the selected-question form.
+* `SelectedQuestionRulesTest` added (JVM). Local Kotlin compilation of the pure rules passed. Gradle JVM tests could not start: wrapper download was blocked by unavailable network (`UnknownHostException: services.gradle.org`); CI and phone verification remain pending. No Room schema change.
+
 # Changelog
 
 ## 0.2.66 - Create window, step C (selection, copy / cut / paste, delete)
