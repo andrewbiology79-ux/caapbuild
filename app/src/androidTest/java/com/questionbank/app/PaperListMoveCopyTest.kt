@@ -11,8 +11,6 @@ import com.questionbank.app.data.local.entity.PaperImagesEntity
 import com.questionbank.app.data.local.entity.PaperItemImagesEntity
 import com.questionbank.app.data.repository.PaperRepositoryImpl
 import com.questionbank.app.domain.repository.PaperRepository
-import com.questionbank.app.domain.paper.SelectedQuestionRef
-import com.questionbank.app.domain.paper.SelectedQuestionScope
 import com.questionbank.app.media.ImagePipeline
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -160,65 +158,6 @@ class PaperListMoveCopyTest {
         paper("সাধারণ")
         assertEquals(listOf(withPercent), runBlocking { repo.observeAllPaperSummaries(query = "%").first() }.map { it.paperId })
         assertTrue(runBlocking { repo.observeAllPaperSummaries(query = "_").first() }.isEmpty())
-    }
-
-    // ---- Create window step E: atomic new-paper form ----
-
-    @Test fun createFormSavesMetadataAndSelectedCqSnapshotsInSelectionOrder() {
-        val model = category("মডেল")
-        addQuestion("q1", 0)
-        addQuestion("q2", 1)
-        val paperId = runBlocking {
-            repo.createPaperWithSelectedQuestions(
-                title = "পদার্থবিজ্ঞান মডেল টেস্ট",
-                categoryId = model,
-                subjectLine = "বিষয়: পদার্থবিজ্ঞান",
-                noteText = "দ্রষ্টব্য",
-                durationText = "২ ঘণ্টা ৩০ মিনিট",
-                totalMarks = 50.0,
-                selectedQuestions = listOf(
-                    SelectedQuestionRef(SelectedQuestionScope.TYPE_CQ, "q2"),
-                    SelectedQuestionRef(SelectedQuestionScope.TYPE_CQ, "q1"),
-                ),
-            )
-        }
-        val saved = load(paperId)
-        assertEquals("মডেল-১", saved.shortName)
-        assertEquals("পদার্থবিজ্ঞান মডেল টেস্ট", saved.title)
-        assertEquals("বিষয়: পদার্থবিজ্ঞান", saved.subjectLine)
-        assertEquals("দ্রষ্টব্য", saved.noteText)
-        assertEquals("২ ঘণ্টা ৩০ মিনিট", saved.durationText)
-        assertEquals(50.0, saved.totalMarks!!, 0.0)
-        assertEquals(listOf("সাধারণ অংশ"), sections(paperId).map { it.title })
-        val savedItems = items(paperId)
-        assertEquals(2, savedItems.size)
-        assertEquals(listOf("q2", "q1"), savedItems.mapNotNull { it.typeCqQuestionId })
-        assertEquals(listOf(0L, 1L), savedItems.map { it.sortOrder })
-    }
-
-    @Test fun missingSelectedQuestionLeavesNoHalfCreatedPaperOrSnapshot() {
-        addQuestion("q1", 0)
-        val beforePapers = count("SELECT COUNT(*) FROM papers")
-        val beforeItems = count("SELECT COUNT(*) FROM paper_question_items")
-        val failed = runCatching {
-            runBlocking {
-                repo.createPaperWithSelectedQuestions(
-                    title = "আংশিক হবে না",
-                    categoryId = PaperRepository.DEFAULT_CATEGORY_ID,
-                    subjectLine = "",
-                    noteText = "",
-                    durationText = "",
-                    totalMarks = 50.0,
-                    selectedQuestions = listOf(
-                        SelectedQuestionRef(SelectedQuestionScope.TYPE_CQ, "q1"),
-                        SelectedQuestionRef(SelectedQuestionScope.TYPE_CQ, "missing"),
-                    ),
-                )
-            }
-        }.isFailure
-        assertTrue(failed)
-        assertEquals(beforePapers, count("SELECT COUNT(*) FROM papers"))
-        assertEquals(beforeItems, count("SELECT COUNT(*) FROM paper_question_items"))
     }
 
     // ---- move ----

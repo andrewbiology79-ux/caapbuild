@@ -3,13 +3,9 @@ package com.questionbank.app.data.repository
 import com.questionbank.app.data.local.dao.ChapterCqDataDao
 import com.questionbank.app.data.local.dao.PaperSourceRowDb
 import com.questionbank.app.data.local.dao.SharedDataDao
-import com.questionbank.app.data.local.dao.PaperSnapshotBundle
 import com.questionbank.app.domain.model.PaperCardSummary
 import com.questionbank.app.domain.model.PaperCategorySummary
 import com.questionbank.app.domain.paper.PaperLabelRules
-import com.questionbank.app.domain.paper.SelectedQuestionRef
-import com.questionbank.app.domain.paper.SelectedQuestionRules
-import com.questionbank.app.domain.paper.SelectedQuestionScope
 import com.questionbank.app.domain.model.PaperListSummary
 import com.questionbank.app.data.local.dao.TypeCqQuestionDao
 import com.questionbank.app.data.local.entity.PaperImagesEntity
@@ -31,11 +27,6 @@ import org.json.JSONObject
 
 private fun isReservedUncategorizedName(name: String): Boolean =
     name.trim() in setOf("অশ্রেণিবদ্ধ", "অশ্রেণীবদ্ধ")
-
-private data class PreparedPaperSnapshot(
-    val bundle: PaperSnapshotBundle,
-    val copiedPaths: List<String>,
-)
 
 class PaperRepositoryImpl(
     private val dao: SharedDataDao,
@@ -116,153 +107,6 @@ class PaperRepositoryImpl(
         val section = PaperSectionsEntity("section_${UUID.randomUUID()}", id, "সাধারণ অংশ", 0)
         dao.createPaperWithSection(paper, section)
         return id
-    }
-
-    /** Step E: prepare media first, then commit the complete paper and ordered CQ snapshots in one Room transaction. */
-    override suspend fun createPaperWithSelectedQuestions(
-        title: String,
-        categoryId: String,
-        subjectLine: String,
-        noteText: String,
-        durationText: String,
-        totalMarks: Double?,
-        selectedQuestions: List<SelectedQuestionRef>,
-    ): String {
-        val cleanTitle = title.trim()
-        require(cleanTitle.isNotEmpty()) { "প্রশ্নপত্রের শিরোনাম লিখুন" }
-        require(totalMarks == null || (totalMarks.isFinite() && totalMarks >= 0.0)) { "পূর্ণমান সঠিকভাবে লিখুন" }
-        require(dao.paperCategoryName(categoryId) != null) { "ক্যাটাগরি পাওয়া যায়নি" }
-        val refs = selectedQuestions.distinct()
-        require(refs.isNotEmpty()) { "অন্তত একটি প্রশ্ন নির্বাচন করুন" }
-        require(refs.all(SelectedQuestionRules::isValid)) { "নির্বাচিত প্রশ্নের পরিচয় সঠিক নয়" }
-
-        val now = clock()
-        val paperId = "paper_${UUID.randomUUID()}"
-        val section = PaperSectionsEntity("section_${UUID.randomUUID()}", paperId, "সাধারণ অংশ", 0)
-        val paper = PapersEntity(
-            paperId = paperId,
-            paperCategoryId = categoryId,
-            shortName = "", // The transactional DAO computes the next category label without a race.
-            title = cleanTitle,
-            subjectLine = subjectLine.trim(),
-            durationText = durationText.trim(),
-            totalMarks = totalMarks,
-            noteText = noteText.trim(),
-            sortOrder = 0, // Recomputed inside the same transaction as the insert.
-            createdAt = now,
-            updatedAt = now,
-        )
-
-        val prepared = mutableListOf<PreparedPaperSnapshot>()
-        try {
-            refs.forEachIndexed { index, ref ->
-                prepared += preparePaperSnapshot(
-                    paperId = paperId,
-                    sectionId = section.sectionId,
-                    order = index.toLong(),
-                    scope = ref.scope.name,
-                    questionId = ref.id,
-                )
-            }
-            beforeWrite()
-            check(dao.createPaperWithSnapshots(paper, section, prepared.map { it.bundle })) {
-                "প্রশ্নপত্র তৈরি করা যায়নি"
-            }
-            return paperId
-        } catch (error: Exception) {
-            prepared.flatMap { it.copiedPaths }.forEach { path ->
-                runCatching { imagePipeline.deletePaperStorageAsset(path) }
-            }
-            throw error
-        }
-    }
-
-    /** Builds one immutable CQ snapshot and copies every stimulus / solution image into paper-owned storage. */
-    private suspend fun preparePaperSnapshot(
-        paperId: String,
-        sectionId: String,
-        order: Long,
-        scope: String,
-        questionId: String,
-    ): PreparedPaperSnapshot {
-        require(scope == SelectedQuestionScope.TYPE_CQ.name || scope == SelectedQuestionScope.CHAPTER_CQ.name) {
-            "অজানা প্রশ্নের ধরন"
-        }
-        val source = (if (scope == SelectedQuestionScope.TYPE_CQ.name) typeDao.paperSource(questionId)
-            else chapterDao.paperSource(questionId)) ?: throw IllegalStateException("নির্বাচিত প্রশ্নটি আর পাওয়া যাচ্ছে না")
-        require(source.scope == scope) { "প্রশ্নের scope মেলেনি" }
-        val solutionRows = if (scope == SelectedQuestionScope.TYPE_CQ.name) {
-            typeDao.solutionParts(questionId).map { Triple(it.partType, it.textContent, it.imageId) }
-        } else {
-            chapterDao.solutionParts(questionId).map { Triple(it.partType, it.textContent, it.imageId) }
-        }
-        val snapshot = PaperSnapshotCodec.encode(source, solutionRows.map { it.first to it.second })
-        val itemId = "paper_item_${UUID.randomUUID()}"
-        val item = PaperQuestionItemsEntity(
-            itemId = itemId,
-            paperId = paperId,
-            sectionId = sectionId,
-            typeCqQuestionId = questionId.takeIf { scope == SelectedQuestionScope.TYPE_CQ.name },
-            chapterCqQuestionId = questionId.takeIf { scope == SelectedQuestionScope.CHAPTER_CQ.name },
-            snapshotJson = snapshot,
-            sortOrder = order,
-            marksOverride = null,
-            createdAt = clock(),
-        )
-
-        val sourceImages = mutableListOf<Triple<String, String, Long>>()
-        source.stimulusId?.let { stimulusId ->
-            val rows = if (scope == SelectedQuestionScope.TYPE_CQ.name) {
-                typeDao.stimulusImagesFor(stimulusId).map { Triple(it.imageId, it.placement, it.position) }
-            } else {
-                chapterDao.stimulusImages(stimulusId).map { Triple(it.imageId, it.placement, it.position) }
-            }
-            rows.sortedBy { it.third }.forEach { sourceImages += it }
-        }
-        solutionRows.forEachIndexed { index, row ->
-            if (row.first.equals("IMAGE", true)) {
-                row.third?.let { imageId -> sourceImages += Triple(imageId, "SOLUTION", index.toLong()) }
-            }
-        }
-
-        val imageRows = mutableListOf<PaperImagesEntity>()
-        val links = mutableListOf<PaperItemImagesEntity>()
-        val copiedPaths = mutableListOf<String>()
-        try {
-            sourceImages.forEachIndexed { position, sourceImage ->
-                val paperImageId = "paper_image_${UUID.randomUUID()}"
-                val asset = imagePipeline.copyImageToPaperStorage(
-                    imageId = sourceImage.first,
-                    scope = if (scope == SelectedQuestionScope.TYPE_CQ.name) ImageScope.TYPE_CQ else ImageScope.CHAPTER_CQ,
-                    paperImageId = paperImageId,
-                ) ?: error("প্রশ্নের সঙ্গে যুক্ত একটি ছবি পাওয়া যায়নি")
-                copiedPaths += asset.relativePath
-                imageRows += PaperImagesEntity(
-                    paperImageId = paperImageId,
-                    relativePath = asset.relativePath,
-                    mimeType = asset.mimeType,
-                    width = asset.width,
-                    height = asset.height,
-                    byteSize = asset.byteSize,
-                    sha256 = asset.sha256,
-                    createdAt = clock(),
-                )
-                val placement = when (sourceImage.second) {
-                    "TOP" -> "STIMULUS_TOP"
-                    "BOTTOM" -> "STIMULUS_BOTTOM"
-                    "SOLUTION" -> "SOLUTION"
-                    else -> error("অজানা ছবির অবস্থান")
-                }
-                links += PaperItemImagesEntity(itemId, paperImageId, position.toLong(), placement)
-            }
-            return PreparedPaperSnapshot(
-                bundle = PaperSnapshotBundle(item, imageRows, links),
-                copiedPaths = copiedPaths,
-            )
-        } catch (error: Exception) {
-            copiedPaths.forEach { path -> runCatching { imagePipeline.deletePaperStorageAsset(path) } }
-            throw error
-        }
     }
 
     override suspend fun renameCategory(categoryId: String, name: String): Boolean {

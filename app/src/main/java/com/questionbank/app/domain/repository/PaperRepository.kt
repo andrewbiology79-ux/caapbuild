@@ -8,7 +8,6 @@ import com.questionbank.app.data.local.entity.PapersEntity
 import com.questionbank.app.domain.model.PaperCardSummary
 import com.questionbank.app.domain.model.PaperCategorySummary
 import com.questionbank.app.domain.model.PaperListSummary
-import com.questionbank.app.domain.paper.SelectedQuestionRef
 import kotlinx.coroutines.flow.Flow
 
 interface PaperRepository {
@@ -24,11 +23,6 @@ interface PaperRepository {
     suspend fun loadSourcePage(scope: String, query: String, limit: Int, after: PaperSourceRowDb? = null): List<PaperSourceRowDb>
     suspend fun loadPaper(paperId: String): PapersEntity?
     suspend fun createPaper(title: String, categoryId: String = DEFAULT_CATEGORY_ID): String
-    /** Step E: atomically creates a paper + default section + ordered snapshots for the selected Type/Chapter CQ cards. */
-    suspend fun createPaperWithSelectedQuestions(
-        title: String, categoryId: String, subjectLine: String, noteText: String, durationText: String,
-        totalMarks: Double?, selectedQuestions: List<SelectedQuestionRef>,
-    ): String
     suspend fun createCategory(name: String): String
     suspend fun renameCategory(categoryId: String, name: String): Boolean
     suspend fun deleteCategoryAndContents(categoryId: String): Boolean

@@ -75,7 +75,8 @@ internal fun ChapterCqQuestionGroupCard(
     number: Int,
     group: ChapterCqQuestionGroupPresentation,
     visibleQuestionIds: List<String>,
-    selectedQuestionIds: Set<String>,
+    /** Whether this whole card is in the global selection (plan 2026-11-30, step D). */
+    selected: Boolean,
     boards: List<BoardItem>,
     imagePipeline: ImagePipeline,
     onSelectionChange: (Boolean) -> Unit,
@@ -86,7 +87,7 @@ internal fun ChapterCqQuestionGroupCard(
     onDelete: (List<String>) -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    val allSelected = visibleQuestionIds.isNotEmpty() && visibleQuestionIds.all { it in selectedQuestionIds }
+    val allSelected = selected
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),

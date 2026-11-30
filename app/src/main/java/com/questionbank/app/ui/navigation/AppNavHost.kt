@@ -74,6 +74,8 @@ import com.questionbank.app.ui.paper.CreateScreen
 import com.questionbank.app.ui.paper.CreateViewModel
 import com.questionbank.app.ui.paper.PaperBuilderScreen
 import com.questionbank.app.ui.media.ImageLibraryScreen
+import com.questionbank.app.domain.paper.SelectedQuestionRef
+import com.questionbank.app.domain.paper.SelectedQuestions
 import com.questionbank.app.domain.question.QuestionGroupKey
 import com.questionbank.app.ui.question.FilterDesignScreen
 import com.questionbank.app.ui.question.QuestionEditScreen
@@ -236,22 +238,18 @@ fun AppNavHost() {
         ) {
             navigation(startDestination = Routes.CREATE_HOME, route = Routes.TAB_CREATE) {
                 composable(Routes.CREATE_HOME) {
-                    val vm: CreateViewModel = viewModel(factory = CreateViewModel.factory(container.papers, container.paperClipboard))
+                    val vm: CreateViewModel = viewModel(factory = CreateViewModel.factory(container.papers, container.paperClipboard, container.selectedQuestions))
                     CreateScreen(
                         viewModel = vm,
                         onOpenCurrent = { navController.navigate(Routes.CREATE_CURRENT) },
                         onOpenPaper = { paper -> navController.navigate(Routes.createPaper(paper.categoryId, paper.paperId)) },
-                        selectedQuestionsStore = container.selectedQuestions,
-                        appSettings = container.appSettings,
-                        onSelectQuestions = {
+                        onGoToCollection = {
+                            // The collection is the Type CQ tab; same tab switch as the bottom bar (the tab keeps where the owner was).
                             navController.navigate(Routes.TAB_TYPE_CQ) {
                                 popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                                 launchSingleTop = true
                                 restoreState = true
                             }
-                        },
-                        onOpenCreatedPaper = { categoryId, paperId ->
-                            navController.navigate(Routes.createPaper(categoryId, paperId))
                         },
                     )
                 }
@@ -427,6 +425,8 @@ fun AppNavHost() {
                     )
                     val savedCount by entry.savedStateHandle.getStateFlow(Routes.SAVED_COUNT_KEY, 0).collectAsState()
                     val edited by entry.savedStateHandle.getStateFlow(Routes.EDITED_KEY, false).collectAsState()
+                    val pickedQuestions by container.selectedQuestions.items.collectAsState()
+                    val pickedKeys = remember(pickedQuestions) { SelectedQuestions.keysOf(pickedQuestions, SelectedQuestions.SCOPE_TYPE_CQ) }
                     QuestionListScreen(
                         viewModel = vm,
                         savedCount = savedCount,
@@ -437,18 +437,9 @@ fun AppNavHost() {
                         onEdit = { group ->
                             QuestionGroupKey.of(group)?.let { navController.navigate(Routes.questionEdit(topicId, it)) }
                         },
-                        onDelete = { group ->
-                            vm.deleteGroup(group) { key ->
-                                container.selectedQuestions.remove(
-                                    com.questionbank.app.domain.paper.SelectedQuestionRef(
-                                        com.questionbank.app.domain.paper.SelectedQuestionScope.TYPE_CQ, key,
-                                    )
-                                )
-                            }
-                        },
+                        onDelete = vm::deleteGroup,
                         onCopy = vm::duplicateGroup,
                         imagePipeline = container.imagePipeline,
-                        selectedQuestionStore = container.selectedQuestions,
                         onBack = { navController.popBackStack() },
                         onCrumbClick = { index ->
                             when (index) {
@@ -457,6 +448,10 @@ fun AppNavHost() {
                             }
                         },
                         onCreateFromFolder = { navController.navigate(Routes.questionImport(topicId)) },
+                        selectedKeys = pickedKeys,
+                        selectedTotal = pickedQuestions.size,
+                        onToggleSelected = { key -> container.selectedQuestions.toggle(SelectedQuestionRef(SelectedQuestions.SCOPE_TYPE_CQ, key)) },
+                        onGroupsChanged = { container.selectedQuestions.requestPrune() },
                     )
                 }
 
@@ -673,6 +668,8 @@ fun AppNavHost() {
                 ) { entry ->
                     val subjectId = entry.arguments?.getString("subjectId").orEmpty()
                     val chapterId = entry.arguments?.getString("chapterId").orEmpty()
+                    val pickedQuestions by container.selectedQuestions.items.collectAsState()
+                    val pickedChapterKeys = remember(pickedQuestions) { SelectedQuestions.keysOf(pickedQuestions, SelectedQuestions.SCOPE_CHAPTER_CQ) }
                     ChapterCqWorkspaceScreen(
                         repository = container.chapterCq,
                         referenceRepository = container.typeCqData,
@@ -680,11 +677,16 @@ fun AppNavHost() {
                         draftRepository = container.editorDrafts,
                         draftScope = container.appScope,
                         imagePipeline = container.imagePipeline,
-                        selectedQuestionStore = container.selectedQuestions,
                         defaultEditorMode = container.appSettings.defaultEditorMode,
                         fixedSubjectId = subjectId,
                         fixedChapterId = chapterId,
                         onBack = { navController.popBackStack() },
+                        selectedKeys = pickedChapterKeys,
+                        selectedTotal = pickedQuestions.size,
+                        onSelectionChange = { keys, on ->
+                            container.selectedQuestions.setAll(keys.map { SelectedQuestionRef(SelectedQuestions.SCOPE_CHAPTER_CQ, it) }, on)
+                        },
+                        onGroupsChanged = { container.selectedQuestions.requestPrune() },
                     )
                 }
             }

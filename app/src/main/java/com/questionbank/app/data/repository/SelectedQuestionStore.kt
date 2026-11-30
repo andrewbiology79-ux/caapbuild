@@ -3,102 +3,122 @@ package com.questionbank.app.data.repository
 import com.questionbank.app.data.local.dao.SharedDataDao
 import com.questionbank.app.data.local.entity.AppMetadataEntity
 import com.questionbank.app.domain.paper.SelectedQuestionRef
-import com.questionbank.app.domain.paper.SelectedQuestionRules
+import com.questionbank.app.domain.paper.SelectedQuestions
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * App-wide CQ selection. It is shared by Type CQ, Chapter CQ and Create, and persists in the existing app_metadata table
- * so it survives tab changes, screen recreation and process restarts without a Room schema migration.
+ * Plan 2026-11-30, step D: the questions picked for a new paper, in the order they were picked. One entry = one full CQ card
+ * (scope + card key, see [SelectedQuestionRef]). The Type CQ and Chapter CQ lists write here, the Create window reads it,
+ * so the selection survives a tab change and an app restart.
+ *
+ * Saved in the existing `app_metadata` table under [KEY] (no Room schema change). The state changes at once in memory;
+ * the saving runs behind it, one write at a time. A database error never reaches the screen: the selection then simply
+ * stays in memory for this run.
  */
 class SelectedQuestionStore(
     private val dao: SharedDataDao,
-    private val appScope: CoroutineScope,
-    private val beforeWrite: suspend () -> Unit = {},
+    private val scope: CoroutineScope,
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
+    private val state = MutableStateFlow<List<SelectedQuestionRef>>(emptyList())
+
+    /** The selected cards in selection order. */
+    val items: StateFlow<List<SelectedQuestionRef>> = state
+
     private val lock = Any()
     private val writeMutex = Mutex()
-    private val _selected = MutableStateFlow<List<SelectedQuestionRef>>(emptyList())
-    val selected: StateFlow<List<SelectedQuestionRef>> = _selected.asStateFlow()
-    private var loaded = false
-    private val pendingBeforeLoad = linkedMapOf<SelectedQuestionRef, Boolean>()
+
+    // True once the person has changed the selection before the saved list arrived; the saved list is then merged, not replaced.
+    private var touched = false
 
     init {
-        appScope.launch(Dispatchers.IO) {
-            val stored = runCatching { SelectedQuestionRules.decode(dao.metadata(METADATA_KEY)) }
-                .getOrDefault(emptyList())
-            val mustPersist: Boolean
-            synchronized(lock) {
-                var merged = stored
-                pendingBeforeLoad.forEach { (ref, wanted) ->
-                    merged = SelectedQuestionRules.setSelected(merged, listOf(ref), wanted)
+        scope.launch { load() }
+    }
+
+    private suspend fun load() {
+        val stored = runCatching { SelectedQuestions.decode(dao.metadata(KEY)) }.getOrDefault(emptyList())
+        if (stored.isEmpty()) return
+        synchronized(lock) {
+            state.value = if (touched) SelectedQuestions.merge(stored, state.value) else stored
+        }
+    }
+
+    fun toggle(ref: SelectedQuestionRef) = change { SelectedQuestions.toggle(it, ref) }
+
+    /** Selects or unselects every one of [refs]. */
+    fun setAll(refs: Collection<SelectedQuestionRef>, on: Boolean) =
+        change { if (on) SelectedQuestions.addAll(it, refs) else SelectedQuestions.removeAll(it, refs) }
+
+    fun clear() = change { emptyList() }
+
+    private fun change(transform: (List<SelectedQuestionRef>) -> List<SelectedQuestionRef>) {
+        val changed = synchronized(lock) {
+            touched = true
+            val before = state.value
+            val after = transform(before)
+            if (after == before) false else { state.value = after; true }
+        }
+        if (changed) persist()
+    }
+
+    private fun persist() {
+        scope.launch {
+            writeMutex.withLock {
+                val snapshot = state.value
+                runCatching {
+                    if (snapshot.isEmpty()) dao.deleteMetadata(KEY)
+                    else dao.putMetadata(AppMetadataEntity(KEY, SelectedQuestions.encode(snapshot), clock()))
                 }
-                _selected.value = merged
-                mustPersist = pendingBeforeLoad.isNotEmpty()
-                pendingBeforeLoad.clear()
-                loaded = true
-            }
-            if (mustPersist) persistLatest()
-        }
-    }
-
-    fun toggle(ref: SelectedQuestionRef) {
-        synchronized(lock) {
-            val next = SelectedQuestionRules.toggle(_selected.value, ref)
-            _selected.value = next
-            recordOrPersist(ref, ref in next)
-        }
-    }
-
-    fun setSelected(ref: SelectedQuestionRef, wanted: Boolean) {
-        synchronized(lock) {
-            _selected.value = SelectedQuestionRules.setSelected(_selected.value, listOf(ref), wanted)
-            recordOrPersist(ref, wanted)
-        }
-    }
-
-    fun setSelected(refs: List<SelectedQuestionRef>, wanted: Boolean) {
-        val valid = refs.filter(SelectedQuestionRules::isValid).distinct()
-        if (valid.isEmpty()) return
-        synchronized(lock) {
-            _selected.value = SelectedQuestionRules.setSelected(_selected.value, valid, wanted)
-            valid.forEach { recordOrPersist(it, wanted) }
-        }
-    }
-
-    fun remove(ref: SelectedQuestionRef) = setSelected(ref, false)
-
-    private fun recordOrPersist(ref: SelectedQuestionRef, wanted: Boolean) {
-        if (loaded) {
-            appScope.launch(Dispatchers.IO) { persistLatest() }
-        } else {
-            pendingBeforeLoad[ref] = wanted
-        }
-    }
-
-    private suspend fun persistLatest() {
-        writeMutex.withLock {
-            val snapshot = _selected.value
-            runCatching {
-                beforeWrite()
-                dao.putMetadata(
-                    AppMetadataEntity(
-                        key = METADATA_KEY,
-                        valueJson = SelectedQuestionRules.encode(snapshot),
-                        updatedAt = System.currentTimeMillis(),
-                    )
-                )
             }
         }
+    }
+
+    /** Starts [pruneMissing] in the background (for a screen that has just seen a delete). */
+    fun requestPrune() {
+        scope.launch { pruneMissing() }
+    }
+
+    /**
+     * Drops every selected card whose questions were deleted ("প্রশ্ন মুছে গেলে নির্বাচন থেকে বাদ"). A scope whose check fails
+     * is left alone, so an error never empties the selection.
+     */
+    suspend fun pruneMissing() {
+        val current = state.value
+        if (current.isEmpty()) return
+        val alive = HashMap<String, Set<String>>()
+        for (scopeName in listOf(SelectedQuestions.SCOPE_TYPE_CQ, SelectedQuestions.SCOPE_CHAPTER_CQ)) {
+            val keys = current.filter { it.scope == scopeName }.map { it.key }
+            if (keys.isEmpty()) continue
+            runCatching { aliveKeys(scopeName, keys) }.getOrNull()?.let { alive[scopeName] = it }
+        }
+        change { SelectedQuestions.prune(it, alive) }
+    }
+
+    private suspend fun aliveKeys(scopeName: String, keys: List<String>): Set<String> {
+        val type = scopeName == SelectedQuestions.SCOPE_TYPE_CQ
+        val result = HashSet<String>()
+        val stimulusIds = keys.filter { it.startsWith("s-") }.map { it.removePrefix("s-") }
+        val questionIds = keys.filter { it.startsWith("q-") }.map { it.removePrefix("q-") }
+        // SQLite allows a limited number of ? in one statement, so ask in chunks.
+        stimulusIds.chunked(CHUNK).forEach { chunk ->
+            val found = if (type) dao.typeCqStimuliWithQuestions(chunk) else dao.chapterCqStimuliWithQuestions(chunk)
+            found.forEach { result += "s-$it" }
+        }
+        questionIds.chunked(CHUNK).forEach { chunk ->
+            val found = if (type) dao.typeCqQuestionsExisting(chunk) else dao.chapterCqQuestionsExisting(chunk)
+            found.forEach { result += "q-$it" }
+        }
+        return result
     }
 
     companion object {
-        const val METADATA_KEY = "create:selected_questions:v1"
+        /** app_metadata key of the saved selection. */
+        const val KEY = "create:selected_questions"
+        private const val CHUNK = 400
     }
 }

@@ -1,22 +1,11 @@
-## 0.2.68 - Create window, step E (new question-paper form)
-* Replaced the grey sample form with the live six-field Bengali form: title, category, subject line, note, duration, and total marks.
-* Added category selection and in-form category creation; successful category creation selects the new category.
-* Added Settings values for default paper duration (২ ঘণ্টা ৩০ মিনিট) and total marks (৫০ / default stored as `50`).
-* Added `PaperRepository.createPaperWithSelectedQuestions`: paper metadata, the single `সাধারণ অংশ` section, and ordered Type CQ / Chapter CQ snapshots are inserted by one Room transaction.
-* CQ stimulus and solution images are copied to paper-owned media before the DB transaction; on preparation or transaction failure, newly copied files are removed. A failed save leaves no partial paper rows.
-* Successful creation clears the consumed global CQ selection and opens the created paper in the current `PaperBuilderScreen` (temporary until step F).
-* Added `CreatePaperFormRulesTest`, instrumented create/rollback cases in `PaperListMoveCopyTest`, and default-duration / total-marks coverage in `AppSettingsTest`.
-* CI fix: removed the obsolete sample-form test (`createFormSampleIsConsistent`) from `DesignOnlyScreensTest`; it referenced the deleted `createDesignFormFields`.
-* Room schema unchanged. Local pure-Kotlin form rules compilation passed. Gradle tests/build were not run because the Gradle 8.14.3 distribution download failed with DNS (`services.gradle.org`); CI and phone verification remain pending.
-
-## 0.2.67 - Create window, step D (global CQ selection)
-* `SelectedQuestionRules` (pure Kotlin): source-scoped IDs (`TYPE_CQ` / `CHAPTER_CQ`), ordered toggle / set / remove, and compact JSON persistence encoding. An identical raw ID in the two source tables remains two separate selections.
-* `SelectedQuestionStore`: one app-wide state shared by Create, Type CQ and Chapter CQ; stores the selected references in the existing `app_metadata` row (`create:selected_questions:v1`). No Room schema or migration change.
-* Type CQ question cards and Chapter CQ stimulus/question group cards now read and write the shared store. Successful deletion removes the corresponding selected card.
-* Create banner now shows the real selected-CQ total. With no selection, “নির্বাচন করো” opens the Type CQ collection; “+ তৈরি করো” remains disabled until step E supplies the selected-question form.
-* `SelectedQuestionRulesTest` added (JVM). Local Kotlin compilation of the pure rules passed. Gradle JVM tests could not start: wrapper download was blocked by unavailable network (`UnknownHostException: services.gradle.org`); CI and phone verification remain pending. No Room schema change.
-
 # Changelog
+
+## 0.2.67 - Create window, step D (global question selection)
+* `SelectedQuestionRules` (pure Kotlin): `SelectedQuestionRef` = scope (TYPE_CQ / CHAPTER_CQ) + card key (`s-<stimulusId>` / `q-<questionId>`); toggle, add / remove many, prune, save / read as text, banner texts. One card = one CQ (ক/খ/গ/ঘ together).
+* `SelectedQuestionStore` (`AppContainer.selectedQuestions`): the picked cards in picking order, saved in `app_metadata` (key `create:selected_questions`, no Room schema change); survives a tab change and an app restart; cards whose questions were deleted are dropped (`pruneMissing`).
+* Type CQ list and Chapter CQ workspace: the card checkboxes now write to this global selection (before: local, lost when leaving the screen). The Type CQ counter / menu show the total over all lists. In Chapter CQ the bulk-delete button works only on the selected cards of the open chapter ("এই অধ্যায়ের নির্বাচিত মুছুন (N)").
+* `CreateScreen`: the selected-questions banner is real (normal colours): "N টি প্রশ্ন নির্বাচিত আছে"; with nothing picked "নির্বাচন করো" opens the Type CQ tab. "+ তৈরি করো" stays grey until step E.
+* `SharedDataDao`: four read-only existence queries. Tests: `SelectedQuestionRulesTest` (JVM), `SelectedQuestionStoreTest` (emulator). No Room schema change.
 
 ## 0.2.66 - Create window, step C (selection, copy / cut / paste, delete)
 * `PaperSelectionRules` + `CreateActionTexts` (pure Kotlin): toggle / select all / prune, papers that really change category, Bengali messages.

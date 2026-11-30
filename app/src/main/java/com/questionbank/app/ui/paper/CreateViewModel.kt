@@ -18,6 +18,7 @@ import com.questionbank.app.domain.repository.PaperRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
+import com.questionbank.app.data.repository.SelectedQuestionStore
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -42,6 +43,8 @@ data class CreateListState(
     val selecting: Boolean = false,
     val selectedIds: List<String> = emptyList(),
     val clipboard: PaperClipboard? = null,
+    /** Step D: how many question cards (one CQ each) are selected for a new paper, in the Type CQ and Chapter CQ lists together. */
+    val selectedQuestionCount: Int = 0,
     val categories: List<CreateCategory> = emptyList(),
     val categoryOfPaper: Map<String, String> = emptyMap(),
 ) {
@@ -69,13 +72,12 @@ private data class ListData(
 class CreateViewModel(
     private val repository: PaperRepository,
     private val clipboardFlow: MutableStateFlow<PaperClipboard?> = MutableStateFlow(null),
+    private val selectedQuestions: SelectedQuestionStore? = null,
 ) : ViewModel() {
     private val query = MutableStateFlow("")
     private val selectedCategory = MutableStateFlow<String?>(null)
     private val selection = MutableStateFlow(SelectionState())
     private val messageFlow = MutableStateFlow<String?>(null)
-    private val creatingPaperFlow = MutableStateFlow(false)
-    val creatingPaper: StateFlow<Boolean> = creatingPaperFlow
 
     private val cardsOfQuery = query.flatMapLatest { text ->
         repository.observeAllPaperSummaries(text).map { cards -> text to cards }
@@ -87,7 +89,10 @@ class CreateViewModel(
         repository.observeCategories().map { rows -> rows.map { CreateCategory(it.paperCategoryId, it.name, it.isSystem != 0L) } },
     ) { (text, cards), allCards, categories -> ListData(text, cards, allCards, categories) }
 
-    val state: StateFlow<CreateListState> = combine(data, selectedCategory, selection, clipboardFlow) { d, selected, sel, clip ->
+    private val pickedQuestions: kotlinx.coroutines.flow.Flow<List<SelectedQuestionRef>> =
+        selectedQuestions?.items ?: MutableStateFlow(emptyList<SelectedQuestionRef>())
+
+    val state: StateFlow<CreateListState> = combine(data, selectedCategory, selection, clipboardFlow, pickedQuestions) { d, selected, sel, clip, picked ->
         val chips = CreateListRules.chips(d.categories, d.cards)
         val effective = CreateListRules.effectiveSelection(selected, chips)
         val existing = d.allCards.map { it.paperId }.toSet()
@@ -101,10 +106,17 @@ class CreateViewModel(
             selecting = sel.active,
             selectedIds = PaperSelectionRules.prune(sel.ids, existing),
             clipboard = PaperClipboardRules.prune(clip, existing),
+            selectedQuestionCount = picked.size,
             categories = d.categories,
             categoryOfPaper = d.allCards.associate { it.paperId to it.categoryId },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CreateListState())
+
+    /** Drops selected questions that were deleted meanwhile (called when the Create window opens). */
+    fun pruneSelectedQuestions() {
+        val store = selectedQuestions ?: return
+        viewModelScope.launch { store.pruneMissing() }
+    }
 
     /** A one-time message for the screen (shown once, then [consumeMessage]). */
     val message: StateFlow<String?> = messageFlow
@@ -119,55 +131,6 @@ class CreateViewModel(
 
     fun selectCategory(categoryId: String?) {
         selectedCategory.value = categoryId
-    }
-
-    /** Creates a user category for the new-paper form and returns its id after the repository confirms the insert. */
-    fun createCategory(name: String, onCreated: (String) -> Unit) {
-        viewModelScope.launch {
-            try {
-                val id = repository.createCategory(name)
-                messageFlow.value = "নতুন ক্যাটাগরি তৈরি হয়েছে"
-                onCreated(id)
-            } catch (error: Exception) {
-                if (error is CancellationException) throw error
-                messageFlow.value = CreateActionTexts.failed(error.message)
-            }
-        }
-    }
-
-    /** Saves the form and all currently selected CQ snapshots as one repository use case. */
-    fun createPaperFromSelected(
-        title: String,
-        categoryId: String,
-        subjectLine: String,
-        noteText: String,
-        durationText: String,
-        totalMarks: Double?,
-        selectedQuestions: List<SelectedQuestionRef>,
-        onCreated: (String) -> Unit,
-    ) {
-        if (creatingPaperFlow.value) return
-        creatingPaperFlow.value = true
-        viewModelScope.launch {
-            try {
-                val paperId = repository.createPaperWithSelectedQuestions(
-                    title = title,
-                    categoryId = categoryId,
-                    subjectLine = subjectLine,
-                    noteText = noteText,
-                    durationText = durationText,
-                    totalMarks = totalMarks,
-                    selectedQuestions = selectedQuestions,
-                )
-                messageFlow.value = "প্রশ্নপত্র তৈরি হয়েছে"
-                onCreated(paperId)
-            } catch (error: Exception) {
-                if (error is CancellationException) throw error
-                messageFlow.value = CreateActionTexts.failed(error.message)
-            } finally {
-                creatingPaperFlow.value = false
-            }
-        }
     }
 
     // ---- selection mode
@@ -279,7 +242,7 @@ class CreateViewModel(
     }
 
     companion object {
-        fun factory(repository: PaperRepository, clipboard: MutableStateFlow<PaperClipboard?>) =
-            viewModelFactory { initializer { CreateViewModel(repository, clipboard) } }
+        fun factory(repository: PaperRepository, clipboard: MutableStateFlow<PaperClipboard?>, selectedQuestions: SelectedQuestionStore? = null) =
+            viewModelFactory { initializer { CreateViewModel(repository, clipboard, selectedQuestions) } }
     }
 }

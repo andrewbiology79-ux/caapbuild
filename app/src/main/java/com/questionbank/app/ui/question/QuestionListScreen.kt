@@ -51,9 +51,6 @@ import com.questionbank.app.domain.question.BoardItem
 import com.questionbank.app.domain.question.CardSortRules
 import com.questionbank.app.domain.question.SavedGroup
 import com.questionbank.app.domain.question.QuestionGroupKey
-import com.questionbank.app.domain.paper.SelectedQuestionRef
-import com.questionbank.app.domain.paper.SelectedQuestionScope
-import com.questionbank.app.data.repository.SelectedQuestionStore
 import com.questionbank.app.data.local.entity.TypeCqQuestionCategoriesEntity
 import com.questionbank.app.ui.components.AppHeader
 import com.questionbank.app.ui.components.Breadcrumb
@@ -83,10 +80,16 @@ fun QuestionListScreen(
     onDelete: (SavedGroup) -> Unit,
     onCopy: (SavedGroup) -> Unit,
     imagePipeline: ImagePipeline,
-    selectedQuestionStore: SelectedQuestionStore,
     onBack: () -> Unit,
     onCrumbClick: (Int) -> Unit,
     onCreateFromFolder: (() -> Unit)? = null,
+    /** Plan 2026-11-30, step D: the global selection. Keys of this list's selected cards (QuestionGroupKey form). */
+    selectedKeys: Set<String> = emptySet(),
+    /** How many cards are selected in all lists together (shown in the counter and the menu). */
+    selectedTotal: Int = selectedKeys.size,
+    onToggleSelected: (String) -> Unit = {},
+    /** Called when the cards of this list changed (a card may have been deleted): the selection drops deleted cards. */
+    onGroupsChanged: () -> Unit = {},
 ) {
     val groups by viewModel.groups.collectAsState()
     val topicPath by viewModel.topicPath.collectAsState()
@@ -96,13 +99,6 @@ fun QuestionListScreen(
     val questionTypeCatalog by viewModel.questionTypeCatalog.collectAsState()
     val snackbar = remember { SnackbarHostState() }
     val deleteMessage = viewModel.deleteMessage
-    val globallySelected by selectedQuestionStore.selected.collectAsState()
-    val selectedKeys = remember(globallySelected) {
-        globallySelected.asSequence()
-            .filter { it.scope == SelectedQuestionScope.TYPE_CQ }
-            .map { it.id }
-            .toSet()
-    }
 
     val searchOpen = viewModel.searchOpen
     val query = viewModel.query
@@ -115,6 +111,11 @@ fun QuestionListScreen(
 
     // Back closes the search first (the innermost handler wins over the navigation Back).
     BackHandler(enabled = searchOpen) { viewModel.closeSearch() }
+    // The selection is global (it also holds cards of other topics), so it is not cut down to this list; a deleted card is dropped by the store.
+    LaunchedEffect(groups) {
+        if (groups != null) onGroupsChanged()
+    }
+
     LaunchedEffect(savedCount) {
         if (savedCount > 0) {
             snackbar.showSnackbar("${savedCount.toBengali()} টি প্রশ্ন সংরক্ষিত হয়েছে ✓")
@@ -161,7 +162,7 @@ fun QuestionListScreen(
                             onClick = viewModel::openSearch,
                             modifier = Modifier.semantics { contentDescription = "খুঁজুন" },
                         ) { SearchGlyph() }
-                        TypeCqHeaderMenu(selectedCount = globallySelected.size, onCreateFromFolder = onCreateFromFolder)
+                        TypeCqHeaderMenu(selectedCount = selectedTotal, onCreateFromFolder = onCreateFromFolder)
                     },
                 )
             }
@@ -193,16 +194,14 @@ fun QuestionListScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text("নির্বাচিত: ${globallySelected.size.toBengali()}", fontSize = 12.sp)
+                    Text("নির্বাচিত: ${selectedTotal.toBengali()}", fontSize = 12.sp)
                     Text(
                         if (showSearch) "${foundLine(visibleGroups)} / $totalText" else totalText,
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                val toggleSelection: (String) -> Unit = { key ->
-                    selectedQuestionStore.toggle(SelectedQuestionRef(SelectedQuestionScope.TYPE_CQ, key))
-                }
+                val toggleSelection: (String) -> Unit = onToggleSelected
                 val saveCategories: (SavedGroup, List<String>, (Boolean) -> Unit) -> Unit = { group, ids, result ->
                     viewModel.setStimulusCategories(group, ids, result)
                 }

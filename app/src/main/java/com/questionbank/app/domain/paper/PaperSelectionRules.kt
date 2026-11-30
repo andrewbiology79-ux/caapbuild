@@ -34,7 +34,6 @@ object CreateActionTexts {
     }
 
     fun selectedTitle(n: Int) = "${bn(n)} টি নির্বাচিত"
-    fun selectedQuestions(n: Int) = "${bn(n)} টি প্রশ্ন নির্বাচিত আছে"
 
     fun clipboardBanner(clipboard: PaperClipboard): String {
         val verb = if (clipboard.mode == PaperClipboardMode.COPY) "কপি" else "কাট"
