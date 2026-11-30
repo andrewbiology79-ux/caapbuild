@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.2.63 - step 8 fix 2
+* CqImportEndToEndTest: a saved CQ always carries the four parts; q02 has text only in গ. App code unchanged.
+
 ## 0.2.62 - step 8 fix
 * CqImportEndToEndTest: board tags are one per board-year pair (DHA 2022, DHA 2023, RAJ 2021); the test expected one per board. App code unchanged.
 

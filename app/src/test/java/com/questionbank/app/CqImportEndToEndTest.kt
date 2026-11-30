@@ -113,7 +113,10 @@ class CqImportEndToEndTest {
         assertEquals("ঘরে বসে অনুশীলন, পৃষ্ঠা ৪৫, প্রশ্ন ২", q02.referenceText)
         assertTrue(q02.stimulusImages.isEmpty())
         assertTrue(q02.boards?.stimulus.orEmpty().isEmpty())
-        assertEquals(listOf(CqLabel.GA), q02.subQuestions.map { it.label })
+        // A saved CQ always has the four parts ক খ গ ঘ; q02 gives text only for গ, so the other three stay empty.
+        assertEquals(listOf(CqLabel.KA, CqLabel.KHA, CqLabel.GA, CqLabel.GHA), q02.subQuestions.map { it.label })
+        assertEquals(listOf(CqLabel.GA), q02.subQuestions.filter { it.text.isNotBlank() }.map { it.label })
+        assertEquals("বস্তুটির ত্বরণ কত?", q02.subQuestions.single { it.label == CqLabel.GA }.text)
     }
 
     @Test fun aBoardMappedToAnExistingBoardIsTaggedWithThatCode() {
