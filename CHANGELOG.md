@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.66 - Create window, step C (selection, copy / cut / paste, delete)
+* `PaperSelectionRules` + `CreateActionTexts` (pure Kotlin): toggle / select all / prune, papers that really change category, Bengali messages.
+* `CreateViewModel`: selection mode, copy / cut / paste (cut moves, copy makes independent papers), move to a category, delete. The clipboard lives in `AppContainer.paperClipboard`, so it survives a tab change.
+* `CreateScreen`: ⋮ "প্রশ্নপত্র নির্বাচন করুন" and "পেস্ট করুন" work (only the folder-sync option is still grey); long press on a card starts selection; header "N টি নির্বাচিত" + "সব নির্বাচন"; bottom bar ক্যাটাগরি / কপি / কাট / ডিলিট (delete asks first); PDF stays grey until step H; real paste banner with ✕; Back leaves selection mode first. With "সব" chosen, paste asks for the category.
+* Tests: `PaperSelectionRulesTest` (JVM); `DesignOnlyScreensTest` updated. No Room schema change.
+
+## 0.2.65 - Create window, step B (the paper list works)
+* `CreateListRules` (pure Kotlin): category chips with counts ("সব" first; empty system category hidden), selection fallback, card texts (marks, question count, Bengali date).
+* `CreateViewModel`: all papers newest first, search by title / short name, category chip; reads only.
+* `CreateScreen` replaces `CreateDesignScreen`: real cards in normal colours, working search box and chips, empty texts. The sample cards and chips are gone.
+  Still grey (no function): the ⋮ options, selected-questions banner, "+ নতুন প্রশ্নপত্র", and the sample paste banner / bottom bar / form (steps C, D, E).
+* A card tap opens that paper in the current builder (`create/paper/{categoryId}/{paperId}`; temporary until step G). The builder got a back arrow and no longer drops an opened paper before the list has loaded.
+* Tests: `CreateListRulesTest` (JVM); `DesignOnlyScreensTest` updated. No Room schema change.
+
 ## 0.2.64 - Create window, step A (foundation, the screens do not change)
 * (fix) `PaperListMoveCopyTest`: missing `forceFullSync` import.
 * `PaperLabelRules`: short name = category name + "-" + Bengali running number (highest + 1); `createPaper` sets it; renaming a category keeps the numbers.

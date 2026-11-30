@@ -45,6 +45,8 @@ import com.questionbank.app.ui.components.AppHeader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import com.questionbank.app.data.local.entity.PapersEntity
 import kotlinx.coroutines.withContext
 import android.graphics.BitmapFactory
 import java.io.File
@@ -54,18 +56,26 @@ import org.json.JSONObject
 import kotlinx.coroutines.launch
 
 @Composable
-fun PaperBuilderScreen(repository: PaperRepository) {
+fun PaperBuilderScreen(
+    repository: PaperRepository,
+    /** Step B: a paper opened from the Create list (its category and id); both null when opened from the ⋮ menu. */
+    initialCategoryId: String? = null,
+    initialPaperId: String? = null,
+    onBack: (() -> Unit)? = null,
+) {
     val scope = rememberCoroutineScope()
     val categories by repository.observeCategories().collectAsState(initial = emptyList())
-    var selectedCategoryId by rememberSaveable { mutableStateOf(PaperRepository.DEFAULT_CATEGORY_ID) }
+    var selectedCategoryId by rememberSaveable { mutableStateOf(initialCategoryId ?: PaperRepository.DEFAULT_CATEGORY_ID) }
     val selectedCategory = categories.firstOrNull { it.paperCategoryId == selectedCategoryId }
     val categoryId = selectedCategory?.paperCategoryId
+        ?: selectedCategoryId.takeIf { categories.isEmpty() }
         ?: categories.firstOrNull { it.paperCategoryId == PaperRepository.DEFAULT_CATEGORY_ID }?.paperCategoryId
         ?: categories.firstOrNull()?.paperCategoryId ?: PaperRepository.DEFAULT_CATEGORY_ID
     val papersFlow = remember(categoryId) { repository.observePapers(categoryId) }
-    val papers by papersFlow.collectAsState(initial = emptyList())
+    val papersLoaded by remember(papersFlow) { papersFlow.map<List<PapersEntity>, List<PapersEntity>?> { it } }.collectAsState(initial = null)
+    val papers = papersLoaded ?: emptyList()
 
-    var selectedPaperId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedPaperId by rememberSaveable { mutableStateOf<String?>(initialPaperId) }
     var selectedScope by rememberSaveable { mutableStateOf("ALL") }
     var titleInput by rememberSaveable { mutableStateOf("") }
     var sectionInput by rememberSaveable { mutableStateOf("") }
@@ -143,8 +153,9 @@ fun PaperBuilderScreen(repository: PaperRepository) {
         }
     }
 
-    LaunchedEffect(papers) {
-        if (selectedPaperId != null && papers.none { it.paperId == selectedPaperId }) selectedPaperId = null
+    LaunchedEffect(papersLoaded) {
+        val loaded = papersLoaded ?: return@LaunchedEffect
+        if (selectedPaperId != null && loaded.none { it.paperId == selectedPaperId }) selectedPaperId = null
     }
     LaunchedEffect(selectedPaper) {
         selectedPaper?.let { paper ->
@@ -162,7 +173,7 @@ fun PaperBuilderScreen(repository: PaperRepository) {
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        AppHeader(title = "প্রশ্নপত্র তৈরি", subtitle = "Type_CQ ও Chapter_CQ থেকে snapshot প্রশ্নপত্র")
+        AppHeader(title = "প্রশ্নপত্র তৈরি", subtitle = "Type_CQ ও Chapter_CQ থেকে snapshot প্রশ্নপত্র", onBack = onBack)
         Column(
             modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),

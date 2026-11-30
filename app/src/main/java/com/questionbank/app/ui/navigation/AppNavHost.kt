@@ -70,7 +70,8 @@ import com.questionbank.app.ui.hierarchy.ReferenceRow
 import com.questionbank.app.ui.profile.ProfileScreen
 import com.questionbank.app.ui.profile.PaperCategoryManagementScreen
 import com.questionbank.app.ui.settings.SettingsScreen
-import com.questionbank.app.ui.paper.CreateDesignScreen
+import com.questionbank.app.ui.paper.CreateScreen
+import com.questionbank.app.ui.paper.CreateViewModel
 import com.questionbank.app.ui.paper.PaperBuilderScreen
 import com.questionbank.app.ui.media.ImageLibraryScreen
 import com.questionbank.app.domain.question.QuestionGroupKey
@@ -105,6 +106,8 @@ object Routes {
     const val CREATE_HOME = "create/home"
     /** The current working paper builder, reached from the ⋮ menu of the design-only Create window. */
     const val CREATE_CURRENT = "create/current"
+    /** A paper opened from the Create list (step B; the A4 view of step G replaces this temporary builder screen). */
+    const val CREATE_PAPER = "create/paper/{categoryId}/{paperId}"
     const val CHAPTER_CQ_HOME = "chapter_cq/home"
     const val CHAPTER_CQ_SUBJECTS = "chapter_cq/subjects"
     const val CHAPTER_CQ_CHAPTERS = "chapter_cq/subjects/{subjectId}/chapters"
@@ -135,6 +138,7 @@ object Routes {
     const val SAVED_COUNT_KEY = "savedCount"
     const val EDITED_KEY = "questionEdited"
 
+    fun createPaper(categoryId: String, paperId: String) = "create/paper/$categoryId/$paperId"
     fun chapters(subjectId: String) = "type_cq/subjects/$subjectId/chapters"
     fun topics(chapterId: String) = "type_cq/chapters/$chapterId/topics"
     fun questions(topicId: String) = "type_cq/topics/$topicId/questions"
@@ -232,10 +236,29 @@ fun AppNavHost() {
         ) {
             navigation(startDestination = Routes.CREATE_HOME, route = Routes.TAB_CREATE) {
                 composable(Routes.CREATE_HOME) {
-                    CreateDesignScreen(onOpenCurrent = { navController.navigate(Routes.CREATE_CURRENT) })
+                    val vm: CreateViewModel = viewModel(factory = CreateViewModel.factory(container.papers, container.paperClipboard))
+                    CreateScreen(
+                        viewModel = vm,
+                        onOpenCurrent = { navController.navigate(Routes.CREATE_CURRENT) },
+                        onOpenPaper = { paper -> navController.navigate(Routes.createPaper(paper.categoryId, paper.paperId)) },
+                    )
                 }
                 composable(Routes.CREATE_CURRENT) {
-                    PaperBuilderScreen(repository = container.papers)
+                    PaperBuilderScreen(repository = container.papers, onBack = { navController.popBackStack() })
+                }
+                composable(
+                    route = Routes.CREATE_PAPER,
+                    arguments = listOf(
+                        navArgument("categoryId") { type = NavType.StringType },
+                        navArgument("paperId") { type = NavType.StringType },
+                    ),
+                ) { entry ->
+                    PaperBuilderScreen(
+                        repository = container.papers,
+                        initialCategoryId = entry.arguments?.getString("categoryId"),
+                        initialPaperId = entry.arguments?.getString("paperId"),
+                        onBack = { navController.popBackStack() },
+                    )
                 }
             }
 

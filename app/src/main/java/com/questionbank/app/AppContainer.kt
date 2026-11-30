@@ -101,6 +101,9 @@ class AppContainer(private val appContext: Context) {
     /** Separate repositories preserve the Type_CQ / Chapter_CQ write boundary. */
     val typeCqData: TypeCqRepository by lazy { TypeCqRepositoryImpl(database.typeCqReferenceDao(), database.categoryDataDao(), database.sharedDataDao()) { database.forceFullSync() } }
     val chapterCq: ChapterCqRepository by lazy { ChapterCqRepositoryImpl(database.chapterCqDataDao()) { database.forceFullSync() } }
+    /** Copy / cut clipboard of the Create list (step C). Lives here so it survives a tab change; it is lost when the app process ends. */
+    val paperClipboard = kotlinx.coroutines.flow.MutableStateFlow<com.questionbank.app.domain.paper.PaperClipboard?>(null)
+
     val papers: PaperRepository by lazy {
         PaperRepositoryImpl(
             dao = database.sharedDataDao(),

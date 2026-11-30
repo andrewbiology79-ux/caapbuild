@@ -20,6 +20,12 @@ Code: `domain/cqimport/*` (pure Kotlin: parser, folder reader, picture matcher, 
 `ui/question/CqImport*` (screen, view model), tests `CqImport*Test`, `AiInstructionFileTest`, `CqImportEndToEndTest` (JVM) and
 `CqImportSaveTest`, `AiInstructionAssetTest` (instrumented).
 
+## Create window (plan 2026-11-30)
+
+Steps A (foundation), B (paper list) and C (selection mode, copy / cut / paste, move, delete) are done.
+Grey parts of the screen have no function yet. Code: `ui/paper/CreateScreen.kt`, `CreateViewModel.kt`, `domain/paper/*` (pure Kotlin rules),
+tests `CreateListRulesTest`, `PaperSelectionRulesTest`, `PaperLabelRulesTest`, `PaperClipboardRulesTest`, `PdfExportFolderTest`.
+
 ## Build / test
 
     ./gradlew testDebugUnitTest          # JVM tests

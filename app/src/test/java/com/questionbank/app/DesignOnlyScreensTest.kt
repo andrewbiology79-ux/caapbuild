@@ -1,12 +1,12 @@
 package com.questionbank.app
 
 import com.questionbank.app.data.local.SeedData
+import com.questionbank.app.ui.paper.CREATE_MENU_PASTE
+import com.questionbank.app.ui.paper.CREATE_MENU_SELECT
 import com.questionbank.app.ui.paper.CREATE_OPEN_CURRENT_LABEL
 import com.questionbank.app.ui.paper.createDesignActionBarLabels
-import com.questionbank.app.ui.paper.createDesignCategoryChips
 import com.questionbank.app.ui.paper.createDesignFormFields
 import com.questionbank.app.ui.paper.createDesignMenuLabels
-import com.questionbank.app.ui.paper.createDesignPapers
 import com.questionbank.app.ui.question.FILTER_OPEN_CURRENT_LABEL
 import com.questionbank.app.ui.question.filterDesignBoardLabels
 import com.questionbank.app.ui.question.filterDesignDropdownLabels
@@ -25,12 +25,12 @@ import org.junit.Test
 /** Design-only Create and Filter windows (no function): the option texts follow the legacy caapbuild app. Pure JVM. */
 class DesignOnlyScreensTest {
     @Test
-    fun createMenuHasTheThreeLegacyOptionsAndTheWorkingEntryIsSeparate() {
-        assertEquals(
-            listOf("ফোল্ডার থেকে ক্যাটাগরি সিঙ্ক করুন", "প্রশ্নপত্র নির্বাচন করুন", "পেস্ট করুন"),
-            createDesignMenuLabels,
-        )
+    fun createMenuKeepsOnlyTheSyncOptionGreyAndTheWorkingEntriesAreSeparate() {
+        // Step C: "প্রশ্নপত্র নির্বাচন করুন" and "পেস্ট করুন" work now, so only the folder-sync option is still grey.
+        assertEquals(listOf("ফোল্ডার থেকে ক্যাটাগরি সিঙ্ক করুন"), createDesignMenuLabels)
         assertFalse(CREATE_OPEN_CURRENT_LABEL in createDesignMenuLabels)
+        assertEquals("প্রশ্নপত্র নির্বাচন করুন", CREATE_MENU_SELECT)
+        assertEquals("পেস্ট করুন", CREATE_MENU_PASTE)
     }
 
     @Test
@@ -39,9 +39,8 @@ class DesignOnlyScreensTest {
     }
 
     @Test
-    fun createSamplesAreConsistent() {
-        assertEquals(3, createDesignPapers.size)
-        assertEquals("সব (৩)", createDesignCategoryChips.first())
+    fun createFormSampleIsConsistent() {
+        // Step B: the sample cards and chips are gone (the list is real); only the not-yet-wired form sample is left.
         assertEquals(6, createDesignFormFields.size)
         assertTrue(createDesignFormFields.first().first.endsWith("*"))
     }
