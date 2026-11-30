@@ -1,3 +1,13 @@
+## 0.2.68 - Create window, step E (new question-paper form)
+* Replaced the grey sample form with the live six-field Bengali form: title, category, subject line, note, duration, and total marks.
+* Added category selection and in-form category creation; successful category creation selects the new category.
+* Added Settings values for default paper duration (২ ঘণ্টা ৩০ মিনিট) and total marks (৫০ / default stored as `50`).
+* Added `PaperRepository.createPaperWithSelectedQuestions`: paper metadata, the single `সাধারণ অংশ` section, and ordered Type CQ / Chapter CQ snapshots are inserted by one Room transaction.
+* CQ stimulus and solution images are copied to paper-owned media before the DB transaction; on preparation or transaction failure, newly copied files are removed. A failed save leaves no partial paper rows.
+* Successful creation clears the consumed global CQ selection and opens the created paper in the current `PaperBuilderScreen` (temporary until step F).
+* Added `CreatePaperFormRulesTest`, instrumented create/rollback cases in `PaperListMoveCopyTest`, and default-duration / total-marks coverage in `AppSettingsTest`.
+* Room schema unchanged. Local pure-Kotlin form rules compilation passed. Gradle tests/build were not run because the Gradle 8.14.3 distribution download failed with DNS (`services.gradle.org`); CI and phone verification remain pending.
+
 ## 0.2.67 - Create window, step D (global CQ selection)
 * `SelectedQuestionRules` (pure Kotlin): source-scoped IDs (`TYPE_CQ` / `CHAPTER_CQ`), ordered toggle / set / remove, and compact JSON persistence encoding. An identical raw ID in the two source tables remains two separate selections.
 * `SelectedQuestionStore`: one app-wide state shared by Create, Type CQ and Chapter CQ; stores the selected references in the existing `app_metadata` row (`create:selected_questions:v1`). No Room schema or migration change.

@@ -242,12 +242,16 @@ fun AppNavHost() {
                         onOpenCurrent = { navController.navigate(Routes.CREATE_CURRENT) },
                         onOpenPaper = { paper -> navController.navigate(Routes.createPaper(paper.categoryId, paper.paperId)) },
                         selectedQuestionsStore = container.selectedQuestions,
+                        appSettings = container.appSettings,
                         onSelectQuestions = {
                             navController.navigate(Routes.TAB_TYPE_CQ) {
                                 popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                                 launchSingleTop = true
                                 restoreState = true
                             }
+                        },
+                        onOpenCreatedPaper = { categoryId, paperId ->
+                            navController.navigate(Routes.createPaper(categoryId, paperId))
                         },
                     )
                 }

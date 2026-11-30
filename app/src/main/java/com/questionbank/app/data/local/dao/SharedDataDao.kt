@@ -40,6 +40,13 @@ data class PaperCardRowDb(
     val createdAt: Long,
 )
 
+/** Prepared paper item and media rows inserted together during the Create form's one atomic save. */
+data class PaperSnapshotBundle(
+    val item: PaperQuestionItemsEntity,
+    val images: List<PaperImagesEntity>,
+    val links: List<PaperItemImagesEntity>,
+)
+
 
 
 
@@ -452,6 +459,57 @@ abstract class SharedDataDao {
         require(paperCategoryExists(paper.paperCategoryId) == 1) { "Paper category does not exist" }
         insertPaper(paper)
         insertPaperSection(section)
+    }
+
+    /**
+     * Step E: create the paper, its single default section, and every selected CQ snapshot in one Room transaction.
+     * The caller prepares/copies media files first; if any validation or insert fails, none of these database rows remain.
+     */
+    @Transaction
+    open suspend fun createPaperWithSnapshots(
+        paper: PapersEntity,
+        section: PaperSectionsEntity,
+        bundles: List<PaperSnapshotBundle>,
+    ): Boolean {
+        require(paper.paperId == section.paperId) { "Paper and section IDs must match" }
+        require(section.title == "সাধারণ অংশ") { "New papers use the single default section" }
+        require(paper.title.isNotBlank()) { "প্রশ্নপত্রের শিরোনাম লিখুন" }
+        require(bundles.isNotEmpty()) { "অন্তত একটি প্রশ্ন নির্বাচন করুন" }
+        require(bundles.map { it.item.itemId }.distinct().size == bundles.size) { "Duplicate paper item IDs" }
+        val categoryName = paperCategoryName(paper.paperCategoryId)
+            ?: throw IllegalArgumentException("ক্যাটাগরি পাওয়া যায়নি")
+        val normalizedPaper = paper.copy(
+            shortName = PaperLabelRules.nextLabel(categoryName, paperShortNamesInCategory(paper.paperCategoryId)),
+            sortOrder = nextPaperSortOrder(paper.paperCategoryId),
+        )
+        require(paperCategoryExists(normalizedPaper.paperCategoryId) == 1) { "Paper category does not exist" }
+        insertPaper(normalizedPaper)
+        insertPaperSection(section)
+        bundles.forEachIndexed { index, bundle ->
+            val item = bundle.item
+            require(item.paperId == paper.paperId && item.sectionId == section.sectionId) {
+                "Every selected question must belong to the new paper's default section"
+            }
+            require(item.sortOrder == index.toLong()) { "Selected question order changed during creation" }
+            val hasType = item.typeCqQuestionId != null
+            val hasChapter = item.chapterCqQuestionId != null
+            require(hasType != hasChapter) { "Each snapshot must have exactly one CQ source" }
+            if (hasType && typeQuestionExists(item.typeCqQuestionId!!) == 0) {
+                throw IllegalStateException("নির্বাচিত Type CQ প্রশ্নটি আর পাওয়া যাচ্ছে না")
+            }
+            if (hasChapter && chapterQuestionExists(item.chapterCqQuestionId!!) == 0) {
+                throw IllegalStateException("নির্বাচিত Chapter CQ প্রশ্নটি আর পাওয়া যাচ্ছে না")
+            }
+            require(bundle.links.all { it.itemId == item.itemId }) { "Paper image link belongs to another item" }
+            require(bundle.images.map { it.paperImageId }.toSet().containsAll(bundle.links.map { it.paperImageId }) &&
+                bundle.links.map { it.paperImageId }.distinct().size == bundle.links.size) {
+                "Missing or duplicate paper image metadata"
+            }
+            insertPaperItem(item)
+            bundle.images.forEach { insertPaperImage(it) }
+            bundle.links.forEach { insertPaperItemImage(it) }
+        }
+        return true
     }
 
     @Transaction

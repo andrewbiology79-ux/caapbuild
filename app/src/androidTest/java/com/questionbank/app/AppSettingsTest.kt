@@ -66,6 +66,18 @@ class AppSettingsTest {
     }
 
     @Test
+    fun paperDurationAndTotalMarksDefaultsComeFromSettingsAndPersist() {
+        val settings = AppSettings(context)
+        assertEquals(AppSettings.DEFAULT_PAPER_DURATION, settings.defaultPaperDuration)
+        assertEquals(AppSettings.DEFAULT_PAPER_TOTAL_MARKS, settings.defaultPaperTotalMarks)
+        settings.updateDefaultPaperDuration("৩ ঘণ্টা")
+        settings.updateDefaultPaperTotalMarks("৭৫")
+        val restored = AppSettings(context)
+        assertEquals("৩ ঘণ্টা", restored.defaultPaperDuration)
+        assertEquals("৭৫", restored.defaultPaperTotalMarks)
+    }
+
+    @Test
     fun chosenPaperTitleAndNoteSurviveANewInstance() {
         AppSettings(context).apply {
             updateDefaultPaperTitle("  রসায়ন ১ম পত্র - সাপ্তাহিক  ")
@@ -95,5 +107,14 @@ class AppSettingsTest {
         settings.updateDefaultPaperNote("খ".repeat(AppSettings.MAX_PAPER_NOTE + 50))
         assertEquals(AppSettings.MAX_PAPER_TITLE, settings.defaultPaperTitle.length)
         assertEquals(AppSettings.MAX_PAPER_NOTE, settings.defaultPaperNote.length)
+    }
+
+    @Test
+    fun paperDurationAndMarksDefaultsAreBounded() {
+        val settings = AppSettings(context)
+        settings.updateDefaultPaperDuration("ঘ".repeat(AppSettings.MAX_PAPER_DURATION + 10))
+        settings.updateDefaultPaperTotalMarks("৭".repeat(AppSettings.MAX_PAPER_TOTAL_MARKS + 10))
+        assertEquals(AppSettings.MAX_PAPER_DURATION, settings.defaultPaperDuration.length)
+        assertEquals(AppSettings.MAX_PAPER_TOTAL_MARKS, settings.defaultPaperTotalMarks.length)
     }
 }

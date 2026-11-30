@@ -13,6 +13,7 @@ import com.questionbank.app.domain.paper.PaperClipboard
 import com.questionbank.app.domain.paper.PaperClipboardMode
 import com.questionbank.app.domain.paper.PaperClipboardRules
 import com.questionbank.app.domain.paper.PaperSelectionRules
+import com.questionbank.app.domain.paper.SelectedQuestionRef
 import com.questionbank.app.domain.repository.PaperRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.CancellationException
@@ -73,6 +74,8 @@ class CreateViewModel(
     private val selectedCategory = MutableStateFlow<String?>(null)
     private val selection = MutableStateFlow(SelectionState())
     private val messageFlow = MutableStateFlow<String?>(null)
+    private val creatingPaperFlow = MutableStateFlow(false)
+    val creatingPaper: StateFlow<Boolean> = creatingPaperFlow
 
     private val cardsOfQuery = query.flatMapLatest { text ->
         repository.observeAllPaperSummaries(text).map { cards -> text to cards }
@@ -116,6 +119,55 @@ class CreateViewModel(
 
     fun selectCategory(categoryId: String?) {
         selectedCategory.value = categoryId
+    }
+
+    /** Creates a user category for the new-paper form and returns its id after the repository confirms the insert. */
+    fun createCategory(name: String, onCreated: (String) -> Unit) {
+        viewModelScope.launch {
+            try {
+                val id = repository.createCategory(name)
+                messageFlow.value = "নতুন ক্যাটাগরি তৈরি হয়েছে"
+                onCreated(id)
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                messageFlow.value = CreateActionTexts.failed(error.message)
+            }
+        }
+    }
+
+    /** Saves the form and all currently selected CQ snapshots as one repository use case. */
+    fun createPaperFromSelected(
+        title: String,
+        categoryId: String,
+        subjectLine: String,
+        noteText: String,
+        durationText: String,
+        totalMarks: Double?,
+        selectedQuestions: List<SelectedQuestionRef>,
+        onCreated: (String) -> Unit,
+    ) {
+        if (creatingPaperFlow.value) return
+        creatingPaperFlow.value = true
+        viewModelScope.launch {
+            try {
+                val paperId = repository.createPaperWithSelectedQuestions(
+                    title = title,
+                    categoryId = categoryId,
+                    subjectLine = subjectLine,
+                    noteText = noteText,
+                    durationText = durationText,
+                    totalMarks = totalMarks,
+                    selectedQuestions = selectedQuestions,
+                )
+                messageFlow.value = "প্রশ্নপত্র তৈরি হয়েছে"
+                onCreated(paperId)
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                messageFlow.value = CreateActionTexts.failed(error.message)
+            } finally {
+                creatingPaperFlow.value = false
+            }
+        }
     }
 
     // ---- selection mode

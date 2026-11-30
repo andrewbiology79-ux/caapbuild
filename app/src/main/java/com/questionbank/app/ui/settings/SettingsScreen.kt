@@ -10,11 +10,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -37,6 +44,12 @@ private const val SAMPLE_TEXT =
  */
 @Composable
 fun SettingsScreen(settings: AppSettings, onBack: () -> Unit) {
+    var defaultPaperDuration by rememberSaveable { mutableStateOf(settings.defaultPaperDuration) }
+    var defaultPaperTotalMarks by rememberSaveable { mutableStateOf(settings.defaultPaperTotalMarks) }
+    LaunchedEffect(settings.defaultPaperDuration, settings.defaultPaperTotalMarks) {
+        defaultPaperDuration = settings.defaultPaperDuration
+        defaultPaperTotalMarks = settings.defaultPaperTotalMarks
+    }
     Column(modifier = Modifier.fillMaxSize()) {
         AppHeader(title = "সেটিংস (Settings)", onBack = onBack)
         Card(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 12.dp, end = 16.dp)) {
@@ -51,6 +64,42 @@ fun SettingsScreen(settings: AppSettings, onBack: () -> Unit) {
             modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("নতুন প্রশ্নপত্রের ডিফল্ট", style = MaterialTheme.typography.titleMedium)
+                    OutlinedTextField(
+                        value = defaultPaperDuration,
+                        onValueChange = { defaultPaperDuration = it.take(AppSettings.MAX_PAPER_DURATION) },
+                        label = { Text("ডিফল্ট সময়") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                    )
+                    OutlinedTextField(
+                        value = defaultPaperTotalMarks,
+                        onValueChange = { defaultPaperTotalMarks = it.take(AppSettings.MAX_PAPER_TOTAL_MARKS) },
+                        label = { Text("ডিফল্ট পূর্ণমান") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Button(onClick = {
+                            settings.updateDefaultPaperDuration(defaultPaperDuration)
+                            settings.updateDefaultPaperTotalMarks(defaultPaperTotalMarks)
+                        }) { Text("সংরক্ষণ") }
+                        TextButton(onClick = {
+                            defaultPaperDuration = AppSettings.DEFAULT_PAPER_DURATION
+                            defaultPaperTotalMarks = AppSettings.DEFAULT_PAPER_TOTAL_MARKS
+                            settings.updateDefaultPaperDuration(defaultPaperDuration)
+                            settings.updateDefaultPaperTotalMarks(defaultPaperTotalMarks)
+                        }) { Text("ডিফল্টে ফেরত") }
+                    }
+                    Text(
+                        "Create-এর নতুন প্রশ্নপত্র ফর্ম খোলার সময় এই মানগুলো আগে থেকে বসবে।",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             SettingCard(
                 title = "১. লাইন স্পেসিং",
                 valueText = "${settings.lineSpacingPercent.toBengali()}%",

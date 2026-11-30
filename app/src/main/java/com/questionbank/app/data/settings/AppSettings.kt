@@ -66,6 +66,17 @@ class AppSettings(context: Context) {
     )
         private set
 
+    /** Default duration and declared marks for the Create form (step E). */
+    var defaultPaperDuration by mutableStateOf(
+        prefs.getString(KEY_PAPER_DURATION, DEFAULT_PAPER_DURATION).orEmpty().take(MAX_PAPER_DURATION)
+    )
+        private set
+
+    var defaultPaperTotalMarks by mutableStateOf(
+        prefs.getString(KEY_PAPER_TOTAL_MARKS, DEFAULT_PAPER_TOTAL_MARKS).orEmpty().take(MAX_PAPER_TOTAL_MARKS)
+    )
+        private set
+
     val effectiveDefaultPaperTitle: String
         get() = defaultPaperTitle.trim().ifEmpty { DEFAULT_PAPER_TITLE }
 
@@ -79,6 +90,18 @@ class AppSettings(context: Context) {
         val value = note.trim().take(MAX_PAPER_NOTE)
         defaultPaperNote = value
         prefs.edit().putString(KEY_PAPER_NOTE, value).apply()
+    }
+
+    fun updateDefaultPaperDuration(duration: String) {
+        val value = duration.trim().take(MAX_PAPER_DURATION)
+        defaultPaperDuration = value
+        prefs.edit().putString(KEY_PAPER_DURATION, value).apply()
+    }
+
+    fun updateDefaultPaperTotalMarks(marks: String) {
+        val value = marks.trim().take(MAX_PAPER_TOTAL_MARKS)
+        defaultPaperTotalMarks = value
+        prefs.edit().putString(KEY_PAPER_TOTAL_MARKS, value).apply()
     }
 
     fun updateDarkTheme(dark: Boolean) {
@@ -136,6 +159,10 @@ class AppSettings(context: Context) {
         const val DEFAULT_PAPER_TITLE = "পদার্থবিজ্ঞান ১ম পত্র - মডেল টেস্ট"
         const val MAX_PAPER_TITLE = 200
         const val MAX_PAPER_NOTE = 500
+        const val DEFAULT_PAPER_DURATION = "২ ঘণ্টা ৩০ মিনিট"
+        const val DEFAULT_PAPER_TOTAL_MARKS = "50"
+        const val MAX_PAPER_DURATION = 80
+        const val MAX_PAPER_TOTAL_MARKS = 20
         private const val KEY_DARK = "dark_theme"
         private const val KEY_TEXT_SIZE = "text_size"
         private const val KEY_EDITOR_MODE = "default_editor_mode"
@@ -146,5 +173,7 @@ class AppSettings(context: Context) {
         private const val KEY_BLOCK_GAP = "block_gap_dp"
         private const val KEY_PAPER_TITLE = "default_paper_title"
         private const val KEY_PAPER_NOTE = "default_paper_note"
+        private const val KEY_PAPER_DURATION = "default_paper_duration"
+        private const val KEY_PAPER_TOTAL_MARKS = "default_paper_total_marks"
     }
 }
