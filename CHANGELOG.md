@@ -6,6 +6,7 @@
 * CQ stimulus and solution images are copied to paper-owned media before the DB transaction; on preparation or transaction failure, newly copied files are removed. A failed save leaves no partial paper rows.
 * Successful creation clears the consumed global CQ selection and opens the created paper in the current `PaperBuilderScreen` (temporary until step F).
 * Added `CreatePaperFormRulesTest`, instrumented create/rollback cases in `PaperListMoveCopyTest`, and default-duration / total-marks coverage in `AppSettingsTest`.
+* CI fix: removed the obsolete sample-form test (`createFormSampleIsConsistent`) from `DesignOnlyScreensTest`; it referenced the deleted `createDesignFormFields`.
 * Room schema unchanged. Local pure-Kotlin form rules compilation passed. Gradle tests/build were not run because the Gradle 8.14.3 distribution download failed with DNS (`services.gradle.org`); CI and phone verification remain pending.
 
 ## 0.2.67 - Create window, step D (global CQ selection)
