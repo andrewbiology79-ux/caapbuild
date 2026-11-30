@@ -50,6 +50,37 @@ class AppSettings(context: Context) {
     var blockGapDp by mutableIntStateOf(SpacingPolicy.clampBlockGap(prefs.getInt(KEY_BLOCK_GAP, SpacingPolicy.BLOCK_GAP_DEFAULT)))
         private set
 
+    /**
+     * Title a new question paper starts with (plan 2026-11-30, step A). Empty means "not chosen": [effectiveDefaultPaperTitle]
+     * then gives the built-in [DEFAULT_PAPER_TITLE], like the old app.
+     */
+    var defaultPaperTitle by mutableStateOf(prefs.getString(KEY_PAPER_TITLE, "").orEmpty().take(MAX_PAPER_TITLE))
+        private set
+
+    /**
+     * Note ("দ্রষ্টব্য") a new question paper starts with. Never chosen = [DEFAULT_PAPER_NOTE]; chosen empty = no note
+     * (the old app's "ফাঁকা রাখলে কোনো দ্রষ্টব্য আসবে না").
+     */
+    var defaultPaperNote by mutableStateOf(
+        if (prefs.contains(KEY_PAPER_NOTE)) prefs.getString(KEY_PAPER_NOTE, "").orEmpty().take(MAX_PAPER_NOTE) else DEFAULT_PAPER_NOTE
+    )
+        private set
+
+    val effectiveDefaultPaperTitle: String
+        get() = defaultPaperTitle.trim().ifEmpty { DEFAULT_PAPER_TITLE }
+
+    fun updateDefaultPaperTitle(title: String) {
+        val value = title.trim().take(MAX_PAPER_TITLE)
+        defaultPaperTitle = value
+        prefs.edit().putString(KEY_PAPER_TITLE, value).apply()
+    }
+
+    fun updateDefaultPaperNote(note: String) {
+        val value = note.trim().take(MAX_PAPER_NOTE)
+        defaultPaperNote = value
+        prefs.edit().putString(KEY_PAPER_NOTE, value).apply()
+    }
+
     fun updateDarkTheme(dark: Boolean) {
         darkTheme = dark
         prefs.edit().putBoolean(KEY_DARK, dark).apply()
@@ -96,6 +127,15 @@ class AppSettings(context: Context) {
 
     companion object {
         const val PREFS_NAME = "app_settings"
+
+        /** The old app's note for a new paper (plan 2026-11-30, step A). */
+        const val DEFAULT_PAPER_NOTE =
+            "[ দ্রষ্টব্য: ডান পাশের সংখ্যা প্রশ্নের পূর্ণমান নির্দেশক। প্রয়োজনীয় ক্ষেত্রে চিত্র অঙ্কন আবশ্যক। ]"
+
+        /** The old app's title for a new paper when none was chosen in the settings. */
+        const val DEFAULT_PAPER_TITLE = "পদার্থবিজ্ঞান ১ম পত্র - মডেল টেস্ট"
+        const val MAX_PAPER_TITLE = 200
+        const val MAX_PAPER_NOTE = 500
         private const val KEY_DARK = "dark_theme"
         private const val KEY_TEXT_SIZE = "text_size"
         private const val KEY_EDITOR_MODE = "default_editor_mode"
@@ -104,5 +144,7 @@ class AppSettings(context: Context) {
         private const val KEY_LINE_SPACING = "line_spacing_percent"
         private const val KEY_BREAK_GAP = "break_gap_dp"
         private const val KEY_BLOCK_GAP = "block_gap_dp"
+        private const val KEY_PAPER_TITLE = "default_paper_title"
+        private const val KEY_PAPER_NOTE = "default_paper_note"
     }
 }

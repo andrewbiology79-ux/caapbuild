@@ -5,6 +5,7 @@ import com.questionbank.app.data.local.entity.PaperCategoriesEntity
 import com.questionbank.app.data.local.entity.PaperQuestionItemsEntity
 import com.questionbank.app.data.local.entity.PaperSectionsEntity
 import com.questionbank.app.data.local.entity.PapersEntity
+import com.questionbank.app.domain.model.PaperCardSummary
 import com.questionbank.app.domain.model.PaperCategorySummary
 import com.questionbank.app.domain.model.PaperListSummary
 import kotlinx.coroutines.flow.Flow
@@ -13,6 +14,8 @@ interface PaperRepository {
     fun observeCategories(): Flow<List<PaperCategoriesEntity>>
     fun observeCategorySummaries(): Flow<List<PaperCategorySummary>>
     fun observePaperSummaries(categoryId: String): Flow<List<PaperListSummary>>
+    /** Create list: papers of every category ([categoryId] null) or one, whose title or short name contains [query]; newest first. */
+    fun observeAllPaperSummaries(query: String = "", categoryId: String? = null): Flow<List<PaperCardSummary>>
     fun observePapers(categoryId: String): Flow<List<PapersEntity>>
     fun observeSections(paperId: String): Flow<List<PaperSectionsEntity>>
     fun observeItems(paperId: String): Flow<List<PaperQuestionItemsEntity>>
@@ -26,6 +29,10 @@ interface PaperRepository {
     suspend fun deleteCategoriesAndContents(categoryIds: List<String>): Int
     suspend fun reorderCategories(orderedCategoryIds: List<String>): Boolean
     suspend fun deletePapersByIds(paperIds: List<String>): Int
+    /** Moves papers into a category (each gets the next short-name number there). Returns how many moved; all or nothing. */
+    suspend fun movePapers(paperIds: List<String>, categoryId: String): Int
+    /** Copies papers into a category as independent papers (items, paper-only edits, picture links). Returns the new ids; all or nothing. */
+    suspend fun duplicatePapers(paperIds: List<String>, categoryId: String): List<String>
     suspend fun deletePaper(paperId: String): Boolean
     suspend fun addSection(paperId: String, title: String): String
     suspend fun moveSection(paperId: String, sectionId: String, direction: Int): Boolean

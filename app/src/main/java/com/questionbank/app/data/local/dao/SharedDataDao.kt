@@ -6,6 +6,8 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import com.questionbank.app.data.local.entity.*
+import com.questionbank.app.domain.paper.PaperLabelRules
+import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 
 
@@ -25,6 +27,17 @@ data class PaperListSummaryDb(
     val subjectLine: String,
     val sortOrder: Long,
     val questionCount: Int,
+)
+
+data class PaperCardRowDb(
+    val paperId: String,
+    val categoryId: String,
+    val shortName: String,
+    val title: String,
+    val subjectLine: String,
+    val totalMarks: Double?,
+    val questionCount: Int,
+    val createdAt: Long,
 )
 
 
@@ -112,8 +125,54 @@ abstract class SharedDataDao {
     """)
     abstract fun observePaperListSummaries(categoryId: String): Flow<List<PaperListSummaryDb>>
 
+    /**
+     * Create list (plan 2026-11-30, step A): every category or one ([categoryId] null = all), the title or the short name contains
+     * [query] (empty = no filter; instr/lower, so no LIKE wildcard in the search text can misbehave), newest first.
+     */
+    @Query("""
+        SELECT p.paper_id AS paperId, p.paper_category_id AS categoryId, p.short_name AS shortName, p.title AS title,
+               p.subject_line AS subjectLine, p.total_marks AS totalMarks, COUNT(i.item_id) AS questionCount,
+               p.created_at AS createdAt
+        FROM papers p LEFT JOIN paper_question_items i ON i.paper_id = p.paper_id
+        WHERE (:categoryId IS NULL OR p.paper_category_id = :categoryId)
+          AND (:query = '' OR instr(lower(p.title), lower(:query)) > 0 OR instr(lower(p.short_name), lower(:query)) > 0)
+        GROUP BY p.paper_id, p.paper_category_id, p.short_name, p.title, p.subject_line, p.total_marks, p.created_at
+        ORDER BY p.created_at DESC, p.paper_id DESC
+    """)
+    abstract fun observePaperCards(categoryId: String?, query: String): Flow<List<PaperCardRowDb>>
+
     @Query("SELECT * FROM paper_categories ORDER BY sort_order, name, paper_category_id")
     abstract suspend fun allPaperCategories(): List<PaperCategoriesEntity>
+
+    @Query("SELECT name FROM paper_categories WHERE paper_category_id = :categoryId LIMIT 1")
+    abstract suspend fun paperCategoryName(categoryId: String): String?
+
+    @Query("SELECT short_name FROM papers WHERE paper_category_id = :categoryId")
+    abstract suspend fun paperShortNamesInCategory(categoryId: String): List<String>
+
+    @Query("SELECT * FROM papers WHERE paper_category_id = :categoryId")
+    abstract suspend fun papersInCategory(categoryId: String): List<PapersEntity>
+
+    @Query("UPDATE papers SET short_name = :shortName, updated_at = :now WHERE paper_id = :paperId")
+    abstract suspend fun updatePaperShortName(paperId: String, shortName: String, now: Long): Int
+
+    @Query("UPDATE papers SET paper_category_id = :categoryId, short_name = :shortName, sort_order = :sortOrder, updated_at = :now WHERE paper_id = :paperId")
+    abstract suspend fun updatePaperCategoryAndLabel(paperId: String, categoryId: String, shortName: String, sortOrder: Long, now: Long): Int
+
+    @Query("SELECT * FROM paper_sections WHERE paper_id = :paperId ORDER BY sort_order, section_id")
+    abstract suspend fun paperSectionsOf(paperId: String): List<PaperSectionsEntity>
+
+    @Query("SELECT * FROM paper_question_items WHERE paper_id = :paperId ORDER BY sort_order, item_id")
+    abstract suspend fun paperItemsOf(paperId: String): List<PaperQuestionItemsEntity>
+
+    @Query("SELECT question_id FROM type_cq_questions LIMIT 1")
+    abstract suspend fun anyTypeQuestionId(): String?
+
+    @Query("SELECT question_id FROM chapter_cq_questions LIMIT 1")
+    abstract suspend fun anyChapterQuestionId(): String?
+
+    @Query("UPDATE paper_question_items SET type_cq_question_id = NULL, chapter_cq_question_id = NULL WHERE item_id = :itemId")
+    abstract suspend fun clearPaperItemSources(itemId: String): Int
 
     @Query("SELECT COUNT(*) FROM paper_categories WHERE lower(trim(name)) = lower(trim(:name))")
     abstract suspend fun paperCategoryNameExists(name: String): Int
@@ -304,6 +363,88 @@ abstract class SharedDataDao {
 
     @Query("DELETE FROM paper_images WHERE paper_image_id = :imageId AND paper_image_id NOT IN (SELECT paper_image_id FROM paper_item_images)")
     abstract suspend fun deleteUnreferencedPaperImage(imageId: String): Int
+
+    /** Renames a non-system category and gives the papers whose short name followed "<old name>-<number>" the new name (same numbers). */
+    @Transaction
+    open suspend fun renamePaperCategoryAndLabels(categoryId: String, newName: String, now: Long): Boolean {
+        val oldName = paperCategoryName(categoryId) ?: return false
+        if (renamePaperCategory(categoryId, newName, now) != 1) return false
+        for (paper in papersInCategory(categoryId)) {
+            val relabeled = PaperLabelRules.relabelForRename(paper.shortName, oldName, newName)
+            if (relabeled != paper.shortName) updatePaperShortName(paper.paperId, relabeled, now)
+        }
+        return true
+    }
+
+    /**
+     * Moves the papers into [categoryId] (plan step A). Each moved paper gets the next number of the target category and goes to
+     * its end; a paper that is already there, or no longer exists, is skipped. All or nothing. Returns how many papers moved.
+     */
+    @Transaction
+    open suspend fun movePapersToCategory(paperIds: List<String>, categoryId: String, now: Long): Int {
+        val targetName = paperCategoryName(categoryId) ?: throw IllegalArgumentException("গন্তব্য ক্যাটাগরি পাওয়া যায়নি")
+        var moved = 0
+        for (paperId in paperIds.distinct()) {
+            val paper = paper(paperId) ?: continue
+            if (paper.paperCategoryId == categoryId) continue
+            val label = PaperLabelRules.nextLabel(targetName, paperShortNamesInCategory(categoryId))
+            if (updatePaperCategoryAndLabel(paperId, categoryId, label, nextPaperSortOrder(categoryId), now) == 1) moved++
+        }
+        return moved
+    }
+
+    /**
+     * Makes an independent copy of each paper inside [categoryId] (plan step A): same title and details, new short name (next number
+     * of the target category), its own sections and question items (new ids), the paper-only edits and the picture links. The
+     * picture rows themselves are shared: `paper_item_images` is keyed by (item, picture), and a picture row is deleted only when no
+     * item links to it any more, so deleting either paper never removes the other's pictures. All or nothing.
+     * Returns the new paper ids in the order of [paperIds] (missing papers are skipped).
+     */
+    @Transaction
+    open suspend fun duplicatePapersInto(paperIds: List<String>, categoryId: String, now: Long): List<String> {
+        val targetName = paperCategoryName(categoryId) ?: throw IllegalArgumentException("গন্তব্য ক্যাটাগরি পাওয়া যায়নি")
+        val created = mutableListOf<String>()
+        for (sourceId in paperIds.distinct()) {
+            val source = paper(sourceId) ?: continue
+            val newPaperId = "paper_${UUID.randomUUID()}"
+            insertPaper(
+                source.copy(
+                    paperId = newPaperId,
+                    paperCategoryId = categoryId,
+                    shortName = PaperLabelRules.nextLabel(targetName, paperShortNamesInCategory(categoryId)),
+                    sortOrder = nextPaperSortOrder(categoryId),
+                    createdAt = now,
+                    updatedAt = now,
+                )
+            )
+            val sectionIds = HashMap<String, String>()
+            for (section in paperSectionsOf(sourceId)) {
+                val newSectionId = "section_${UUID.randomUUID()}"
+                sectionIds[section.sectionId] = newSectionId
+                insertPaperSection(section.copy(sectionId = newSectionId, paperId = newPaperId))
+            }
+            for (item in paperItemsOf(sourceId)) {
+                val newItemId = "paper_item_${UUID.randomUUID()}"
+                var row = item.copy(itemId = newItemId, paperId = newPaperId, sectionId = item.sectionId?.let { sectionIds[it] })
+                // The source question may have been deleted from the bank later (the link then became NULL). The insert trigger
+                // wants one source, so the row goes in with any existing question and the link is cleared again at once; the
+                // snapshot inside the row is what the paper really uses.
+                val sourceGone = row.typeCqQuestionId == null && row.chapterCqQuestionId == null
+                if (sourceGone) {
+                    val anyType = anyTypeQuestionId()
+                    val anyChapter = if (anyType == null) anyChapterQuestionId() else null
+                    check(anyType != null || anyChapter != null) { "প্রশ্নব্যাংকে কোনো প্রশ্ন নেই, তাই মূল প্রশ্ন মুছে যাওয়া প্রশ্নসহ প্রশ্নপত্র কপি করা যায়নি" }
+                    row = if (anyType != null) row.copy(typeCqQuestionId = anyType) else row.copy(chapterCqQuestionId = anyChapter)
+                }
+                insertPaperItem(row)
+                if (sourceGone) clearPaperItemSources(newItemId)
+                paperItemOverride(item.itemId)?.let { insertPaperItemOverride(it.copy(itemId = newItemId)) }
+                paperItemImages(item.itemId).forEach { insertPaperItemImage(it.copy(itemId = newItemId)) }
+            }
+            created += newPaperId
+        }
+        return created
+    }
 
     @Transaction
     open suspend fun createPaperWithSection(paper: PapersEntity, section: PaperSectionsEntity) {

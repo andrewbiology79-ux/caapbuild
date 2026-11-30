@@ -3,7 +3,9 @@ package com.questionbank.app.data.repository
 import com.questionbank.app.data.local.dao.ChapterCqDataDao
 import com.questionbank.app.data.local.dao.PaperSourceRowDb
 import com.questionbank.app.data.local.dao.SharedDataDao
+import com.questionbank.app.domain.model.PaperCardSummary
 import com.questionbank.app.domain.model.PaperCategorySummary
+import com.questionbank.app.domain.paper.PaperLabelRules
 import com.questionbank.app.domain.model.PaperListSummary
 import com.questionbank.app.data.local.dao.TypeCqQuestionDao
 import com.questionbank.app.data.local.entity.PaperImagesEntity
@@ -40,6 +42,9 @@ class PaperRepositoryImpl(
     }
     override fun observePaperSummaries(categoryId: String) = dao.observePaperListSummaries(categoryId).map { rows ->
         rows.map { PaperListSummary(it.paperId, it.title, it.subjectLine, it.sortOrder, it.questionCount) }
+    }
+    override fun observeAllPaperSummaries(query: String, categoryId: String?) = dao.observePaperCards(categoryId, query.trim().take(160)).map { rows ->
+        rows.map { PaperCardSummary(it.paperId, it.categoryId, it.shortName, it.title, it.subjectLine, it.totalMarks, it.questionCount, it.createdAt) }
     }
     override fun observePapers(categoryId: String) = dao.observePapers(categoryId)
     override fun observeSections(paperId: String) = dao.observePaperSections(paperId)
@@ -81,13 +86,15 @@ class PaperRepositoryImpl(
     override suspend fun createPaper(title: String, categoryId: String): String {
         val clean = title.trim()
         require(clean.isNotEmpty()) { "প্রশ্নপত্রের নাম লিখুন" }
+        val categoryName = dao.paperCategoryName(categoryId)
+        require(categoryName != null) { "Paper category does not exist" }
         beforeWrite()
         val now = clock()
         val id = "paper_${UUID.randomUUID()}"
         val paper = PapersEntity(
             paperId = id,
             paperCategoryId = categoryId,
-            shortName = "",
+            shortName = PaperLabelRules.nextLabel(categoryName, dao.paperShortNamesInCategory(categoryId)),
             title = clean,
             subjectLine = "",
             durationText = "",
@@ -110,7 +117,7 @@ class PaperRepositoryImpl(
             if (current?.name?.trim()?.equals(clean, ignoreCase = true) != true) return false
         }
         beforeWrite()
-        return runCatching { dao.renamePaperCategory(categoryId, clean, clock()) == 1 }.getOrDefault(false)
+        return runCatching { dao.renamePaperCategoryAndLabels(categoryId, clean, clock()) }.getOrDefault(false)
     }
 
     override suspend fun deleteCategoryAndContents(categoryId: String): Boolean =
@@ -135,6 +142,18 @@ class PaperRepositoryImpl(
         val deleted = dao.deletePapers(paperIds)
         if (deleted > 0) collectOrphanMedia()
         return deleted
+    }
+
+    override suspend fun movePapers(paperIds: List<String>, categoryId: String): Int {
+        if (paperIds.isEmpty()) return 0
+        beforeWrite()
+        return dao.movePapersToCategory(paperIds, categoryId, clock())
+    }
+
+    override suspend fun duplicatePapers(paperIds: List<String>, categoryId: String): List<String> {
+        if (paperIds.isEmpty()) return emptyList()
+        beforeWrite()
+        return dao.duplicatePapersInto(paperIds, categoryId, clock())
     }
 
     override suspend fun deletePaper(paperId: String): Boolean {

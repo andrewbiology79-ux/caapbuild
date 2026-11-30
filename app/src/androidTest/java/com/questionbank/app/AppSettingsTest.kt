@@ -55,4 +55,45 @@ class AppSettingsTest {
         assertEquals(TextSizePolicy.MIN, settings.textSize)
         assertEquals(TextSizePolicy.MIN, AppSettings(context).textSize)
     }
+    // ---- plan 2026-11-30, step A: defaults for a new question paper ----
+
+    @Test
+    fun paperDefaultsStartAsTheOldAppsTitleAndNote() {
+        val settings = AppSettings(context)
+        assertEquals("", settings.defaultPaperTitle)
+        assertEquals(AppSettings.DEFAULT_PAPER_TITLE, settings.effectiveDefaultPaperTitle)
+        assertEquals(AppSettings.DEFAULT_PAPER_NOTE, settings.defaultPaperNote)
+    }
+
+    @Test
+    fun chosenPaperTitleAndNoteSurviveANewInstance() {
+        AppSettings(context).apply {
+            updateDefaultPaperTitle("  রসায়ন ১ম পত্র - সাপ্তাহিক  ")
+            updateDefaultPaperNote("আমার দ্রষ্টব্য")
+        }
+        val second = AppSettings(context)
+        assertEquals("রসায়ন ১ম পত্র - সাপ্তাহিক", second.defaultPaperTitle)
+        assertEquals("রসায়ন ১ম পত্র - সাপ্তাহিক", second.effectiveDefaultPaperTitle)
+        assertEquals("আমার দ্রষ্টব্য", second.defaultPaperNote)
+    }
+
+    @Test
+    fun anEmptyNoteStaysEmptyButAnEmptyTitleFallsBack() {
+        AppSettings(context).apply {
+            updateDefaultPaperNote("")
+            updateDefaultPaperTitle("")
+        }
+        val second = AppSettings(context)
+        assertEquals("", second.defaultPaperNote) // chosen empty = no note, not the built-in one
+        assertEquals(AppSettings.DEFAULT_PAPER_TITLE, second.effectiveDefaultPaperTitle)
+    }
+
+    @Test
+    fun paperTitleAndNoteAreCutToTheirLimits() {
+        val settings = AppSettings(context)
+        settings.updateDefaultPaperTitle("ক".repeat(AppSettings.MAX_PAPER_TITLE + 50))
+        settings.updateDefaultPaperNote("খ".repeat(AppSettings.MAX_PAPER_NOTE + 50))
+        assertEquals(AppSettings.MAX_PAPER_TITLE, settings.defaultPaperTitle.length)
+        assertEquals(AppSettings.MAX_PAPER_NOTE, settings.defaultPaperNote.length)
+    }
 }

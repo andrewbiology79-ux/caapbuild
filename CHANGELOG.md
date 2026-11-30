@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.64 - Create window, step A (foundation, the screens do not change)
+* `PaperLabelRules`: short name = category name + "-" + Bengali running number (highest + 1); `createPaper` sets it; renaming a category keeps the numbers.
+* `PaperRepository`: `observeAllPaperSummaries(query, categoryId)` (all categories, title / short name search, newest first), `movePapers`, `duplicatePapers` (items, paper-only edits, shared picture rows; all or nothing).
+* `PaperClipboardRules` (copy / cut / paste state), `PdfExportFolder` (PDF folder `.../01. Pdfs/<category>`, file names, " (২)" rule), `AppSettings` default paper title and note.
+* Tests: `PaperLabelRulesTest`, `PaperClipboardRulesTest`, `PdfExportFolderTest` (JVM); `PaperListMoveCopyTest`, `AppSettingsTest` (emulator). No Room schema change.
+
 ## 0.2.63 - step 8 fix 2
 * CqImportEndToEndTest: a saved CQ always carries the four parts; q02 has text only in গ. App code unchanged.
 
