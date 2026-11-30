@@ -1,0 +1,18 @@
+# Changelog
+
+## 0.2.61 - step 8 (create from folder, finishing)
+* End-to-end JVM test on the shipped sample (folder -> check -> board decisions -> preview -> saver): picture order, placements, solution order,
+  missing / unused / upper-case picture names, board drop and map.
+* README, CHANGELOG, sample picture folder (`Sample_Create_QA_Folder.zip`).
+
+## 0.2.60 - step 7ক
+* AI instruction + sample JSON shipped in the app (assets); header button "এআই নির্দেশ": save into the import folder, copy, share.
+
+## 0.2.59 - step 7-2
+* "যুক্ত করুন": real save with picture import (same sha256 stored once), progress, result message, duplicate warnings.
+
+## 0.2.58 - step 7-1
+* Save orchestration (`CqImportSaver`), duplicate search, result texts.
+
+## 0.2.5x and earlier (steps 1-6)
+* Menu entry, JSON parser, folder reader + picture matcher, draft adapter, board rules, preview page, new-board panel, remove and edit from preview.
