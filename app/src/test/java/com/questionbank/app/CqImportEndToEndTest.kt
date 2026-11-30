@@ -10,6 +10,7 @@ import com.questionbank.app.domain.cqimport.FolderLoadResult
 import com.questionbank.app.domain.cqimport.ImportItemOutcome
 import com.questionbank.app.domain.cqimport.ImportSeverity
 import com.questionbank.app.domain.question.BoardItem
+import com.questionbank.app.domain.question.BoardTag
 import com.questionbank.app.domain.question.CqLabel
 import com.questionbank.app.domain.question.QuestionGroupInput
 import com.questionbank.app.domain.question.SaveResult
@@ -93,7 +94,8 @@ class CqImportEndToEndTest {
         assertEquals("পদার্থবিজ্ঞান, নবম-দশম শ্রেণি, পৃষ্ঠা ১২৩, প্রশ্ন নং ৫", q01.referenceText)
         assertEquals(listOf("TOP", "BOTTOM"), q01.stimulusImages.map { it.placement })
         assertEquals(listOf("img_q01_stim_top_1.png", "img_q01_stim_bottom_1.png"), q01.stimulusImages.map { it.imageId })
-        assertEquals(listOf("DHA", "RAJ"), q01.boards!!.stimulus.map { it.boardCode })
+        // One tag per board-year pair, in the file's order: DHA 2022, DHA 2023, RAJ 2021.
+        assertEquals(listOf(BoardTag("DHA", 2022), BoardTag("DHA", 2023), BoardTag("RAJ", 2021)), q01.boards!!.stimulus)
         assertEquals(listOf(CqLabel.KA, CqLabel.KHA, CqLabel.GA, CqLabel.GHA), q01.subQuestions.map { it.label })
         assertEquals(listOf(1.0, 2.0, 3.0, 4.0), q01.subQuestions.map { it.marks })
 
@@ -120,7 +122,7 @@ class CqImportEndToEndTest {
         val items = CqImportPreview.buildAll(l.document, CqImportBoards.resolver(catalog, mapOf(nb.key to BoardDecision.MapTo("RAJ"))))
         val rec = Recorder()
         runBlocking { rec.saver().run(items) }
-        assertEquals(listOf("RAJ"), rec.saved[1].boards!!.stimulus.map { it.boardCode })
+        assertEquals(listOf(BoardTag("RAJ", 2022)), rec.saved[1].boards!!.stimulus)
     }
 
     @Test fun aMissingPictureBlocksOnlyItsQuestionAndTheRestIsStillAdded() {

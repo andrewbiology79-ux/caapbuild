@@ -13,8 +13,8 @@ android {
         applicationId = "com.questionbank.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 66
-        versionName = "0.2.61-cq-import-e2e"
+        versionCode = 67
+        versionName = "0.2.62-cq-import-e2e-fix"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

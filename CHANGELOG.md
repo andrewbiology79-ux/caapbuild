@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.2.62 - step 8 fix
+* CqImportEndToEndTest: board tags are one per board-year pair (DHA 2022, DHA 2023, RAJ 2021); the test expected one per board. App code unchanged.
+
 ## 0.2.61 - step 8 (create from folder, finishing)
 * End-to-end JVM test on the shipped sample (folder -> check -> board decisions -> preview -> saver): picture order, placements, solution order,
   missing / unused / upper-case picture names, board drop and map.
