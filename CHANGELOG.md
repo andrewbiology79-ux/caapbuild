@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.2.64 - Create window, step A (foundation, the screens do not change)
+* (fix) `PaperListMoveCopyTest`: missing `forceFullSync` import.
 * `PaperLabelRules`: short name = category name + "-" + Bengali running number (highest + 1); `createPaper` sets it; renaming a category keeps the numbers.
 * `PaperRepository`: `observeAllPaperSummaries(query, categoryId)` (all categories, title / short name search, newest first), `movePapers`, `duplicatePapers` (items, paper-only edits, shared picture rows; all or nothing).
 * `PaperClipboardRules` (copy / cut / paste state), `PdfExportFolder` (PDF folder `.../01. Pdfs/<category>`, file names, " (২)" rule), `AppSettings` default paper title and note.

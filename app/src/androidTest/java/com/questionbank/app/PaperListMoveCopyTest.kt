@@ -6,6 +6,7 @@ import androidx.room.useWriterConnection
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.questionbank.app.data.local.QuestionBankDatabase
+import com.questionbank.app.data.local.forceFullSync
 import com.questionbank.app.data.local.entity.PaperImagesEntity
 import com.questionbank.app.data.local.entity.PaperItemImagesEntity
 import com.questionbank.app.data.repository.PaperRepositoryImpl
