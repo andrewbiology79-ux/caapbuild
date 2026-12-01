@@ -7,6 +7,8 @@ import com.questionbank.app.data.local.dao.TypeCqChapterDao
 import com.questionbank.app.data.local.dao.TypeCqSubjectDao
 import com.questionbank.app.data.local.dao.TypeCqTopicDao
 import com.questionbank.app.domain.hierarchy.AddResult
+import com.questionbank.app.domain.hierarchy.CascadeDeleteResult
+import com.questionbank.app.domain.hierarchy.DeleteCounts
 import com.questionbank.app.domain.hierarchy.ChapterPath
 import com.questionbank.app.domain.hierarchy.EditResult
 import com.questionbank.app.domain.hierarchy.HierarchyImportResult
@@ -30,6 +32,12 @@ class TypeCqHierarchyRepositoryImpl(
     private val topics: TypeCqTopicDao,
     private val clock: () -> Long = { System.currentTimeMillis() },
     private val newId: () -> String = { UUID.randomUUID().toString() },
+    /** The app's "before write" backup point (full sync of the writer connection); runs before a delete with contents. */
+    private val beforeWrite: suspend () -> Unit = {},
+    /** Gets the picture ids that were used below the deleted subjects; removes those no card uses any more; returns how many went. */
+    private val cleanupImages: suspend (List<String>) -> Int = { 0 },
+    /** Runs after a successful delete with contents (the app drops deleted cards from the picked-for-paper list). */
+    private val afterContentsDeleted: suspend () -> Unit = {},
 ) : TypeCqHierarchyRepository {
 
     override fun observeSubjects(): Flow<List<HierarchyItem>> =
@@ -140,6 +148,39 @@ class TypeCqHierarchyRepositoryImpl(
 
     override suspend fun deleteTopic(topicId: String): EditResult =
         guardedDelete { topics.deleteIfEmpty(topicId, TypeCqQuestionRepositoryImpl.draftKey(topicId), "draft:type_cq:editor:$topicId") }
+
+    override suspend fun countSubjectContents(subjectIds: List<String>): DeleteCounts =
+        if (subjectIds.isEmpty()) DeleteCounts(0, 0, 0, 0) else subjects.countContents(subjectIds)
+
+    override suspend fun deleteSubjectsWithContents(subjectIds: List<String>): CascadeDeleteResult {
+        val ids = subjectIds.distinct()
+        if (ids.isEmpty() || ids.any { it.isBlank() }) return CascadeDeleteResult.NotFound
+        val deleted = try {
+            beforeWrite()
+            subjects.deleteWithContents(ids)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return CascadeDeleteResult.Failed(e.message ?: e.javaClass.simpleName)
+        }
+        if (deleted.counts.subjects == 0) return CascadeDeleteResult.NotFound
+        // The delete is committed. What follows is clean-up: a failure here must never be reported as "nothing was deleted".
+        val imagesRemoved = try {
+            if (deleted.imageIds.isEmpty()) 0 else cleanupImages(deleted.imageIds)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            0
+        }
+        try {
+            afterContentsDeleted()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // the picked-for-paper list is pruned again the next time a list screen opens
+        }
+        return CascadeDeleteResult.Done(deleted.counts, imagesRemoved)
+    }
 
     override suspend fun reorderSubjects(orderedIds: List<String>): EditResult =
         guardedReorder { subjects.reorder(orderedIds, clock()) }

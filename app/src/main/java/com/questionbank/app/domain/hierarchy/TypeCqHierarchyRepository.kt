@@ -48,6 +48,17 @@ interface TypeCqHierarchyRepository {
     suspend fun deleteChapter(chapterId: String): EditResult
     suspend fun deleteTopic(topicId: String): EditResult
 
+    /** What [deleteSubjectsWithContents] would remove right now (ids that no longer exist count for nothing). For the confirmation text. */
+    suspend fun countSubjectContents(subjectIds: List<String>): DeleteCounts
+
+    /**
+     * Plan v6 step 5: deletes the subjects with ALL chapters, topics, stimuli and questions inside, in ONE transaction (all or nothing).
+     * A "before write" backup point runs first. Afterwards pictures no card uses any more are cleaned up, the picked-for-paper list is
+     * pruned and the search index follows by itself; paper copies stay (their link to the question is cut). Subjects that are gone
+     * already are skipped; [CascadeDeleteResult.NotFound] when none exists.
+     */
+    suspend fun deleteSubjectsWithContents(subjectIds: List<String>): CascadeDeleteResult
+
     suspend fun reorderSubjects(orderedIds: List<String>): EditResult
     suspend fun reorderChapters(subjectId: String, orderedIds: List<String>): EditResult
     suspend fun reorderTopics(chapterId: String, orderedIds: List<String>): EditResult

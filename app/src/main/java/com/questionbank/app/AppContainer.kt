@@ -7,6 +7,7 @@ import com.questionbank.app.data.local.QuestionBankDatabase
 import com.questionbank.app.data.local.forceFullSync
 import com.questionbank.app.data.local.typeCqFtsMatch
 import com.questionbank.app.data.repository.TypeCqHierarchyRepositoryImpl
+import com.questionbank.app.media.ImageScope
 import com.questionbank.app.data.settings.AppSettings
 import com.questionbank.app.media.ImagePipeline
 import com.questionbank.app.data.repository.TypeCqQuestionRepositoryImpl
@@ -79,6 +80,17 @@ class AppContainer(private val appContext: Context) {
             subjects = database.typeCqSubjectDao(),
             chapters = database.typeCqChapterDao(),
             topics = database.typeCqTopicDao(),
+            beforeWrite = { database.forceFullSync() },
+            // Pictures below a deleted subject: ImagePipeline.deleteImage refuses (false) while another card still uses the picture,
+            // so a picture shared with a card outside the deleted subjects stays.
+            cleanupImages = { ids ->
+                var removed = 0
+                for (id in ids) {
+                    if (runCatching { imagePipeline.deleteImage(id, ImageScope.TYPE_CQ) }.getOrDefault(false)) removed++
+                }
+                removed
+            },
+            afterContentsDeleted = { selectedQuestions.pruneMissing() },
         )
     }
 
