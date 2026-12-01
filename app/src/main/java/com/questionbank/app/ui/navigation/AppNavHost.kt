@@ -75,6 +75,7 @@ import com.questionbank.app.ui.paper.CreateViewModel
 import com.questionbank.app.ui.paper.PaperBuilderScreen
 import com.questionbank.app.ui.paper.PaperEditorScreen
 import com.questionbank.app.ui.paper.PaperEditorViewModel
+import com.questionbank.app.ui.paper.PaperPdfSaver
 import com.questionbank.app.ui.paper.PaperPreviewScreen
 import com.questionbank.app.ui.paper.PaperPreviewViewModel
 import com.questionbank.app.ui.media.ImageLibraryScreen
@@ -245,7 +246,16 @@ fun AppNavHost() {
         ) {
             navigation(startDestination = Routes.CREATE_HOME, route = Routes.TAB_CREATE) {
                 composable(Routes.CREATE_HOME) {
-                    val vm: CreateViewModel = viewModel(factory = CreateViewModel.factory(container.papers, container.paperClipboard, container.selectedQuestions))
+                    // Step H-2: the selection bar's [PDF] saves each selected paper through PaperPdfSaver (the all-files permission is checked once first).
+                    val vm: CreateViewModel = viewModel(
+                        factory = CreateViewModel.factory(
+                            repository = container.papers,
+                            clipboard = container.paperClipboard,
+                            selectedQuestions = container.selectedQuestions,
+                            pdfSaver = { id, mode, zoom -> PaperPdfSaver.save(context.applicationContext, container.papers, id, mode, zoom) },
+                            hasAllFilesAccess = { ImportStorageAccess.hasAllFilesAccess() },
+                        ),
+                    )
                     CreateScreen(
                         viewModel = vm,
                         onOpenCurrent = { navController.navigate(Routes.CREATE_CURRENT) },
@@ -279,7 +289,12 @@ fun AppNavHost() {
                     val categoryId = entry.arguments?.getString("categoryId").orEmpty()
                     val previewVm: PaperPreviewViewModel = viewModel(
                         key = "paper_preview_$paperId",
-                        factory = PaperPreviewViewModel.factory(container.papers, paperId),
+                        factory = PaperPreviewViewModel.factory(
+                            repository = container.papers,
+                            paperId = paperId,
+                            // Step H-2: the preview's PDF button.
+                            pdfSaver = { mode, zoom -> PaperPdfSaver.save(context.applicationContext, container.papers, paperId, mode, zoom) },
+                        ),
                     )
                     PaperPreviewScreen(
                         viewModel = previewVm,

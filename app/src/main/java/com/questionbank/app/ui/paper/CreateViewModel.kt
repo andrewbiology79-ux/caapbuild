@@ -15,11 +15,18 @@ import com.questionbank.app.domain.paper.PaperClipboard
 import com.questionbank.app.domain.paper.PaperClipboardMode
 import com.questionbank.app.domain.paper.PaperClipboardRules
 import com.questionbank.app.domain.paper.PaperSelectionRules
+import com.questionbank.app.domain.paper.PdfAnswerMode
+import com.questionbank.app.domain.paper.PdfBatchEntry
+import com.questionbank.app.domain.paper.PdfBatchOutcome
+import com.questionbank.app.domain.paper.PdfBatchProgress
+import com.questionbank.app.domain.paper.PdfBatchRules
+import com.questionbank.app.domain.paper.PdfBatchTarget
 import com.questionbank.app.domain.paper.SelectedQuestionRef
 import com.questionbank.app.domain.repository.MissingQuestionException
 import com.questionbank.app.domain.repository.PaperRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import com.questionbank.app.data.repository.SelectedQuestionStore
 import kotlinx.coroutines.flow.SharingStarted
@@ -28,6 +35,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
@@ -50,6 +58,8 @@ data class CreateListState(
     val selectedQuestionCount: Int = 0,
     val categories: List<CreateCategory> = emptyList(),
     val categoryOfPaper: Map<String, String> = emptyMap(),
+    /** Step H-2: the name of every paper ("<short name> - <title>") for the PDF progress and result lists. */
+    val labelOfPaper: Map<String, String> = emptyMap(),
 ) {
     val allShownSelected: Boolean get() = PaperSelectionRules.allSelected(selectedIds, cards.map { it.paperId })
 
@@ -59,6 +69,17 @@ data class CreateListState(
 }
 
 private data class SelectionState(val active: Boolean = false, val ids: List<String> = emptyList())
+
+/**
+ * Step H-2: where the selection bar's [PDF] run stands. [Running] holds the progress; [Done] holds what the run did ([total] = how
+ * many papers it was asked to do, so a stopped run can say how many were left). A run that cannot start (the all-files permission is
+ * missing) is a [Done] whose every entry failed with `needsAccess`.
+ */
+sealed interface PdfBatchUiState {
+    data object Idle : PdfBatchUiState
+    data class Running(val progress: PdfBatchProgress) : PdfBatchUiState
+    data class Done(val entries: List<PdfBatchEntry>, val total: Int) : PdfBatchUiState
+}
 
 private data class ListData(
     val query: String,
@@ -76,6 +97,10 @@ class CreateViewModel(
     private val repository: PaperRepository,
     private val clipboardFlow: MutableStateFlow<PaperClipboard?> = MutableStateFlow(null),
     private val selectedQuestions: SelectedQuestionStore? = null,
+    /** Step H-2: saves ONE paper as a PDF (paper id, copy, text size). Null = the PDF button does nothing (tests of the list). */
+    private val pdfSaver: (suspend (String, PdfAnswerMode, Int) -> PdfSaveResult)? = null,
+    /** Step H-2: whether the all-files permission is there (checked once before a run, so a missing permission is one message, not one per paper). */
+    private val hasAllFilesAccess: () -> Boolean = { true },
 ) : ViewModel() {
     private val query = MutableStateFlow("")
     private val selectedCategory = MutableStateFlow<String?>(null)
@@ -113,6 +138,7 @@ class CreateViewModel(
             selectedQuestionCount = picked.size,
             categories = d.categories,
             categoryOfPaper = d.allCards.associate { it.paperId to it.categoryId },
+            labelOfPaper = d.allCards.associate { it.paperId to PdfBatchRules.labelOf(it.shortName, it.title) },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CreateListState())
 
@@ -289,8 +315,62 @@ class CreateViewModel(
         }
     }
 
+    // ---- PDF of the selected papers (step H-2)
+
+    private val pdfBatchFlow = MutableStateFlow<PdfBatchUiState>(PdfBatchUiState.Idle)
+    val pdfBatch: StateFlow<PdfBatchUiState> = pdfBatchFlow
+    private var pdfJob: Job? = null
+
+    /**
+     * Saves every selected paper as a PDF, one after the other, all with the same copy [mode] and text size [zoomPercent]. The
+     * permission is checked once first. A paper that fails does not stop the others. The result stays in [pdfBatch] until
+     * [closePdfResult].
+     */
+    fun savePdfs(mode: PdfAnswerMode, zoomPercent: Int) {
+        val saver = pdfSaver ?: return
+        if (pdfBatchFlow.value !is PdfBatchUiState.Idle) return
+        val snapshot = state.value
+        val targets = snapshot.selectedIds.map { id -> PdfBatchTarget(id, snapshot.labelOfPaper[id] ?: PdfBatchRules.labelOf("", "")) }
+        if (targets.isEmpty()) return
+        if (!hasAllFilesAccess()) {
+            val failed = PdfBatchOutcome.Failed(PdfSaveTexts.NO_ACCESS, needsAccess = true)
+            pdfBatchFlow.value = PdfBatchUiState.Done(targets.map { PdfBatchEntry(it, failed) }, targets.size)
+            return
+        }
+        pdfBatchFlow.value = PdfBatchUiState.Running(PdfBatchProgress(targets.size, 0, targets.first(), emptyList()))
+        pdfJob = viewModelScope.launch {
+            // A stop ([stopPdfs]) cancels this job and has already set the result of the papers finished so far.
+            val entries = PdfBatchRules.run(
+                targets = targets,
+                save = { target -> saver(target.paperId, mode, zoomPercent).toBatchOutcome() },
+                onProgress = { progress -> pdfBatchFlow.update { if (it is PdfBatchUiState.Running) PdfBatchUiState.Running(progress) else it } },
+            )
+            pdfBatchFlow.value = PdfBatchUiState.Done(entries, targets.size)
+        }
+    }
+
+    /** Stops the run: the paper being drawn is dropped (its temporary file is removed), the finished ones stay saved. */
+    fun stopPdfs() {
+        val running = pdfBatchFlow.value as? PdfBatchUiState.Running ?: return
+        pdfJob?.cancel()
+        pdfJob = null
+        pdfBatchFlow.value = PdfBatchUiState.Done(running.progress.entries, running.progress.total)
+    }
+
+    /** The result dialog was closed. A run that saved something also leaves the selection mode; a run that saved nothing keeps the selection (try again). */
+    fun closePdfResult() {
+        val done = pdfBatchFlow.value as? PdfBatchUiState.Done ?: return
+        pdfBatchFlow.value = PdfBatchUiState.Idle
+        if (done.entries.any { it.outcome is PdfBatchOutcome.Saved }) clearSelection()
+    }
+
     companion object {
-        fun factory(repository: PaperRepository, clipboard: MutableStateFlow<PaperClipboard?>, selectedQuestions: SelectedQuestionStore? = null) =
-            viewModelFactory { initializer { CreateViewModel(repository, clipboard, selectedQuestions) } }
+        fun factory(
+            repository: PaperRepository,
+            clipboard: MutableStateFlow<PaperClipboard?>,
+            selectedQuestions: SelectedQuestionStore? = null,
+            pdfSaver: (suspend (String, PdfAnswerMode, Int) -> PdfSaveResult)? = null,
+            hasAllFilesAccess: () -> Boolean = { true },
+        ) = viewModelFactory { initializer { CreateViewModel(repository, clipboard, selectedQuestions, pdfSaver, hasAllFilesAccess) } }
     }
 }

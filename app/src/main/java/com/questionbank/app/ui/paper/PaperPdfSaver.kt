@@ -2,6 +2,7 @@ package com.questionbank.app.ui.paper
 
 import android.content.Context
 import com.questionbank.app.domain.paper.PdfAnswerMode
+import com.questionbank.app.domain.paper.PdfBatchOutcome
 import com.questionbank.app.domain.paper.PdfExportFolder
 import com.questionbank.app.domain.paper.PdfPaperContent
 import com.questionbank.app.domain.paper.PaperPreviewRules
@@ -16,7 +17,15 @@ import kotlinx.coroutines.withContext
 /** The result of saving one paper as a PDF. [Failed.reason] is a Bengali sentence the screen can show as it is. */
 sealed interface PdfSaveResult {
     data class Saved(val file: File) : PdfSaveResult
-    data class Failed(val reason: String) : PdfSaveResult
+
+    /** [needsAccess] = the reason is the missing all-files permission (step H-2: the screen then offers the Settings page). */
+    data class Failed(val reason: String, val needsAccess: Boolean = false) : PdfSaveResult
+}
+
+/** The same result as the batch rules know it (step H-2). */
+fun PdfSaveResult.toBatchOutcome(): PdfBatchOutcome = when (this) {
+    is PdfSaveResult.Saved -> PdfBatchOutcome.Saved(file.parent.orEmpty(), file.name)
+    is PdfSaveResult.Failed -> PdfBatchOutcome.Failed(reason, needsAccess)
 }
 
 /** The Bengali messages of the PDF saver. */
@@ -39,7 +48,8 @@ object PdfSaveTexts {
  *  - A file of the same name is never replaced: the new one gets " (২)", " (৩)" ... ([PdfExportFolder.uniqueFileName]).
  *  - The PDF is written into a temporary file in the same folder first and renamed when complete, so a half-written PDF never
  *    stays under the final name; on any failure the temporary file is removed.
- * One paper at a time: step H-2 calls this once for the preview's button and once per paper for the list's [PDF] button.
+ * One paper at a time: step H-2 calls this once for the preview's button and once per paper for the list's [PDF] button (a run of
+ * several papers goes through [com.questionbank.app.domain.paper.PdfBatchRules.run]).
  * [root] and [hasAccess] can be replaced by a test.
  */
 object PaperPdfSaver {
@@ -54,7 +64,7 @@ object PaperPdfSaver {
         root: File = PdfExportFolder.rootFolder(),
         hasAccess: () -> Boolean = { ImportStorageAccess.hasAllFilesAccess() },
     ): PdfSaveResult {
-        if (!hasAccess()) return PdfSaveResult.Failed(PdfSaveTexts.NO_ACCESS)
+        if (!hasAccess()) return PdfSaveResult.Failed(PdfSaveTexts.NO_ACCESS, needsAccess = true)
         val loaded: LoadedPdfPaper? = try {
             PdfPaperLoader.load(repository, paperId)
         } catch (e: CancellationException) {

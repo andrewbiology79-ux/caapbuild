@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.questionbank.app.domain.paper.PaperPreviewTexts
+import com.questionbank.app.domain.paper.PdfAnswerMode
 import com.questionbank.app.domain.repository.PaperRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -20,14 +21,23 @@ data class PaperPreviewUiState(
     val deleting: Boolean = false,
 )
 
+/** Step H-2: the PDF button of the preview. [Saving] = the file is being drawn; [Done] holds the result for the result dialog. */
+sealed interface PreviewPdfState {
+    data object Idle : PreviewPdfState
+    data object Saving : PreviewPdfState
+    data class Done(val result: PdfSaveResult) : PreviewPdfState
+}
+
 /**
  * Plan 2026-12-01, step G: the A4 preview of one saved paper. It only reads, except for the delete. The screen calls [reload]
  * every time it comes back to the front (after the editor saved, the preview shows the new state); the old page stays on screen
  * while a reload runs, so nothing flickers.
+ * Step H-2: [savePdf] saves this paper as a PDF through [pdfSaver] (mode + text size -> result); the preview itself stays unchanged.
  */
 class PaperPreviewViewModel(
     private val repository: PaperRepository,
     private val paperId: String,
+    private val pdfSaver: (suspend (PdfAnswerMode, Int) -> PdfSaveResult)? = null,
 ) : ViewModel() {
     private val uiState = MutableStateFlow(PaperPreviewUiState())
     val state: StateFlow<PaperPreviewUiState> = uiState
@@ -36,6 +46,30 @@ class PaperPreviewViewModel(
     val message: StateFlow<String?> = messageFlow
 
     private var loadJob: Job? = null
+
+    private val pdfFlow = MutableStateFlow<PreviewPdfState>(PreviewPdfState.Idle)
+    val pdf: StateFlow<PreviewPdfState> = pdfFlow
+
+    /** Saves this paper as a PDF (the copy and text size chosen in the dialog). Ignored while a save runs. */
+    fun savePdf(mode: PdfAnswerMode, zoomPercent: Int) {
+        val saver = pdfSaver ?: return
+        if (pdfFlow.value is PreviewPdfState.Saving) return
+        pdfFlow.value = PreviewPdfState.Saving
+        viewModelScope.launch {
+            val result: PdfSaveResult = try {
+                saver(mode, zoomPercent)
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                PdfSaveResult.Failed(PdfSaveTexts.failedWith(error.message))
+            }
+            pdfFlow.value = PreviewPdfState.Done(result)
+        }
+    }
+
+    /** The result dialog was closed. */
+    fun dismissPdfResult() {
+        if (pdfFlow.value is PreviewPdfState.Done) pdfFlow.value = PreviewPdfState.Idle
+    }
 
     fun consumeMessage() {
         messageFlow.value = null
@@ -85,7 +119,7 @@ class PaperPreviewViewModel(
     }
 
     companion object {
-        fun factory(repository: PaperRepository, paperId: String) =
-            viewModelFactory { initializer { PaperPreviewViewModel(repository, paperId) } }
+        fun factory(repository: PaperRepository, paperId: String, pdfSaver: (suspend (PdfAnswerMode, Int) -> PdfSaveResult)? = null) =
+            viewModelFactory { initializer { PaperPreviewViewModel(repository, paperId, pdfSaver) } }
     }
 }

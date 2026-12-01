@@ -118,7 +118,7 @@ object PaperPreviewTexts {
     const val DELETE_CONFIRM = "মুছুন"
     const val CANCEL = "বাতিল"
     const val DELETED = "প্রশ্নপত্র মুছে ফেলা হয়েছে"
-    const val PDF_SOON = "PDF সেভ পরের ধাপে চালু হবে"
+    const val PDF_SAVING = "PDF বানানো হচ্ছে..."
 
     fun deleteFailed(reason: String?): String =
         if (reason.isNullOrBlank()) "প্রশ্নপত্র মোছা যায়নি" else "প্রশ্নপত্র মোছা যায়নি: $reason"

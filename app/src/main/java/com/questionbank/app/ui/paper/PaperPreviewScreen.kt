@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -50,6 +51,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import com.questionbank.app.domain.paper.PaperPreviewRules
 import com.questionbank.app.domain.paper.PaperPreviewTexts
+import com.questionbank.app.domain.paper.PdfBatchTexts
 import com.questionbank.app.domain.paper.PreviewHeader
 import com.questionbank.app.ui.components.AppHeader
 import com.questionbank.app.ui.question.RichLatexText
@@ -65,7 +67,9 @@ private val RuleColor = Color(0xFFB8BBC4)
  * Plan 2026-12-01, step G: the A4-style view of one question paper, opened from a card in the Create list. A white sheet (title,
  * subject line, time, full marks, note, then every question: number, stimulus once, pictures, ক/খ/গ/ঘ with their marks) drawn with
  * [RichLatexText], so formulas look as they will in the PDF. Header: text smaller / larger (not remembered, starts at 100 %),
- * a grey PDF button (step H), and a ⋮ menu with "সম্পাদনা" (opens the editor) and "মুছুন" (asks first).
+ * and a ⋮ menu with "সম্পাদনা" (opens the editor) and "মুছুন" (asks first). Step H-2: the PDF button under the header asks which copy
+ * (questions only / with short answers / with full solutions) and the text size (it starts at the zoom shown), saves the PDF, and
+ * shows the file's path or the reason it failed.
  * [lifecycleOwner] is the screen's navigation entry: the page is read again every time it comes back to the front, so a paper
  * saved in the editor shows its new state here.
  */
@@ -78,11 +82,13 @@ fun PaperPreviewScreen(
 ) {
     val state by viewModel.state.collectAsState()
     val message by viewModel.message.collectAsState()
+    val pdfState by viewModel.pdf.collectAsState()
     val context = LocalContext.current
 
     var zoom by rememberSaveable { mutableStateOf(PaperPreviewRules.DEFAULT_ZOOM) }
     var menuOpen by remember { mutableStateOf(false) }
     var deleteAsk by rememberSaveable { mutableStateOf(false) }
+    var pdfOptionsOpen by rememberSaveable { mutableStateOf(false) }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) viewModel.reload() }
@@ -145,10 +151,25 @@ fun PaperPreviewScreen(
                 Text(PaperPreviewTexts.NOT_FOUND, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             else -> Column(Modifier.weight(1f).fillMaxWidth()) {
-                PdfStrip()
+                PdfStrip(saving = pdfState is PreviewPdfState.Saving, onClick = { pdfOptionsOpen = true })
                 Sheet(preview = preview, zoom = zoom, modifier = Modifier.weight(1f).fillMaxWidth())
             }
         }
+    }
+
+    if (pdfOptionsOpen && preview != null) {
+        PdfOptionsDialog(
+            subject = PdfBatchTexts.optionsSubject(1, PaperPreviewRules.titleText(preview.header)),
+            initialZoom = zoom,
+            onConfirm = { mode, size ->
+                pdfOptionsOpen = false
+                viewModel.savePdf(mode, size)
+            },
+            onDismiss = { pdfOptionsOpen = false },
+        )
+    }
+    (pdfState as? PreviewPdfState.Done)?.let { done ->
+        PdfSingleResultDialog(result = done.result, onClose = { viewModel.dismissPdfResult() })
     }
 
     if (deleteAsk) {
@@ -172,9 +193,9 @@ fun PaperPreviewScreen(
 
 private fun headerInk(enabled: Boolean): Color = if (enabled) Color.White else Color.White.copy(alpha = 0.4f)
 
-/** The PDF button of this screen: grey and without function until step H (the save path and the answer modes come with it). */
+/** The PDF button of this screen (step H-2): opens the options dialog; while a file is being saved it shows a small spinner and waits. */
 @Composable
-private fun PdfStrip() {
+private fun PdfStrip(saving: Boolean, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -183,8 +204,11 @@ private fun PdfStrip() {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        OutlinedButton(enabled = false, onClick = {}) { Text(PaperPreviewTexts.BTN_PDF, fontSize = 12.sp) }
-        Text(PaperPreviewTexts.PDF_SOON, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+        OutlinedButton(enabled = !saving, onClick = onClick) { Text(PaperPreviewTexts.BTN_PDF, fontSize = 12.sp) }
+        if (saving) {
+            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+            Text(PaperPreviewTexts.PDF_SAVING, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+        }
     }
 }
 

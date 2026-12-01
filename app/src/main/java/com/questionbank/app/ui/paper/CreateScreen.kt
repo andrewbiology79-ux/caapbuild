@@ -71,6 +71,8 @@ import com.questionbank.app.domain.paper.CreateActionTexts
 import com.questionbank.app.domain.paper.SelectedQuestionTexts
 import com.questionbank.app.domain.paper.CreateCategory
 import com.questionbank.app.domain.paper.CreateListRules
+import com.questionbank.app.domain.paper.PaperPreviewRules
+import com.questionbank.app.domain.paper.PdfBatchTexts
 import com.questionbank.app.ui.components.AppHeader
 import com.questionbank.app.ui.components.DesignOnlyNotice
 import com.questionbank.app.ui.components.NotYetMenuItem
@@ -83,7 +85,9 @@ import com.questionbank.app.ui.components.noFunctionColor
  * current paper builder). Step C: selection mode, copy / cut / paste, move, delete. Step D: the selected-questions banner counts the
  * question cards picked in the Type CQ / Chapter CQ lists. Step E: "+ নতুন প্রশ্নপত্র" and "+ তৈরি করো" open the real six-box form
  * (title, category, subject line, note, time, full marks); saving makes the paper (with the picked cards, one item per CQ) and opens
- * it. Still grey and without function: the folder-sync option and the PDF button of the selection bar (step H).
+ * it. Step H-2: the [PDF] button of the selection bar asks which copy and text size, saves every selected paper one after the other
+ * (progress "X / Y"; a paper that fails does not stop the rest), and ends with a result (how many saved, the folder, the failures
+ * with their reasons). Still grey and without function: only the folder-sync option.
  */
 
 /** Options of the Create header ⋮ menu that still have no function (grey). Step C made the other two work. */
@@ -144,6 +148,9 @@ fun CreateScreen(
     val message by viewModel.message.collectAsState()
     var picker by remember { mutableStateOf<PickerPurpose?>(null) }
     var deleteConfirm by remember { mutableStateOf(false) }
+    // Step H-2: the options dialog of the [PDF] button; the progress and result dialogs follow the ViewModel's state.
+    var pdfOptionsOpen by remember { mutableStateOf(false) }
+    val pdfBatch by viewModel.pdfBatch.collectAsState()
     // Step E: the new-paper form (a dialog). [formWithQuestions] = it was opened by "+ তৈরি করো" and takes the picked cards along.
     var formOpen by rememberSaveable { mutableStateOf(false) }
     var formWithQuestions by rememberSaveable { mutableStateOf(false) }
@@ -222,7 +229,7 @@ fun CreateScreen(
                 contentPadding = PaddingValues(14.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                item(key = "notice") { DesignOnlyNotice("ধূসর অংশগুলো এখনো কাজ করে না (ফোল্ডার সিঙ্ক ও PDF)। বাকি সব কাজ করে।") }
+                item(key = "notice") { DesignOnlyNotice("ধূসর অংশ এখনো কাজ করে না (ফোল্ডার সিঙ্ক)। বাকি সব কাজ করে।") }
                 state.clipboard?.let { clip ->
                     item(key = "paste") {
                         PasteBanner(
@@ -313,6 +320,7 @@ fun CreateScreen(
                 onCategory = { picker = PickerPurpose.MOVE },
                 onCopy = { viewModel.copySelected() },
                 onCut = { viewModel.cutSelected() },
+                onPdf = { pdfOptionsOpen = true },
                 onDelete = { deleteConfirm = true },
             )
         }
@@ -346,6 +354,25 @@ fun CreateScreen(
             },
             onDismiss = { picker = null },
         )
+    }
+    if (pdfOptionsOpen) {
+        PdfOptionsDialog(
+            subject = PdfBatchTexts.optionsSubject(
+                count = state.selectedIds.size,
+                singleLabel = state.selectedIds.singleOrNull()?.let { state.labelOfPaper[it] },
+            ),
+            initialZoom = PaperPreviewRules.DEFAULT_ZOOM,
+            onConfirm = { mode, size ->
+                pdfOptionsOpen = false
+                viewModel.savePdfs(mode, size)
+            },
+            onDismiss = { pdfOptionsOpen = false },
+        )
+    }
+    when (val batch = pdfBatch) {
+        is PdfBatchUiState.Running -> PdfProgressDialog(progress = batch.progress, onStop = { viewModel.stopPdfs() })
+        is PdfBatchUiState.Done -> PdfBatchResultDialog(entries = batch.entries, total = batch.total, onClose = { viewModel.closePdfResult() })
+        PdfBatchUiState.Idle -> Unit
     }
     if (deleteConfirm) {
         AlertDialog(
@@ -382,22 +409,21 @@ private fun CategoryPickerDialog(title: String, categories: List<CreateCategory>
     )
 }
 
-/** Bottom bar of the selection mode (legacy order). The first four work; PDF stays grey until step H. */
+/** Bottom bar of the selection mode (legacy order). All five buttons work (the PDF button since step H-2). */
 @Composable
-private fun SelectionBar(hasSelection: Boolean, onCategory: () -> Unit, onCopy: () -> Unit, onCut: () -> Unit, onDelete: () -> Unit) {
+private fun SelectionBar(hasSelection: Boolean, onCategory: () -> Unit, onCopy: () -> Unit, onCut: () -> Unit, onPdf: () -> Unit, onDelete: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 6.dp, modifier = Modifier.fillMaxWidth()) {
         Row(modifier = Modifier.fillMaxWidth()) {
             createDesignActionBarLabels.forEach { label ->
-                val works = label != "PDF"
                 val action: () -> Unit = when (label) {
                     "ক্যাটাগরি" -> onCategory
                     "কপি" -> onCopy
                     "কাট" -> onCut
+                    "PDF" -> onPdf
                     "ডিলিট" -> onDelete
                     else -> ({})
                 }
                 val color = when {
-                    !works -> noFunctionColor()
                     !hasSelection -> noFunctionColor()
                     label == "ডিলিট" -> MaterialTheme.colorScheme.error
                     else -> MaterialTheme.colorScheme.primary
@@ -406,7 +432,7 @@ private fun SelectionBar(hasSelection: Boolean, onCategory: () -> Unit, onCopy: 
                     modifier = Modifier
                         .weight(1f)
                         .height(52.dp)
-                        .then(if (works && hasSelection) Modifier.clickable(onClick = action) else Modifier),
+                        .then(if (hasSelection) Modifier.clickable(onClick = action) else Modifier),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(label, color = color, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
