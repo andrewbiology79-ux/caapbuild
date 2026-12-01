@@ -13,8 +13,8 @@ android {
         applicationId = "com.questionbank.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 88
-        versionName = "0.2.83-type-cq-subject-delete-data"
+        versionCode = 89
+        versionName = "0.2.84-type-cq-subject-delete-screen"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

@@ -1,10 +1,16 @@
 package com.questionbank.app
 
+import com.questionbank.app.domain.hierarchy.DeleteCounts
 import com.questionbank.app.domain.hierarchy.HierarchyRow
 import com.questionbank.app.ui.hierarchy.SUBJECT_MENU_DELETE_INDEX
 import com.questionbank.app.ui.hierarchy.SUBJECT_MENU_REORDER_INDEX
 import com.questionbank.app.ui.hierarchy.SUBJECT_MENU_SELECT_INDEX
+import com.questionbank.app.ui.hierarchy.DELETE_NAMES_SHOWN
 import com.questionbank.app.ui.hierarchy.allSelected
+import com.questionbank.app.ui.hierarchy.deleteConfirmText
+import com.questionbank.app.ui.hierarchy.deleteCountsText
+import com.questionbank.app.ui.hierarchy.deleteDoneText
+import com.questionbank.app.ui.hierarchy.selectedNames
 import com.questionbank.app.ui.hierarchy.blockedDeleteText
 import com.questionbank.app.ui.hierarchy.countLine
 import com.questionbank.app.ui.hierarchy.moved
@@ -156,5 +162,43 @@ class HierarchyListLogicTest {
     fun pruneDropsIdsWhoseRowIsGone() {
         assertEquals(setOf("id-a"), pruneSelection(setOf("id-a", "id-gone"), rows))
         assertEquals(emptySet<String>(), pruneSelection(setOf("id-x"), emptyList()))
+    }
+
+    // ---- delete with contents (plan v7 step 6) ----
+
+    private val counts = DeleteCounts(subjects = 2, chapters = 14, topics = 90, questions = 49)
+
+    @Test
+    fun countsTextNamesAllFourNumbersInBengali() {
+        assertEquals("২ টি বিষয়, ১৪ টি অধ্যায়, ৯০ টি টপিক, ৪৯ টি প্রশ্ন", deleteCountsText(counts))
+    }
+
+    @Test
+    fun selectedNamesFollowTheListOrderNotTheTickOrder() {
+        assertEquals(listOf("a", "c"), selectedNames(rows, setOf("id-c", "id-a")))
+        assertEquals(emptyList<String>(), selectedNames(rows, emptySet()))
+    }
+
+    @Test
+    fun confirmTextListsNamesNumbersAndTheBackupWarning() {
+        val text = deleteConfirmText(listOf("Physics", "Chemistry"), counts)
+        assertTrue(text, text.contains("• Physics\n• Chemistry"))
+        assertTrue(text, text.contains("২ টি বিষয়, ১৪ টি অধ্যায়, ৯০ টি টপিক, ৪৯ টি প্রশ্ন স্থায়ীভাবে মুছে যাবে।"))
+        assertTrue(text, text.contains("ব্যাকআপ থেকে"))
+        assertFalse(text, text.contains("আরও"))
+    }
+
+    @Test
+    fun confirmTextShortensALongNameListAndSumsUpTheRest() {
+        val names = (1..(DELETE_NAMES_SHOWN + 4)).map { "N$it" }
+        val text = deleteConfirmText(names, counts)
+        assertTrue(text, text.contains("• N$DELETE_NAMES_SHOWN"))
+        assertFalse(text, text.contains("• N${DELETE_NAMES_SHOWN + 1}"))
+        assertTrue(text, text.contains("… আরও ৪ টি"))
+    }
+
+    @Test
+    fun doneTextReportsWhatWasDeleted() {
+        assertEquals("২ টি বিষয় ও ভেতরের সব মুছে ফেলা হয়েছে (১৪ টি অধ্যায়, ৯০ টি টপিক, ৪৯ টি প্রশ্ন)।", deleteDoneText(counts))
     }
 }

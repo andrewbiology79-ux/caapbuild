@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.questionbank.app.domain.hierarchy.AddResult
+import com.questionbank.app.domain.hierarchy.CascadeDeleteResult
+import com.questionbank.app.domain.hierarchy.DeleteCounts
 import com.questionbank.app.domain.hierarchy.EditResult
 import com.questionbank.app.domain.hierarchy.HierarchyImportResult
 import com.questionbank.app.domain.hierarchy.HierarchyRow
@@ -35,7 +37,12 @@ class HierarchyListViewModel(
     private val reorderItems: suspend (List<String>) -> EditResult,
     /** Only the Type CQ subject list gives this (plan v3, step 3: paste a JSON); null = the list cannot import. */
     private val importItems: (suspend (List<JsonSubject>) -> HierarchyImportResult)? = null,
+    /** Only the Type CQ subject list gives these two (plan v7, step 6: delete the selected subjects with everything inside). */
+    private val countContents: (suspend (List<String>) -> DeleteCounts)? = null,
+    private val deleteContents: (suspend (List<String>) -> CascadeDeleteResult)? = null,
 ) : ViewModel() {
+
+    val canDeleteContents: Boolean get() = countContents != null && deleteContents != null
 
     val canImportJson: Boolean get() = importItems != null
 
@@ -127,6 +134,58 @@ class HierarchyListViewModel(
                 }
                 is HierarchyImportResult.Failed -> {
                     _message.value = "যোগ করা যায়নি, কিছুই লেখা হয়নি।"
+                    onFinished(false)
+                }
+            }
+        }
+    }
+
+    /** Counts what deleting [ids] would remove. [onCounts] gets null (and a notice is shown) when the count failed. */
+    fun loadDeleteCounts(ids: List<String>, onCounts: (DeleteCounts?) -> Unit) {
+        val count = countContents
+        if (count == null) {
+            onCounts(null)
+            return
+        }
+        viewModelScope.launch {
+            val counts = try {
+                count(ids)
+            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            if (counts == null || counts.isEmpty) _message.value = if (counts == null) DELETE_COUNT_FAILED_TEXT else DELETE_NOT_FOUND_TEXT
+            onCounts(counts?.takeUnless { it.isEmpty })
+        }
+    }
+
+    /** Deletes [ids] with everything inside. [onFinished] gets true when something was deleted; the notice tells the rest. */
+    fun deleteWithContents(ids: List<String>, onFinished: (Boolean) -> Unit) {
+        val delete = deleteContents
+        if (delete == null) {
+            onFinished(false)
+            return
+        }
+        viewModelScope.launch {
+            val result = try {
+                delete(ids)
+            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                CascadeDeleteResult.Failed(e.message ?: e.javaClass.simpleName)
+            }
+            when (result) {
+                is CascadeDeleteResult.Done -> {
+                    _message.value = deleteDoneText(result.counts)
+                    onFinished(true)
+                }
+                CascadeDeleteResult.NotFound -> {
+                    _message.value = DELETE_NOT_FOUND_TEXT
+                    onFinished(false)
+                }
+                is CascadeDeleteResult.Failed -> {
+                    _message.value = DELETE_FAILED_TEXT
                     onFinished(false)
                 }
             }

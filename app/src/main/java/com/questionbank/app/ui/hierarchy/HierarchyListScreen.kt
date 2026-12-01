@@ -44,12 +44,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.questionbank.app.domain.hierarchy.DeleteCounts
 import com.questionbank.app.domain.hierarchy.HierarchyItem
 import com.questionbank.app.domain.hierarchy.HierarchyJsonImport
 import com.questionbank.app.domain.hierarchy.HierarchyJsonPreview
@@ -112,6 +114,11 @@ fun HierarchyListScreen(
     // Multi-select mode (plan v6 step 4, Type CQ subject list only): null = off, otherwise the ids ticked so far. Nothing is deleted yet (step 6).
     // Lost on rotation like the reorder mode.
     var selected by remember { mutableStateOf<Set<String>?>(null) }
+    // Delete of the selected subjects with everything inside (plan v7 step 6). The ids are fixed when the menu item is tapped.
+    var deleteIds by remember { mutableStateOf<List<String>?>(null) }
+    var deleteNames by remember { mutableStateOf<List<String>>(emptyList()) }
+    var deleteCounts by remember { mutableStateOf<DeleteCounts?>(null) }
+    var deleting by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     // JSON paste dialog (Type CQ subject list only). The text is not saved on rotation: a big paste must not overflow the saved state.
     var showJson by rememberSaveable { mutableStateOf(false) }
@@ -131,6 +138,8 @@ fun HierarchyListScreen(
     BackHandler(enabled = working != null) { working = null }
     // Back closes the multi-select mode first (plan v6 step 4); the next Back leaves the screen as usual.
     BackHandler(enabled = selected != null) { selected = null }
+    // While the delete runs nothing can be left or cancelled.
+    BackHandler(enabled = deleting) { }
 
     // A row that vanished (deleted elsewhere) must not stay counted as selected.
     LaunchedEffect(listState) {
@@ -173,6 +182,19 @@ fun HierarchyListScreen(
                                 null
                             },
                             selectedCount = picked?.size ?: 0,
+                            onDeleteSelected = if (viewModel.canDeleteContents && picked != null && picked.isNotEmpty() && working == null && !deleting) {
+                                {
+                                    val ids = rows.filter { it.id in picked }.map { it.id }
+                                    deleteNames = selectedNames(rows, picked)
+                                    deleteCounts = null
+                                    deleteIds = ids
+                                    viewModel.loadDeleteCounts(ids) { counts ->
+                                        if (counts == null) deleteIds = null else deleteCounts = counts
+                                    }
+                                }
+                            } else {
+                                null
+                            },
                         )
                     }
                 },
@@ -270,6 +292,57 @@ fun HierarchyListScreen(
                     }
                 }
             }
+        }
+    }
+
+    val pendingDelete = deleteIds
+    if (pendingDelete != null) {
+        val counts = deleteCounts
+        if (deleting) {
+            AlertDialog(
+                onDismissRequest = {},
+                properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
+                title = { Text(DELETE_CONFIRM_TITLE) },
+                text = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                        Spacer(Modifier.width(16.dp))
+                        Text(DELETE_RUNNING_TEXT)
+                    }
+                },
+                confirmButton = {},
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = { deleteIds = null },
+                title = { Text(DELETE_CONFIRM_TITLE) },
+                text = {
+                    if (counts == null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                            Spacer(Modifier.width(16.dp))
+                            Text(DELETE_COUNTING_TEXT)
+                        }
+                    } else {
+                        Text(deleteConfirmText(deleteNames, counts))
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = counts != null,
+                        onClick = {
+                            deleting = true
+                            viewModel.deleteWithContents(pendingDelete) { done ->
+                                deleting = false
+                                deleteIds = null
+                                deleteCounts = null
+                                if (done) selected = null
+                            }
+                        },
+                    ) { Text("মুছে ফেলুন", color = MaterialTheme.colorScheme.error) }
+                },
+                dismissButton = { TextButton(onClick = { deleteIds = null }) { Text("বাতিল") } },
+            )
         }
     }
 

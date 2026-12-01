@@ -336,6 +336,8 @@ fun AppNavHost() {
                                 deleteItem = { id -> repo.deleteSubject(id) },
                                 reorderItems = { ids -> repo.reorderSubjects(ids) },
                                 importItems = { subjects -> repo.addFromJson(subjects) },
+                                countContents = { ids -> repo.countSubjectContents(ids) },
+                                deleteContents = { ids -> repo.deleteSubjectsWithContents(ids) },
                             )
                         }
                     )

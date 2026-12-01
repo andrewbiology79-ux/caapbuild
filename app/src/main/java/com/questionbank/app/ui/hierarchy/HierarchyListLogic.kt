@@ -1,5 +1,6 @@
 package com.questionbank.app.ui.hierarchy
 
+import com.questionbank.app.domain.hierarchy.DeleteCounts
 import com.questionbank.app.domain.hierarchy.HierarchyRow
 import com.questionbank.app.ui.format.toBengali
 
@@ -92,3 +93,33 @@ fun pruneSelection(selected: Set<String>, rows: List<HierarchyRow>): Set<String>
 
 /** Label of the header button next to the count: "সব নির্বাচন", or "সব বাদ" when everything is already selected. */
 fun selectAllLabel(allSelected: Boolean): String = if (allSelected) "সব বাদ" else "সব নির্বাচন"
+
+// ---- delete with contents (plan v7 step 6) ----
+
+/** Names of the selected rows, in list order (not in the order they were ticked). */
+fun selectedNames(rows: List<HierarchyRow>, selected: Set<String>): List<String> = rows.filter { it.id in selected }.map { it.name }
+
+/** "২ টি বিষয়, ১৪ টি অধ্যায়, ৯০ টি টপিক, ৪৯ টি প্রশ্ন". */
+fun deleteCountsText(counts: DeleteCounts): String =
+    "${counts.subjects.toBengali()} টি বিষয়, ${counts.chapters.toBengali()} টি অধ্যায়, ${counts.topics.toBengali()} টি টপিক, ${counts.questions.toBengali()} টি প্রশ্ন"
+
+/** At most this many names are listed in the confirmation; the rest is summed up ("... আরও ৪ টি"). */
+const val DELETE_NAMES_SHOWN = 5
+
+/** Body of the confirmation dialog: the names, the numbers and the warning that only a backup brings them back. */
+fun deleteConfirmText(names: List<String>, counts: DeleteCounts): String {
+    val shown = names.take(DELETE_NAMES_SHOWN).joinToString("\n") { "• $it" }
+    val more = if (names.size > DELETE_NAMES_SHOWN) "\n… আরও ${(names.size - DELETE_NAMES_SHOWN).toBengali()} টি" else ""
+    return "$shown$more\n\n${deleteCountsText(counts)} স্থায়ীভাবে মুছে যাবে।\nএই কাজ আর ফেরানো যাবে না; শুধু ব্যাকআপ থেকে ফেরানো যাবে।"
+}
+
+const val DELETE_CONFIRM_TITLE = "মুছে ফেলবেন?"
+const val DELETE_COUNTING_TEXT = "গণনা হচ্ছে…"
+const val DELETE_RUNNING_TEXT = "মুছে ফেলা হচ্ছে… একটু অপেক্ষা করুন।"
+const val DELETE_FAILED_TEXT = "মুছে ফেলা যায়নি, কিছুই মোছা হয়নি।"
+const val DELETE_NOT_FOUND_TEXT = "বিষয়গুলো আর নেই, কিছুই মোছা হয়নি।"
+const val DELETE_COUNT_FAILED_TEXT = "গণনা করা যায়নি, কিছুই মোছা হয়নি।"
+
+/** Result notice: "২ টি বিষয় ও ভেতরের সব মুছে ফেলা হয়েছে (১৪ টি অধ্যায়, ৯০ টি টপিক, ৪৯ টি প্রশ্ন)।" */
+fun deleteDoneText(counts: DeleteCounts): String =
+    "${counts.subjects.toBengali()} টি বিষয় ও ভেতরের সব মুছে ফেলা হয়েছে (${counts.chapters.toBengali()} টি অধ্যায়, ${counts.topics.toBengali()} টি টপিক, ${counts.questions.toBengali()} টি প্রশ্ন)।"
