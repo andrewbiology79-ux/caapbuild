@@ -9,6 +9,8 @@ import com.questionbank.app.domain.model.PaperCardSummary
 import com.questionbank.app.domain.model.PaperCategorySummary
 import com.questionbank.app.domain.model.PaperListSummary
 import com.questionbank.app.domain.paper.NewPaperRequest
+import com.questionbank.app.domain.paper.PaperEditRequest
+import com.questionbank.app.domain.paper.PaperUse
 import com.questionbank.app.domain.paper.SelectedQuestionRef
 import kotlinx.coroutines.flow.Flow
 
@@ -58,6 +60,14 @@ interface PaperRepository {
     suspend fun loadItemImageLinks(itemId: String): List<com.questionbank.app.data.local.entity.PaperItemImagesEntity>
     suspend fun moveItem(paperId: String, itemId: String, direction: Int): Boolean
     suspend fun validatePaper(paperId: String): PaperValidation
+    /**
+     * Step F: saves the editor's whole draft (details, removed cards, marks, paper-only edits, order) in ONE transaction.
+     * Returns false, and writes nothing, when the paper's cards are no longer exactly those the editor started from.
+     * Throws when a write fails (everything is rolled back). Pictures of removed cards are cleaned up afterwards.
+     */
+    suspend fun savePaperEdits(paperId: String, request: PaperEditRequest): Boolean
+    /** Step F: the papers that already hold any of these questions - by the card's first part AND by every part listed in a card's snapshot. */
+    suspend fun loadPaperUsesOfQuestions(questionIds: List<String>): List<PaperUse>
     suspend fun collectOrphanMedia(): Int
 
     companion object {

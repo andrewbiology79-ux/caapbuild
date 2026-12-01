@@ -6,6 +6,8 @@ import com.questionbank.app.data.local.dao.SharedDataDao
 import com.questionbank.app.domain.model.PaperCardSummary
 import com.questionbank.app.domain.model.PaperCategorySummary
 import com.questionbank.app.domain.paper.NewPaperRequest
+import com.questionbank.app.domain.paper.PaperEditRequest
+import com.questionbank.app.domain.paper.PaperUse
 import com.questionbank.app.domain.paper.PaperLabelRules
 import com.questionbank.app.domain.paper.SelectedQuestionRef
 import com.questionbank.app.domain.paper.SelectedQuestions
@@ -507,6 +509,19 @@ class PaperRepositoryImpl(
         cleaned += imagePipeline.collectUntrackedPaperFiles(knownPaths)
         return cleaned
     }
+
+    override suspend fun savePaperEdits(paperId: String, request: PaperEditRequest): Boolean {
+        beforeWrite()
+        val saved = dao.applyPaperEdits(paperId, request, clock())
+        if (saved && request.removedItemIds.isNotEmpty()) collectOrphanMedia()
+        return saved
+    }
+
+    override suspend fun loadPaperUsesOfQuestions(questionIds: List<String>): List<PaperUse> =
+        questionIds.filter { it.isNotBlank() }.distinct()
+            .flatMap { id -> dao.papersUsingQuestion(id, "\"questionId\":\"$id\"") }
+            .distinctBy { it.paperId }
+            .map { PaperUse(it.paperId, it.shortName, it.title) }
 
     override suspend fun validatePaper(paperId: String): PaperValidation {
         val paper = dao.paper(paperId)

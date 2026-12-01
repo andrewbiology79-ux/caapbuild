@@ -6,6 +6,8 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import com.questionbank.app.data.local.entity.*
+import com.questionbank.app.domain.paper.PaperEditRequest
+import com.questionbank.app.domain.paper.PaperEditor
 import com.questionbank.app.domain.paper.PaperLabelRules
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
@@ -27,6 +29,13 @@ data class PaperListSummaryDb(
     val subjectLine: String,
     val sortOrder: Long,
     val questionCount: Int,
+)
+
+/** A paper that holds a given question (the "আগে ব্যবহৃত" lookup). */
+data class PaperUseRowDb(
+    val paperId: String,
+    val shortName: String,
+    val title: String,
 )
 
 data class PaperCardRowDb(
@@ -367,6 +376,54 @@ abstract class SharedDataDao {
 
     @Query("DELETE FROM paper_question_items WHERE item_id = :itemId AND paper_id = :paperId")
     abstract suspend fun deletePaperItem(itemId: String, paperId: String): Int
+
+    /**
+     * Papers that hold the question: through the anchor columns (first part of a card) OR through the card's snapshot, which lists
+     * every part by id ([needle] = the exact text `"questionId":"<id>"`; instr is exact, no wildcards). Step F.
+     */
+    @Query("""
+        SELECT DISTINCT p.paper_id AS paperId, p.short_name AS shortName, p.title AS title
+        FROM paper_question_items i JOIN papers p ON p.paper_id = i.paper_id
+        WHERE i.type_cq_question_id = :questionId OR i.chapter_cq_question_id = :questionId
+           OR instr(i.snapshot_json, :needle) > 0
+        ORDER BY p.short_name, p.title, p.paper_id
+    """)
+    abstract suspend fun papersUsingQuestion(questionId: String, needle: String): List<PaperUseRowDb>
+
+    /**
+     * Step F: applies the editor's whole draft in ONE transaction - title and details, removed cards, changed marks, paper-only
+     * edits, the new order. Returns false (nothing written) when the paper's cards are no longer exactly the ones the editor
+     * started from (changed elsewhere); any write problem throws, which rolls everything back.
+     */
+    @Transaction
+    open suspend fun applyPaperEdits(paperId: String, request: PaperEditRequest, now: Long): Boolean {
+        if (paper(paperId) == null) return false
+        val current = paperItemsOf(paperId)
+        val byId = current.associateBy { it.itemId }
+        val kept = request.keptItemIds
+        if (kept.toSet().size != kept.size) return false
+        if (kept.any { it in request.removedItemIds }) return false
+        if (kept.toSet() + request.removedItemIds != byId.keys) return false
+        if (request.marksByItem.any { (id, marks) -> id !in kept || (marks != null && (!marks.isFinite() || marks < 0.0)) }) return false
+        if (request.overridesByItem.keys.any { it !in kept }) return false
+        if (request.totalMarks != null && (!request.totalMarks.isFinite() || request.totalMarks < 0.0)) return false
+        if (request.title.isBlank()) return false
+
+        check(renamePaper(paperId, request.title, now) == 1) { PaperEditor.CHANGED_ELSEWHERE }
+        check(updatePaperMetadata(paperId, request.subjectLine, request.durationText, request.noteText, request.totalMarks, now) == 1) {
+            PaperEditor.CHANGED_ELSEWHERE
+        }
+        for (id in request.removedItemIds) check(deletePaperItem(id, paperId) == 1) { PaperEditor.CHANGED_ELSEWHERE }
+        for ((id, marks) in request.marksByItem) check(updatePaperItemMarks(id, paperId, marks) == 1) { PaperEditor.CHANGED_ELSEWHERE }
+        for ((id, edit) in request.overridesByItem) {
+            replacePaperItemOverride(PaperItemOverridesEntity(id, edit.questionText, edit.stimulusText, edit.shortAnswer, edit.solutionJson, null, now))
+        }
+        // new order, section by section (a card never changes section)
+        for ((sectionId, ids) in kept.groupBy { byId.getValue(it).sectionId }) {
+            reorderPaperItems(paperId, sectionId, ids.map { byId.getValue(it) })
+        }
+        return true
+    }
 
     @Query("DELETE FROM papers WHERE paper_id = :paperId")
     abstract suspend fun deletePaper(paperId: String): Int

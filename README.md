@@ -24,7 +24,7 @@ Code: `domain/cqimport/*` (pure Kotlin: parser, folder reader, picture matcher, 
 
 Steps A (foundation), B (paper list), C (selection mode, copy / cut / paste, move, delete), D (global question selection: `SelectedQuestionStore`, `domain/paper/SelectedQuestionRules.kt`) and E (new-paper form: `domain/paper/NewPaperFormRules.kt`, `PaperRepository.createPaperWithQuestions`; one picked CQ card = one paper item) are done.
 Grey parts of the screen have no function yet. Code: `ui/paper/CreateScreen.kt`, `CreateViewModel.kt`, `domain/paper/*` (pure Kotlin rules),
-tests `CreateListRulesTest`, `PaperSelectionRulesTest`, `SelectedQuestionRulesTest`, `NewPaperFormRulesTest`, `PaperLabelRulesTest`, `PaperClipboardRulesTest`, `PdfExportFolderTest` (JVM) and `PaperCreateFromSelectionTest` (emulator).
+tests `CreateListRulesTest`, `PaperSelectionRulesTest`, `SelectedQuestionRulesTest`, `NewPaperFormRulesTest`, `PaperLabelRulesTest`, `PaperClipboardRulesTest`, `PdfExportFolderTest`, `PaperEditorRulesTest` (JVM) and `PaperCreateFromSelectionTest`, `PaperEditorSaveTest` (emulator).
 
 ## Build / test
 

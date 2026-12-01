@@ -107,6 +107,21 @@ object PaperSnapshotCodec {
         JSONObject(json).optJSONArray("parts")?.length() ?: 1
     }.getOrDefault(1)
 
+    /**
+     * Every question id the item holds: each part of a version 2 card, or the single question of a version 1 snapshot. The
+     * "used before" check looks these up, so a card is found by ANY of its parts, not only the first (the anchor).
+     */
+    fun questionIds(json: String): List<String> = runCatching {
+        val root = JSONObject(json)
+        val parts = root.optJSONArray("parts")
+        val ids = if (parts != null && parts.length() > 0) {
+            (0 until parts.length()).mapNotNull { parts.optJSONObject(it)?.optString("questionId")?.takeIf { id -> id.isNotBlank() } }
+        } else {
+            listOfNotNull(root.optString("sourceQuestionId").takeIf { it.isNotBlank() })
+        }
+        ids.distinct()
+    }.getOrDefault(emptyList())
+
     fun title(json: String, override: PaperItemOverridesEntity? = null): String = runCatching {
         val root = JSONObject(json)
         require(root.getInt("schemaVersion") in 1..CURRENT_SCHEMA_VERSION) { "Unsupported paper snapshot version" }
