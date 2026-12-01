@@ -136,57 +136,7 @@ class PaperRepositoryImpl(
         val copiedFiles = mutableListOf<String>()
         try {
             // 2. Copy the picture files, build the rows (no database write yet).
-            loaded.forEachIndexed { index, card ->
-                val itemId = "paper_item_${UUID.randomUUID()}"
-                val anchorId = card.parts.first().source.questionId
-                itemRows += PaperQuestionItemsEntity(
-                    itemId = itemId,
-                    paperId = paperId,
-                    sectionId = sectionId,
-                    typeCqQuestionId = anchorId.takeIf { card.scope == SelectedQuestions.SCOPE_TYPE_CQ },
-                    chapterCqQuestionId = anchorId.takeIf { card.scope == SelectedQuestions.SCOPE_CHAPTER_CQ },
-                    snapshotJson = PaperSnapshotCodec.encodeCard(card.parts.map { CardPartSnapshot(it.source, it.solutions) }),
-                    sortOrder = index.toLong(),
-                    marksOverride = null,
-                    createdAt = now,
-                )
-                val sourceImages = mutableListOf<Triple<String, String, Long>>()
-                card.stimulusImages.sortedBy { it.third }.forEach { sourceImages += it }
-                card.parts.forEach { part ->
-                    part.solutionRows.forEachIndexed { solutionIndex, row ->
-                        val solutionImageId = row.third
-                        if (row.first.equals("IMAGE", true) && solutionImageId != null) {
-                            sourceImages.add(Triple(solutionImageId, "SOLUTION", solutionIndex.toLong()))
-                        }
-                    }
-                }
-                sourceImages.forEachIndexed { position, sourceImage ->
-                    val paperImageId = "paper_image_${UUID.randomUUID()}"
-                    val asset = imagePipeline.copyImageToPaperStorage(
-                        imageId = sourceImage.first,
-                        scope = if (card.scope == SelectedQuestions.SCOPE_TYPE_CQ) ImageScope.TYPE_CQ else ImageScope.CHAPTER_CQ,
-                        paperImageId = paperImageId,
-                    ) ?: error("প্রশ্নের সঙ্গে যুক্ত একটি ছবি পাওয়া যায়নি")
-                    copiedFiles += asset.relativePath
-                    imageRows += PaperImagesEntity(
-                        paperImageId = paperImageId,
-                        relativePath = asset.relativePath,
-                        mimeType = asset.mimeType,
-                        width = asset.width,
-                        height = asset.height,
-                        byteSize = asset.byteSize,
-                        sha256 = asset.sha256,
-                        createdAt = now,
-                    )
-                    val placement = when (sourceImage.second) {
-                        "TOP" -> "STIMULUS_TOP"
-                        "BOTTOM" -> "STIMULUS_BOTTOM"
-                        "SOLUTION" -> "SOLUTION"
-                        else -> error("অজানা ছবির অবস্থান")
-                    }
-                    linkRows += PaperItemImagesEntity(itemId, paperImageId, position.toLong(), placement)
-                }
-            }
+            buildCardRows(loaded, paperId, sectionId, 0L, now, itemRows, imageRows, linkRows, copiedFiles)
             // 3. One transaction writes the paper, its section, every item and every picture row.
             beforeWrite()
             val paper = PapersEntity(
@@ -208,6 +158,74 @@ class PaperRepositoryImpl(
             // Nothing was committed: remove the copied picture files again.
             copiedFiles.forEach { path -> runCatching { imagePipeline.deletePaperStorageAsset(path) } }
             throw error
+        }
+    }
+
+    /**
+     * Builds the item, picture and link rows of full CQ cards (copies the picture files; nothing is written to the database).
+     * The caller owns the lists, so that it can remove the copied files again when a later step fails. Item sort orders start at [firstSortOrder].
+     */
+    private suspend fun buildCardRows(
+        loaded: List<LoadedCard>,
+        paperId: String,
+        sectionId: String?,
+        firstSortOrder: Long,
+        now: Long,
+        itemRows: MutableList<PaperQuestionItemsEntity>,
+        imageRows: MutableList<PaperImagesEntity>,
+        linkRows: MutableList<PaperItemImagesEntity>,
+        copiedFiles: MutableList<String>,
+    ) {
+        loaded.forEachIndexed { index, card ->
+            val itemId = "paper_item_${UUID.randomUUID()}"
+            val anchorId = card.parts.first().source.questionId
+            itemRows += PaperQuestionItemsEntity(
+                itemId = itemId,
+                paperId = paperId,
+                sectionId = sectionId,
+                typeCqQuestionId = anchorId.takeIf { card.scope == SelectedQuestions.SCOPE_TYPE_CQ },
+                chapterCqQuestionId = anchorId.takeIf { card.scope == SelectedQuestions.SCOPE_CHAPTER_CQ },
+                snapshotJson = PaperSnapshotCodec.encodeCard(card.parts.map { CardPartSnapshot(it.source, it.solutions) }),
+                sortOrder = firstSortOrder + index,
+                marksOverride = null,
+                createdAt = now,
+            )
+            val sourceImages = mutableListOf<Triple<String, String, Long>>()
+            card.stimulusImages.sortedBy { it.third }.forEach { sourceImages += it }
+            card.parts.forEach { part ->
+                part.solutionRows.forEachIndexed { solutionIndex, row ->
+                    val solutionImageId = row.third
+                    if (row.first.equals("IMAGE", true) && solutionImageId != null) {
+                        sourceImages.add(Triple(solutionImageId, "SOLUTION", solutionIndex.toLong()))
+                    }
+                }
+            }
+            sourceImages.forEachIndexed { position, sourceImage ->
+                val paperImageId = "paper_image_${UUID.randomUUID()}"
+                val asset = imagePipeline.copyImageToPaperStorage(
+                    imageId = sourceImage.first,
+                    scope = if (card.scope == SelectedQuestions.SCOPE_TYPE_CQ) ImageScope.TYPE_CQ else ImageScope.CHAPTER_CQ,
+                    paperImageId = paperImageId,
+                ) ?: error("প্রশ্নের সঙ্গে যুক্ত একটি ছবি পাওয়া যায়নি")
+                copiedFiles += asset.relativePath
+                imageRows += PaperImagesEntity(
+                    paperImageId = paperImageId,
+                    relativePath = asset.relativePath,
+                    mimeType = asset.mimeType,
+                    width = asset.width,
+                    height = asset.height,
+                    byteSize = asset.byteSize,
+                    sha256 = asset.sha256,
+                    createdAt = now,
+                )
+                val placement = when (sourceImage.second) {
+                    "TOP" -> "STIMULUS_TOP"
+                    "BOTTOM" -> "STIMULUS_BOTTOM"
+                    "SOLUTION" -> "SOLUTION"
+                    else -> error("অজানা ছবির অবস্থান")
+                }
+                linkRows += PaperItemImagesEntity(itemId, paperImageId, position.toLong(), placement)
+            }
         }
     }
 
@@ -508,6 +526,38 @@ class PaperRepositoryImpl(
         val knownPaths = dao.allPaperImages().map { it.relativePath }.toSet()
         cleaned += imagePipeline.collectUntrackedPaperFiles(knownPaths)
         return cleaned
+    }
+
+    override suspend fun addCardsToPaper(paperId: String, cards: List<SelectedQuestionRef>): List<String> {
+        val distinctCards = cards.distinct()
+        if (distinctCards.isEmpty()) return emptyList()
+        if (dao.paper(paperId) == null) return emptyList()
+        val sectionId = dao.paperSectionsOf(paperId).firstOrNull()?.sectionId
+
+        // 1. Read every card first; a deleted card stops everything before anything is written.
+        val loaded = distinctCards.map { ref -> loadCard(ref) ?: throw MissingQuestionException() }
+
+        val now = clock()
+        val itemRows = mutableListOf<PaperQuestionItemsEntity>()
+        val imageRows = mutableListOf<PaperImagesEntity>()
+        val linkRows = mutableListOf<PaperItemImagesEntity>()
+        val copiedFiles = mutableListOf<String>()
+        try {
+            // 2. Copy the picture files, build the rows (no database write yet). The new cards go after the last one.
+            buildCardRows(loaded, paperId, sectionId, dao.nextItemSortOrder(paperId, sectionId), now, itemRows, imageRows, linkRows, copiedFiles)
+            // 3. One transaction writes every item and picture row.
+            beforeWrite()
+            val added = dao.addCardItemsWithAssets(paperId, itemRows, imageRows, linkRows)
+            if (!added) {
+                copiedFiles.forEach { path -> runCatching { imagePipeline.deletePaperStorageAsset(path) } }
+                return emptyList()
+            }
+            return itemRows.map { it.itemId }
+        } catch (error: Exception) {
+            // Nothing was committed: remove the copied picture files again.
+            copiedFiles.forEach { path -> runCatching { imagePipeline.deletePaperStorageAsset(path) } }
+            throw error
+        }
     }
 
     override suspend fun savePaperEdits(paperId: String, request: PaperEditRequest): Boolean {

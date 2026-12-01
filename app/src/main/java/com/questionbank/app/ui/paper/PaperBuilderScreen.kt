@@ -578,7 +578,7 @@ fun PaperBuilderScreen(
 }
 
 @Composable
-private fun PaperImageThumbnail(asset: PaperImagesEntity) {
+internal fun PaperImageThumbnail(asset: PaperImagesEntity) {
     val context = LocalContext.current
     val bitmap by produceState<ImageBitmap?>(initialValue = null, asset.relativePath) {
         value = withContext(Dispatchers.IO) {

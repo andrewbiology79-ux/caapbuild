@@ -122,6 +122,41 @@ object PaperSnapshotCodec {
         ids.distinct()
     }.getOrDefault(emptyList())
 
+    /** One part (ক/খ/গ/ঘ) of an item as the editor lists it. [label] is empty for a version 1 snapshot without a label. */
+    data class PartView(val label: String, val text: String, val marks: Double, val shortAnswer: String)
+
+    /** The stimulus text of an item (empty when there is none or the snapshot cannot be read). */
+    fun stimulusText(json: String): String = runCatching { JSONObject(json).optString("stimulus") }.getOrDefault("")
+
+    /**
+     * The parts of an item in their order: every entry of a version 2 card's "parts", or one part made of the top-level fields
+     * for a version 1 snapshot. An unreadable snapshot gives an empty list.
+     */
+    fun parts(json: String): List<PartView> = runCatching {
+        val root = JSONObject(json)
+        val array = root.optJSONArray("parts")
+        if (array != null && array.length() > 0) {
+            (0 until array.length()).mapNotNull { index ->
+                val part = array.optJSONObject(index) ?: return@mapNotNull null
+                PartView(
+                    label = part.optString("label").trim(),
+                    text = part.optString("question"),
+                    marks = part.optDouble("marks", 0.0),
+                    shortAnswer = part.optString("shortAnswer"),
+                )
+            }
+        } else {
+            listOf(
+                PartView(
+                    label = root.optString("label").trim(),
+                    text = root.optString("question"),
+                    marks = root.optDouble("marks", 0.0),
+                    shortAnswer = root.optString("shortAnswer"),
+                )
+            )
+        }
+    }.getOrDefault(emptyList())
+
     fun title(json: String, override: PaperItemOverridesEntity? = null): String = runCatching {
         val root = JSONObject(json)
         require(root.getInt("schemaVersion") in 1..CURRENT_SCHEMA_VERSION) { "Unsupported paper snapshot version" }

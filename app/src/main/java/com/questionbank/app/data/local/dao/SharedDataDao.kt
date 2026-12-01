@@ -545,6 +545,37 @@ abstract class SharedDataDao {
     }
 
     /**
+     * Step F part 2: adds full CQ cards (items with their picture rows) to an EXISTING paper in ONE transaction. Returns false
+     * (nothing written) when the paper or the section is gone; any failed check or insert throws, and Room rolls everything back.
+     */
+    @Transaction
+    open suspend fun addCardItemsWithAssets(
+        paperId: String,
+        items: List<PaperQuestionItemsEntity>,
+        images: List<PaperImagesEntity>,
+        links: List<PaperItemImagesEntity>,
+    ): Boolean {
+        if (paperExists(paperId) == 0) return false
+        val itemIds = items.map { it.itemId }.toSet()
+        require(itemIds.size == items.size) { "Duplicate paper item IDs" }
+        require(items.all { it.paperId == paperId }) { "Paper item belongs to another paper" }
+        require(links.all { it.itemId in itemIds }) { "Paper image link belongs to another item" }
+        require(images.map { it.paperImageId }.toSet().containsAll(links.map { it.paperImageId })) { "Missing paper image metadata" }
+        for (item in items) {
+            val hasType = item.typeCqQuestionId != null
+            val hasChapter = item.chapterCqQuestionId != null
+            require(hasType != hasChapter) { "A paper item needs exactly one source question" }
+            if (item.sectionId != null && sectionBelongsToPaper(item.sectionId, paperId) == 0) return false
+            if (hasType) require(typeQuestionExists(item.typeCqQuestionId!!) == 1) { "Type CQ question does not exist" }
+            if (hasChapter) require(chapterQuestionExists(item.chapterCqQuestionId!!) == 1) { "Chapter CQ question does not exist" }
+        }
+        items.forEach { insertPaperItem(it) }
+        images.forEach { insertPaperImage(it) }
+        links.forEach { insertPaperItemImage(it) }
+        return true
+    }
+
+    /**
      * Step E: creates a paper with its default section and all its items (one full CQ card each) in ONE transaction. Any failed
      * check or insert throws, and Room rolls everything back, so no half-made paper is left.
      */

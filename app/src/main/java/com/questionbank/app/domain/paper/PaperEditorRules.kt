@@ -169,7 +169,8 @@ object PaperEditor {
         return "এই প্রশ্ন আগে ব্যবহৃত: $names$more"
     }
 
-    private fun bn(value: Double): String {
+    /** A number as the editor shows it: Bengali digits, whole numbers without a decimal point. */
+    internal fun bn(value: Double): String {
         val text = if (value == kotlin.math.floor(value) && value < 1e9) value.toLong().toString() else "%.2f".format(java.util.Locale.ROOT, value).trimEnd('0').trimEnd('.')
         val out = StringBuilder(text.length)
         for (c in text) out.append(if (c in '0'..'9') '\u09E6' + (c - '0') else if (c == '.') '.' else c)

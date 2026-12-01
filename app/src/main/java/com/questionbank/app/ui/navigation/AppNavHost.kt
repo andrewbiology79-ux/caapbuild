@@ -73,6 +73,8 @@ import com.questionbank.app.ui.settings.SettingsScreen
 import com.questionbank.app.ui.paper.CreateScreen
 import com.questionbank.app.ui.paper.CreateViewModel
 import com.questionbank.app.ui.paper.PaperBuilderScreen
+import com.questionbank.app.ui.paper.PaperEditorScreen
+import com.questionbank.app.ui.paper.PaperEditorViewModel
 import com.questionbank.app.ui.media.ImageLibraryScreen
 import com.questionbank.app.domain.paper.SelectedQuestionRef
 import com.questionbank.app.domain.paper.SelectedQuestions
@@ -267,11 +269,23 @@ fun AppNavHost() {
                         navArgument("paperId") { type = NavType.StringType },
                     ),
                 ) { entry ->
-                    PaperBuilderScreen(
-                        repository = container.papers,
-                        initialCategoryId = entry.arguments?.getString("categoryId"),
-                        initialPaperId = entry.arguments?.getString("paperId"),
+                    // Step F part 2: a paper opened from the Create list, or just made by the new-paper form, opens in the editor.
+                    val paperId = entry.arguments?.getString("paperId").orEmpty()
+                    val editorVm: PaperEditorViewModel = viewModel(
+                        key = "paper_editor_$paperId",
+                        factory = PaperEditorViewModel.factory(container.papers, paperId, container.selectedQuestions),
+                    )
+                    PaperEditorScreen(
+                        viewModel = editorVm,
                         onBack = { navController.popBackStack() },
+                        onGoToCollection = {
+                            // Same tab switch as the Create window's "নির্বাচন করো" (the tab keeps where the owner was).
+                            navController.navigate(Routes.TAB_TYPE_CQ) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
                     )
                 }
             }

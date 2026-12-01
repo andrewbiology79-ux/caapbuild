@@ -68,6 +68,13 @@ interface PaperRepository {
     suspend fun savePaperEdits(paperId: String, request: PaperEditRequest): Boolean
     /** Step F: the papers that already hold any of these questions - by the card's first part AND by every part listed in a card's snapshot. */
     suspend fun loadPaperUsesOfQuestions(questionIds: List<String>): List<PaperUse>
+    /**
+     * Step F part 2: adds the selected CQ cards (one full card = one item) to the end of an existing paper's first section, in the
+     * given order, in ONE transaction. Returns the new item ids in that order (empty when [cards] is empty, or the paper is gone).
+     * Throws [MissingQuestionException] when a card no longer exists (nothing is written); the copied picture files are removed
+     * again when the write fails.
+     */
+    suspend fun addCardsToPaper(paperId: String, cards: List<SelectedQuestionRef>): List<String>
     suspend fun collectOrphanMedia(): Int
 
     companion object {
