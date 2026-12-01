@@ -5,7 +5,12 @@ import com.questionbank.app.data.local.dao.PaperSourceRowDb
 import com.questionbank.app.data.local.dao.SharedDataDao
 import com.questionbank.app.domain.model.PaperCardSummary
 import com.questionbank.app.domain.model.PaperCategorySummary
+import com.questionbank.app.domain.paper.NewPaperRequest
 import com.questionbank.app.domain.paper.PaperLabelRules
+import com.questionbank.app.domain.paper.SelectedQuestionRef
+import com.questionbank.app.domain.paper.SelectedQuestions
+import com.questionbank.app.domain.question.QuestionGroupKey
+import com.questionbank.app.domain.repository.MissingQuestionException
 import com.questionbank.app.domain.model.PaperListSummary
 import com.questionbank.app.data.local.dao.TypeCqQuestionDao
 import com.questionbank.app.data.local.entity.PaperImagesEntity
@@ -108,6 +113,144 @@ class PaperRepositoryImpl(
         dao.createPaperWithSection(paper, section)
         return id
     }
+
+    override suspend fun createPaperWithQuestions(request: NewPaperRequest, cards: List<SelectedQuestionRef>): String {
+        val title = request.title.trim()
+        require(title.isNotEmpty()) { "প্রশ্নপত্রের নাম লিখুন" }
+        val totalMarks = request.totalMarks
+        require(totalMarks == null || (totalMarks.isFinite() && totalMarks >= 0.0)) { "পূর্ণমান ঠিক নয়" }
+        val categoryName = dao.paperCategoryName(request.categoryId)
+        require(categoryName != null) { "ক্যাটাগরি পাওয়া যায়নি" }
+
+        // 1. Read every selected card first; a deleted card stops everything before anything is written.
+        val loaded = cards.distinct().map { ref -> loadCard(ref) ?: throw MissingQuestionException() }
+
+        val now = clock()
+        val paperId = "paper_${UUID.randomUUID()}"
+        val sectionId = "section_${UUID.randomUUID()}"
+        val itemRows = mutableListOf<PaperQuestionItemsEntity>()
+        val imageRows = mutableListOf<PaperImagesEntity>()
+        val linkRows = mutableListOf<PaperItemImagesEntity>()
+        val copiedFiles = mutableListOf<String>()
+        try {
+            // 2. Copy the picture files, build the rows (no database write yet).
+            loaded.forEachIndexed { index, card ->
+                val itemId = "paper_item_${UUID.randomUUID()}"
+                val anchorId = card.parts.first().source.questionId
+                itemRows += PaperQuestionItemsEntity(
+                    itemId = itemId,
+                    paperId = paperId,
+                    sectionId = sectionId,
+                    typeCqQuestionId = anchorId.takeIf { card.scope == SelectedQuestions.SCOPE_TYPE_CQ },
+                    chapterCqQuestionId = anchorId.takeIf { card.scope == SelectedQuestions.SCOPE_CHAPTER_CQ },
+                    snapshotJson = PaperSnapshotCodec.encodeCard(card.parts.map { CardPartSnapshot(it.source, it.solutions) }),
+                    sortOrder = index.toLong(),
+                    marksOverride = null,
+                    createdAt = now,
+                )
+                val sourceImages = mutableListOf<Triple<String, String, Long>>()
+                card.stimulusImages.sortedBy { it.third }.forEach { sourceImages += it }
+                card.parts.forEach { part ->
+                    part.solutionRows.forEachIndexed { solutionIndex, row ->
+                        val solutionImageId = row.third
+                        if (row.first.equals("IMAGE", true) && solutionImageId != null) {
+                            sourceImages.add(Triple(solutionImageId, "SOLUTION", solutionIndex.toLong()))
+                        }
+                    }
+                }
+                sourceImages.forEachIndexed { position, sourceImage ->
+                    val paperImageId = "paper_image_${UUID.randomUUID()}"
+                    val asset = imagePipeline.copyImageToPaperStorage(
+                        imageId = sourceImage.first,
+                        scope = if (card.scope == SelectedQuestions.SCOPE_TYPE_CQ) ImageScope.TYPE_CQ else ImageScope.CHAPTER_CQ,
+                        paperImageId = paperImageId,
+                    ) ?: error("প্রশ্নের সঙ্গে যুক্ত একটি ছবি পাওয়া যায়নি")
+                    copiedFiles += asset.relativePath
+                    imageRows += PaperImagesEntity(
+                        paperImageId = paperImageId,
+                        relativePath = asset.relativePath,
+                        mimeType = asset.mimeType,
+                        width = asset.width,
+                        height = asset.height,
+                        byteSize = asset.byteSize,
+                        sha256 = asset.sha256,
+                        createdAt = now,
+                    )
+                    val placement = when (sourceImage.second) {
+                        "TOP" -> "STIMULUS_TOP"
+                        "BOTTOM" -> "STIMULUS_BOTTOM"
+                        "SOLUTION" -> "SOLUTION"
+                        else -> error("অজানা ছবির অবস্থান")
+                    }
+                    linkRows += PaperItemImagesEntity(itemId, paperImageId, position.toLong(), placement)
+                }
+            }
+            // 3. One transaction writes the paper, its section, every item and every picture row.
+            beforeWrite()
+            val paper = PapersEntity(
+                paperId = paperId,
+                paperCategoryId = request.categoryId,
+                shortName = PaperLabelRules.nextLabel(categoryName, dao.paperShortNamesInCategory(request.categoryId)),
+                title = title,
+                subjectLine = request.subjectLine.trim(),
+                durationText = request.durationText.trim(),
+                totalMarks = totalMarks,
+                noteText = request.noteText.trim(),
+                sortOrder = dao.nextPaperSortOrder(request.categoryId),
+                createdAt = now,
+                updatedAt = now,
+            )
+            dao.createPaperWithItems(paper, PaperSectionsEntity(sectionId, paperId, "সাধারণ অংশ", 0), itemRows, imageRows, linkRows)
+            return paperId
+        } catch (error: Exception) {
+            // Nothing was committed: remove the copied picture files again.
+            copiedFiles.forEach { path -> runCatching { imagePipeline.deletePaperStorageAsset(path) } }
+            throw error
+        }
+    }
+
+    private class LoadedPart(
+        val source: PaperSourceRowDb,
+        val solutionRows: List<Triple<String, String?, String?>>,
+    ) {
+        val solutions: List<Pair<String, String?>> get() = solutionRows.map { it.first to it.second }
+    }
+
+    private class LoadedCard(
+        val scope: String,
+        val parts: List<LoadedPart>,
+        val stimulusImages: List<Triple<String, String, Long>>,
+    )
+
+    /** One selected card with all its parts in ক, খ, গ, ঘ order; null when the card (or all its questions) no longer exists. */
+    private suspend fun loadCard(ref: SelectedQuestionRef): LoadedCard? {
+        val type = ref.scope == SelectedQuestions.SCOPE_TYPE_CQ
+        if (!type && ref.scope != SelectedQuestions.SCOPE_CHAPTER_CQ) return null
+        val ids: List<String> = when (val parsed = QuestionGroupKey.parse(ref.key)) {
+            is QuestionGroupKey.Parsed.Stimulus ->
+                if (type) typeDao.questionIdsOfStimulus(parsed.id) else chapterDao.questionIdsOfStimulus(parsed.id)
+            is QuestionGroupKey.Parsed.Single -> listOf(parsed.id)
+            null -> return null
+        }
+        val sources = ids.mapNotNull { id -> if (type) typeDao.paperSource(id) else chapterDao.paperSource(id) }
+        if (sources.isEmpty()) return null
+        // the order of the parts: ক, খ, গ, ঘ (anything else after them, in the order the database gave)
+        val ordered = sources.withIndex().sortedWith(compareBy({ labelOrder(it.value.label) }, { it.index })).map { it.value }
+        val parts = ordered.map { source ->
+            val rows = if (type) typeDao.solutionParts(source.questionId).map { Triple(it.partType, it.textContent, it.imageId) }
+            else chapterDao.solutionParts(source.questionId).map { Triple(it.partType, it.textContent, it.imageId) }
+            LoadedPart(source, rows)
+        }
+        val stimulusId = ordered.first().stimulusId
+        val stimulusImages = if (stimulusId == null) emptyList() else if (type) {
+            typeDao.stimulusImagesFor(stimulusId).map { Triple(it.imageId, it.placement, it.position) }
+        } else {
+            chapterDao.stimulusImages(stimulusId).map { Triple(it.imageId, it.placement, it.position) }
+        }
+        return LoadedCard(ref.scope, parts, stimulusImages)
+    }
+
+    private fun labelOrder(label: String): Int = when (label.trim()) { "ক" -> 0; "খ" -> 1; "গ" -> 2; "ঘ" -> 3; else -> 9 }
 
     override suspend fun renameCategory(categoryId: String, name: String): Boolean {
         val clean = name.trim().take(60)

@@ -256,6 +256,10 @@ abstract class ChapterCqDataDao {
     @Query("SELECT * FROM chapter_cq_solution_parts WHERE question_id = :questionId ORDER BY position, part_id")
     abstract suspend fun solutionParts(questionId: String): List<ChapterCqSolutionPartsEntity>
 
+    /** Every question (ক/খ/গ/ঘ part) of one card, for copying the whole card into a paper (step E). */
+    @Query("SELECT question_id FROM chapter_cq_questions WHERE stimulus_id = :stimulusId ORDER BY sort_order, question_id")
+    abstract suspend fun questionIdsOfStimulus(stimulusId: String): List<String>
+
     @Query("SELECT * FROM chapter_cq_question_boards WHERE question_id = :questionId ORDER BY sort_order, year, board_code")
     abstract suspend fun questionBoards(questionId: String): List<ChapterCqQuestionBoardsEntity>
 

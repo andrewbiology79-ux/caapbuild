@@ -9,11 +9,14 @@ import com.questionbank.app.domain.paper.CreateActionTexts
 import com.questionbank.app.domain.paper.CreateCategory
 import com.questionbank.app.domain.paper.CreateCategoryChip
 import com.questionbank.app.domain.paper.CreateListRules
+import com.questionbank.app.domain.paper.NewPaperRequest
+import com.questionbank.app.domain.paper.NewPaperTexts
 import com.questionbank.app.domain.paper.PaperClipboard
 import com.questionbank.app.domain.paper.PaperClipboardMode
 import com.questionbank.app.domain.paper.PaperClipboardRules
 import com.questionbank.app.domain.paper.PaperSelectionRules
 import com.questionbank.app.domain.paper.SelectedQuestionRef
+import com.questionbank.app.domain.repository.MissingQuestionException
 import com.questionbank.app.domain.repository.PaperRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.CancellationException
@@ -78,6 +81,7 @@ class CreateViewModel(
     private val selectedCategory = MutableStateFlow<String?>(null)
     private val selection = MutableStateFlow(SelectionState())
     private val messageFlow = MutableStateFlow<String?>(null)
+    private val creatingFlow = MutableStateFlow(false)
 
     private val cardsOfQuery = query.flatMapLatest { text ->
         repository.observeAllPaperSummaries(text).map { cards -> text to cards }
@@ -123,6 +127,50 @@ class CreateViewModel(
 
     fun consumeMessage() {
         messageFlow.value = null
+    }
+
+    /** True while a new paper is being created (the form's save button waits). */
+    val creating: StateFlow<Boolean> = creatingFlow
+
+    /**
+     * Step E: creates the paper of the form. With [withSelectedQuestions] the picked CQ cards are copied into it in the order they
+     * were picked (the whole creation is one transaction in the repository), then the selection is emptied. [onCreated] gets the
+     * category id and paper id so the screen can open the paper in the editor.
+     */
+    fun createPaper(request: NewPaperRequest, withSelectedQuestions: Boolean, onCreated: (categoryId: String, paperId: String) -> Unit) {
+        if (creatingFlow.value) return
+        creatingFlow.value = true
+        viewModelScope.launch {
+            try {
+                val cards = if (withSelectedQuestions) selectedQuestions?.items?.value.orEmpty() else emptyList()
+                val paperId = repository.createPaperWithQuestions(request, cards)
+                if (cards.isNotEmpty()) selectedQuestions?.clear()
+                messageFlow.value = NewPaperTexts.withQuestions(cards.size)
+                onCreated(request.categoryId, paperId)
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                if (error is MissingQuestionException) {
+                    selectedQuestions?.pruneMissing()
+                    messageFlow.value = NewPaperTexts.QUESTION_MISSING
+                } else {
+                    messageFlow.value = NewPaperTexts.failed(error.message)
+                }
+            } finally {
+                creatingFlow.value = false
+            }
+        }
+    }
+
+    /** The form's "নতুন ক্যাটাগরি": makes the category and hands back its id (a message when the name is not allowed). */
+    fun addCategory(name: String, onDone: (String) -> Unit) {
+        viewModelScope.launch {
+            try {
+                onDone(repository.createCategory(name))
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                messageFlow.value = CreateActionTexts.failed(error.message)
+            }
+        }
     }
 
     fun setQuery(text: String) {

@@ -5,7 +5,7 @@ import com.questionbank.app.ui.paper.CREATE_MENU_PASTE
 import com.questionbank.app.ui.paper.CREATE_MENU_SELECT
 import com.questionbank.app.ui.paper.CREATE_OPEN_CURRENT_LABEL
 import com.questionbank.app.ui.paper.createDesignActionBarLabels
-import com.questionbank.app.ui.paper.createDesignFormFields
+import com.questionbank.app.ui.paper.createFormFields
 import com.questionbank.app.ui.paper.createDesignMenuLabels
 import com.questionbank.app.ui.question.FILTER_OPEN_CURRENT_LABEL
 import com.questionbank.app.ui.question.filterDesignBoardLabels
@@ -22,7 +22,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Design-only Create and Filter windows (no function): the option texts follow the legacy caapbuild app. Pure JVM. */
+/** Create window texts and the design-only Filter window (no function): the option texts follow the legacy caapbuild app. Pure JVM. */
 class DesignOnlyScreensTest {
     @Test
     fun createMenuKeepsOnlyTheSyncOptionGreyAndTheWorkingEntriesAreSeparate() {
@@ -39,10 +39,11 @@ class DesignOnlyScreensTest {
     }
 
     @Test
-    fun createFormSampleIsConsistent() {
-        // Step B: the sample cards and chips are gone (the list is real); only the not-yet-wired form sample is left.
-        assertEquals(6, createDesignFormFields.size)
-        assertTrue(createDesignFormFields.first().first.endsWith("*"))
+    fun createFormHasSixBoxesAndTheFirstTwoAreRequired() {
+        // Step E: the form is real now; these are its labels and hints (legacy texts).
+        assertEquals(6, createFormFields.size)
+        assertTrue(createFormFields[0].first.endsWith("*"))
+        assertTrue(createFormFields[1].first.endsWith("*"))
     }
 
     @Test

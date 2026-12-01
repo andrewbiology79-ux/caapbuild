@@ -243,6 +243,10 @@ fun AppNavHost() {
                         viewModel = vm,
                         onOpenCurrent = { navController.navigate(Routes.CREATE_CURRENT) },
                         onOpenPaper = { paper -> navController.navigate(Routes.createPaper(paper.categoryId, paper.paperId)) },
+                        // Step E: a paper made from the new-paper form opens in the editor at once.
+                        onPaperCreated = { categoryId, paperId -> navController.navigate(Routes.createPaper(categoryId, paperId)) },
+                        defaultTitle = container.appSettings.effectiveDefaultPaperTitle,
+                        defaultNote = container.appSettings.defaultPaperNote,
                         onGoToCollection = {
                             // The collection is the Type CQ tab; same tab switch as the bottom bar (the tab keeps where the owner was).
                             navController.navigate(Routes.TAB_TYPE_CQ) {

@@ -487,6 +487,39 @@ abstract class SharedDataDao {
         return true
     }
 
+    /**
+     * Step E: creates a paper with its default section and all its items (one full CQ card each) in ONE transaction. Any failed
+     * check or insert throws, and Room rolls everything back, so no half-made paper is left.
+     */
+    @Transaction
+    open suspend fun createPaperWithItems(
+        paper: PapersEntity,
+        section: PaperSectionsEntity,
+        items: List<PaperQuestionItemsEntity>,
+        images: List<PaperImagesEntity>,
+        links: List<PaperItemImagesEntity>,
+    ) {
+        require(paper.paperId == section.paperId) { "Paper and section IDs must match" }
+        require(paperCategoryExists(paper.paperCategoryId) == 1) { "Paper category does not exist" }
+        val itemIds = items.map { it.itemId }.toSet()
+        require(itemIds.size == items.size) { "Duplicate paper item IDs" }
+        require(items.all { it.paperId == paper.paperId && it.sectionId == section.sectionId }) { "Paper item belongs to another paper" }
+        require(links.all { it.itemId in itemIds }) { "Paper image link belongs to another item" }
+        require(images.map { it.paperImageId }.toSet().containsAll(links.map { it.paperImageId })) { "Missing paper image metadata" }
+        items.forEach { item ->
+            val hasType = item.typeCqQuestionId != null
+            val hasChapter = item.chapterCqQuestionId != null
+            require(hasType != hasChapter) { "A paper item needs exactly one source question" }
+            if (hasType) require(typeQuestionExists(item.typeCqQuestionId!!) == 1) { "Type CQ question does not exist" }
+            if (hasChapter) require(chapterQuestionExists(item.chapterCqQuestionId!!) == 1) { "Chapter CQ question does not exist" }
+        }
+        insertPaper(paper)
+        insertPaperSection(section)
+        items.forEach { insertPaperItem(it) }
+        images.forEach { insertPaperImage(it) }
+        links.forEach { insertPaperItemImage(it) }
+    }
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     abstract suspend fun insertPaper(row: PapersEntity)
 

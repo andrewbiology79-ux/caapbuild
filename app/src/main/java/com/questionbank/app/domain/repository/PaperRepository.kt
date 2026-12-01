@@ -8,6 +8,8 @@ import com.questionbank.app.data.local.entity.PapersEntity
 import com.questionbank.app.domain.model.PaperCardSummary
 import com.questionbank.app.domain.model.PaperCategorySummary
 import com.questionbank.app.domain.model.PaperListSummary
+import com.questionbank.app.domain.paper.NewPaperRequest
+import com.questionbank.app.domain.paper.SelectedQuestionRef
 import kotlinx.coroutines.flow.Flow
 
 interface PaperRepository {
@@ -23,6 +25,13 @@ interface PaperRepository {
     suspend fun loadSourcePage(scope: String, query: String, limit: Int, after: PaperSourceRowDb? = null): List<PaperSourceRowDb>
     suspend fun loadPaper(paperId: String): PapersEntity?
     suspend fun createPaper(title: String, categoryId: String = DEFAULT_CATEGORY_ID): String
+    /**
+     * Step E: creates a paper from the new-paper form and copies the selected CQ cards into it, in the given order, in ONE
+     * transaction (nothing is left behind when a step fails). One card = one paper item: the stimulus with every part (ক/খ/গ/ঘ),
+     * marks = the sum of the parts. [cards] may be empty (an empty paper). Returns the new paper id. Throws [MissingQuestionException]
+     * when a selected card no longer exists, and an exception with a Bengali message for any other problem.
+     */
+    suspend fun createPaperWithQuestions(request: NewPaperRequest, cards: List<SelectedQuestionRef>): String
     suspend fun createCategory(name: String): String
     suspend fun renameCategory(categoryId: String, name: String): Boolean
     suspend fun deleteCategoryAndContents(categoryId: String): Boolean
@@ -55,6 +64,9 @@ interface PaperRepository {
         const val DEFAULT_CATEGORY_ID = "system_uncategorized"
     }
 }
+
+/** A selected CQ card was deleted before the paper was created; nothing was created. */
+class MissingQuestionException : IllegalStateException("একটি নির্বাচিত প্রশ্ন আর পাওয়া যায়নি")
 
 data class PaperValidation(
     val valid: Boolean,

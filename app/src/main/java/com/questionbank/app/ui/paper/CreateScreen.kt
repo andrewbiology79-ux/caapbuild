@@ -1,6 +1,16 @@
 package com.questionbank.app.ui.paper
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.questionbank.app.domain.paper.NewPaperForm
+import com.questionbank.app.domain.paper.NewPaperFormErrors
+import com.questionbank.app.domain.paper.NewPaperFormInput
+import com.questionbank.app.domain.paper.NewPaperRequest
+import com.questionbank.app.domain.paper.NewPaperTexts
 import androidx.compose.foundation.border
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -62,14 +72,8 @@ import com.questionbank.app.domain.paper.SelectedQuestionTexts
 import com.questionbank.app.domain.paper.CreateCategory
 import com.questionbank.app.domain.paper.CreateListRules
 import com.questionbank.app.ui.components.AppHeader
-import com.questionbank.app.ui.components.DesignOnlyButton
-import com.questionbank.app.ui.components.DesignOnlyField
 import com.questionbank.app.ui.components.DesignOnlyNotice
-import com.questionbank.app.ui.components.DesignOnlySectionTitle
 import com.questionbank.app.ui.components.NotYetMenuItem
-import com.questionbank.app.ui.components.designOnlyBorder
-import com.questionbank.app.ui.components.designOnlyFill
-import com.questionbank.app.ui.components.designOnlyStrongText
 import com.questionbank.app.ui.components.noFunctionColor
 
 /**
@@ -77,8 +81,9 @@ import com.questionbank.app.ui.components.noFunctionColor
  *
  * Plan 2026-11-30, step B: the paper LIST works (real cards, search, category chips with counts, tap opens the paper in the
  * current paper builder). Step C: selection mode, copy / cut / paste, move, delete. Step D: the selected-questions banner counts the
- * question cards picked in the Type CQ / Chapter CQ lists. Still grey and without function: "+ তৈরি করো" and "+ নতুন প্রশ্নপত্র" (step E),
- * the sample form below the list (step E) and the folder-sync option.
+ * question cards picked in the Type CQ / Chapter CQ lists. Step E: "+ নতুন প্রশ্নপত্র" and "+ তৈরি করো" open the real six-box form
+ * (title, category, subject line, note, time, full marks); saving makes the paper (with the picked cards, one item per CQ) and opens
+ * it. Still grey and without function: the folder-sync option and the PDF button of the selection bar (step H).
  */
 
 /** Options of the Create header ⋮ menu that still have no function (grey). Step C made the other two work. */
@@ -95,15 +100,15 @@ const val CREATE_OPEN_CURRENT_LABEL = "বর্তমান প্রশ্ন�
 
 /** Texts of the real list (Bengali, legacy wording). */
 const val CREATE_SEARCH_HINT = "নাম বা শিরোনাম দিয়ে খুঁজুন"
-const val CREATE_EMPTY_NO_PAPER = "এখনো কোনো প্রশ্নপত্র নেই। ⋮ মেনুর \"বর্তমান প্রশ্নপত্র নির্মাতা\" থেকে বানানো যাবে; নতুন ফর্ম পরের ধাপে আসবে।"
+const val CREATE_EMPTY_NO_PAPER = "এখনো কোনো প্রশ্নপত্র নেই। \"+ নতুন প্রশ্নপত্র\" চেপে বানান।"
 const val CREATE_EMPTY_NO_MATCH = "কোনো প্রশ্নপত্র মেলেনি"
 const val CREATE_EMPTY_CATEGORY = "এই ক্যাটাগরিতে কোনো প্রশ্নপত্র নেই"
 
 /** The five buttons of the bottom bar in selection mode (legacy order). */
 val createDesignActionBarLabels: List<String> = listOf("ক্যাটাগরি", "কপি", "কাট", "PDF", "ডিলিট")
 
-/** Fields of the "new question paper" form: title above the box, sample text inside (legacy texts). */
-val createDesignFormFields: List<Pair<String, String>> = listOf(
+/** Boxes of the "new question paper" form: title above the box, hint inside (legacy texts). */
+val createFormFields: List<Pair<String, String>> = listOf(
     "প্রশ্নপত্রের শিরোনাম *" to "যেমন: পদার্থবিজ্ঞান ১ম পত্র - মডেল টেস্ট ২০২৬",
     "ক্যাটাগরি *" to "ক্যাটাগরি বাছাই করুন ▾",
     "বিষয় লাইন (প্রশ্নপত্রের ওপরে)" to "যেমন: বিষয়: পদার্থবিজ্ঞান ১ম পত্র",
@@ -123,6 +128,11 @@ fun CreateScreen(
     onOpenPaper: (PaperCardSummary) -> Unit,
     /** Opens the collection (Type CQ tab), where the questions are picked. */
     onGoToCollection: () -> Unit = {},
+    /** Step E: a paper was created from the form; the caller opens it in the editor. */
+    onPaperCreated: (categoryId: String, paperId: String) -> Unit = { _, _ -> },
+    /** Step E: what the form starts with (from the settings). */
+    defaultTitle: String = "",
+    defaultNote: String = "",
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     // The search text lives here (so typing never jumps) and is handed to the ViewModel; after a process restart the saved text is re-sent.
@@ -134,6 +144,10 @@ fun CreateScreen(
     val message by viewModel.message.collectAsState()
     var picker by remember { mutableStateOf<PickerPurpose?>(null) }
     var deleteConfirm by remember { mutableStateOf(false) }
+    // Step E: the new-paper form (a dialog). [formWithQuestions] = it was opened by "+ তৈরি করো" and takes the picked cards along.
+    var formOpen by rememberSaveable { mutableStateOf(false) }
+    var formWithQuestions by rememberSaveable { mutableStateOf(false) }
+    val creating by viewModel.creating.collectAsState()
     val context = LocalContext.current
 
     LaunchedEffect(message) {
@@ -208,7 +222,7 @@ fun CreateScreen(
                 contentPadding = PaddingValues(14.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                item(key = "notice") { DesignOnlyNotice("ধূসর অংশগুলো এখনো কাজ করে না। তালিকা, খোঁজা, চিপ, নির্বাচন, কপি/কাট/পেস্ট, ডিলিট ও প্রশ্ন নির্বাচনের ব্যানার কাজ করে।") }
+                item(key = "notice") { DesignOnlyNotice("ধূসর অংশগুলো এখনো কাজ করে না (ফোল্ডার সিঙ্ক ও PDF)। বাকি সব কাজ করে।") }
                 state.clipboard?.let { clip ->
                     item(key = "paste") {
                         PasteBanner(
@@ -219,7 +233,11 @@ fun CreateScreen(
                         )
                     }
                 }
-                item(key = "banner") { SelectedQuestionsBanner(count = state.selectedQuestionCount, onGoToCollection = onGoToCollection) }
+                item(key = "banner") { SelectedQuestionsBanner(
+                    count = state.selectedQuestionCount,
+                    onGoToCollection = onGoToCollection,
+                    onCreate = { formWithQuestions = true; formOpen = true },
+                ) }
                 item(key = "title") {
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(
@@ -229,7 +247,13 @@ fun CreateScreen(
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                         )
-                        Text("+ নতুন প্রশ্নপত্র", color = noFunctionColor(), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            NewPaperTexts.NEW_BUTTON,
+                            modifier = Modifier.clickable { formWithQuestions = false; formOpen = true }.padding(vertical = 4.dp),
+                            color = MaterialTheme.colorScheme.primary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
                     }
                 }
                 item(key = "search") {
@@ -274,15 +298,13 @@ fun CreateScreen(
                     )
                 }
 
-                item(key = "sample-form") { DesignOnlySectionTitle("নতুন প্রশ্নপত্র ফর্ম (নমুনা, ধাপ E)") }
-                item(key = "form") { NewPaperForm() }
                 item(key = "end") { Spacer(Modifier.height(88.dp)) }
             }
             if (!state.selecting) {
-                DesignOnlyButton(
-                    label = "+ নতুন প্রশ্নপত্র",
+                Button(
+                    onClick = { formWithQuestions = false; formOpen = true },
                     modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-                )
+                ) { Text(NewPaperTexts.NEW_BUTTON, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
             }
         }
         if (state.selecting) {
@@ -296,6 +318,24 @@ fun CreateScreen(
         }
     }
 
+    if (formOpen) {
+        NewPaperFormDialog(
+            questionCount = if (formWithQuestions) state.selectedQuestionCount else 0,
+            categories = state.categories,
+            initialCategoryId = state.selectedCategoryId,
+            defaultTitle = defaultTitle,
+            defaultNote = defaultNote,
+            saving = creating,
+            onDismiss = { formOpen = false },
+            onSave = { request ->
+                viewModel.createPaper(request, formWithQuestions) { categoryId, paperId ->
+                    formOpen = false
+                    onPaperCreated(categoryId, paperId)
+                }
+            },
+            onAddCategory = { name, done -> viewModel.addCategory(name, done) },
+        )
+    }
     picker?.let { purpose ->
         CategoryPickerDialog(
             title = if (purpose == PickerPurpose.MOVE) "ক্যাটাগরিতে সরান" else "কোন ক্যাটাগরিতে পেস্ট করবেন?",
@@ -466,26 +506,13 @@ private fun PaperCardView(paper: PaperCardSummary, selecting: Boolean, selected:
     }
 }
 
-@Composable
-private fun GreyCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(designOnlyFill())
-            .border(1.dp, designOnlyBorder(), shape)
-            .padding(12.dp),
-    ) { content() }
-}
-
 /**
  * The selected-questions banner (step D), in normal colours: how many question cards (one CQ each) are picked in the Type CQ /
  * Chapter CQ lists. Nothing picked -> a working "নির্বাচন করো" button that opens the collection; something picked -> the count
- * and the "+ তৈরি করো" button, which stays grey until the new-paper form exists (step E).
+ * and the "+ তৈরি করো" button, which opens the new-paper form with the picked cards (step E).
  */
 @Composable
-private fun SelectedQuestionsBanner(count: Int, onGoToCollection: () -> Unit) {
+private fun SelectedQuestionsBanner(count: Int, onGoToCollection: () -> Unit, onCreate: () -> Unit) {
     val shape = RoundedCornerShape(16.dp)
     Row(
         modifier = Modifier
@@ -512,20 +539,166 @@ private fun SelectedQuestionsBanner(count: Int, onGoToCollection: () -> Unit) {
         if (count <= 0) {
             Button(onClick = onGoToCollection) { Text(SelectedQuestionTexts.GO_SELECT, fontSize = 12.sp) }
         } else {
-            DesignOnlyButton(SelectedQuestionTexts.CREATE)
+            Button(onClick = onCreate) { Text(SelectedQuestionTexts.CREATE, fontSize = 12.sp) }
         }
     }
 }
 
+/**
+ * Step E: the new-paper form as a dialog: title*, category* (with "নতুন ক্যাটাগরি"), subject line, note, time, full marks.
+ * Errors show after the first save attempt. Nothing is written until "সংরক্ষণ করুন" passes the checks of [NewPaperForm].
+ */
 @Composable
-private fun NewPaperForm() {
-    GreyCard {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("নতুন প্রশ্নপত্র তৈরি", color = designOnlyStrongText(), fontSize = 14.sp, fontWeight = FontWeight.Bold)
-            createDesignFormFields.forEach { (label, sample) -> DesignOnlyField(label = label, text = sample) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                DesignOnlyButton("বাতিল", modifier = Modifier.weight(1f), filled = false)
-                DesignOnlyButton("সংরক্ষণ করুন", modifier = Modifier.weight(1f))
+private fun NewPaperFormDialog(
+    questionCount: Int,
+    categories: List<CreateCategory>,
+    initialCategoryId: String?,
+    defaultTitle: String,
+    defaultNote: String,
+    saving: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (NewPaperRequest) -> Unit,
+    onAddCategory: (String, (String) -> Unit) -> Unit,
+) {
+    val start = remember { NewPaperForm.initial(defaultTitle, defaultNote, initialCategoryId) }
+    var title by rememberSaveable { mutableStateOf(start.title) }
+    var categoryId by rememberSaveable { mutableStateOf(start.categoryId) }
+    var subjectLine by rememberSaveable { mutableStateOf(start.subjectLine) }
+    var note by rememberSaveable { mutableStateOf(start.noteText) }
+    var duration by rememberSaveable { mutableStateOf(start.durationText) }
+    var marks by rememberSaveable { mutableStateOf(start.marksText) }
+    var tried by rememberSaveable { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var addingCategory by rememberSaveable { mutableStateOf(false) }
+    var newCategory by rememberSaveable { mutableStateOf("") }
+
+    val input = NewPaperFormInput(title, categoryId, subjectLine, note, duration, marks)
+    val errors = if (tried) NewPaperForm.validate(input) else NewPaperFormErrors()
+    val categoryName = categories.firstOrNull { it.categoryId == categoryId }?.name
+    val labels = createFormFields.map { it.first }
+    val hints = createFormFields.map { it.second }
+
+    Dialog(onDismissRequest = { if (!saving) onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 24.dp),
+        ) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(NewPaperTexts.FORM_TITLE, color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                if (questionCount > 0) {
+                    Text(NewPaperTexts.willAdd(questionCount), color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it.take(NewPaperForm.MAX_TITLE) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(labels[0]) },
+                    placeholder = { Text(hints[0], fontSize = 12.sp) },
+                    isError = errors.title != null,
+                    supportingText = { errors.title?.let { Text(it) } },
+                    maxLines = 3,
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(labels[1], color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Box {
+                        OutlinedButton(onClick = { menuOpen = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                (categoryName ?: hints[1]) + if (categoryName != null) " ▾" else "",
+                                modifier = Modifier.fillMaxWidth(),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            categories.forEach { category ->
+                                DropdownMenuItem(
+                                    text = { Text(category.name) },
+                                    onClick = { categoryId = category.categoryId; menuOpen = false; addingCategory = false },
+                                )
+                            }
+                            HorizontalDivider()
+                            DropdownMenuItem(
+                                text = { Text("+ নতুন ক্যাটাগরি") },
+                                onClick = { menuOpen = false; addingCategory = true },
+                            )
+                        }
+                    }
+                    errors.category?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
+                    if (addingCategory) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(
+                                value = newCategory,
+                                onValueChange = { newCategory = it.take(60) },
+                                modifier = Modifier.weight(1f),
+                                singleLine = true,
+                                placeholder = { Text("নতুন ক্যাটাগরির নাম", fontSize = 12.sp) },
+                            )
+                            Button(
+                                enabled = newCategory.isNotBlank(),
+                                onClick = {
+                                    onAddCategory(newCategory) { id ->
+                                        categoryId = id
+                                        addingCategory = false
+                                        newCategory = ""
+                                    }
+                                },
+                            ) { Text("যোগ করুন", fontSize = 12.sp) }
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = subjectLine,
+                    onValueChange = { subjectLine = it.take(NewPaperForm.MAX_SUBJECT) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(labels[2]) },
+                    placeholder = { Text(hints[2], fontSize = 12.sp) },
+                    singleLine = true,
+                )
+                OutlinedTextField(
+                    value = note,
+                    onValueChange = { note = it.take(NewPaperForm.MAX_NOTE) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(labels[3]) },
+                    placeholder = { Text(hints[3], fontSize = 12.sp) },
+                    minLines = 2,
+                    maxLines = 5,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedTextField(
+                        value = duration,
+                        onValueChange = { duration = it.take(NewPaperForm.MAX_DURATION) },
+                        modifier = Modifier.weight(1.4f),
+                        label = { Text(labels[4]) },
+                        placeholder = { Text(hints[4], fontSize = 12.sp) },
+                        singleLine = true,
+                    )
+                    OutlinedTextField(
+                        value = marks,
+                        onValueChange = { marks = it.take(8) },
+                        modifier = Modifier.weight(1f),
+                        label = { Text(labels[5]) },
+                        placeholder = { Text(hints[5], fontSize = 12.sp) },
+                        isError = errors.marks != null,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                    )
+                }
+                errors.marks?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = onDismiss, enabled = !saving, modifier = Modifier.weight(1f)) { Text(NewPaperTexts.CANCEL) }
+                    Button(
+                        enabled = !saving,
+                        onClick = {
+                            tried = true
+                            NewPaperForm.toRequest(input)?.let(onSave)
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) { Text(if (saving) "সংরক্ষণ হচ্ছে…" else NewPaperTexts.SAVE) }
+                }
             }
         }
     }
