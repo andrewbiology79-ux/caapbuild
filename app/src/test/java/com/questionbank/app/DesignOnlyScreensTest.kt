@@ -3,7 +3,7 @@ package com.questionbank.app
 import com.questionbank.app.data.local.SeedData
 import com.questionbank.app.ui.paper.CREATE_MENU_PASTE
 import com.questionbank.app.ui.paper.CREATE_MENU_SELECT
-import com.questionbank.app.ui.paper.CREATE_OPEN_CURRENT_LABEL
+import com.questionbank.app.ui.paper.CREATE_GREY_NOTICE
 import com.questionbank.app.ui.paper.createDesignActionBarLabels
 import com.questionbank.app.ui.paper.createFormFields
 import com.questionbank.app.ui.paper.createDesignMenuLabels
@@ -28,7 +28,9 @@ class DesignOnlyScreensTest {
     fun createMenuKeepsOnlyTheSyncOptionGreyAndTheWorkingEntriesAreSeparate() {
         // Step C: "প্রশ্নপত্র নির্বাচন করুন" and "পেস্ট করুন" work now, so only the folder-sync option is still grey.
         assertEquals(listOf("ফোল্ডার থেকে ক্যাটাগরি সিঙ্ক করুন"), createDesignMenuLabels)
-        assertFalse(CREATE_OPEN_CURRENT_LABEL in createDesignMenuLabels)
+        // Step I: the old "open the current paper builder" menu item is gone; the notice names only the folder sync as grey.
+        assertTrue("ফোল্ডার সিঙ্ক" in CREATE_GREY_NOTICE)
+        assertFalse(createDesignMenuLabels.any { "নির্মাতা" in it })
         assertEquals("প্রশ্নপত্র নির্বাচন করুন", CREATE_MENU_SELECT)
         assertEquals("পেস্ট করুন", CREATE_MENU_PASTE)
     }

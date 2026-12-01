@@ -143,6 +143,16 @@ fun PdfBatchResultDialog(entries: List<PdfBatchEntry>, total: Int, onClose: () -
                     Text(PdfBatchTexts.FOLDER_HEADING, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     folders.forEach { Text(it, fontSize = 12.sp) }
                 }
+                val files = PdfBatchRules.savedFiles(entries)
+                if (files.isNotEmpty()) {
+                    Text(PdfBatchTexts.FILES_HEADING, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    files.forEach { file ->
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(file.fileName, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { PdfOpener.openWithMessage(context, file.path) }) { Text(PdfBatchTexts.BTN_OPEN) }
+                        }
+                    }
+                }
                 if (summary.failed.isNotEmpty()) {
                     if (needsAccess) {
                         Text((summary.failed.first().outcome as PdfBatchOutcome.Failed).reason, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
@@ -187,9 +197,15 @@ fun PdfSingleResultDialog(result: PdfSaveResult, onClose: () -> Unit) {
             }
         },
         confirmButton = { TextButton(onClick = onClose) { Text(PdfBatchTexts.BTN_OK) } },
-        dismissButton = if (failed?.needsAccess == true) {
-            { TextButton(onClick = { openAllFilesSettings(context) }) { Text(PdfBatchTexts.OPEN_SETTINGS) } }
-        } else null,
+        dismissButton = when {
+            result is PdfSaveResult.Saved -> {
+                { TextButton(onClick = { PdfOpener.openWithMessage(context, result.file.absolutePath) }) { Text(PdfBatchTexts.BTN_OPEN) } }
+            }
+            failed?.needsAccess == true -> {
+                { TextButton(onClick = { openAllFilesSettings(context) }) { Text(PdfBatchTexts.OPEN_SETTINGS) } }
+            }
+            else -> null
+        },
     )
 }
 

@@ -81,13 +81,12 @@ import com.questionbank.app.ui.components.noFunctionColor
 /**
  * The Create window (design from the legacy caapbuild app, "তৈরি (Create)").
  *
- * Plan 2026-11-30, step B: the paper LIST works (real cards, search, category chips with counts, tap opens the paper in the
- * current paper builder). Step C: selection mode, copy / cut / paste, move, delete. Step D: the selected-questions banner counts the
+ * Plan 2026-11-30, step B: the paper LIST works (real cards, search, category chips with counts, tap opens the paper preview). Step C: selection mode, copy / cut / paste, move, delete. Step D: the selected-questions banner counts the
  * question cards picked in the Type CQ / Chapter CQ lists. Step E: "+ নতুন প্রশ্নপত্র" and "+ তৈরি করো" open the real six-box form
  * (title, category, subject line, note, time, full marks); saving makes the paper (with the picked cards, one item per CQ) and opens
  * it. Step H-2: the [PDF] button of the selection bar asks which copy and text size, saves every selected paper one after the other
  * (progress "X / Y"; a paper that fails does not stop the rest), and ends with a result (how many saved, the folder, the failures
- * with their reasons). Still grey and without function: only the folder-sync option.
+ * with their reasons). Step I: the old "current paper builder" entry is removed. Still grey and without function: only the folder-sync option.
  */
 
 /** Options of the Create header ⋮ menu that still have no function (grey). Step C made the other two work. */
@@ -99,8 +98,8 @@ val createDesignMenuLabels: List<String> = listOf(
 const val CREATE_MENU_SELECT = "প্রশ্নপত্র নির্বাচন করুন"
 const val CREATE_MENU_PASTE = "পেস্ট করুন"
 
-/** The one ⋮ item that works: opens the current paper builder (creating a paper still happens there until step E). */
-const val CREATE_OPEN_CURRENT_LABEL = "বর্তমান প্রশ্নপত্র নির্মাতা খুলুন (কাজ করে)"
+/** The grey notice at the top of the list: only the folder sync is still grey (step I). */
+const val CREATE_GREY_NOTICE = "ধূসর অংশ এখনো কাজ করে না (ফোল্ডার সিঙ্ক)। বাকি সব কাজ করে।"
 
 /** Texts of the real list (Bengali, legacy wording). */
 const val CREATE_SEARCH_HINT = "নাম বা শিরোনাম দিয়ে খুঁজুন"
@@ -128,7 +127,6 @@ private enum class PickerPurpose { MOVE, PASTE }
 @Composable
 fun CreateScreen(
     viewModel: CreateViewModel,
-    onOpenCurrent: () -> Unit,
     onOpenPaper: (PaperCardSummary) -> Unit,
     /** Opens the collection (Type CQ tab), where the questions are picked. */
     onGoToCollection: () -> Unit = {},
@@ -210,14 +208,6 @@ fun CreateScreen(
                                     startPaste()
                                 },
                             )
-                            HorizontalDivider()
-                            DropdownMenuItem(
-                                text = { Text(CREATE_OPEN_CURRENT_LABEL) },
-                                onClick = {
-                                    menuOpen = false
-                                    onOpenCurrent()
-                                },
-                            )
                         }
                     }
                 },
@@ -229,7 +219,7 @@ fun CreateScreen(
                 contentPadding = PaddingValues(14.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                item(key = "notice") { DesignOnlyNotice("ধূসর অংশ এখনো কাজ করে না (ফোল্ডার সিঙ্ক)। বাকি সব কাজ করে।") }
+                item(key = "notice") { DesignOnlyNotice(CREATE_GREY_NOTICE) }
                 state.clipboard?.let { clip ->
                     item(key = "paste") {
                         PasteBanner(

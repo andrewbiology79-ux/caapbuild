@@ -72,7 +72,6 @@ import com.questionbank.app.ui.profile.PaperCategoryManagementScreen
 import com.questionbank.app.ui.settings.SettingsScreen
 import com.questionbank.app.ui.paper.CreateScreen
 import com.questionbank.app.ui.paper.CreateViewModel
-import com.questionbank.app.ui.paper.PaperBuilderScreen
 import com.questionbank.app.ui.paper.PaperEditorScreen
 import com.questionbank.app.ui.paper.PaperEditorViewModel
 import com.questionbank.app.ui.paper.PaperPdfSaver
@@ -111,8 +110,6 @@ object Routes {
     const val TAB_PROFILE = "tab/profile"
 
     const val CREATE_HOME = "create/home"
-    /** The current working paper builder, reached from the ⋮ menu of the design-only Create window. */
-    const val CREATE_CURRENT = "create/current"
     /** A paper opened from the Create list: the A4 preview (step G). */
     const val CREATE_PAPER = "create/paper/{categoryId}/{paperId}"
     /** The paper editor (step F), reached from the preview's "সম্পাদনা" and right after the new-paper form. */
@@ -258,7 +255,6 @@ fun AppNavHost() {
                     )
                     CreateScreen(
                         viewModel = vm,
-                        onOpenCurrent = { navController.navigate(Routes.CREATE_CURRENT) },
                         onOpenPaper = { paper -> navController.navigate(Routes.createPaper(paper.categoryId, paper.paperId)) },
                         // Step E: a paper made from the new-paper form opens in the editor at once (questions are added there).
                         onPaperCreated = { categoryId, paperId -> navController.navigate(Routes.createPaperEdit(categoryId, paperId)) },
@@ -273,9 +269,6 @@ fun AppNavHost() {
                             }
                         },
                     )
-                }
-                composable(Routes.CREATE_CURRENT) {
-                    PaperBuilderScreen(repository = container.papers, onBack = { navController.popBackStack() })
                 }
                 composable(
                     route = Routes.CREATE_PAPER,

@@ -215,4 +215,26 @@ class PdfBatchRulesTest {
         assertEquals("/d/ক/১.pdf", PdfBatchTexts.savedPathLine("/d/ক", "১.pdf"))
         assertEquals("মডেল টেস্ট-১ — প্রশ্নপত্রটি পাওয়া যায়নি", PdfBatchTexts.failureLine("মডেল টেস্ট-১", "প্রশ্নপত্রটি পাওয়া যায়নি"))
     }
+
+    @Test
+    fun savedFilesGiveTheNameAndTheFullPathForTheOpenButtonAndSkipFailures() {
+        val entries = listOf(
+            entry(1, saved("/storage/emulated/0/Download/00. QB Collection SQL/01. Pdfs/মডেল টেস্ট", "মডেল টেস্ট-১ - ক.pdf")),
+            entry(2, failed("কারণ")),
+            entry(3, saved("/x/y", "ঘ.pdf")),
+        )
+        val files = PdfBatchRules.savedFiles(entries)
+        assertEquals(2, files.size)
+        assertEquals("মডেল টেস্ট-১ - ক.pdf", files[0].fileName)
+        assertEquals("/storage/emulated/0/Download/00. QB Collection SQL/01. Pdfs/মডেল টেস্ট/মডেল টেস্ট-১ - ক.pdf", files[0].path)
+        assertEquals("/x/y/ঘ.pdf", files[1].path)
+        assertTrue(PdfBatchRules.savedFiles(listOf(entry(1, failed("কারণ")))).isEmpty())
+    }
+
+    @Test
+    fun theOpenButtonAsksForAPdfViewerAndHasBengaliMessages() {
+        assertEquals("application/pdf", PdfBatchRules.PDF_MIME)
+        assertEquals("খুলুন", PdfBatchTexts.BTN_OPEN)
+        assertTrue(PdfBatchTexts.OPEN_NO_APP.isNotBlank() && PdfBatchTexts.OPEN_MISSING.isNotBlank() && PdfBatchTexts.OPEN_FAILED.isNotBlank())
+    }
 }

@@ -13,6 +13,9 @@ sealed interface PdfBatchOutcome {
     data class Failed(val reason: String, val needsAccess: Boolean = false) : PdfBatchOutcome
 }
 
+/** A saved file as a result row shows it: the paper's [label], the [fileName], and the full [path] that the open button uses. */
+data class PdfSavedFile(val label: String, val fileName: String, val path: String)
+
 data class PdfBatchEntry(val target: PdfBatchTarget, val outcome: PdfBatchOutcome)
 
 /**
@@ -42,6 +45,9 @@ data class PdfBatchSummary(
 object PdfBatchRules {
     /** Fallback text when a paper's save throws something with no message. */
     const val UNKNOWN_FAILURE = "PDF সেভ করা যায়নি"
+
+    /** The type the viewer is asked for when a saved file is opened. */
+    const val PDF_MIME = "application/pdf"
 
     /** The name of a paper in the lists: "<short name> - <title>", whichever of the two exist. */
     fun labelOf(shortName: String, title: String): String {
@@ -89,6 +95,11 @@ object PdfBatchRules {
     /** True when the run stopped before it began because the permission is missing (every paper failed for that one reason). */
     fun isNoAccess(entries: List<PdfBatchEntry>): Boolean =
         entries.isNotEmpty() && entries.all { (it.outcome as? PdfBatchOutcome.Failed)?.needsAccess == true }
+
+    /** The saved files of a run in order: the name shown on the row and the full path the "খুলুন" button opens. */
+    fun savedFiles(entries: List<PdfBatchEntry>): List<PdfSavedFile> = entries.mapNotNull { entry ->
+        (entry.outcome as? PdfBatchOutcome.Saved)?.let { PdfSavedFile(entry.target.label, it.fileName, "${it.folderPath}/${it.fileName}") }
+    }
 
     /** The folders the saved files went to, each once, in the order they were first used. */
     fun savedFolders(entries: List<PdfBatchEntry>): List<String> =
@@ -139,6 +150,13 @@ object PdfBatchTexts {
     const val SETTINGS_FAILED = "সেটিংস খোলা যায়নি; ফোনের সেটিংস থেকে এই অ্যাপের \"সব ফাইলের অ্যাক্সেস\" চালু করুন"
     const val FOLDER_HEADING = "সেভ হয়েছে এই ফোল্ডারে:"
     const val FAILED_HEADING = "যেগুলো সেভ হয়নি:"
+
+    // ---- opening a saved file in another app (view only)
+    const val BTN_OPEN = "খুলুন"
+    const val FILES_HEADING = "সেভ হওয়া ফাইল (চাপলে অন্য অ্যাপে খুলবে):"
+    const val OPEN_NO_APP = "PDF দেখার মতো কোনো অ্যাপ পাওয়া যায়নি"
+    const val OPEN_MISSING = "ফাইলটি আর পাওয়া যাচ্ছে না"
+    const val OPEN_FAILED = "ফাইল খোলা যায়নি"
 
     fun savedPathLine(folderPath: String, fileName: String): String = "$folderPath/$fileName"
 

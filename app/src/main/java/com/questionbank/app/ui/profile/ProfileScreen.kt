@@ -142,7 +142,7 @@ fun ProfileScreen(
             }
 
             SectionCard("ছবির সংরক্ষণ নীতি") {
-                Text("JPEG · সর্বোচ্চ ২০৪৮ px · quality ৮৮। Paper Builder-এ যোগ করা ছবি আলাদা paper_media কপিতে থাকে; মূল প্রশ্ন মুছলেও paper snapshot-এর ছবি রাখা হয়।", style = MaterialTheme.typography.bodySmall)
+                Text("JPEG · সর্বোচ্চ ২০৪৮ px · quality ৮৮। প্রশ্নপত্রে যোগ হওয়া ছবি আলাদা paper_media কপিতে থাকে; মূল প্রশ্ন মুছলেও paper snapshot-এর ছবি রাখা হয়।", style = MaterialTheme.typography.bodySmall)
             }
 
             SectionCard("অ্যাক্টিভিটি লগ (Activity log)") {

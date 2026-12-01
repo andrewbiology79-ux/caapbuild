@@ -2,7 +2,7 @@ package com.questionbank.app.data.local.dao
 
 import androidx.room.ColumnInfo
 
-/** Read-only source projection used by Paper Builder; Type_CQ and Chapter_CQ are resolved independently. */
+/** Read-only source projection used when a question is added to a paper; Type_CQ and Chapter_CQ are resolved independently. */
 data class PaperSourceRowDb(
     @ColumnInfo(name = "scope") val scope: String,
     @ColumnInfo(name = "question_id") val questionId: String,
