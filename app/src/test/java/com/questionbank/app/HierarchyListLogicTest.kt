@@ -1,11 +1,20 @@
 package com.questionbank.app
 
 import com.questionbank.app.domain.hierarchy.HierarchyRow
-import com.questionbank.app.ui.hierarchy.blockedDeleteText
+import com.questionbank.app.ui.hierarchy.SUBJECT_MENU_DELETE_INDEX
 import com.questionbank.app.ui.hierarchy.SUBJECT_MENU_REORDER_INDEX
+import com.questionbank.app.ui.hierarchy.SUBJECT_MENU_SELECT_INDEX
+import com.questionbank.app.ui.hierarchy.allSelected
+import com.questionbank.app.ui.hierarchy.blockedDeleteText
 import com.questionbank.app.ui.hierarchy.countLine
 import com.questionbank.app.ui.hierarchy.moved
+import com.questionbank.app.ui.hierarchy.pruneSelection
+import com.questionbank.app.ui.hierarchy.selectAllLabel
+import com.questionbank.app.ui.hierarchy.selectionTitle
+import com.questionbank.app.ui.hierarchy.subjectDeleteMenuLabel
 import com.questionbank.app.ui.hierarchy.subjectHeaderMenuLabels
+import com.questionbank.app.ui.hierarchy.toggleSelectAll
+import com.questionbank.app.ui.hierarchy.toggleSelected
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
@@ -94,5 +103,58 @@ class HierarchyListLogicTest {
         assertEquals("JSON পেস্ট করে অধ্যায়-টপিক যোগ", labels[0])
         assertEquals("একাধিক নির্বাচন করুন", labels[2])
         assertEquals("নির্বাচিত ডিলিট করুন", labels[3])
+    }
+
+    // ---- multi-select mode (plan v6 step 4) ----
+
+    private val rows = listOf(row("a", 0, 0), row("b", 1, 2), row("c", 0, 0))
+
+    @Test
+    fun menuIndexesPointAtTheSelectAndDeleteOptions() {
+        val labels = subjectHeaderMenuLabels()
+        assertEquals("একাধিক নির্বাচন করুন", labels[SUBJECT_MENU_SELECT_INDEX])
+        assertEquals("নির্বাচিত ডিলিট করুন", labels[SUBJECT_MENU_DELETE_INDEX])
+    }
+
+    @Test
+    fun deleteMenuLabelShowsTheCountOnlyWhenSomethingIsSelected() {
+        assertEquals("নির্বাচিত ডিলিট করুন", subjectDeleteMenuLabel(0))
+        assertEquals("নির্বাচিত ডিলিট করুন (৩ টি)", subjectDeleteMenuLabel(3))
+    }
+
+    @Test
+    fun headerTitleCountsInBengaliDigits() {
+        assertEquals("০ টি নির্বাচিত", selectionTitle(0))
+        assertEquals("১২ টি নির্বাচিত", selectionTitle(12))
+    }
+
+    @Test
+    fun toggleAddsThenRemoves() {
+        val one = toggleSelected(emptySet(), "id-a")
+        assertEquals(setOf("id-a"), one)
+        assertEquals(setOf("id-a", "id-b"), toggleSelected(one, "id-b"))
+        assertEquals(emptySet<String>(), toggleSelected(one, "id-a"))
+    }
+
+    @Test
+    fun selectAllSelectsEveryRowThenClears() {
+        val all = toggleSelectAll(setOf("id-a"), rows)
+        assertEquals(setOf("id-a", "id-b", "id-c"), all)
+        assertTrue(allSelected(all, rows))
+        assertEquals(emptySet<String>(), toggleSelectAll(all, rows))
+    }
+
+    @Test
+    fun allSelectedIsFalseForAnEmptyListOrAPartialSelection() {
+        assertFalse(allSelected(emptySet(), emptyList()))
+        assertFalse(allSelected(setOf("id-a"), rows))
+        assertEquals("সব নির্বাচন", selectAllLabel(false))
+        assertEquals("সব বাদ", selectAllLabel(true))
+    }
+
+    @Test
+    fun pruneDropsIdsWhoseRowIsGone() {
+        assertEquals(setOf("id-a"), pruneSelection(setOf("id-a", "id-gone"), rows))
+        assertEquals(emptySet<String>(), pruneSelection(setOf("id-x"), emptyList()))
     }
 }

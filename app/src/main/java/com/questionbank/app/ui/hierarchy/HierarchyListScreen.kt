@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -41,6 +42,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -107,6 +109,9 @@ fun HierarchyListScreen(
     var deleteId by rememberSaveable { mutableStateOf<String?>(null) }
     // Non-null = reorder mode; holds the order being edited. Lost on rotation (the saved database order shows again).
     var working by remember { mutableStateOf<List<HierarchyRow>?>(null) }
+    // Multi-select mode (plan v6 step 4, Type CQ subject list only): null = off, otherwise the ids ticked so far. Nothing is deleted yet (step 6).
+    // Lost on rotation like the reorder mode.
+    var selected by remember { mutableStateOf<Set<String>?>(null) }
     val snackbar = remember { SnackbarHostState() }
     // JSON paste dialog (Type CQ subject list only). The text is not saved on rotation: a big paste must not overflow the saved state.
     var showJson by rememberSaveable { mutableStateOf(false) }
@@ -124,23 +129,50 @@ fun HierarchyListScreen(
 
     // Back leaves reorder mode without saving (the innermost handler wins over the app-level exit question).
     BackHandler(enabled = working != null) { working = null }
+    // Back closes the multi-select mode first (plan v6 step 4); the next Back leaves the screen as usual.
+    BackHandler(enabled = selected != null) { selected = null }
+
+    // A row that vanished (deleted elsewhere) must not stay counted as selected.
+    LaunchedEffect(listState) {
+        val rows = listState
+        val now = selected
+        if (rows != null && now != null) {
+            val kept = pruneSelection(now, rows)
+            if (kept.size != now.size) selected = kept
+        }
+    }
 
     Scaffold(
         topBar = {
+            val picked = selected
             AppHeader(
-                title = labels.title,
+                title = if (picked != null) selectionTitle(picked.size) else labels.title,
                 subtitle = ancestors.lastOrNull(),
-                onBack = onBack,
+                // In the multi-select mode the back arrow closes the mode (same as the Back key).
+                onBack = if (picked != null) ({ selected = null }) else onBack,
                 actions = {
                     if (showHeaderMenu) {
+                        val rows = listState.orEmpty()
+                        if (picked != null) {
+                            TextButton(
+                                onClick = { selected = toggleSelectAll(picked, rows) },
+                                enabled = rows.isNotEmpty(),
+                            ) { Text(selectAllLabel(allSelected(picked, rows)), color = Color.White) }
+                        }
                         SubjectHeaderMenu(
-                            canReorder = working == null && (listState?.size ?: 0) > 1,
+                            canReorder = working == null && picked == null && rows.size > 1,
                             onReorder = { working = listState },
-                            onPasteJson = if (viewModel.canImportJson && working == null) {
+                            onPasteJson = if (viewModel.canImportJson && working == null && picked == null) {
                                 { showJson = true }
                             } else {
                                 null
                             },
+                            onSelectMode = if (working == null && picked == null && rows.isNotEmpty()) {
+                                { selected = emptySet() }
+                            } else {
+                                null
+                            },
+                            selectedCount = picked?.size ?: 0,
                         )
                     }
                 },
@@ -148,7 +180,7 @@ fun HierarchyListScreen(
         },
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
-            if (working == null) {
+            if (working == null && selected == null) {
                 ExtendedFloatingActionButton(
                     onClick = {
                         addText = ""
@@ -219,6 +251,9 @@ fun HierarchyListScreen(
                                 row = row,
                                 childUnit = labels.childUnit,
                                 reorderMode = working != null,
+                                selectMode = selected != null,
+                                isSelected = selected?.contains(row.id) == true,
+                                onToggleSelect = { selected = selected?.let { toggleSelected(it, row.id) } },
                                 canMoveUp = index > 0,
                                 canMoveDown = index < shown.lastIndex,
                                 onClick = onItemClick?.let { click -> { click(HierarchyItem(row.id, row.name)) } },
@@ -362,6 +397,9 @@ private fun HierarchyCard(
     row: HierarchyRow,
     childUnit: String?,
     reorderMode: Boolean,
+    selectMode: Boolean,
+    isSelected: Boolean,
+    onToggleSelect: () -> Unit,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
     onClick: (() -> Unit)?,
@@ -371,7 +409,10 @@ private fun HierarchyCard(
     onDelete: () -> Unit,
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
-        val rowModifier = if (!reorderMode && onClick != null) {
+        val rowModifier = if (selectMode) {
+            // In the multi-select mode a tap on the card ticks or unticks it (it does not open the item).
+            Modifier.fillMaxWidth().clickable(onClick = onToggleSelect)
+        } else if (!reorderMode && onClick != null) {
             Modifier.fillMaxWidth().clickable(onClick = onClick)
         } else {
             Modifier.fillMaxWidth()
@@ -400,7 +441,13 @@ private fun HierarchyCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (reorderMode) {
+            if (selectMode) {
+                Checkbox(
+                    checked = isSelected,
+                    onCheckedChange = { onToggleSelect() },
+                    modifier = Modifier.semantics { contentDescription = if (isSelected) "নির্বাচিত" else "নির্বাচন করুন" },
+                )
+            } else if (reorderMode) {
                 IconButton(
                     onClick = onMoveUp,
                     enabled = canMoveUp,

@@ -21,10 +21,18 @@ import com.questionbank.app.ui.components.NotYetMenuItem
 /**
  * Three-dot menu in the header of the Type CQ subject list (plan v3 step 1). "ক্রম পরিবর্তন" works ([canReorder] false = shown
  * but disabled, for example while the order is already being edited or there is only one subject). "JSON পেস্ট করে অধ্যায়-টপিক যোগ"
- * works when [onPasteJson] is given (step 3), else it stays grey; the other options are grey until their steps are built.
+ * works when [onPasteJson] is given (step 3), else it stays grey. "একাধিক নির্বাচন করুন" works when [onSelectMode] is given (step 4;
+ * null = grey, for example while the order is being edited or the multi-select mode is already on). "নির্বাচিত ডিলিট করুন" stays grey until step 6
+ * but shows the [selectedCount].
  */
 @Composable
-fun SubjectHeaderMenu(canReorder: Boolean, onReorder: () -> Unit, onPasteJson: (() -> Unit)? = null) {
+fun SubjectHeaderMenu(
+    canReorder: Boolean,
+    onReorder: () -> Unit,
+    onPasteJson: (() -> Unit)? = null,
+    onSelectMode: (() -> Unit)? = null,
+    selectedCount: Int = 0,
+) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }, modifier = Modifier.semantics { contentDescription = "আরও বিকল্প" }) {
@@ -49,6 +57,17 @@ fun SubjectHeaderMenu(canReorder: Boolean, onReorder: () -> Unit, onPasteJson: (
                             onReorder()
                         },
                     )
+                } else if (index == SUBJECT_MENU_SELECT_INDEX && onSelectMode != null) {
+                    DropdownMenuItem(
+                        text = { Text(label) },
+                        onClick = {
+                            open = false
+                            onSelectMode()
+                        },
+                    )
+                } else if (index == SUBJECT_MENU_DELETE_INDEX) {
+                    // Grey until step 6 builds the delete itself; the count already shows what would be deleted.
+                    NotYetMenuItem(subjectDeleteMenuLabel(selectedCount))
                 } else {
                     NotYetMenuItem(label)
                 }

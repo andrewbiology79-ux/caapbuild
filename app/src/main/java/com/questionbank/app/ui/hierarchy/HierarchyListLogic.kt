@@ -58,3 +58,37 @@ const val SUBJECT_MENU_JSON_INDEX = 0
 
 /** Index of "ক্রম পরিবর্তন" in [subjectHeaderMenuLabels]. */
 const val SUBJECT_MENU_REORDER_INDEX = 1
+
+/** Index of "একাধিক নির্বাচন করুন" in [subjectHeaderMenuLabels] (plan v6 step 4: works). */
+const val SUBJECT_MENU_SELECT_INDEX = 2
+
+/** Index of "নির্বাচিত ডিলিট করুন" in [subjectHeaderMenuLabels] (still grey until step 6). */
+const val SUBJECT_MENU_DELETE_INDEX = 3
+
+/** Menu text of the delete option: the plain label, or with the selected count ("নির্বাচিত ডিলিট করুন (৩ টি)") once something is selected. */
+fun subjectDeleteMenuLabel(selectedCount: Int): String {
+    val base = subjectHeaderMenuLabels()[SUBJECT_MENU_DELETE_INDEX]
+    return if (selectedCount > 0) "$base (${selectedCount.toBengali()} টি)" else base
+}
+
+/** Header title while the multi-select mode is on: "৩ টি নির্বাচিত". */
+fun selectionTitle(selectedCount: Int): String = "${selectedCount.toBengali()} টি নির্বাচিত"
+
+/** Adds [id] to [selected], or removes it when it is already there. */
+fun toggleSelected(selected: Set<String>, id: String): Set<String> = if (id in selected) selected - id else selected + id
+
+/** True when the list is not empty and every row is selected. */
+fun allSelected(selected: Set<String>, rows: List<HierarchyRow>): Boolean = rows.isNotEmpty() && rows.all { it.id in selected }
+
+/** "সব নির্বাচন" selects every row; when every row is already selected it clears the selection. */
+fun toggleSelectAll(selected: Set<String>, rows: List<HierarchyRow>): Set<String> =
+    if (allSelected(selected, rows)) emptySet() else rows.map { it.id }.toSet()
+
+/** Drops ids whose row is gone (deleted or renumbered by another action), so the count never names a missing item. */
+fun pruneSelection(selected: Set<String>, rows: List<HierarchyRow>): Set<String> {
+    val present = rows.mapTo(HashSet()) { it.id }
+    return selected.filterTo(LinkedHashSet()) { it in present }
+}
+
+/** Label of the header button next to the count: "সব নির্বাচন", or "সব বাদ" when everything is already selected. */
+fun selectAllLabel(allSelected: Boolean): String = if (allSelected) "সব বাদ" else "সব নির্বাচন"

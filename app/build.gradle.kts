@@ -13,8 +13,8 @@ android {
         applicationId = "com.questionbank.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 86
-        versionName = "0.2.81-type-cq-subject-json-paste"
+        versionCode = 87
+        versionName = "0.2.82-type-cq-subject-multi-select"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
