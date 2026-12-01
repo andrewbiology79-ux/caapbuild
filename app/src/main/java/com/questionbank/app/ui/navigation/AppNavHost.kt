@@ -75,6 +75,8 @@ import com.questionbank.app.ui.paper.CreateViewModel
 import com.questionbank.app.ui.paper.PaperBuilderScreen
 import com.questionbank.app.ui.paper.PaperEditorScreen
 import com.questionbank.app.ui.paper.PaperEditorViewModel
+import com.questionbank.app.ui.paper.PaperPreviewScreen
+import com.questionbank.app.ui.paper.PaperPreviewViewModel
 import com.questionbank.app.ui.media.ImageLibraryScreen
 import com.questionbank.app.domain.paper.SelectedQuestionRef
 import com.questionbank.app.domain.paper.SelectedQuestions
@@ -110,8 +112,10 @@ object Routes {
     const val CREATE_HOME = "create/home"
     /** The current working paper builder, reached from the ⋮ menu of the design-only Create window. */
     const val CREATE_CURRENT = "create/current"
-    /** A paper opened from the Create list (step B; the A4 view of step G replaces this temporary builder screen). */
+    /** A paper opened from the Create list: the A4 preview (step G). */
     const val CREATE_PAPER = "create/paper/{categoryId}/{paperId}"
+    /** The paper editor (step F), reached from the preview's "সম্পাদনা" and right after the new-paper form. */
+    const val CREATE_PAPER_EDIT = "create/paper_edit/{categoryId}/{paperId}"
     const val CHAPTER_CQ_HOME = "chapter_cq/home"
     const val CHAPTER_CQ_SUBJECTS = "chapter_cq/subjects"
     const val CHAPTER_CQ_CHAPTERS = "chapter_cq/subjects/{subjectId}/chapters"
@@ -143,6 +147,7 @@ object Routes {
     const val EDITED_KEY = "questionEdited"
 
     fun createPaper(categoryId: String, paperId: String) = "create/paper/$categoryId/$paperId"
+    fun createPaperEdit(categoryId: String, paperId: String) = "create/paper_edit/$categoryId/$paperId"
     fun chapters(subjectId: String) = "type_cq/subjects/$subjectId/chapters"
     fun topics(chapterId: String) = "type_cq/chapters/$chapterId/topics"
     fun questions(topicId: String) = "type_cq/topics/$topicId/questions"
@@ -245,8 +250,8 @@ fun AppNavHost() {
                         viewModel = vm,
                         onOpenCurrent = { navController.navigate(Routes.CREATE_CURRENT) },
                         onOpenPaper = { paper -> navController.navigate(Routes.createPaper(paper.categoryId, paper.paperId)) },
-                        // Step E: a paper made from the new-paper form opens in the editor at once.
-                        onPaperCreated = { categoryId, paperId -> navController.navigate(Routes.createPaper(categoryId, paperId)) },
+                        // Step E: a paper made from the new-paper form opens in the editor at once (questions are added there).
+                        onPaperCreated = { categoryId, paperId -> navController.navigate(Routes.createPaperEdit(categoryId, paperId)) },
                         defaultTitle = container.appSettings.effectiveDefaultPaperTitle,
                         defaultNote = container.appSettings.defaultPaperNote,
                         onGoToCollection = {
@@ -269,7 +274,28 @@ fun AppNavHost() {
                         navArgument("paperId") { type = NavType.StringType },
                     ),
                 ) { entry ->
-                    // Step F part 2: a paper opened from the Create list, or just made by the new-paper form, opens in the editor.
+                    // Step G: a paper opened from the Create list shows its A4 preview; "সম্পাদনা" opens the editor.
+                    val paperId = entry.arguments?.getString("paperId").orEmpty()
+                    val categoryId = entry.arguments?.getString("categoryId").orEmpty()
+                    val previewVm: PaperPreviewViewModel = viewModel(
+                        key = "paper_preview_$paperId",
+                        factory = PaperPreviewViewModel.factory(container.papers, paperId),
+                    )
+                    PaperPreviewScreen(
+                        viewModel = previewVm,
+                        lifecycleOwner = entry,
+                        onBack = { navController.popBackStack() },
+                        onEdit = { navController.navigate(Routes.createPaperEdit(categoryId, paperId)) },
+                    )
+                }
+                composable(
+                    route = Routes.CREATE_PAPER_EDIT,
+                    arguments = listOf(
+                        navArgument("categoryId") { type = NavType.StringType },
+                        navArgument("paperId") { type = NavType.StringType },
+                    ),
+                ) { entry ->
+                    // Step F part 2: the editor. Back returns to whatever opened it (the preview re-reads the paper when it comes back).
                     val paperId = entry.arguments?.getString("paperId").orEmpty()
                     val editorVm: PaperEditorViewModel = viewModel(
                         key = "paper_editor_$paperId",
