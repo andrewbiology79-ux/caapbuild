@@ -13,8 +13,8 @@ android {
         applicationId = "com.questionbank.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 83
-        versionName = "0.2.78-create-pdf-columns"
+        versionCode = 85
+        versionName = "0.2.80-type-cq-subject-json-parser"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

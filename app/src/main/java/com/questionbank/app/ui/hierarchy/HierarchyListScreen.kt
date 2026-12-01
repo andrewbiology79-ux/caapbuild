@@ -78,6 +78,8 @@ private fun problemText(problem: HierarchyProblem?): String? = when (problem) {
  * Subject / chapter / topic list (plan 39.3, UI-02 and UI-03): breadcrumb, total counter, cards with serial, counts,
  * rename and delete in a 3-dot menu, and a reorder mode with up/down arrows that saves the order once, on "সংরক্ষণ".
  * [onCrumbClick] gets the index in [breadcrumb][rootCrumb + ancestors]; the last crumb is the current list and is not tappable.
+ * [rootCrumb] null = no "বিষয় তালিকা" part; when no crumb is left at all (the Type CQ subject list) the breadcrumb row is not drawn.
+ * [showHeaderMenu] true (Type CQ subject list only, plan v3 step 1) puts a ⋮ menu in the header and moves the "ক্রম পরিবর্তন" button into it.
  */
 @Composable
 fun HierarchyListScreen(
@@ -86,8 +88,9 @@ fun HierarchyListScreen(
     onItemClick: ((HierarchyItem) -> Unit)?,
     onBack: (() -> Unit)?,
     onCrumbClick: (Int) -> Unit = {},
-    rootCrumb: String = "বিষয় তালিকা",
+    rootCrumb: String? = "বিষয় তালিকা",
     onManageReferences: (() -> Unit)? = null,
+    showHeaderMenu: Boolean = false,
 ) {
     val listState by viewModel.items.collectAsState()
     val ancestors by viewModel.ancestors.collectAsState()
@@ -116,7 +119,19 @@ fun HierarchyListScreen(
 
     Scaffold(
         topBar = {
-            AppHeader(title = labels.title, subtitle = ancestors.lastOrNull(), onBack = onBack)
+            AppHeader(
+                title = labels.title,
+                subtitle = ancestors.lastOrNull(),
+                onBack = onBack,
+                actions = {
+                    if (showHeaderMenu) {
+                        SubjectHeaderMenu(
+                            canReorder = working == null && (listState?.size ?: 0) > 1,
+                            onReorder = { working = listState },
+                        )
+                    }
+                },
+            )
         },
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
@@ -140,7 +155,10 @@ fun HierarchyListScreen(
                     TextButton(onClick = onManageReferences) { Text("রেফারেন্স ডেটা ⚙") }
                 }
             }
-            Breadcrumb(crumbs = listOf(rootCrumb) + ancestors, onCrumbClick = onCrumbClick)
+            val crumbs = listOfNotNull(rootCrumb) + ancestors
+            if (crumbs.isNotEmpty()) {
+                Breadcrumb(crumbs = crumbs, onCrumbClick = onCrumbClick)
+            }
 
             if (current != null) {
                 Row(
@@ -154,7 +172,7 @@ fun HierarchyListScreen(
                     )
                     val editing = working
                     if (editing == null) {
-                        if (current.size > 1) {
+                        if (!showHeaderMenu && current.size > 1) {
                             TextButton(onClick = { working = current }) { Text("ক্রম পরিবর্তন") }
                         }
                     } else {

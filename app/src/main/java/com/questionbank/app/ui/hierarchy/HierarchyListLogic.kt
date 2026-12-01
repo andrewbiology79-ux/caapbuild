@@ -41,3 +41,17 @@ fun blockedDeleteText(row: HierarchyRow, childUnit: String?): String {
     val head = "‘${row.name}’ খালি নয়: এতে ${what.joinToString(" ও ")} আছে, তাই মুছে ফেলা যাবে না।"
     return if (hint.isEmpty()) head else "$head $hint"
 }
+
+/**
+ * Option texts of the Type CQ subject-list header ⋮ menu (plan v3 step 1), in order. Pure, so a JVM unit test can check them.
+ * Only [SUBJECT_MENU_REORDER_INDEX] works in step 1; the others are grey until their steps (JSON paste: step 3, selection: steps 4-6).
+ */
+fun subjectHeaderMenuLabels(): List<String> = listOf(
+    "JSON পেস্ট করে অধ্যায়-টপিক যোগ",
+    "ক্রম পরিবর্তন",
+    "একাধিক নির্বাচন করুন",
+    "নির্বাচিত ডিলিট করুন",
+)
+
+/** Index of "ক্রম পরিবর্তন" in [subjectHeaderMenuLabels]. */
+const val SUBJECT_MENU_REORDER_INDEX = 1

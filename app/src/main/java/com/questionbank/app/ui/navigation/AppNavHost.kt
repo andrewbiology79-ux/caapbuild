@@ -343,6 +343,9 @@ fun AppNavHost() {
                         labels = SUBJECT_LABELS,
                         onItemClick = { navController.navigate(Routes.chapters(it.id)) },
                         onBack = null,
+                        // Plan v3 step 1: no "বিষয় তালিকা" crumb row here, and the ⋮ menu holds "ক্রম পরিবর্তন".
+                        rootCrumb = null,
+                        showHeaderMenu = true,
                     )
                 }
 

@@ -2,8 +2,10 @@ package com.questionbank.app
 
 import com.questionbank.app.domain.hierarchy.HierarchyRow
 import com.questionbank.app.ui.hierarchy.blockedDeleteText
+import com.questionbank.app.ui.hierarchy.SUBJECT_MENU_REORDER_INDEX
 import com.questionbank.app.ui.hierarchy.countLine
 import com.questionbank.app.ui.hierarchy.moved
+import com.questionbank.app.ui.hierarchy.subjectHeaderMenuLabels
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
@@ -82,5 +84,15 @@ class HierarchyListLogicTest {
         assertTrue(row("a", 0, 0).isEmpty)
         assertFalse(row("a", 1, 0).isEmpty)
         assertFalse(row("a", 0, 1).isEmpty)
+    }
+
+    @Test
+    fun subjectHeaderMenuHasTheFourOptionsAndReorderIsTheSecond() {
+        val labels = subjectHeaderMenuLabels()
+        assertEquals(4, labels.size)
+        assertEquals("ক্রম পরিবর্তন", labels[SUBJECT_MENU_REORDER_INDEX])
+        assertEquals("JSON পেস্ট করে অধ্যায়-টপিক যোগ", labels[0])
+        assertEquals("একাধিক নির্বাচন করুন", labels[2])
+        assertEquals("নির্বাচিত ডিলিট করুন", labels[3])
     }
 }
