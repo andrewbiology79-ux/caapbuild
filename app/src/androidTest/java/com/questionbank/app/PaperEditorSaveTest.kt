@@ -88,15 +88,6 @@ class PaperEditorSaveTest {
 
     private fun card() = SelectedQuestionRef(SelectedQuestions.SCOPE_TYPE_CQ, "s-st1")
     private fun single() = SelectedQuestionRef(SelectedQuestions.SCOPE_TYPE_CQ, "q-qSingle")
-    private fun request(categoryId: String = PaperRepository.DEFAULT_CATEGORY_ID, total: Double? = 50.0) =
-        NewPaperRequest("মডেল টেস্ট", categoryId, "বিষয়: পদার্থ", "২ ঘণ্টা ৩০ মিনিট", "দ্রষ্টব্য", total)
-
-    private fun create(request: NewPaperRequest, cards: List<SelectedQuestionRef>) = runBlocking { repo.createPaperWithQuestions(request, cards) }
-    private fun items(paperId: String) = runBlocking { repo.observeItems(paperId).first() }
-    private fun count(sql: String): Long = runBlocking { db.useReaderConnection { it.scalarLong(sql) } }
-
-    private fun card() = SelectedQuestionRef(SelectedQuestions.SCOPE_TYPE_CQ, "s-st1")
-    private fun single() = SelectedQuestionRef(SelectedQuestions.SCOPE_TYPE_CQ, "q-qSingle")
     private fun request(total: Double? = 50.0) =
         NewPaperRequest("মডেল টেস্ট", PaperRepository.DEFAULT_CATEGORY_ID, "বিষয়", "২ ঘণ্টা", "দ্রষ্টব্য", total)
 
