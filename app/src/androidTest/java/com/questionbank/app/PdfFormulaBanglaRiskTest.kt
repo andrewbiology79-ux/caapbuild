@@ -13,12 +13,14 @@ import android.text.TextPaint
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.questionbank.app.domain.paper.PdfLayoutRules
+import com.questionbank.app.ui.paper.PdfFormula
 import com.questionbank.app.ui.paper.PdfFormulaRenderer
 import java.io.File
 import java.io.FileOutputStream
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -30,6 +32,13 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class PdfFormulaBanglaRiskTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
+
+    /** Draws a formula; a failure says WHY (the renderer's reason), so the CI report tells what is wrong. */
+    private fun render(latex: String, fontPt: Float, displayMode: Boolean, maxWidthPt: Float? = null): PdfFormula {
+        val outcome = runBlocking { PdfFormulaRenderer.renderDetailed(context, latex, fontPt, displayMode, maxWidthPt = maxWidthPt) }
+        if (outcome.formula == null) fail("no bitmap for [$latex]: ${outcome.reason}")
+        return outcome.formula!!
+    }
 
     private fun inkCount(bitmap: Bitmap, left: Int, top: Int, right: Int, bottom: Int): Int {
         var count = 0
@@ -56,49 +65,49 @@ class PdfFormulaBanglaRiskTest {
     }
 
     @Test fun formulaBecomesABitmapWithInkAndASensibleSize() {
-        val formula = PdfFormulaRenderer.render(context, "\\frac{a+b}{c}", 12f, displayMode = false)
-        assertNotNull("RaTeX gave no bitmap for a simple fraction", formula)
-        formula!!
+        val formula = render("\\frac{a+b}{c}", 12f, displayMode = false)
         assertTrue("the formula bitmap has (almost) no ink", alphaCount(formula.bitmap) > 100)
         assertTrue("height ${formula.heightPt} pt is not about one to four lines of 12 pt", formula.heightPt in 9f..48f)
         assertTrue("width ${formula.widthPt} pt is not sensible", formula.widthPt in 6f..80f)
     }
 
     @Test fun formulaSizeFollowsTheFontSize() {
-        val small = PdfFormulaRenderer.render(context, "x^2+y^2=z^2", 12f, displayMode = false)!!
-        val big = PdfFormulaRenderer.render(context, "x^2+y^2=z^2", 24f, displayMode = false)!!
+        val small = render("x^2+y^2=z^2", 12f, displayMode = false)
+        val big = render("x^2+y^2=z^2", 24f, displayMode = false)
         val ratio = big.widthPt / small.widthPt
         assertTrue("doubling the font made the formula $ratio times wider", ratio in 1.8f..2.2f)
     }
 
     @Test fun formulaIsAboutAsTallAsTheTextNextToIt() {
         // the letter x of the formula must be about as big as the body text of the same size (the same size as in the preview)
-        val formula = PdfFormulaRenderer.render(context, "x", 12f, displayMode = false)!!
+        val formula = render("x", 12f, displayMode = false)
         assertTrue("a single x is ${formula.heightPt} pt high at 12 pt", formula.heightPt in 3f..24f)
     }
 
     @Test fun displayFormulaIsAtLeastAsTallAsTheInlineOne() {
         val tex = "\\sum_{i=1}^{n} \\frac{i}{n}"
-        val inline = PdfFormulaRenderer.render(context, tex, 12f, displayMode = false)!!
-        val display = PdfFormulaRenderer.render(context, tex, 12f, displayMode = true)!!
+        val inline = render(tex, 12f, displayMode = false)
+        val display = render(tex, 12f, displayMode = true)
         assertTrue(display.heightPt >= inline.heightPt - 0.5f)
     }
 
     @Test fun aTooWideFormulaIsMadeToFit() {
         val tex = "a+b+c+d+e+f+g+h+i+j+k+l+m+n+o+p+q+r+s+t+u+v+w+x+y+z+a+b+c+d+e+f+g+h+i+j+k+l+m+n+o+p+q+r+s+t"
-        val free = PdfFormulaRenderer.render(context, tex, 12f, displayMode = false)!!
+        val free = render(tex, 12f, displayMode = false)
         assertTrue("test formula must be wider than the page to prove anything", free.widthPt > PdfLayoutRules.CONTENT_WIDTH_PT)
-        val fitted = PdfFormulaRenderer.render(context, tex, 12f, displayMode = false, maxWidthPt = PdfLayoutRules.CONTENT_WIDTH_PT)!!
+        val fitted = render(tex, 12f, displayMode = false, maxWidthPt = PdfLayoutRules.CONTENT_WIDTH_PT)
         assertEquals(PdfLayoutRules.CONTENT_WIDTH_PT, fitted.widthPt, 0.5f)
         assertEquals(free.heightPt * (fitted.widthPt / free.widthPt), fitted.heightPt, 0.5f)
     }
 
     @Test fun aBrokenFormulaNeverCrashes() {
         // either no bitmap (the caller prints the source) or a bitmap; never an exception
-        PdfFormulaRenderer.render(context, "\\frac{", 12f, displayMode = false)
-        PdfFormulaRenderer.render(context, "\\unknowncommand{x}", 12f, displayMode = true)
-        assertTrue(PdfFormulaRenderer.render(context, "", 12f, displayMode = false) == null)
-        assertTrue(PdfFormulaRenderer.render(context, "   ", 12f, displayMode = false) == null)
+        runBlocking {
+            PdfFormulaRenderer.renderDetailed(context, "\\frac{", 12f, displayMode = false)
+            PdfFormulaRenderer.renderDetailed(context, "\\unknowncommand{x}", 12f, displayMode = true)
+            assertTrue(PdfFormulaRenderer.render(context, "", 12f, displayMode = false) == null)
+            assertTrue(PdfFormulaRenderer.render(context, "   ", 12f, displayMode = false) == null)
+        }
     }
 
     @Test fun theDeviceHasTheBengaliGlyphsTheTextNeeds() {
@@ -121,7 +130,7 @@ class PdfFormulaBanglaRiskTest {
             .setAlignment(Layout.Alignment.ALIGN_NORMAL)
             .setLineSpacing(0f, PdfLayoutRules.LINE_SPACING)
             .build()
-        val fraction = PdfFormulaRenderer.render(context, "A = \\pi r^2 = \\frac{22}{7} \\times 5^2", font, displayMode = true)!!
+        val fraction = render("A = \\pi r^2 = \\frac{22}{7} \\times 5^2", font, displayMode = true)
         val textTop = margin
         val formulaTop = textTop + layout.height + 20f
 

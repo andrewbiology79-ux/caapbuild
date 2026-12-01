@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.73 - Create window, step H-1a FIX 1 (formula bitmap on the main thread)
+* CI of 0.2.72: JVM clean; instrumented 200 tests, 194 clean, 6 failed - all six were the formula tests of `PdfFormulaBanglaRiskTest`: `PdfFormulaRenderer.render` returned null (no bitmap). The Bengali glyph check, the broken-formula check and every older test passed.
+* Cause (not proven, the report has no message): the RaTeX view was created and measured on the calling (background) thread and measured once. A view is made on the main thread on the screen. Fix: `PdfFormulaRenderer` now creates and measures the view on the MAIN thread and, when its size is still 0, waits up to 0.6 s in 50 ms steps and measures again. `render` is therefore a `suspend` function; new `renderDetailed` returns the reason when no bitmap can be drawn (`PdfFormulaOutcome`).
+* The test now fails WITH the reason ("no bitmap for [...]: ..."), so if it still fails, the report says why. No other change.
+
 ## 0.2.72 - Create window, step H-1a (PDF: the risk check and the page-break rule)
 * No screen changes. First half of step H-1 (PDF drawing and saving): the plan's first job, the risk check "do formulas and Bengali text come out right in a PDF drawn on a canvas?", and the pure page-break rule. The drawing of the whole paper and the saving come next (H-1b); the PDF buttons stay grey until H-2.
 * New `PdfFormulaRenderer` (`ui/paper/PdfFormulaRenderer.kt`): draws a formula with the same RaTeX renderer the screens use, off screen into a bitmap (288 dpi, font scale 1, the formula's font size = the body text size in points), ready to be placed on a PDF page; a formula wider than the page is made smaller to fit; a formula RaTeX cannot read gives null (the PDF will print its source text instead). It does not depend on how the RaTeX view draws itself, only on the view drawing into an ordinary Canvas.
