@@ -6,6 +6,9 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import io.ratex.RaTeXView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -41,6 +44,16 @@ internal object PdfFormulaRenderer {
     private const val WAIT_STEP_MS = 50L
     private const val MAX_WAIT_STEPS = 12
 
+    /** What the RaTeX view class offers (own methods and fields), for the failure reason: the library cannot be read here. */
+    private fun describeView(view: View): String = try {
+        val c = view.javaClass
+        val methods = c.declaredMethods.map { it.name }.distinct().sorted().joinToString(",")
+        val fields = c.declaredFields.map { it.name }.distinct().sorted().joinToString(",")
+        "${c.name} super=${c.superclass?.name} methods=[$methods] fields=[$fields]"
+    } catch (e: Exception) {
+        "unknown ($e)"
+    }
+
     suspend fun render(
         context: Context,
         latex: String,
@@ -71,19 +84,41 @@ internal object PdfFormulaRenderer {
                 view.fontSize = fontPt * PX_PER_PT / density
                 view.displayMode = displayMode
                 view.color = color
+                // The screens put the view into a HorizontalScrollView with wrap-content (RichLatexText). The same host is used here,
+                // because measuring the bare view with "unspecified" sizes gave 0 x 0 (CI 2 of step H-1a).
+                val host = HorizontalScrollView(renderContext).apply {
+                    isHorizontalScrollBarEnabled = false
+                    isVerticalScrollBarEnabled = false
+                    addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                }
+                val tries = StringBuilder()
                 var width = 0
                 var height = 0
                 var waited = 0
                 while (true) {
-                    view.measure(
-                        View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
-                        View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                    host.measure(
+                        View.MeasureSpec.makeMeasureSpec(MAX_SIDE_PX, View.MeasureSpec.AT_MOST),
+                        View.MeasureSpec.makeMeasureSpec(MAX_SIDE_PX, View.MeasureSpec.AT_MOST),
                     )
                     width = view.measuredWidth
                     height = view.measuredHeight
+                    if (width <= 0 || height <= 0) {
+                        // second way: the bare view with "at most" sizes
+                        view.measure(
+                            View.MeasureSpec.makeMeasureSpec(MAX_SIDE_PX, View.MeasureSpec.AT_MOST),
+                            View.MeasureSpec.makeMeasureSpec(MAX_SIDE_PX, View.MeasureSpec.AT_MOST),
+                        )
+                        if (waited == 0) tries.append("host ${host.measuredWidth}x${host.measuredHeight}, bare at-most ${view.measuredWidth}x${view.measuredHeight}; ")
+                        width = view.measuredWidth
+                        height = view.measuredHeight
+                    }
                     if (width > 0 && height > 0) break
                     if (waited >= MAX_WAIT_STEPS) {
-                        return@withContext PdfFormulaOutcome(null, "the view stayed ${width}x$height px after ${waited * WAIT_STEP_MS} ms")
+                        return@withContext PdfFormulaOutcome(
+                            null,
+                            "the view stayed ${width}x$height px after ${waited * WAIT_STEP_MS} ms; $tries" +
+                                "attached=${view.isAttachedToWindow}; class=${describeView(view)}",
+                        )
                     }
                     waited++
                     delay(WAIT_STEP_MS)

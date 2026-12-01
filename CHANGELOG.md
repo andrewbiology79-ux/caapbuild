@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.74 - Create window, step H-1a FIX 2 (formula view measured like on the screens)
+* CI of 0.2.73: JVM clean; instrumented 200 tests, 194 clean, the same 6 formula tests failed, now WITH the reason: "the view stayed 0x0 px after 600 ms" - the RaTeX view, created on the main thread and measured with "unspecified" sizes, gave no size at all, also after waiting.
+* Fix 2: `PdfFormulaRenderer` now puts the view into a `HorizontalScrollView` with wrap-content, exactly as `RichLatexText` does on the screens, and measures with "at most" sizes (and, if that gives nothing, the bare view with "at most" sizes). If it still fails, the reason now also says what each way measured, whether the view is attached to a window, and lists the RaTeX view class's own methods and fields, so the library's way of working can be read from the CI report.
+
 ## 0.2.73 - Create window, step H-1a FIX 1 (formula bitmap on the main thread)
 * CI of 0.2.72: JVM clean; instrumented 200 tests, 194 clean, 6 failed - all six were the formula tests of `PdfFormulaBanglaRiskTest`: `PdfFormulaRenderer.render` returned null (no bitmap). The Bengali glyph check, the broken-formula check and every older test passed.
 * Cause (not proven, the report has no message): the RaTeX view was created and measured on the calling (background) thread and measured once. A view is made on the main thread on the screen. Fix: `PdfFormulaRenderer` now creates and measures the view on the MAIN thread and, when its size is still 0, waits up to 0.6 s in 50 ms steps and measures again. `render` is therefore a `suspend` function; new `renderDetailed` returns the reason when no bitmap can be drawn (`PdfFormulaOutcome`).
