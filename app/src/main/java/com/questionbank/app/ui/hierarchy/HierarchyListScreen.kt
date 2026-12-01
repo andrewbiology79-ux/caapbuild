@@ -41,6 +41,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -48,6 +49,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.questionbank.app.domain.hierarchy.HierarchyItem
+import com.questionbank.app.domain.hierarchy.HierarchyJsonImport
+import com.questionbank.app.domain.hierarchy.HierarchyJsonPreview
 import com.questionbank.app.domain.hierarchy.HierarchyName
 import com.questionbank.app.domain.hierarchy.HierarchyRow
 import com.questionbank.app.ui.components.AppHeader
@@ -105,6 +108,11 @@ fun HierarchyListScreen(
     // Non-null = reorder mode; holds the order being edited. Lost on rotation (the saved database order shows again).
     var working by remember { mutableStateOf<List<HierarchyRow>?>(null) }
     val snackbar = remember { SnackbarHostState() }
+    // JSON paste dialog (Type CQ subject list only). The text is not saved on rotation: a big paste must not overflow the saved state.
+    var showJson by rememberSaveable { mutableStateOf(false) }
+    var jsonText by remember { mutableStateOf("") }
+    var jsonSaving by remember { mutableStateOf(false) }
+    val context = LocalContext.current
 
     LaunchedEffect(message) {
         val text = message
@@ -128,6 +136,11 @@ fun HierarchyListScreen(
                         SubjectHeaderMenu(
                             canReorder = working == null && (listState?.size ?: 0) > 1,
                             onReorder = { working = listState },
+                            onPasteJson = if (viewModel.canImportJson && working == null) {
+                                { showJson = true }
+                            } else {
+                                null
+                            },
                         )
                     }
                 },
@@ -223,6 +236,39 @@ fun HierarchyListScreen(
                 }
             }
         }
+    }
+
+    if (showJson) {
+        val existing = remember(listState) { listState?.map { it.name }.orEmpty().toSet() }
+        val preview = remember(jsonText, existing) { HierarchyJsonImport.preview(jsonText, existing) }
+        HierarchyJsonDialog(
+            text = jsonText,
+            onTextChange = { jsonText = it },
+            preview = preview,
+            saving = jsonSaving,
+            onPaste = {
+                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                val pasted = clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
+                if (pasted != null) jsonText = pasted
+            },
+            onConfirm = {
+                val ready = preview as? HierarchyJsonPreview.Ready
+                if (ready != null && !jsonSaving) {
+                    jsonSaving = true
+                    viewModel.importJson(ready.subjects) { saved ->
+                        jsonSaving = false
+                        if (saved) {
+                            showJson = false
+                            jsonText = ""
+                        }
+                    }
+                }
+            },
+            onDismiss = {
+                showJson = false
+                jsonText = ""
+            },
+        )
     }
 
     if (showAdd) {

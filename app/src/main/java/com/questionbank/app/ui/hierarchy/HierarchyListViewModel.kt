@@ -6,7 +6,9 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.questionbank.app.domain.hierarchy.AddResult
 import com.questionbank.app.domain.hierarchy.EditResult
+import com.questionbank.app.domain.hierarchy.HierarchyImportResult
 import com.questionbank.app.domain.hierarchy.HierarchyRow
+import com.questionbank.app.domain.hierarchy.JsonSubject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -31,7 +33,11 @@ class HierarchyListViewModel(
     private val renameItem: suspend (String, String) -> EditResult,
     private val deleteItem: suspend (String) -> EditResult,
     private val reorderItems: suspend (List<String>) -> EditResult,
+    /** Only the Type CQ subject list gives this (plan v3, step 3: paste a JSON); null = the list cannot import. */
+    private val importItems: (suspend (List<JsonSubject>) -> HierarchyImportResult)? = null,
 ) : ViewModel() {
+
+    val canImportJson: Boolean get() = importItems != null
 
     val items: StateFlow<List<HierarchyRow>?> = rowsFlow
         .map<List<HierarchyRow>, List<HierarchyRow>?> { it }
@@ -103,6 +109,27 @@ class HierarchyListViewModel(
                 else -> _message.value = "ক্রম সংরক্ষণ করা যায়নি।"
             }
             onFinished()
+        }
+    }
+
+    /** Saves the pasted subjects; [onFinished] gets true when they were written (the dialog closes), false when nothing was. */
+    fun importJson(subjects: List<JsonSubject>, onFinished: (Boolean) -> Unit) {
+        val save = importItems
+        if (save == null) {
+            onFinished(false)
+            return
+        }
+        viewModelScope.launch {
+            when (val result = save(subjects)) {
+                is HierarchyImportResult.Done -> {
+                    _message.value = result.plan.doneText()
+                    onFinished(true)
+                }
+                is HierarchyImportResult.Failed -> {
+                    _message.value = "যোগ করা যায়নি, কিছুই লেখা হয়নি।"
+                    onFinished(false)
+                }
+            }
         }
     }
 

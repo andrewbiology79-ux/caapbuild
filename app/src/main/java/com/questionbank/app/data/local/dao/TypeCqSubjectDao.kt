@@ -4,9 +4,13 @@ import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Transaction
 import com.questionbank.app.data.local.entity.TypeCqSubjectsEntity
+import com.questionbank.app.domain.hierarchy.HierarchyNumbering
+import com.questionbank.app.domain.hierarchy.HierarchyPlan
+import com.questionbank.app.domain.hierarchy.JsonSubject
 import kotlinx.coroutines.flow.Flow
+import java.util.UUID
 
-/** Abstract class (not an interface) because [deleteIfEmpty] and [reorder] are @Transaction methods with a body. */
+/** Abstract class (not an interface) because [deleteIfEmpty], [reorder] and [importHierarchy] are @Transaction methods with a body. */
 @Dao
 abstract class TypeCqSubjectDao {
     @Query("SELECT * FROM type_cq_subjects ORDER BY sort_order, name, subject_id")
@@ -82,5 +86,44 @@ abstract class TypeCqSubjectDao {
         if (ids.size != current.size || ids.toSet() != current.toSet()) return false
         ids.forEachIndexed { index, id -> setOrder(id, (index + 1).toLong(), now) }
         return true
+    }
+
+    @Query("SELECT name FROM type_cq_subjects")
+    abstract suspend fun allNames(): List<String>
+
+    /** Same one-statement "next sort_order" insert as TypeCqChapterDao.insertNext, here so [importHierarchy] stays one DAO transaction. */
+    @Query(
+        "INSERT INTO type_cq_chapters(chapter_id, subject_id, name, sort_order, created_at, updated_at) " +
+            "SELECT :chapterId, :subjectId, :name, COALESCE(MAX(sort_order), 0) + 1, :now, :now " +
+            "FROM type_cq_chapters WHERE subject_id = :subjectId"
+    )
+    abstract suspend fun insertChapterNext(chapterId: String, subjectId: String, name: String, now: Long)
+
+    @Query(
+        "INSERT INTO type_cq_topics(topic_id, chapter_id, name, sort_order, created_at, updated_at) " +
+            "SELECT :topicId, :chapterId, :name, COALESCE(MAX(sort_order), 0) + 1, :now, :now " +
+            "FROM type_cq_topics WHERE chapter_id = :chapterId"
+    )
+    abstract suspend fun insertTopicNext(topicId: String, chapterId: String, name: String, now: Long)
+
+    /**
+     * The save of "JSON পেস্ট করে অধ্যায়-টপিক যোগ": every subject, chapter and topic in one transaction (an exception rolls
+     * everything back). The numbering of equal names is decided here, against the subject names the database has right now.
+     */
+    @Transaction
+    open suspend fun importHierarchy(items: List<JsonSubject>, now: Long): HierarchyPlan {
+        val plan = HierarchyNumbering.plan(items, allNames().toSet())
+        for (subject in plan.subjects) {
+            val subjectId = UUID.randomUUID().toString()
+            insertNext(subjectId, subject.name, now)
+            for (chapter in subject.chapters) {
+                val chapterId = UUID.randomUUID().toString()
+                insertChapterNext(chapterId, subjectId, chapter.name, now)
+                for (topic in chapter.topics) {
+                    insertTopicNext(UUID.randomUUID().toString(), chapterId, topic.name, now)
+                }
+            }
+        }
+        return plan
     }
 }

@@ -9,9 +9,11 @@ import com.questionbank.app.data.local.dao.TypeCqTopicDao
 import com.questionbank.app.domain.hierarchy.AddResult
 import com.questionbank.app.domain.hierarchy.ChapterPath
 import com.questionbank.app.domain.hierarchy.EditResult
+import com.questionbank.app.domain.hierarchy.HierarchyImportResult
 import com.questionbank.app.domain.hierarchy.HierarchyItem
 import com.questionbank.app.domain.hierarchy.HierarchyName
 import com.questionbank.app.domain.hierarchy.HierarchyRow
+import com.questionbank.app.domain.hierarchy.JsonSubject
 import com.questionbank.app.domain.hierarchy.TypeCqHierarchyRepository
 import com.questionbank.app.domain.hierarchy.TopicPath
 import java.util.UUID
@@ -96,6 +98,17 @@ class TypeCqHierarchyRepositoryImpl(
         val id = newId()
         topics.insertNext(id, chapterId, name, clock())
         AddResult.Added(id)
+    }
+
+    override suspend fun addFromJson(items: List<JsonSubject>): HierarchyImportResult {
+        if (items.isEmpty()) return HierarchyImportResult.Failed("যোগ করার মতো কিছু নেই।")
+        return try {
+            HierarchyImportResult.Done(subjects.importHierarchy(items, clock()))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            HierarchyImportResult.Failed(e.message ?: e.javaClass.simpleName)
+        }
     }
 
     override suspend fun renameSubject(subjectId: String, rawName: String): EditResult = guardedEdit(rawName) { name ->

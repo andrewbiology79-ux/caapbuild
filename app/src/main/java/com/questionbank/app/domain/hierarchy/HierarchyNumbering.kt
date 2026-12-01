@@ -35,6 +35,12 @@ data class HierarchyPlan(val subjects: List<PlannedSubject>) {
         return if (renames.isEmpty()) "$head।" else "$head। এর মধ্যে ${renames.size.toBengali()} টির নামে সংখ্যা যোগ হবে।"
     }
 
+    /** Notice after a successful save: "যোগ হয়েছে: ১ টি বিষয়, ৫ টি অধ্যায়, ১২ টি টপিক।" (+ how many names got a number). */
+    fun doneText(): String {
+        val head = "যোগ হয়েছে: ${subjectCount.toBengali()} টি বিষয়, ${chapterCount.toBengali()} টি অধ্যায়, ${topicCount.toBengali()} টি টপিক"
+        return if (renames.isEmpty()) "$head।" else "$head। ${renames.size.toBengali()} টির নামে সংখ্যা যোগ হয়েছে।"
+    }
+
     /** "বিষয়: Physics 1st → Physics 1st (২)" for every renamed item, in order. */
     fun renameLines(): List<String> = renames.map { "${it.level.label}: ${it.from} → ${it.to}" }
 }

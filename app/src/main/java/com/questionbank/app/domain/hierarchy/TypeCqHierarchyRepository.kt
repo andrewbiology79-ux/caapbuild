@@ -33,6 +33,13 @@ interface TypeCqHierarchyRepository {
     suspend fun addChapter(subjectId: String, rawName: String): AddResult
     suspend fun addTopic(chapterId: String, rawName: String): AddResult
 
+    /**
+     * Saves the subjects of a pasted JSON with their chapters and topics in ONE transaction (all or nothing), at the end of the
+     * lists. A name that is already taken gets a number ([HierarchyNumbering]); the numbering is decided inside the transaction,
+     * against the names the database has at that moment. The names really written are in [HierarchyImportResult.Done].
+     */
+    suspend fun addFromJson(items: List<JsonSubject>): HierarchyImportResult
+
     suspend fun renameSubject(subjectId: String, rawName: String): EditResult
     suspend fun renameChapter(chapterId: String, rawName: String): EditResult
     suspend fun renameTopic(topicId: String, rawName: String): EditResult

@@ -1,11 +1,15 @@
 package com.questionbank.app
 
 import android.content.Context
+import androidx.room.useWriterConnection
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.questionbank.app.data.local.QuestionBankDatabase
 import com.questionbank.app.data.repository.TypeCqHierarchyRepositoryImpl
 import com.questionbank.app.domain.hierarchy.AddResult
+import com.questionbank.app.domain.hierarchy.HierarchyImportResult
+import com.questionbank.app.domain.hierarchy.HierarchyJsonParser
+import com.questionbank.app.domain.hierarchy.HierarchyJsonResult
 import com.questionbank.app.domain.hierarchy.HierarchyName
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -112,5 +116,69 @@ class TypeCqHierarchyRepositoryTest {
         addedId(repo.addChapter(s, "গতি"))
         assertEquals(0L, db.smokeDao().countChapterSubjects())
         assertEquals(1L, db.smokeDao().countTypeSubjects())
+    }
+
+    // ---- Plan v3, step 3: JSON paste (addFromJson) ----
+
+    private fun parsed(text: String) = (HierarchyJsonParser.parse(text) as HierarchyJsonResult.Success).subjects
+
+    @Test
+    fun jsonImportCreatesSubjectsChaptersAndTopicsAtTheEndInOrder() = runBlocking {
+        addedId(repo.addSubject("আগের বিষয়"))
+        val result = repo.addFromJson(
+            parsed(
+                """[ { "subject": "Physics 1st", "chapters": [
+                       { "name": "ভৌত জগৎ", "topics": ["পরিমাপ", "মাত্রা"] }, { "name": "ভেক্টর" } ] },
+                     { "subject": "Chem" } ]"""
+            )
+        )
+        assertTrue(result is HierarchyImportResult.Done)
+        assertEquals(listOf("আগের বিষয়", "Physics 1st", "Chem"), repo.observeSubjects().first().map { it.name })
+        val physics = repo.observeSubjects().first()[1]
+        val chapters = repo.observeChapters(physics.id).first()
+        assertEquals(listOf("ভৌত জগৎ", "ভেক্টর"), chapters.map { it.name })
+        assertEquals(listOf("পরিমাপ", "মাত্রা"), repo.observeTopics(chapters[0].id).first().map { it.name })
+        assertTrue(repo.observeTopics(chapters[1].id).first().isEmpty())
+        assertEquals(listOf(0, 2, 0), repo.observeSubjectRows().first().map { it.childCount })
+    }
+
+    @Test
+    fun jsonImportNumbersEqualNamesAndNeverMergesIntoAnExistingSubject() = runBlocking {
+        val old = addedId(repo.addSubject("Physics 1st"))
+        addedId(repo.addChapter(old, "ভেক্টর"))
+        val text = """{ "subject": "Physics 1st", "chapters": [ { "name": "ভেক্টর", "topics": ["সূচনা", "সূচনা"] }, { "name": "ভেক্টর" } ] }"""
+        val first = repo.addFromJson(parsed(text)) as HierarchyImportResult.Done
+        assertEquals("Physics 1st (২)", first.plan.subjects[0].name)
+        repo.addFromJson(parsed(text))
+        assertEquals(listOf("Physics 1st", "Physics 1st (২)", "Physics 1st (৩)"), repo.observeSubjects().first().map { it.name })
+        // The old subject was not touched.
+        assertEquals(listOf("ভেক্টর"), repo.observeChapters(old).first().map { it.name })
+        val second = repo.observeSubjects().first()[1]
+        val chapters = repo.observeChapters(second.id).first()
+        assertEquals(listOf("ভেক্টর", "ভেক্টর (২)"), chapters.map { it.name })
+        assertEquals(listOf("সূচনা", "সূচনা (২)"), repo.observeTopics(chapters[0].id).first().map { it.name })
+    }
+
+    @Test
+    fun jsonImportWritesNothingWhenItFailsHalfWay() = runBlocking {
+        addedId(repo.addSubject("বিদ্যমান"))
+        db.useWriterConnection {
+            it.exec("CREATE TRIGGER fail_topic_insert BEFORE INSERT ON type_cq_topics BEGIN SELECT RAISE(ABORT, 'test failure'); END")
+        }
+        val result = repo.addFromJson(
+            parsed("""{ "subject": "নতুন", "chapters": [ { "name": "অধ্যায়", "topics": ["টপিক"] } ] }""")
+        )
+        assertTrue(result is HierarchyImportResult.Failed)
+        assertEquals(listOf("বিদ্যমান"), repo.observeSubjects().first().map { it.name })
+        db.useWriterConnection { assertEquals(0, it.rowCount("SELECT 1 FROM type_cq_chapters")) }
+        db.useWriterConnection { it.exec("DROP TRIGGER fail_topic_insert") }
+        assertTrue(repo.addFromJson(parsed("""{ "subject": "নতুন" }""")) is HierarchyImportResult.Done)
+        assertEquals(listOf("বিদ্যমান", "নতুন"), repo.observeSubjects().first().map { it.name })
+    }
+
+    @Test
+    fun jsonImportOfNothingIsRefused() = runBlocking {
+        assertTrue(repo.addFromJson(emptyList()) is HierarchyImportResult.Failed)
+        assertTrue(repo.observeSubjects().first().isEmpty())
     }
 }
