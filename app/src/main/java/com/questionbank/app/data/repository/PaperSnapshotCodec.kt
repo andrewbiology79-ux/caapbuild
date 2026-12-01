@@ -208,6 +208,28 @@ object PaperSnapshotCodec {
         }.trim()
     }.getOrDefault("")
 
+    /**
+     * The TEXT solutions of an item as (part label, text) pairs in their order; the label is empty for a solution of the whole
+     * question. Same source as [solutionPreview]: a saved paper-only solution replaces the snapshot's. Used by the PDF.
+     */
+    fun solutionTexts(json: String, override: PaperItemOverridesEntity? = null): List<Pair<String, String>> = runCatching {
+        val root = JSONObject(json)
+        require(root.getInt("schemaVersion") in 1..CURRENT_SCHEMA_VERSION) { "Unsupported paper snapshot version" }
+        val rawOverride = override?.solutionJsonOverride?.takeIf { it.isNotBlank() }
+        val solutions = if (rawOverride != null) {
+            runCatching { JSONObject(rawOverride).optJSONArray("solutions") }.getOrNull()
+                ?: runCatching { JSONArray(rawOverride) }.getOrNull()
+        } else root.optJSONArray("solutions")
+        val out = ArrayList<Pair<String, String>>()
+        if (solutions != null) for (index in 0 until solutions.length()) {
+            val part = solutions.optJSONObject(index) ?: continue
+            if (part.optString("type").equals("TEXT", true) && part.optString("text").isNotBlank()) {
+                out += part.optString("part").trim() to part.optString("text")
+            }
+        }
+        out
+    }.getOrDefault(emptyList())
+
     fun preview(json: String, override: PaperItemOverridesEntity? = null): String =
         listOf(bodyPreview(json, override), solutionPreview(json, override))
             .filter { it.isNotBlank() }.joinToString("\n")
