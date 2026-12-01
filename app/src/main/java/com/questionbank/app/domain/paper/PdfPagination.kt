@@ -1,7 +1,11 @@
 package com.questionbank.app.domain.paper
 
-/** A piece that is never cut: one text line, one formula, one picture. [gapAfter] is the space left under it. */
-data class PdfSlice(val height: Float, val gapAfter: Float = 0f)
+/**
+ * A piece that is never cut: one text line, one formula, one picture. [gapAfter] is the space left under it. [keepWithNext] = the
+ * page/column break rule of the two-column PDF ([PdfColumnPagination]) never puts a break right after this piece. The old
+ * single-column [PdfPagination] ignores it.
+ */
+data class PdfSlice(val height: Float, val gapAfter: Float = 0f, val keepWithNext: Boolean = false)
 
 /** One question (or the paper's top block): its slices in order. A group is kept on one page when it fits on one. */
 data class PdfGroup(val slices: List<PdfSlice>)

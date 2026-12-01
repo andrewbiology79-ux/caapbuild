@@ -31,4 +31,29 @@ object PdfLayoutRules {
 
     /** Space between two questions. */
     fun questionGapPt(percent: Int): Float = fontPt(percent) * 1.1f
+
+    // ---- two-column design (plan 2026-12-02, step J: the sample paper's design) ----
+
+    const val COLUMN_COUNT = 2
+
+    /** The space between the two columns; the thin vertical divider stands in the middle of it. */
+    const val COLUMN_GAP_PT = 20f
+
+    const val COLUMN_WIDTH_PT = (CONTENT_WIDTH_PT - COLUMN_GAP_PT) / COLUMN_COUNT
+
+    /** A column is narrow, so the body text is a little smaller than the single-column size ([fontPt]); the zoom steps still apply. */
+    const val COLUMN_FONT_FACTOR = 0.85f
+
+    /** The body text size inside a column for a zoom [percent]. */
+    fun columnFontPt(percent: Int): Float = fontPt(percent) * COLUMN_FONT_FACTOR
+
+    /** The room kept free at the right edge of a part for its marks. */
+    fun marksGutterPt(fontPt: Float): Float = fontPt * 2.2f
+
+    /** The page-number text under the columns, e.g. "— পৃষ্ঠা ১ / ৩ —"; [page] counts from 1. */
+    fun pageFooterText(page: Int, total: Int): String =
+        "— পৃষ্ঠা " + PaperEditor.bn(page.toDouble()) + " / " + PaperEditor.bn(total.toDouble()) + " —"
+
+    /** Printed under the last question, centred. */
+    const val END_TEXT = "— সমাপ্ত —"
 }

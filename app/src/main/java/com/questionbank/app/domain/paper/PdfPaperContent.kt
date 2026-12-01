@@ -9,7 +9,13 @@ enum class PdfTextStyle {
     BODY,
     BOLD,
 
-    /** The stimulus: drawn on a light grey box, so a stimulus of several lines looks like one box. */
+    /** "বিষয়: ..." under the title: bold, centred. */
+    SUBTITLE,
+
+    /** One header line: the text at the left edge and [PdfBlock.Text.right] at the right edge (time and full marks). */
+    HEADER_ROW,
+
+    /** The stimulus: plain text on the page (no box); its [PdfBlock.Text.label] is the question number. */
     STIMULUS,
 
     /** "উত্তর: ..." of a short answer. */
@@ -20,13 +26,27 @@ enum class PdfTextStyle {
 
     /** The solution text. */
     SOLUTION,
+
+    /** The note (দ্রষ্টব্য) line: italic, centred. */
     NOTE,
+
+    /** "— সমাপ্ত —" after the last question: centred. */
+    END_MARK,
 }
 
-/** One block of the PDF: a text (may hold $formulas$) or a picture of the paper (by its paper_image_id). */
+/**
+ * One block of the PDF: a text (may hold $formulas$), a picture of the paper (by its paper_image_id) or a horizontal rule.
+ *
+ * A text may have a [Text.label] (bold, printed at the left edge of the first line; the following lines hang under the text, not
+ * under the label: "১।", "ক)" or "২। ক)") and a [Text.right] (bold, printed at the right edge of the first line: the marks of a
+ * part, or the full marks in the header row). Both are kept out of [Text.text] so the writer can place them.
+ */
 sealed interface PdfBlock {
-    data class Text(val text: String, val style: PdfTextStyle) : PdfBlock
+    data class Text(val text: String, val style: PdfTextStyle, val label: String = "", val right: String = "") : PdfBlock
     data class Image(val imageId: String) : PdfBlock
+
+    /** A full-width line; [heavy] is the thick one under the header. */
+    data class Rule(val heavy: Boolean) : PdfBlock
 }
 
 /** A solution text of a card: [label] is the part (ক, খ ...) or empty for a solution of the whole question. */
@@ -53,7 +73,7 @@ data class PdfPaperInput(
     val cards: List<PdfCardInput>,
 )
 
-/** What the PDF prints: the paper's top block, then one block list per question (a question is never cut in the middle, see [PdfPagination]). */
+/** What the PDF prints: the paper's top block (full width), then one block list per question and the footer (both flow in two columns, see [PdfColumnPagination]). */
 data class PdfContent(
     val top: List<PdfBlock>,
     val questions: List<List<PdfBlock>>,
@@ -73,59 +93,71 @@ data class PdfContent(
 object PdfPaperContent {
     const val ANSWER_PREFIX = "উত্তর: "
     const val SOLUTION_WORD = "সমাধান"
+    const val SUBJECT_WORD = "বিষয়"
 
     fun build(input: PdfPaperInput, mode: PdfAnswerMode): PdfContent {
         val top = ArrayList<PdfBlock>()
         val header = input.header
         top += PdfBlock.Text(PaperPreviewRules.titleText(header), PdfTextStyle.TITLE)
         if (mode.fileSuffix.isNotEmpty()) top += PdfBlock.Text(mode.fileSuffix, PdfTextStyle.TEACHER_TAG)
-        if (header.subjectLine.isNotBlank()) top += PdfBlock.Text(header.subjectLine.trim(), PdfTextStyle.BOLD)
-        val timeAndMarks = listOf(PaperPreviewRules.durationLine(header), PaperPreviewRules.fullMarksLine(header))
-            .filter { it.isNotEmpty() }.joinToString("      ")
-        if (timeAndMarks.isNotEmpty()) top += PdfBlock.Text(timeAndMarks, PdfTextStyle.BODY)
+        val subject = header.subjectLine.trim()
+        if (subject.isNotEmpty()) {
+            top += PdfBlock.Text(if (subject.startsWith(SUBJECT_WORD)) subject else "$SUBJECT_WORD: $subject", PdfTextStyle.SUBTITLE)
+        }
+        val duration = PaperPreviewRules.durationLine(header)
+        val fullMarks = PaperPreviewRules.fullMarksLine(header)
+        if (duration.isNotEmpty() || fullMarks.isNotEmpty()) top += PdfBlock.Text(duration, PdfTextStyle.HEADER_ROW, right = fullMarks)
         val note = PaperPreviewRules.noteLine(header)
-        if (note.isNotEmpty()) top += PdfBlock.Text("দ্রষ্টব্য: $note", PdfTextStyle.NOTE)
+        if (note.isNotEmpty()) top += PdfBlock.Text("[দ্রষ্টব্য: $note]", PdfTextStyle.NOTE)
+        top += PdfBlock.Rule(heavy = true)
 
         val questions = input.cards.mapIndexed { index, card -> questionBlocks(index, card, mode) }
         val footer = footerBlocks(input.cards)
         return PdfContent(top, questions, footer)
     }
 
-    private fun footerBlocks(cards: List<PdfCardInput>): List<PdfBlock> {
-        val text = PaperPreviewRules.footerText(cards.map { it.card })
-        return if (text.isEmpty()) emptyList() else listOf(PdfBlock.Text(text, PdfTextStyle.BOLD))
-    }
+    /** The paper ends with "— সমাপ্ত —" only; the total of the question marks is not printed (the header has the full marks). */
+    private fun footerBlocks(cards: List<PdfCardInput>): List<PdfBlock> =
+        if (cards.isEmpty()) emptyList() else listOf(PdfBlock.Text(PdfLayoutRules.END_TEXT, PdfTextStyle.END_MARK))
+
+    /** "ক." for a labelled part (the sample paper's form; the preview keeps "ক)"), empty for a part without a label. */
+    private fun pdfPartLabel(label: String): String = label.trim().let { if (it.isEmpty()) "" else "$it." }
 
     private fun questionBlocks(index: Int, input: PdfCardInput, mode: PdfAnswerMode): List<PdfBlock> {
         val card = input.card
         val number = PaperPreviewRules.numberLabel(index)
         val blocks = ArrayList<PdfBlock>()
         var numberUsed = false
-        fun withNumber(text: String): String {
-            if (numberUsed) return text
+
+        /** The label of the next block: the question number goes in front of the first block only. */
+        fun labelWith(partLabel: String): String {
+            if (numberUsed) return partLabel
             numberUsed = true
-            return "$number $text"
+            return listOf(number, partLabel).filter { it.isNotEmpty() }.joinToString(" ")
         }
 
         if (card.stimulus.isNotBlank()) {
-            blocks += PdfBlock.Text(withNumber(card.stimulus.trim()), PdfTextStyle.STIMULUS)
+            blocks += PdfBlock.Text(card.stimulus.trim(), PdfTextStyle.STIMULUS, label = labelWith(""))
         }
         input.stimulusImageIds.forEach { blocks += PdfBlock.Image(it) }
 
         val override = card.questionOverride
         if (override != null) {
             // a paper-only question text is printed as one block in place of the parts, like in the preview
-            blocks += PdfBlock.Text(withNumber(override.trim()), PdfTextStyle.BODY)
+            blocks += PdfBlock.Text(override.trim(), PdfTextStyle.BODY, label = labelWith(""))
             blocks += PdfBlock.Text(PaperPreviewRules.cardTotalText(card), PdfTextStyle.BODY)
             if (mode == PdfAnswerMode.SHORT_ANSWERS) answerFor(input.answerOverride ?: input.partAnswers.firstOrNull { it.isNotBlank() })?.let { blocks += it }
         } else {
             val showPartMarks = PaperPreviewRules.showPartMarks(card)
             val overrideAnswer = input.answerOverride?.takeIf { it.isNotBlank() }
             card.parts.forEachIndexed { partIndex, part ->
-                val label = PaperPreviewRules.partLabel(part.label)
-                val body = listOf(label, part.text.trim()).filter { it.isNotEmpty() }.joinToString(" ")
-                val marks = if (showPartMarks) "  [" + PaperPreviewRules.partMarksText(part.marks) + "]" else ""
-                blocks += PdfBlock.Text(withNumber(body + marks), PdfTextStyle.BODY)
+                val marks = if (showPartMarks) PaperPreviewRules.partMarksText(part.marks) else ""
+                blocks += PdfBlock.Text(
+                    part.text.trim(),
+                    PdfTextStyle.BODY,
+                    label = labelWith(pdfPartLabel(part.label)),
+                    right = marks,
+                )
                 if (mode == PdfAnswerMode.SHORT_ANSWERS && overrideAnswer == null) {
                     answerFor(input.partAnswers.getOrNull(partIndex))?.let { blocks += it }
                 }
@@ -139,9 +171,7 @@ object PdfPaperContent {
             if (texts.isNotEmpty() || input.solutionImageIds.isNotEmpty()) {
                 blocks += PdfBlock.Text(SOLUTION_WORD, PdfTextStyle.SOLUTION_HEADING)
                 texts.forEach { solution ->
-                    val label = PaperPreviewRules.partLabel(solution.label)
-                    val text = if (label.isEmpty()) solution.text.trim() else "$label ${solution.text.trim()}"
-                    blocks += PdfBlock.Text(text, PdfTextStyle.SOLUTION)
+                    blocks += PdfBlock.Text(solution.text.trim(), PdfTextStyle.SOLUTION, label = pdfPartLabel(solution.label))
                 }
                 input.solutionImageIds.forEach { blocks += PdfBlock.Image(it) }
             }
