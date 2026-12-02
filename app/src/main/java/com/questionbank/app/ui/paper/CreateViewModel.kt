@@ -148,6 +148,11 @@ class CreateViewModel(
         viewModelScope.launch { store.pruneMissing() }
     }
 
+    /** "নির্বাচন বাদ দিন": unselects every saved question card (the saved selection is emptied too). */
+    fun clearSelectedQuestions() {
+        selectedQuestions?.clear()
+    }
+
     /** A one-time message for the screen (shown once, then [consumeMessage]). */
     val message: StateFlow<String?> = messageFlow
 

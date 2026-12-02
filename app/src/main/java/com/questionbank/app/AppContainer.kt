@@ -121,6 +121,11 @@ class AppContainer(private val appContext: Context) {
         com.questionbank.app.data.repository.SelectedQuestionStore(database.sharedDataDao(), appScope)
     }
 
+    /** Cards copied or cut in the Type CQ list menu, waiting for "পেস্ট করুন". */
+    val cardClipboard: com.questionbank.app.data.repository.CardClipboard by lazy {
+        com.questionbank.app.data.repository.CardClipboard()
+    }
+
     val papers: PaperRepository by lazy {
         PaperRepositoryImpl(
             dao = database.sharedDataDao(),

@@ -8,6 +8,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.questionbank.app.data.repository.CardClipboard
+import com.questionbank.app.ui.format.toBengali
 import com.questionbank.app.domain.question.BoardFilter
 import com.questionbank.app.domain.question.BoardItem
 import com.questionbank.app.domain.question.CardSort
@@ -199,6 +201,48 @@ class QuestionListViewModel(
                 is SaveResult.Saved -> "প্রশ্ন কার্ডের সম্পূর্ণ কপি তৈরি হয়েছে।"
                 else -> "কপি তৈরি করা যায়নি: ${when (result) { is SaveResult.Failed -> result.reason; else -> "তথ্য সংরক্ষণে সমস্যা" }}"
             }
+        }
+    }
+
+    /** Shows a short message in the list's snackbar. */
+    fun showMessage(text: String) { deleteMessage = text }
+
+    /**
+     * "পেস্ট করুন": saves a full copy of every clipboard card in this topic. For a cut, the originals are then deleted (one batch per
+     * source topic); if that fails the copies stay and the clipboard is kept, so nothing is lost. Cards cut from this same topic are skipped.
+     * [onDone] gets true when the clipboard should be cleared.
+     */
+    fun pasteCards(content: CardClipboard.Content, onDone: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val entries = if (content.cut) content.entries.filter { it.topicId != topicId } else content.entries
+            if (entries.isEmpty()) {
+                deleteMessage = "কাট করা কার্ড এই টপিকেই আছে, তাই সরানোর কিছু নেই।"
+                onDone(content.cut)
+                return@launch
+            }
+            var copied = 0
+            val done = ArrayList<CardClipboard.Entry>()
+            for (entry in entries) {
+                val result = repository.copyGroupToTopic(entry.topicId, entry.groupKey, topicId)
+                if (result is SaveResult.Saved) { copied++; done += entry }
+            }
+            val failed = entries.size - copied
+            if (!content.cut) {
+                deleteMessage = if (failed == 0) "${copied.toBengali()} টি কার্ড পেস্ট হয়েছে।" else
+                    "${copied.toBengali()} টি কার্ড পেস্ট হয়েছে, ${failed.toBengali()} টি পাওয়া যায়নি।"
+                onDone(false)
+                return@launch
+            }
+            var removed = true
+            for ((sourceTopic, list) in done.groupBy { it.topicId }) {
+                if (!repository.deleteGroups(sourceTopic, list.map { it.groupKey })) removed = false
+            }
+            deleteMessage = when {
+                failed == 0 && removed -> "${copied.toBengali()} টি কার্ড সরানো হয়েছে।"
+                !removed -> "${copied.toBengali()} টি কার্ড পেস্ট হয়েছে, কিন্তু আগের জায়গা থেকে মুছতে পারেনি (প্রশ্নপত্রে ব্যবহৃত হতে পারে)।"
+                else -> "${copied.toBengali()} টি কার্ড সরানো হয়েছে, ${failed.toBengali()} টি পাওয়া যায়নি।"
+            }
+            onDone(removed && failed == 0)
         }
     }
 

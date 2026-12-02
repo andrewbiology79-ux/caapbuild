@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
@@ -47,6 +48,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.questionbank.app.data.repository.CardClipboard
 import com.questionbank.app.domain.question.BoardItem
 import com.questionbank.app.domain.question.CardSortRules
 import com.questionbank.app.domain.question.SavedGroup
@@ -88,8 +90,12 @@ fun QuestionListScreen(
     /** How many cards are selected in all lists together (shown in the counter and the menu). */
     selectedTotal: Int = selectedKeys.size,
     onToggleSelected: (String) -> Unit = {},
+    /** Selects (on = true) or unselects (on = false) all the given card keys at once ("সব নির্বাচন করুন"). */
+    onSelectionChange: (List<String>, Boolean) -> Unit = { _, _ -> },
     /** Called when the cards of this list changed (a card may have been deleted): the selection drops deleted cards. */
     onGroupsChanged: () -> Unit = {},
+    /** The copy / cut clipboard (null = the menu options stay grey). */
+    clipboard: CardClipboard? = null,
 ) {
     val groups by viewModel.groups.collectAsState()
     val topicPath by viewModel.topicPath.collectAsState()
@@ -142,6 +148,16 @@ fun QuestionListScreen(
     val visibleGroups = remember(showSearch, searchState, groups, sort, typeOrder) {
         CardSortRules.sort(if (showSearch) (searchState as? SearchUiState.Results)?.groups.orEmpty() else groups.orEmpty(), sort, typeOrder)
     }
+    // "সব নির্বাচন করুন" works on the cards shown now (the search / filter result, or the whole list).
+    val shownKeys = remember(visibleGroups) { visibleGroups.mapNotNull { QuestionGroupKey.of(it) } }
+    val allShownSelected = shownKeys.isNotEmpty() && shownKeys.all { it in selectedKeys }
+    // "নির্বাচিত ডিলিট করুন" removes the selected cards of this topic (the selection may also hold cards of other lists).
+    val selectedHereKeys = remember(groups, selectedKeys) {
+        groups.orEmpty().mapNotNull { QuestionGroupKey.of(it) }.filter { it in selectedKeys }
+    }
+    val clip by (clipboard?.content ?: remember { kotlinx.coroutines.flow.MutableStateFlow<CardClipboard.Content?>(null) }).collectAsState()
+    val topicIdHere = topicPath?.topic?.id
+    var confirmDeleteSelected by rememberSaveable { mutableStateOf(false) }
     Scaffold(
         topBar = {
             if (searchOpen) {
@@ -162,7 +178,33 @@ fun QuestionListScreen(
                             onClick = viewModel::openSearch,
                             modifier = Modifier.semantics { contentDescription = "খুঁজুন" },
                         ) { SearchGlyph() }
-                        TypeCqHeaderMenu(selectedCount = selectedTotal, onCreateFromFolder = onCreateFromFolder)
+                        TypeCqHeaderMenu(
+                            selectedCount = selectedTotal,
+                            onCreateFromFolder = onCreateFromFolder,
+                            onSelectAll = if (shownKeys.isEmpty()) null else {
+                                { onSelectionChange(shownKeys, !allShownSelected) }
+                            },
+                            allSelected = allShownSelected,
+                            onDeleteSelected = if (selectedHereKeys.isEmpty()) null else {
+                                { confirmDeleteSelected = true }
+                            },
+                            onCopySelected = if (clipboard == null || topicIdHere == null || selectedHereKeys.isEmpty()) null else {
+                                {
+                                    clipboard.put(selectedHereKeys.map { CardClipboard.Entry(topicIdHere, it) }, cut = false)
+                                    viewModel.showMessage("${selectedHereKeys.size.toBengali()} টি কার্ড কপি হয়েছে। অন্য টপিকে গিয়ে পেস্ট করুন।")
+                                }
+                            },
+                            onCutSelected = if (clipboard == null || topicIdHere == null || selectedHereKeys.isEmpty()) null else {
+                                {
+                                    clipboard.put(selectedHereKeys.map { CardClipboard.Entry(topicIdHere, it) }, cut = true)
+                                    viewModel.showMessage("${selectedHereKeys.size.toBengali()} টি কার্ড কাট হয়েছে। অন্য টপিকে গিয়ে পেস্ট করুন।")
+                                }
+                            },
+                            onPaste = clip?.let { c ->
+                                { viewModel.pasteCards(c) { clear -> if (clear) clipboard?.clear() } }
+                            },
+                            pasteCount = clip?.entries?.size ?: 0,
+                        )
                     },
                 )
             }
@@ -213,6 +255,25 @@ fun QuestionListScreen(
                     selectedKeys, toggleSelection, imagePipeline, saveCategories,
                 )
             }
+        }
+    }
+    if (confirmDeleteSelected) {
+        if (selectedHereKeys.isEmpty()) {
+            confirmDeleteSelected = false
+        } else {
+            val count = selectedHereKeys.size.toBengali()
+            AlertDialog(
+                onDismissRequest = { confirmDeleteSelected = false },
+                title = { Text("নির্বাচিত কার্ড ডিলিট") },
+                text = { Text("এই টপিকের নির্বাচিত $count টি প্রশ্ন কার্ড (উদ্দীপক ও সব উপ-প্রশ্নসহ) মুছে ফেলা হবে। এটি ফেরানো যাবে না।") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirmDeleteSelected = false
+                        viewModel.deleteGroups(selectedHereKeys)
+                    }) { Text("ডিলিট করুন", color = MaterialTheme.colorScheme.error) }
+                },
+                dismissButton = { TextButton(onClick = { confirmDeleteSelected = false }) { Text("বাতিল") } },
+            )
         }
     }
     if (filterSheetOpen) {

@@ -146,6 +146,7 @@ fun CreateScreen(
     val message by viewModel.message.collectAsState()
     var picker by remember { mutableStateOf<PickerPurpose?>(null) }
     var deleteConfirm by remember { mutableStateOf(false) }
+    var deselectConfirm by remember { mutableStateOf(false) }
     // Step H-2: the options dialog of the [PDF] button; the progress and result dialogs follow the ViewModel's state.
     var pdfOptionsOpen by remember { mutableStateOf(false) }
     val pdfBatch by viewModel.pdfBatch.collectAsState()
@@ -168,6 +169,22 @@ fun CreateScreen(
     val pasteTarget = state.selectedCategoryId
     fun startPaste() {
         if (pasteTarget != null) viewModel.paste(pasteTarget) else picker = PickerPurpose.PASTE
+    }
+
+    if (deselectConfirm) {
+        if (state.selectedQuestionCount <= 0) {
+            deselectConfirm = false
+        } else {
+            AlertDialog(
+                onDismissRequest = { deselectConfirm = false },
+                title = { Text(SelectedQuestionTexts.DESELECT_TITLE) },
+                text = { Text(SelectedQuestionTexts.deselectMessage(state.selectedQuestionCount)) },
+                confirmButton = {
+                    TextButton(onClick = { deselectConfirm = false; viewModel.clearSelectedQuestions() }) { Text(SelectedQuestionTexts.DESELECT_CONFIRM) }
+                },
+                dismissButton = { TextButton(onClick = { deselectConfirm = false }) { Text(SelectedQuestionTexts.DESELECT_CANCEL) } },
+            )
+        }
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -234,6 +251,7 @@ fun CreateScreen(
                     count = state.selectedQuestionCount,
                     onGoToCollection = onGoToCollection,
                     onCreate = { formWithQuestions = true; formOpen = true },
+                    onDeselectAll = { deselectConfirm = true },
                 ) }
                 item(key = "title") {
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -528,7 +546,7 @@ private fun PaperCardView(paper: PaperCardSummary, selecting: Boolean, selected:
  * and the "+ তৈরি করো" button, which opens the new-paper form with the picked cards (step E).
  */
 @Composable
-private fun SelectedQuestionsBanner(count: Int, onGoToCollection: () -> Unit, onCreate: () -> Unit) {
+private fun SelectedQuestionsBanner(count: Int, onGoToCollection: () -> Unit, onCreate: () -> Unit, onDeselectAll: () -> Unit) {
     val shape = RoundedCornerShape(16.dp)
     Row(
         modifier = Modifier
@@ -555,7 +573,12 @@ private fun SelectedQuestionsBanner(count: Int, onGoToCollection: () -> Unit, on
         if (count <= 0) {
             Button(onClick = onGoToCollection) { Text(SelectedQuestionTexts.GO_SELECT, fontSize = 12.sp) }
         } else {
-            Button(onClick = onCreate) { Text(SelectedQuestionTexts.CREATE, fontSize = 12.sp) }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Button(onClick = onCreate) { Text(SelectedQuestionTexts.CREATE, fontSize = 12.sp) }
+                TextButton(onClick = onDeselectAll) {
+                    Text(SelectedQuestionTexts.DESELECT_ALL, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                }
+            }
         }
     }
 }

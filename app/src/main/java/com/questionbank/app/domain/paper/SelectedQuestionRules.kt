@@ -95,6 +95,13 @@ object SelectedQuestionTexts {
     const val NONE_HINT = "কালেকশন ট্যাবে গিয়ে প্রশ্ন নির্বাচন করুন"
     const val GO_SELECT = "নির্বাচন করো"
     const val CREATE = "+ তৈরি করো"
+    const val DESELECT_ALL = "সব বাদ দিন"
+    const val DESELECT_TITLE = "নির্বাচন বাদ দেবেন?"
+    const val DESELECT_CONFIRM = "বাদ দিন"
+    const val DESELECT_CANCEL = "থাক"
+
+    /** Text of the confirm dialog of "সব বাদ দিন". */
+    fun deselectMessage(n: Int) = "${bn(n)} টি নির্বাচিত প্রশ্নই নির্বাচন থেকে বাদ যাবে। প্রশ্নগুলো মুছবে না।"
 
     fun title(n: Int) = if (n <= 0) NONE_TITLE else "${bn(n)} টি প্রশ্ন নির্বাচিত আছে"
     fun hint(n: Int) = if (n <= 0) NONE_HINT else "আরও প্রশ্ন বাছতে কালেকশন ট্যাবে যান"

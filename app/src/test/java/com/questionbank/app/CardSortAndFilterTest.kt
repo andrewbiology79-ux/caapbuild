@@ -125,4 +125,17 @@ class CardSortAndFilterTest {
         assertEquals("অ্যাপ থেকে ফোল্ডারে সিঙ্ক করুন", labels[7])
         assertEquals("নির্বাচিত কপি করুন (০টি)", typeCqHeaderMenuLabels(0)[2])
     }
+
+    @Test
+    fun selectAllOptionReadsCancelWhenEverythingShownIsSelected() {
+        assertEquals("সব নির্বাচন করুন", typeCqHeaderMenuLabels(2)[com.questionbank.app.ui.question.SELECT_ALL_MENU_INDEX])
+        assertEquals("সব নির্বাচন বাতিল করুন", typeCqHeaderMenuLabels(2, allSelected = true)[com.questionbank.app.ui.question.SELECT_ALL_MENU_INDEX])
+        assertEquals("নির্বাচিত ডিলিট করুন (২টি)", typeCqHeaderMenuLabels(2)[com.questionbank.app.ui.question.DELETE_SELECTED_MENU_INDEX])
+    }
+
+    @Test
+    fun pasteOptionShowsTheClipboardCountOnlyWhenNotEmpty() {
+        assertEquals("পেস্ট করুন", typeCqHeaderMenuLabels(0)[com.questionbank.app.ui.question.PASTE_MENU_INDEX])
+        assertEquals("পেস্ট করুন (৩টি)", typeCqHeaderMenuLabels(0, pasteCount = 3)[com.questionbank.app.ui.question.PASTE_MENU_INDEX])
+    }
 }

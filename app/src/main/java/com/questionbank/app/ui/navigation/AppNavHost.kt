@@ -509,7 +509,11 @@ fun AppNavHost() {
                         selectedKeys = pickedKeys,
                         selectedTotal = pickedQuestions.size,
                         onToggleSelected = { key -> container.selectedQuestions.toggle(SelectedQuestionRef(SelectedQuestions.SCOPE_TYPE_CQ, key)) },
+                        onSelectionChange = { keys, on ->
+                            container.selectedQuestions.setAll(keys.map { SelectedQuestionRef(SelectedQuestions.SCOPE_TYPE_CQ, it) }, on)
+                        },
                         onGroupsChanged = { container.selectedQuestions.requestPrune() },
+                        clipboard = container.cardClipboard,
                     )
                 }
 
