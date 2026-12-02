@@ -126,7 +126,7 @@ fun StimulusImageAttachments(
  */
 internal val LocalImportImageFiles = compositionLocalOf<Map<String, File>> { emptyMap() }
 
-private suspend fun fileForCardImage(pipeline: ImagePipeline, imageId: String, imageScope: ImageScope, pending: Map<String, File>): File? =
+internal suspend fun fileForCardImage(pipeline: ImagePipeline, imageId: String, imageScope: ImageScope, pending: Map<String, File>): File? =
     if (CqImportDraftAdapter.isPending(imageId)) pending[CqImportDraftAdapter.pendingKey(imageId)]
     else pipeline.fileForImage(imageId, imageScope)
 

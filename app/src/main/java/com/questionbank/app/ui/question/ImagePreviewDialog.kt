@@ -54,12 +54,14 @@ internal fun ImagePreviewDialog(
     var index by remember(imageIds, initialIndex) { mutableIntStateOf(initialIndex.coerceIn(imageIds.indices)) }
     val imageId = imageIds[index]
     val bitmapState = remember(imageId) { mutableStateOf<Bitmap?>(null) }
+    // Pictures of an unsaved folder import ("pending-file:...") are read from the import folder, not the image pipeline.
+    val pendingFiles = LocalImportImageFiles.current
     var scale by remember(imageId) { mutableFloatStateOf(1f) }
     var offsetX by remember(imageId) { mutableFloatStateOf(0f) }
     var offsetY by remember(imageId) { mutableFloatStateOf(0f) }
-    LaunchedEffect(imageId) {
+    LaunchedEffect(imageId, pendingFiles) {
         bitmapState.value = withContext(Dispatchers.IO) {
-            val file = pipeline.fileForImage(imageId, imageScope) ?: return@withContext null
+            val file = fileForCardImage(pipeline, imageId, imageScope, pendingFiles) ?: return@withContext null
             val options = BitmapFactory.Options().apply { inSampleSize = 1 }
             BitmapFactory.decodeFile(file.absolutePath, options)
         }

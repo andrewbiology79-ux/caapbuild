@@ -113,6 +113,8 @@ internal fun ImageEditDialog(
     var targetW by remember(imageId) { mutableStateOf(0) }
     var targetH by remember(imageId) { mutableStateOf(0) }
     val context = LocalContext.current
+    // Pictures of an unsaved folder import ("pending-file:...") are not in the image pipeline yet; they are read from the import folder.
+    val pendingFiles = LocalImportImageFiles.current
     var customSizes by remember { mutableStateOf(loadCustomSizes(context)) }
     var resizeMenuOpen by remember { mutableStateOf(false) }
     var addSizeOpen by remember { mutableStateOf(false) }
@@ -122,11 +124,11 @@ internal fun ImageEditDialog(
     val currentPreviewKey = "$rotation|$top|$bottom|$left|$right|${scan.name}|$targetW|$targetH"
     val hasEdits = targetW > 0 || rotation != 0 || top > 0f || bottom > 0f || left > 0f || right > 0f || scan != ImageScanMode.ORIGINAL
 
-    LaunchedEffect(imageId) {
+    LaunchedEffect(imageId, pendingFiles) {
         loading = true
         error = ""
         val decoded = withContext(Dispatchers.IO) {
-            val file = pipeline.fileForImage(imageId, imageScope) ?: return@withContext null
+            val file = fileForCardImage(pipeline, imageId, imageScope, pendingFiles) ?: return@withContext null
             BitmapFactory.decodeFile(file.absolutePath)
         }
         sourceState.value = decoded
@@ -435,7 +437,7 @@ private fun CropPreview(base: Bitmap, top: Float, bottom: Float, left: Float, ri
 private fun cropText(v: Float): String =
     String.format(java.util.Locale.US, "%.2f", v).trimEnd('0').trimEnd('.')
 
-/** One crop edge: label, fine slider (0.01% steps, no limit) and a box to type an exact value such as 12.5. */
+/** One crop edge: label, fine slider (0.01% steps, no limit), − / + buttons (0.30% per tap) and a box to type an exact value such as 12.5. */
 @Composable
 private fun CropRow(label: String, value: Float, maxValue: Float, enabled: Boolean, onChange: (Float) -> Unit) {
     val cs = MaterialTheme.colorScheme
@@ -454,7 +456,7 @@ private fun CropRow(label: String, value: Float, maxValue: Float, enabled: Boole
             enabled = enabled,
             modifier = Modifier.weight(1f),
         )
-        CropStepButton("−", enabled && value > 0f) { onChange((((value * 100f).roundToInt() - 1) / 100f).coerceIn(0f, maxValue)) }
+        CropStepButton("−", enabled && value > 0f) { onChange((((value * 100f).roundToInt() - CROP_STEP_HUNDREDTHS) / 100f).coerceIn(0f, maxValue)) }
         Box(
             Modifier.width(52.dp).height(28.dp)
                 .border(1.dp, cs.outline, RoundedCornerShape(6.dp))
@@ -481,12 +483,12 @@ private fun CropRow(label: String, value: Float, maxValue: Float, enabled: Boole
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        CropStepButton("+", enabled && value < maxValue) { onChange((((value * 100f).roundToInt() + 1) / 100f).coerceIn(0f, maxValue)) }
+        CropStepButton("+", enabled && value < maxValue) { onChange((((value * 100f).roundToInt() + CROP_STEP_HUNDREDTHS) / 100f).coerceIn(0f, maxValue)) }
         Text("%", style = MaterialTheme.typography.labelSmall)
     }
 }
 
-/** Small − / + button: one tap moves the crop edge by 0.01%. */
+/** Small − / + button: one tap moves the crop edge by [CROP_STEP_HUNDREDTHS] hundredths of a percent (30 = 0.30%). */
 @Composable
 private fun CropStepButton(symbol: String, enabled: Boolean, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
@@ -500,6 +502,9 @@ private fun CropStepButton(symbol: String, enabled: Boolean, onClick: () -> Unit
         Text(symbol, color = if (enabled) cs.primary else cs.onSurface.copy(alpha = 0.3f), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
     }
 }
+
+/** One tap on a crop − / + button, in hundredths of a percent: 30 = 0.30%. Change this one number to change the step. */
+private const val CROP_STEP_HUNDREDTHS = 30
 
 private val DEFAULT_RESIZE_SIZES = listOf(1024 to 350, 1024 to 400)
 private const val RESIZE_PREFS = "image_edit_prefs"
