@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.89 - Create window: new-paper form shows the total marks and remembers earlier texts
+* **মোট মান** (`NewPaperTexts.totalMarks`, `CreateScreen.kt`): beside "N টি নির্বাচিত প্রশ্ন এই প্রশ্নপত্রে যুক্ত হবে" the form shows "মোট মান: ৫০", the sum of the marks of every part (ক/খ/গ/ঘ) of the selected cards. A card without marks counts 0. It follows the selection (added / removed cards) because `CreateViewModel` asks the new `PaperRepository.totalMarksOfCards` only when the picked cards change.
+* **Dropdown with earlier texts** (`HistoryDropdown`): each of the five boxes (title, subject line, note, time, full marks) has a "▾" at its right end. It lists that box's own remembered texts (newest first); a tap puts the text into the box (replacing what is there); the 🗑 beside a text deletes it at once, without a question. Category has no list.
+* **Remembering** (`NewPaperHistoryRules.kt`, `AppSettings.paperFormHistory`): only "সংরক্ষণ করুন" (after the checks pass) remembers the texts; "বাতিল" remembers nothing. Blank boxes are skipped, the same text is kept once, a new or re-used text goes to the top, at most 10 per box (the oldest drops out). Kept in SharedPreferences like the other form defaults (so, like them, not part of the backup archive).
+* **The form opens with last time's texts**: each of the five boxes starts with the top (newest) remembered text; category is always empty. A box with nothing remembered keeps the old start (settings title / note, "২ ঘণ্টা ৩০ মিনিট", "৫০", empty subject line).
+* No Room schema change. Version 0.2.89 (versionCode 94). Tests: JVM `NewPaperHistoryTest`, `NewPaperFormRulesTest` (opening with history, total-marks text); instrumented `PaperCreateFromSelectionTest` (marks total). Not compiled here (no Gradle / Android SDK): CI and a hand test are still to do.
+
 ## 0.2.88 - Picture editor: full screen, steady hold, back / tick buttons, zoom group, delete saved sizes
 * **Full screen** (`ImageEditDialog.kt`): the window fills the whole screen (no rounded card); content keeps clear of the status and navigation bars. The picture window is now **35%** of the screen height (was 40%, `VIEWPORT_SCREEN_SHARE`).
 * **Holding − / + is steady** (`ImageEditControls.kt: RepeatStepButton`, `ValueRow`): first repeat after 0.4 s, then one every 90 ms, always the SAME size (no speeding up, no bigger steps). Crop edges 0.30% per step; **filters now 0.30 per step** (`FILTER_STEP`, was 1); zoom hold keeps its fixed factor.

@@ -13,8 +13,8 @@ android {
         applicationId = "com.questionbank.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 93
-        versionName = "0.2.88-image-editor-fullscreen"
+        versionCode = 94
+        versionName = "0.2.89-create-form-history"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

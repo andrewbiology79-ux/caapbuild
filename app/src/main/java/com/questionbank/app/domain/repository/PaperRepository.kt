@@ -34,6 +34,8 @@ interface PaperRepository {
      * when a selected card no longer exists, and an exception with a Bengali message for any other problem.
      */
     suspend fun createPaperWithQuestions(request: NewPaperRequest, cards: List<SelectedQuestionRef>): String
+    /** The sum of the marks of every part of the selected [cards] (a card that no longer exists counts 0; a repeated card counts once). */
+    suspend fun totalMarksOfCards(cards: List<SelectedQuestionRef>): Double
     suspend fun createCategory(name: String): String
     suspend fun renameCategory(categoryId: String, name: String): Boolean
     suspend fun deleteCategoryAndContents(categoryId: String): Boolean

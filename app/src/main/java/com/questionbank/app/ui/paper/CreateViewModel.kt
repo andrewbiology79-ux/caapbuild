@@ -56,6 +56,8 @@ data class CreateListState(
     val clipboard: PaperClipboard? = null,
     /** Step D: how many question cards (one CQ each) are selected for a new paper, in the Type CQ and Chapter CQ lists together. */
     val selectedQuestionCount: Int = 0,
+    /** The sum of the marks of those question cards (0 when none has marks); shown beside "N টি নির্বাচিত প্রশ্ন…" in the new-paper form. */
+    val selectedTotalMarks: Double = 0.0,
     val categories: List<CreateCategory> = emptyList(),
     val categoryOfPaper: Map<String, String> = emptyMap(),
     /** Step H-2: the name of every paper ("<short name> - <title>") for the PDF progress and result lists. */
@@ -121,7 +123,15 @@ class CreateViewModel(
     private val pickedQuestions: kotlinx.coroutines.flow.Flow<List<SelectedQuestionRef>> =
         selectedQuestions?.items ?: MutableStateFlow(emptyList<SelectedQuestionRef>())
 
+    // the marks sum is asked from the database only when the picked cards change (not on every search letter or list change)
+    private var totalMarksOf: List<SelectedQuestionRef>? = null
+    private var totalMarksValue = 0.0
+
     val state: StateFlow<CreateListState> = combine(data, selectedCategory, selection, clipboardFlow, pickedQuestions) { d, selected, sel, clip, picked ->
+        if (totalMarksOf != picked) {
+            totalMarksValue = if (picked.isEmpty()) 0.0 else runCatching { repository.totalMarksOfCards(picked) }.getOrDefault(0.0)
+            totalMarksOf = picked
+        }
         val chips = CreateListRules.chips(d.categories, d.cards)
         val effective = CreateListRules.effectiveSelection(selected, chips)
         val existing = d.allCards.map { it.paperId }.toSet()
@@ -136,6 +146,7 @@ class CreateViewModel(
             selectedIds = PaperSelectionRules.prune(sel.ids, existing),
             clipboard = PaperClipboardRules.prune(clip, existing),
             selectedQuestionCount = picked.size,
+            selectedTotalMarks = totalMarksValue,
             categories = d.categories,
             categoryOfPaper = d.allCards.associate { it.paperId to it.categoryId },
             labelOfPaper = d.allCards.associate { it.paperId to PdfBatchRules.labelOf(it.shortName, it.title) },

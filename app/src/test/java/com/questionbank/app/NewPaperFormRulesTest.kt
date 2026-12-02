@@ -19,6 +19,29 @@ class NewPaperFormRulesTest {
     ) = NewPaperFormInput(title = title, categoryId = categoryId, marksText = marks)
 
     @Test
+    fun theFormOpensWithLastTimesTextsAndKeepsTheOldStartForABoxWithNothingRemembered() {
+        val history = mapOf(
+            com.questionbank.app.domain.paper.NewPaperField.TITLE to listOf("নতুন", "পুরনো"),
+            com.questionbank.app.domain.paper.NewPaperField.SUBJECT to listOf("বিষয়"),
+            com.questionbank.app.domain.paper.NewPaperField.MARKS to listOf("৬০"),
+        )
+        val start = NewPaperForm.initial("সেটিংস শিরোনাম", "সেটিংস নোট", null, history)
+        assertEquals("নতুন", start.title)
+        assertEquals("বিষয়", start.subjectLine)
+        assertEquals("৬০", start.marksText)
+        assertEquals("সেটিংস নোট", start.noteText)
+        assertEquals("২ ঘণ্টা ৩০ মিনিট", start.durationText)
+        assertNull(start.categoryId)
+    }
+
+    @Test
+    fun totalMarksTextUsesBengaliDigitsAndNoPointForWholeNumbers() {
+        assertEquals("মোট মান: ৫০", NewPaperTexts.totalMarks(50.0))
+        assertEquals("মোট মান: ০", NewPaperTexts.totalMarks(0.0))
+        assertEquals("মোট মান: ২.৫", NewPaperTexts.totalMarks(2.5))
+    }
+
+    @Test
     fun theFormOpensWithTheSettingsTitleAndNoteAndTheDefaultTimeAndMarks() {
         val start = NewPaperForm.initial("শিরোনাম", "দ্রষ্টব্য", "c9")
         assertEquals("শিরোনাম", start.title)

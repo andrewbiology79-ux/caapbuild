@@ -43,17 +43,30 @@ object NewPaperForm {
     const val MAX_DURATION = 60
     const val MAX_NOTE = 500
     const val MAX_MARKS = 100_000.0
+    const val MAX_MARKS_TEXT = 8
 
     const val ERR_TITLE = "প্রশ্নপত্রের শিরোনাম লিখুন"
     const val ERR_CATEGORY = "ক্যাটাগরি বাছাই করুন"
     const val ERR_MARKS = "পূর্ণমান একটি সংখ্যা হতে হবে (যেমন ৫০)"
 
     /** The form as it opens: the settings' title and note, the default time and marks, and the chip's category when one is chosen. */
-    fun initial(defaultTitle: String, defaultNote: String, categoryId: String?): NewPaperFormInput = NewPaperFormInput(
-        title = defaultTitle.take(MAX_TITLE),
-        categoryId = categoryId,
-        noteText = defaultNote.take(MAX_NOTE),
-    )
+    fun initial(
+        defaultTitle: String,
+        defaultNote: String,
+        categoryId: String?,
+        history: NewPaperHistoryMap = emptyMap(),
+    ): NewPaperFormInput {
+        // a box opens with the text saved last time; with nothing remembered it keeps the old start (settings title / note, default time and marks)
+        fun last(field: NewPaperField) = NewPaperHistory.latest(history[field])
+        return NewPaperFormInput(
+            title = (last(NewPaperField.TITLE) ?: defaultTitle).take(MAX_TITLE),
+            categoryId = categoryId,
+            subjectLine = (last(NewPaperField.SUBJECT) ?: "").take(MAX_SUBJECT),
+            noteText = (last(NewPaperField.NOTE) ?: defaultNote).take(MAX_NOTE),
+            durationText = (last(NewPaperField.DURATION) ?: DEFAULT_DURATION).take(MAX_DURATION),
+            marksText = (last(NewPaperField.MARKS) ?: DEFAULT_MARKS_TEXT).take(MAX_MARKS_TEXT),
+        )
+    }
 
     /** The marks of a box: a Bengali or Latin number, a decimal point (. or ,) allowed. Null when it is not a valid non-negative number. */
     fun parseMarks(text: String): Double? {
@@ -106,6 +119,15 @@ object NewPaperTexts {
     const val SAVE = "সংরক্ষণ করুন"
     const val CANCEL = "বাতিল"
     const val QUESTION_MISSING = "একটি নির্বাচিত প্রশ্ন আর পাওয়া যায়নি। নির্বাচন হালনাগাদ হয়েছে; আবার চেষ্টা করুন।"
+
+    /** "মোট মান: ৫০" (the sum of the marks of the selected questions; whole numbers without a decimal point). */
+    fun totalMarks(total: Double): String {
+        val rounded = Math.round(total * 100.0) / 100.0
+        val text = if (rounded == Math.floor(rounded)) rounded.toLong().toString() else rounded.toString()
+        val out = StringBuilder()
+        for (c in text) out.append(if (c in '0'..'9') '\u09E6' + (c - '0') else c)
+        return "মোট মান: $out"
+    }
 
     fun willAdd(n: Int) = "${bn(n)} টি নির্বাচিত প্রশ্ন এই প্রশ্নপত্রে যুক্ত হবে"
     fun withQuestions(n: Int) = if (n <= 0) "ফাঁকা প্রশ্নপত্র তৈরি হয়েছে" else "প্রশ্নপত্র তৈরি হয়েছে (${bn(n)} টি প্রশ্ন)"

@@ -270,6 +270,24 @@ class PaperRepositoryImpl(
         return LoadedCard(ref.scope, parts, stimulusImages)
     }
 
+    override suspend fun totalMarksOfCards(cards: List<SelectedQuestionRef>): Double =
+        cards.distinct().sumOf { ref -> runCatching { marksOfCard(ref) }.getOrDefault(0.0) }
+
+    private suspend fun marksOfCard(ref: SelectedQuestionRef): Double {
+        val type = ref.scope == SelectedQuestions.SCOPE_TYPE_CQ
+        if (!type && ref.scope != SelectedQuestions.SCOPE_CHAPTER_CQ) return 0.0
+        val ids: List<String> = when (val parsed = QuestionGroupKey.parse(ref.key)) {
+            is QuestionGroupKey.Parsed.Stimulus ->
+                if (type) typeDao.questionIdsOfStimulus(parsed.id) else chapterDao.questionIdsOfStimulus(parsed.id)
+            is QuestionGroupKey.Parsed.Single -> listOf(parsed.id)
+            null -> return 0.0
+        }
+        return ids.sumOf { id ->
+            val source = if (type) typeDao.paperSource(id) else chapterDao.paperSource(id)
+            source?.marks?.takeIf { it.isFinite() && it > 0.0 } ?: 0.0
+        }
+    }
+
     private fun labelOrder(label: String): Int = when (label.trim()) { "ক" -> 0; "খ" -> 1; "গ" -> 2; "ঘ" -> 3; else -> 9 }
 
     override suspend fun renameCategory(categoryId: String, name: String): Boolean {

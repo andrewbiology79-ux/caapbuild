@@ -112,6 +112,14 @@ class PaperCreateFromSelectionTest {
         assertTrue(PaperSnapshotCodec.solutionPreview(item.snapshotJson).contains("সমাধান গ) গ সমাধান"))
     }
 
+    @Test fun totalMarksOfTheSelectedCardsIsTheSumOfTheirParts() {
+        assertEquals(10.0, runBlocking { repo.totalMarksOfCards(listOf(card())) }, 0.0001)
+        // a card picked twice counts once; an empty selection and a card that does not exist count 0
+        assertEquals(10.0, runBlocking { repo.totalMarksOfCards(listOf(card(), card())) }, 0.0001)
+        assertEquals(0.0, runBlocking { repo.totalMarksOfCards(emptyList()) }, 0.0001)
+        assertEquals(0.0, runBlocking { repo.totalMarksOfCards(listOf(SelectedQuestionRef(SelectedQuestions.SCOPE_TYPE_CQ, "s-gone"))) }, 0.0001)
+    }
+
     @Test fun marksOfTheCardAddUpSoThePaperValidates() {
         val paperId = create(request(total = 10.0), listOf(card()))
         val validation = runBlocking { repo.validatePaper(paperId) }

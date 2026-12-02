@@ -260,6 +260,9 @@ fun AppNavHost() {
                         onPaperCreated = { categoryId, paperId -> navController.navigate(Routes.createPaperEdit(categoryId, paperId)) },
                         defaultTitle = container.appSettings.effectiveDefaultPaperTitle,
                         defaultNote = container.appSettings.defaultPaperNote,
+                        formHistory = container.appSettings.paperFormHistory,
+                        onRememberForm = { input -> container.appSettings.rememberPaperForm(input) },
+                        onRemoveHistory = { field, text -> container.appSettings.removePaperFormHistory(field, text) },
                         onGoToCollection = {
                             // The collection is the Type CQ tab; same tab switch as the bottom bar (the tab keeps where the owner was).
                             navController.navigate(Routes.TAB_TYPE_CQ) {

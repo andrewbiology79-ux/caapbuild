@@ -6,7 +6,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.questionbank.app.domain.paper.NewPaperField
 import com.questionbank.app.domain.paper.NewPaperForm
+import com.questionbank.app.domain.paper.NewPaperHistoryMap
 import com.questionbank.app.domain.paper.NewPaperFormErrors
 import com.questionbank.app.domain.paper.NewPaperFormInput
 import com.questionbank.app.domain.paper.NewPaperRequest
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -135,6 +138,10 @@ fun CreateScreen(
     /** Step E: what the form starts with (from the settings). */
     defaultTitle: String = "",
     defaultNote: String = "",
+    /** The texts the form's boxes remember (newest first) and what to do when a saved form / a deleted text is reported. */
+    formHistory: NewPaperHistoryMap = emptyMap(),
+    onRememberForm: (NewPaperFormInput) -> Unit = {},
+    onRemoveHistory: (NewPaperField, String) -> Unit = { _, _ -> },
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     // The search text lives here (so typing never jumps) and is handed to the ViewModel; after a process restart the saved text is re-sent.
@@ -337,6 +344,10 @@ fun CreateScreen(
     if (formOpen) {
         NewPaperFormDialog(
             questionCount = if (formWithQuestions) state.selectedQuestionCount else 0,
+            totalMarks = state.selectedTotalMarks,
+            history = formHistory,
+            onRemember = onRememberForm,
+            onRemoveHistory = onRemoveHistory,
             categories = state.categories,
             initialCategoryId = state.selectedCategoryId,
             defaultTitle = defaultTitle,
@@ -590,6 +601,10 @@ private fun SelectedQuestionsBanner(count: Int, onGoToCollection: () -> Unit, on
 @Composable
 private fun NewPaperFormDialog(
     questionCount: Int,
+    totalMarks: Double,
+    history: NewPaperHistoryMap,
+    onRemember: (NewPaperFormInput) -> Unit,
+    onRemoveHistory: (NewPaperField, String) -> Unit,
     categories: List<CreateCategory>,
     initialCategoryId: String?,
     defaultTitle: String,
@@ -599,7 +614,7 @@ private fun NewPaperFormDialog(
     onSave: (NewPaperRequest) -> Unit,
     onAddCategory: (String, (String) -> Unit) -> Unit,
 ) {
-    val start = remember { NewPaperForm.initial(defaultTitle, defaultNote, initialCategoryId) }
+    val start = remember { NewPaperForm.initial(defaultTitle, defaultNote, initialCategoryId, history) }
     var title by rememberSaveable { mutableStateOf(start.title) }
     var categoryId by rememberSaveable { mutableStateOf(start.categoryId) }
     var subjectLine by rememberSaveable { mutableStateOf(start.subjectLine) }
@@ -629,12 +644,27 @@ private fun NewPaperFormDialog(
             ) {
                 Text(NewPaperTexts.FORM_TITLE, color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 if (questionCount > 0) {
-                    Text(NewPaperTexts.willAdd(questionCount), color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            NewPaperTexts.willAdd(questionCount),
+                            modifier = Modifier.weight(1f),
+                            color = MaterialTheme.colorScheme.primary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            NewPaperTexts.totalMarks(totalMarks),
+                            color = MaterialTheme.colorScheme.primary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
                 }
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it.take(NewPaperForm.MAX_TITLE) },
                     modifier = Modifier.fillMaxWidth(),
+                    trailingIcon = { HistoryDropdown(history[NewPaperField.TITLE].orEmpty(), { title = it.take(NewPaperForm.MAX_TITLE) }, { onRemoveHistory(NewPaperField.TITLE, it) }) },
                     label = { Text(labels[0]) },
                     placeholder = { Text(hints[0], fontSize = 12.sp) },
                     isError = errors.title != null,
@@ -693,6 +723,7 @@ private fun NewPaperFormDialog(
                     value = subjectLine,
                     onValueChange = { subjectLine = it.take(NewPaperForm.MAX_SUBJECT) },
                     modifier = Modifier.fillMaxWidth(),
+                    trailingIcon = { HistoryDropdown(history[NewPaperField.SUBJECT].orEmpty(), { subjectLine = it.take(NewPaperForm.MAX_SUBJECT) }, { onRemoveHistory(NewPaperField.SUBJECT, it) }) },
                     label = { Text(labels[2]) },
                     placeholder = { Text(hints[2], fontSize = 12.sp) },
                     singleLine = true,
@@ -701,6 +732,7 @@ private fun NewPaperFormDialog(
                     value = note,
                     onValueChange = { note = it.take(NewPaperForm.MAX_NOTE) },
                     modifier = Modifier.fillMaxWidth(),
+                    trailingIcon = { HistoryDropdown(history[NewPaperField.NOTE].orEmpty(), { note = it.take(NewPaperForm.MAX_NOTE) }, { onRemoveHistory(NewPaperField.NOTE, it) }) },
                     label = { Text(labels[3]) },
                     placeholder = { Text(hints[3], fontSize = 12.sp) },
                     minLines = 2,
@@ -711,14 +743,16 @@ private fun NewPaperFormDialog(
                         value = duration,
                         onValueChange = { duration = it.take(NewPaperForm.MAX_DURATION) },
                         modifier = Modifier.weight(1.4f),
+                        trailingIcon = { HistoryDropdown(history[NewPaperField.DURATION].orEmpty(), { duration = it.take(NewPaperForm.MAX_DURATION) }, { onRemoveHistory(NewPaperField.DURATION, it) }) },
                         label = { Text(labels[4]) },
                         placeholder = { Text(hints[4], fontSize = 12.sp) },
                         singleLine = true,
                     )
                     OutlinedTextField(
                         value = marks,
-                        onValueChange = { marks = it.take(8) },
+                        onValueChange = { marks = it.take(NewPaperForm.MAX_MARKS_TEXT) },
                         modifier = Modifier.weight(1f),
+                        trailingIcon = { HistoryDropdown(history[NewPaperField.MARKS].orEmpty(), { marks = it.take(NewPaperForm.MAX_MARKS_TEXT) }, { onRemoveHistory(NewPaperField.MARKS, it) }) },
                         label = { Text(labels[5]) },
                         placeholder = { Text(hints[5], fontSize = 12.sp) },
                         isError = errors.marks != null,
@@ -733,11 +767,61 @@ private fun NewPaperFormDialog(
                         enabled = !saving,
                         onClick = {
                             tried = true
-                            NewPaperForm.toRequest(input)?.let(onSave)
+                            NewPaperForm.toRequest(input)?.let { request ->
+                                // only a saved form is remembered (Cancel remembers nothing); the cleaned texts of the request are what is kept
+                                onRemember(
+                                    NewPaperFormInput(
+                                        title = request.title,
+                                        categoryId = request.categoryId,
+                                        subjectLine = request.subjectLine,
+                                        noteText = request.noteText,
+                                        durationText = request.durationText,
+                                        marksText = marks.trim(),
+                                    ),
+                                )
+                                onSave(request)
+                            }
                         },
                         modifier = Modifier.weight(1f),
                     ) { Text(if (saving) "সংরক্ষণ হচ্ছে…" else NewPaperTexts.SAVE) }
                 }
+            }
+        }
+    }
+}
+
+
+/**
+ * The small "▾" button at the right end of a form box. It opens the texts remembered for THAT box (newest first); a tap on a text
+ * puts it into the box, the 🗑 beside a text deletes it at once (no question asked). [onPick] / [onDelete] get the text.
+ */
+@Composable
+private fun HistoryDropdown(items: List<String>, onPick: (String) -> Unit, onDelete: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Text("▾", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 18.sp)
+        }
+        DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            modifier = Modifier.widthIn(max = 300.dp),
+        ) {
+            if (items.isEmpty()) {
+                DropdownMenuItem(
+                    text = { Text("আগের কোনো লেখা নেই", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp) },
+                    onClick = { open = false },
+                    enabled = false,
+                )
+            }
+            items.forEach { text ->
+                DropdownMenuItem(
+                    text = { Text(text, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                    onClick = { onPick(text); open = false },
+                    trailingIcon = {
+                        Text("🗑", fontSize = 16.sp, modifier = Modifier.clickable { onDelete(text) }.padding(8.dp))
+                    },
+                )
             }
         }
     }

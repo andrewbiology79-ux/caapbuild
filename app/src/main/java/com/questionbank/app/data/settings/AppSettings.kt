@@ -5,6 +5,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.questionbank.app.domain.paper.NewPaperField
+import com.questionbank.app.domain.paper.NewPaperFormInput
+import com.questionbank.app.domain.paper.NewPaperHistory
+import com.questionbank.app.domain.paper.NewPaperHistoryMap
 import com.questionbank.app.ui.settings.SpacingPolicy
 import com.questionbank.app.ui.settings.TextSizePolicy
 import com.questionbank.app.ui.question.EditorMode
@@ -65,6 +69,35 @@ class AppSettings(context: Context) {
         if (prefs.contains(KEY_PAPER_NOTE)) prefs.getString(KEY_PAPER_NOTE, "").orEmpty().take(MAX_PAPER_NOTE) else DEFAULT_PAPER_NOTE
     )
         private set
+
+    /**
+     * Texts the new-paper form remembers, per box, newest first (at most [NewPaperHistory.MAX_ENTRIES] each). Only a saved form
+     * adds to them. Kept here like the other form defaults (a Compose state, so the form's lists change at once).
+     */
+    var paperFormHistory: NewPaperHistoryMap by mutableStateOf(
+        NewPaperField.values().associateWith { NewPaperHistory.decode(prefs.getString(historyKey(it), null)) }.filterValues { it.isNotEmpty() }
+    )
+        private set
+
+    /** Remembers the texts of a form that was just saved (blank boxes are skipped). */
+    fun rememberPaperForm(input: NewPaperFormInput) {
+        saveHistory(NewPaperHistory.rememberForm(paperFormHistory, input))
+    }
+
+    /** Removes one remembered text of one box (no confirmation, as asked). */
+    fun removePaperFormHistory(field: NewPaperField, text: String) {
+        saveHistory(NewPaperHistory.removeFrom(paperFormHistory, field, text))
+    }
+
+    private fun saveHistory(after: NewPaperHistoryMap) {
+        paperFormHistory = after
+        val editor = prefs.edit()
+        NewPaperField.values().forEach { field ->
+            val list = after[field].orEmpty()
+            if (list.isEmpty()) editor.remove(historyKey(field)) else editor.putString(historyKey(field), NewPaperHistory.encode(list))
+        }
+        editor.apply()
+    }
 
     val effectiveDefaultPaperTitle: String
         get() = defaultPaperTitle.trim().ifEmpty { DEFAULT_PAPER_TITLE }
@@ -146,5 +179,6 @@ class AppSettings(context: Context) {
         private const val KEY_BLOCK_GAP = "block_gap_dp"
         private const val KEY_PAPER_TITLE = "default_paper_title"
         private const val KEY_PAPER_NOTE = "default_paper_note"
+        private fun historyKey(field: NewPaperField) = "paper_form_history_" + field.storageKey
     }
 }
