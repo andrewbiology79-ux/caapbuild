@@ -72,34 +72,38 @@ private val LegacyMuted = Color(0xFF64748B)
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TagChipRow(tags: List<BoardTag>, boards: List<BoardItem>, modifier: Modifier = Modifier) {
-    val dark = LocalDarkTheme.current
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         FlowRow(
             modifier = modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(3.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            sortedCardBoardTags(tags, boards).forEach { tag ->
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    Text(
-                        cardBoardTagText(tag),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(if (dark) QuestionCardPalette.DarkBoardBackground else QuestionCardPalette.LightBoardBackground)
-                            .border(
-                                1.dp,
-                                if (dark) QuestionCardPalette.DarkBoardBorder else QuestionCardPalette.LightBoardBorder,
-                                RoundedCornerShape(5.dp),
-                            )
-                            .padding(horizontal = 4.dp, vertical = 1.dp),
-                        color = if (dark) QuestionCardPalette.DarkBoardText else QuestionCardPalette.LightBoardText,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                    )
-                }
-            }
+            sortedCardBoardTags(tags, boards).forEach { tag -> BoardTagChip(tag) }
         }
+    }
+}
+
+/** One small board/year chip (e.g. COM'25). Always drawn left-to-right, even inside an RTL flow. */
+@Composable
+fun BoardTagChip(tag: BoardTag, modifier: Modifier = Modifier) {
+    val dark = LocalDarkTheme.current
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Text(
+            cardBoardTagText(tag),
+            modifier = modifier
+                .clip(RoundedCornerShape(5.dp))
+                .background(if (dark) QuestionCardPalette.DarkBoardBackground else QuestionCardPalette.LightBoardBackground)
+                .border(
+                    1.dp,
+                    if (dark) QuestionCardPalette.DarkBoardBorder else QuestionCardPalette.LightBoardBorder,
+                    RoundedCornerShape(5.dp),
+                )
+                .padding(horizontal = 4.dp, vertical = 1.dp),
+            color = if (dark) QuestionCardPalette.DarkBoardText else QuestionCardPalette.LightBoardText,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+        )
     }
 }
 

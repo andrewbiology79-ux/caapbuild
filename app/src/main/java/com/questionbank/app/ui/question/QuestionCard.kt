@@ -267,7 +267,7 @@ fun QuestionCard(
                             group.paperUsages.isNotEmpty() && topTags.isNotEmpty() -> {
                                 PaperAndBoardRow(
                                     paper = { PaperCategoryChipRow(group.paperUsages) },
-                                    boardChips = { TagChipRow(topTags, boards, Modifier.fillMaxWidth()) },
+                                    boardTags = sortedCardBoardTags(topTags, boards),
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                             }
@@ -471,36 +471,72 @@ private fun PaperCategoryChipRow(usages: List<com.questionbank.app.domain.questi
 }
 
 /**
- * Top metadata row: paper-category chips stay on ONE line at the left; the board chips sit to their right
- * (right-aligned, growing leftwards, wrapping onto new lines inside that space). When the category chips take
- * (almost) the whole width, the board chips move to the line below, full width and right-aligned.
+ * Top metadata row: paper-category chips stay on ONE line at the left; board chips flow right-to-left,
+ * starting in the space to the right of the paper chips. When that first line is full, the remaining
+ * board chips wrap onto the lines BELOW and use the FULL width (so they fill the empty space under the
+ * paper chips instead of stacking in a narrow right-hand column). Every line stays right-aligned.
  */
 @Composable
 private fun PaperAndBoardRow(
     paper: @Composable () -> Unit,
-    boardChips: @Composable () -> Unit,
+    boardTags: List<com.questionbank.app.domain.question.BoardTag>,
     modifier: Modifier = Modifier,
 ) {
-    Layout(content = { paper(); boardChips() }, modifier = modifier) { measurables, constraints ->
+    Layout(
+        content = {
+            paper()
+            boardTags.forEach { BoardTagChip(it) }
+        },
+        modifier = modifier,
+    ) { measurables, constraints ->
         val total = constraints.maxWidth
-        val gap = 8.dp.roundToPx()
+        val paperGap = 8.dp.roundToPx()
+        val chipGap = 3.dp.roundToPx()
         val lineGap = 3.dp.roundToPx()
-        val minBoardsWidth = 56.dp.roundToPx()
-        val paperPlaceable = measurables[0].measure(Constraints(0, total, 0, constraints.maxHeight))
-        val remaining = total - paperPlaceable.width - gap
-        if (remaining >= minBoardsWidth) {
-            val boardsPlaceable = measurables[1].measure(Constraints(0, remaining, 0, constraints.maxHeight))
-            val height = maxOf(paperPlaceable.height, boardsPlaceable.height)
-            layout(total, height) {
-                paperPlaceable.place(0, 0)
-                boardsPlaceable.place(total - boardsPlaceable.width, 0)
+        val loose = Constraints(0, total, 0, constraints.maxHeight)
+        val paperPlaceable = measurables[0].measure(loose)
+        val chips = measurables.drop(1).map { it.measure(loose) }
+
+        // Split chips into lines: line 0 shares the row with the paper chips, later lines use the full width.
+        val firstLimit = (total - paperPlaceable.width - paperGap).coerceAtLeast(0)
+        val lines = mutableListOf<List<androidx.compose.ui.layout.Placeable>>()
+        var current = mutableListOf<androidx.compose.ui.layout.Placeable>()
+        var currentWidth = 0
+        var limit = firstLimit
+        for (chip in chips) {
+            val needed = if (current.isEmpty()) chip.width else currentWidth + chipGap + chip.width
+            val fits = needed <= limit || (current.isEmpty() && limit == total)
+            if (fits) {
+                current.add(chip)
+                currentWidth = needed
+            } else {
+                lines.add(current) // may be an empty first line (paper only)
+                current = mutableListOf(chip)
+                currentWidth = chip.width
+                limit = total
             }
-        } else {
-            val boardsPlaceable = measurables[1].measure(Constraints(0, total, 0, constraints.maxHeight))
-            val height = paperPlaceable.height + lineGap + boardsPlaceable.height
-            layout(total, height) {
-                paperPlaceable.place(0, 0)
-                boardsPlaceable.place(total - boardsPlaceable.width, paperPlaceable.height + lineGap)
+        }
+        if (current.isNotEmpty()) lines.add(current)
+
+        val lineHeights = lines.mapIndexed { index, line ->
+            val chipsHeight = line.maxOfOrNull { it.height } ?: 0
+            if (index == 0) maxOf(paperPlaceable.height, chipsHeight) else chipsHeight
+        }
+        val firstLineHeight = if (lines.isEmpty()) paperPlaceable.height else lineHeights[0]
+        val height = if (lines.isEmpty()) firstLineHeight
+        else lineHeights.sum() + lineGap * (lines.size - 1)
+
+        layout(total, height) {
+            paperPlaceable.place(0, 0)
+            var y = 0
+            lines.forEachIndexed { index, line ->
+                var x = total
+                line.forEach { chip ->
+                    x -= chip.width
+                    chip.place(x, y)
+                    x -= chipGap
+                }
+                y += lineHeights[index] + lineGap
             }
         }
     }
