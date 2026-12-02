@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,6 +49,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.foundation.border
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
@@ -70,19 +74,21 @@ import kotlin.math.roundToInt
 private enum class ImageScanMode { ORIGINAL, CLEAN_GRAY, BLACK_WHITE }
 private enum class CropSide(val label: String) { TOP("উপর"), BOTTOM("নিচ"), LEFT("বাম"), RIGHT("ডান") }
 
-/** One tap on a crop − / + button moves the edge by this many percent (holding the button keeps going and speeds up). */
+/** One tap on a crop − / + button moves the edge by this many percent (holding the button repeats the same step). */
 private const val CROP_STEP = 0.30f
 /** The pen width range shown to the user, in pixels of the picture. */
 private const val BRUSH_MIN_PX = 1f
 private const val BRUSH_MAX_PX = 100f
 /** The picture window takes this share of the screen height and stays fixed; only the options below it scroll. */
-private const val VIEWPORT_SCREEN_SHARE = 0.40f
+private const val VIEWPORT_SCREEN_SHARE = 0.35f
+/** One tap on a filter − / + button moves the value by this much (point 30); holding repeats the same step. */
+private const val FILTER_STEP = 0.30f
 
 private fun baseKeyOf(rotation: Int, scan: ImageScanMode, filters: ImageFilters): String = "$rotation|${scan.name}|$filters"
 
 /**
  * Picture editor. Layout: a ribbon (undo, redo, size, resize), the picture in a fixed window (zoom and move), a zoom row,
- * then folding bars (crop, filters, draw, rotate) that scroll, and Cancel / Save at the bottom.
+ * then folding bars (crop, filters, draw, rotate) that scroll. Full screen: Back (left of undo) asks before leaving, the tick (right of resize) saves.
  * Order of work when saving: rotate -> scan mode -> filters -> drawing -> crop -> resize.
  */
 @Composable
@@ -143,6 +149,8 @@ internal fun ImageEditDialog(
     val pendingFiles = LocalImportImageFiles.current
     var customSizes by remember { mutableStateOf(loadCustomSizes(context)) }
     var resizeMenuOpen by remember { mutableStateOf(false) }
+    var leaveAsk by remember { mutableStateOf(false) }
+    var deleteSizeAsk by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var addSizeOpen by remember { mutableStateOf(false) }
     // A crop/rotation/scan/filter change invalidates the old preview immediately. Do not allow Save
     // until the preview that matches the current controls has finished rendering.
@@ -286,6 +294,46 @@ internal fun ImageEditDialog(
         )
     }
 
+    fun saveNow() {
+        if (saving || previewKey != currentPreviewKey) return
+        if (!hasEdits) { onDismiss(); return }
+        val edited = previewState.value ?: return
+        saving = true
+        error = ""
+        scope.launch {
+            runCatching { pipeline.importBitmap(edited, imageScope) }
+                .onSuccess { newId -> onSaved(newId) }
+                .onFailure { error = it.message ?: "সম্পাদিত ছবি সংরক্ষণ করা যায়নি।"; saving = false }
+        }
+    }
+    val canSave = !saving && previewState.value != null && previewKey == currentPreviewKey
+
+    if (leaveAsk) {
+        AlertDialog(
+            onDismissRequest = { leaveAsk = false },
+            title = { Text("বাতিল করবেন?") },
+            text = { Text("এই ছবিতে করা পরিবর্তন সংরক্ষণ হবে না।") },
+            confirmButton = { TextButton(onClick = { leaveAsk = false; onDismiss() }) { Text("বাতিল করুন", color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { leaveAsk = false }) { Text("থাকুন") } },
+        )
+    }
+    deleteSizeAsk?.let { (w, h) ->
+        AlertDialog(
+            onDismissRequest = { deleteSizeAsk = null },
+            title = { Text("মাপ মুছবেন?") },
+            text = { Text("$w×$h মাপটি তালিকা থেকে মুছে যাবে।") },
+            confirmButton = {
+                TextButton(onClick = {
+                    customSizes = customSizes.filterNot { it.first == w && it.second == h }
+                    saveCustomSizes(context, customSizes)
+                    if (targetW == w && targetH == h) { targetW = 0; targetH = 0 }
+                    deleteSizeAsk = null
+                }) { Text("মুছে ফেলুন", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { deleteSizeAsk = null }) { Text("থাকুন") } },
+        )
+    }
+
     val screenHeightDp = LocalConfiguration.current.screenHeightDp
     val viewportHeight = (screenHeightDp * VIEWPORT_SCREEN_SHARE).dp
     val editEnabled = !saving && source != null
@@ -299,16 +347,21 @@ internal fun ImageEditDialog(
     val longSide = (base?.let { max(it.width, it.height) } ?: 1000).toFloat()
     val brushPx = (inkSize * longSide).coerceIn(BRUSH_MIN_PX, BRUSH_MAX_PX)
 
-    Dialog(onDismissRequest = { if (!saving) onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(
+        // The phone's Back key asks first instead of closing at once.
+        onDismissRequest = { if (!saving) leaveAsk = true },
+        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false),
+    ) {
         Surface(
-            modifier = Modifier.fillMaxWidth(0.96f).fillMaxHeight(0.96f),
-            shape = MaterialTheme.shapes.extraLarge,
+            modifier = Modifier.fillMaxSize(),
+            shape = RectangleShape,
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 8.dp,
         ) {
-            Column(Modifier.padding(horizontal = 12.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.statusBarsPadding().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Ribbon: undo / redo, current resolution, resize dropdown (left to right).
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    EditHistoryButton("←", "পিছনে", !saving) { leaveAsk = true }
                     EditHistoryButton("↶", "আনডু", canUndo) { undoEdit() }
                     EditHistoryButton("↷", "রিডু", canRedo) { redoEdit() }
                     val shown = previewState.value
@@ -333,10 +386,26 @@ internal fun ImageEditDialog(
                                 text = { Text(if (targetW == 0) "✓ রিসাইজ নেই" else "রিসাইজ নেই") },
                                 onClick = { targetW = 0; targetH = 0; resizeMenuOpen = false },
                             )
-                            (DEFAULT_RESIZE_SIZES + customSizes.filterNot { it in DEFAULT_RESIZE_SIZES }).forEach { (w, h) ->
+                            DEFAULT_RESIZE_SIZES.forEach { (w, h) ->
                                 DropdownMenuItem(
                                     text = { Text((if (targetW == w && targetH == h) "✓ " else "") + "$w×$h") },
                                     onClick = { targetW = w; targetH = h; resizeMenuOpen = false },
+                                )
+                            }
+                            // The sizes the user added can be deleted (after a confirmation).
+                            customSizes.filterNot { it in DEFAULT_RESIZE_SIZES }.forEach { (w, h) ->
+                                DropdownMenuItem(
+                                    text = { Text((if (targetW == w && targetH == h) "✓ " else "") + "$w×$h") },
+                                    onClick = { targetW = w; targetH = h; resizeMenuOpen = false },
+                                    trailingIcon = {
+                                        Box(
+                                            Modifier.size(32.dp)
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .clickable { resizeMenuOpen = false; deleteSizeAsk = w to h }
+                                                .semantics { contentDescription = "$w×$h মাপ মুছুন" },
+                                            contentAlignment = Alignment.Center,
+                                        ) { Text("🗑", fontSize = 16.sp) }
+                                    },
                                 )
                             }
                             HorizontalDivider()
@@ -345,6 +414,12 @@ internal fun ImageEditDialog(
                                 onClick = { resizeMenuOpen = false; addSizeOpen = true },
                             )
                         }
+                    }
+                    // Save: the tick next to "রিসাইজ".
+                    if (saving) {
+                        Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }
+                    } else {
+                        EditHistoryButton("✓", "সংরক্ষণ", canSave) { saveNow() }
                     }
                 }
                 // The picture window: fixed (it does not scroll with the options below), the picture is shown whole and can be zoomed.
@@ -396,15 +471,21 @@ internal fun ImageEditDialog(
                         }
                     }
                 }
-                // Zoom row: reset, "only zoom / move" switch (no drawing while it is on), zoom out, zoom in.
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                // Zoom group (one bordered box): reset, "only zoom / move" switch, zoom percent, zoom out, zoom in.
+                Row(
+                    Modifier.fillMaxWidth()
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     ToolChip("↺ রিসেট", selected = false, enabled = base != null) { view = ViewTransform() }
                     ToolChip(if (panLock) "✋ সরানো চালু" else "✋ সরান", selected = panLock, enabled = base != null) { panLock = !panLock }
                     Spacer(Modifier.weight(1f))
                     if (previewState.value != null && previewKey != currentPreviewKey && !loading) {
                         CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
                     }
-                    Text("${(view.zoom * 100).roundToInt()}%", style = MaterialTheme.typography.labelMedium)
+                    Text("🔍 ${(view.zoom * 100).roundToInt()}%", style = MaterialTheme.typography.labelMedium)
                     RepeatStepButton("−", base != null && view.zoom > ZOOM_MIN, description = "জুম আউট", size = 34) { n ->
                         applyView(if (n == 0) 1f / ZOOM_TAP_FACTOR else 1f / ZOOM_HOLD_FACTOR, 0f, 0f, 0f, 0f)
                     }
@@ -444,10 +525,10 @@ internal fun ImageEditDialog(
                             FilterChip(selected = scan == ImageScanMode.CLEAN_GRAY, onClick = { scan = ImageScanMode.CLEAN_GRAY }, label = { Text("পরিষ্কার (গ্রে)") }, enabled = !saving, modifier = Modifier.weight(1f))
                             FilterChip(selected = scan == ImageScanMode.BLACK_WHITE, onClick = { scan = ImageScanMode.BLACK_WHITE }, label = { Text("সাদা-কালো") }, enabled = !saving, modifier = Modifier.weight(1f))
                         }
-                        ValueRow("Contrast (কনট্রাস্ট)", filters.contrast, -100f, 100f, 1f, editEnabled, "%", { filters = filters.copy(contrast = it) }, snap = 1f, stacked = true)
-                        ValueRow("B&W High Contrast", filters.bwHigh, 0f, 100f, 1f, editEnabled, "%", { filters = filters.copy(bwHigh = it) }, snap = 1f, stacked = true)
-                        ValueRow("Sharpen (শার্পেন)", filters.sharpen, 0f, 100f, 1f, editEnabled, "%", { filters = filters.copy(sharpen = it) }, snap = 1f, stacked = true)
-                        ValueRow("Auto Tone (অটো টোন)", filters.autoTone, 0f, 100f, 1f, editEnabled, "%", { filters = filters.copy(autoTone = it) }, snap = 1f, stacked = true)
+                        ValueRow("Contrast (কনট্রাস্ট)", filters.contrast, -100f, 100f, FILTER_STEP, editEnabled, "%", { filters = filters.copy(contrast = it) }, snap = 1f, stacked = true)
+                        ValueRow("B&W High Contrast", filters.bwHigh, 0f, 100f, FILTER_STEP, editEnabled, "%", { filters = filters.copy(bwHigh = it) }, snap = 1f, stacked = true)
+                        ValueRow("Sharpen (শার্পেন)", filters.sharpen, 0f, 100f, FILTER_STEP, editEnabled, "%", { filters = filters.copy(sharpen = it) }, snap = 1f, stacked = true)
+                        ValueRow("Auto Tone (অটো টোন)", filters.autoTone, 0f, 100f, FILTER_STEP, editEnabled, "%", { filters = filters.copy(autoTone = it) }, snap = 1f, stacked = true)
                     }
                     EditorBar("আঁকুন", drawOpen, { drawOpen = !drawOpen; if (!drawOpen) pickMode = false }) {
                         InkControls(
@@ -483,28 +564,6 @@ internal fun ImageEditDialog(
                 }
                 if (error.isNotBlank() && !loading && source != null) {
                     Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(enabled = !saving, onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("বাতিল") }
-                    Button(
-                        enabled = !saving && previewState.value != null && previewKey == currentPreviewKey,
-                        onClick = {
-                            if (previewKey != currentPreviewKey) return@Button
-                            if (!hasEdits) { onDismiss(); return@Button }
-                            val edited = previewState.value ?: return@Button
-                            saving = true
-                            error = ""
-                            scope.launch {
-                                runCatching { pipeline.importBitmap(edited, imageScope) }
-                                    .onSuccess { newId -> onSaved(newId) }
-                                    .onFailure { error = it.message ?: "সম্পাদিত ছবি সংরক্ষণ করা যায়নি।"; saving = false }
-                            }
-                        },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        if (saving) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                        else Text("ঠিক আছে / সংরক্ষণ")
-                    }
                 }
             }
         }
@@ -561,8 +620,8 @@ private fun InkControls(
     val cs = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            ToolChip("ব্রাশ", selected = tool == InkTool.BRUSH && !pickMode, enabled = enabled) { onTool(InkTool.BRUSH) }
-            ToolChip("ইরেজার", selected = tool == InkTool.ERASER && !pickMode, enabled = enabled) { onTool(InkTool.ERASER) }
+            ToolChip("🖌 ব্রাশ", selected = tool == InkTool.BRUSH && !pickMode, enabled = enabled) { onTool(InkTool.BRUSH) }
+            ToolChip("🧽 ইরেজার", selected = tool == InkTool.ERASER && !pickMode, enabled = enabled) { onTool(InkTool.ERASER) }
             ToolChip("💧 রং নিন", selected = pickMode, enabled = enabled) { onPickMode(!pickMode) }
         }
         Text(

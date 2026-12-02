@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.88 - Picture editor: full screen, steady hold, back / tick buttons, zoom group, delete saved sizes
+* **Full screen** (`ImageEditDialog.kt`): the window fills the whole screen (no rounded card); content keeps clear of the status and navigation bars. The picture window is now **35%** of the screen height (was 40%, `VIEWPORT_SCREEN_SHARE`).
+* **Holding − / + is steady** (`ImageEditControls.kt: RepeatStepButton`, `ValueRow`): first repeat after 0.4 s, then one every 90 ms, always the SAME size (no speeding up, no bigger steps). Crop edges 0.30% per step; **filters now 0.30 per step** (`FILTER_STEP`, was 1); zoom hold keeps its fixed factor.
+* **Bottom buttons removed** ("বাতিল" / "ঠিক আছে / সংরক্ষণ"). A **back arrow (←)** sits left of undo / redo and a **tick (✓)** right of "রিসাইজ" (saves; a spinner shows while saving). The ← button and the phone's Back key both ask "বাতিল করবেন?" ("বাতিল করুন" / "থাকুন"); tapping outside no longer closes the window.
+* **Zoom group**: "↺ রিসেট", "✋ সরান", "🔍 N%", − and + are inside one bordered box. Brush / eraser buttons got icons (🖌, 🧽).
+* **Saved resize sizes can be deleted**: each size you added shows a 🗑 in the resize list; a confirmation ("মাপ মুছবেন?") comes first. The two built-in sizes cannot be deleted; deleting the size in use turns resize off.
+* No Room schema change. Version 0.2.88 (versionCode 93). Not compiled here (no Gradle / Android SDK): CI and a hand test (full screen, hold − / +, ← / Back confirm, ✓ save, 🗑 delete) are still to do.
+
 ## 0.2.87 - Picture editor: new layout, filters, zoom, colour picker
 * **Layout** (`ImageEditDialog.kt`): the title "ছবি এডিট" is gone; the top row now holds, left to right, undo, redo, "মাপ" and "রিসাইজ". Under it the picture sits in a **fixed window of 40% of the screen height** and does not scroll away; only the options below it scroll. Cancel / Save stay at the bottom.
 * **Folding bars** (`ImageEditControls.kt: EditorBar`): "ক্রপ করুন", "ফিল্টার", "আঁকুন" and "ঘোরাও (রোটেট)" are full-width bars, all closed at first. The open / close button is at the **right** end of each bar, the title at the left. Drawing is on while the "আঁকুন" bar is open (closing it switches drawing off; the drawing stays).

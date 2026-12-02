@@ -119,8 +119,10 @@ internal fun ToolChip(label: String, selected: Boolean, enabled: Boolean = true,
 }
 
 /**
- * A button that acts once when pressed and, while it stays pressed, keeps acting faster and faster.
- * [onStep] gets 0 for the first press and 1, 2, 3 ... for each repeat (so the caller can take bigger steps the longer it is held).
+ * A button that acts once when pressed and, while it stays pressed, keeps acting at a steady pace:
+ * the first repeat comes after [REPEAT_FIRST_MS], then one every [REPEAT_EVERY_MS]. It never speeds up,
+ * and every repeat is the same size, so holding the button moves the value by the same amount each time.
+ * [onStep] gets 0 for the first press and 1, 2, 3 ... for each repeat (the caller must NOT make the step bigger for a higher count).
  */
 @Composable
 internal fun RepeatStepButton(symbol: String, enabled: Boolean, description: String = symbol, size: Int = 30, onStep: (Int) -> Unit) {
@@ -138,16 +140,14 @@ internal fun RepeatStepButton(symbol: String, enabled: Boolean, description: Str
                     down.consume()
                     var count = 0
                     stepNow(count++)
-                    var interval = 400L
-                    var nextAt = System.currentTimeMillis() + interval
+                    var nextAt = System.currentTimeMillis() + REPEAT_FIRST_MS
                     while (true) {
                         val wait = (nextAt - System.currentTimeMillis()).coerceAtLeast(1L)
                         val event = withTimeoutOrNull(wait) { awaitPointerEvent() }
                         if (event == null) {
-                            // Still held: repeat, a little faster each time (never faster than every 45 ms).
+                            // Still held: repeat at the same pace and the same size every time.
                             stepNow(count++)
-                            interval = max(45L, (interval * 0.88f).toLong())
-                            nextAt = System.currentTimeMillis() + interval
+                            nextAt = System.currentTimeMillis() + REPEAT_EVERY_MS
                         } else {
                             event.changes.forEach { if (it.positionChanged()) it.consume() }
                             if (event.changes.none { it.pressed }) break
@@ -160,6 +160,11 @@ internal fun RepeatStepButton(symbol: String, enabled: Boolean, description: Str
         Text(symbol, color = if (enabled) cs.primary else cs.onSurface.copy(alpha = 0.3f), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
     }
 }
+
+/** Holding − / +: the first repeat after this many ms ... */
+internal const val REPEAT_FIRST_MS = 400L
+/** ... then one repeat every this many ms, always the same size (no speeding up). */
+internal const val REPEAT_EVERY_MS = 90L
 
 /**
  * A slider whose handle is a round knob. Hold the knob and drag it left or right; the value follows the finger
@@ -224,7 +229,7 @@ internal fun valueText(v: Float): String =
 internal fun roundHundredths(v: Float): Float = (v * 100f).roundToInt() / 100f
 
 /**
- * One adjustable number: a round-knob slider, − and + buttons (hold = keeps going, faster and faster), and a box to type an exact value.
+ * One adjustable number: a round-knob slider, − and + buttons (hold = keeps going at a steady pace), and a box to type an exact value.
  * [step] is what one tap moves, [snap] is the smallest step of the slider. With [stacked] the label sits above the row (long names).
  */
 @Composable
@@ -260,8 +265,8 @@ internal fun ValueRow(
                 onChange = { commit((it / snap).roundToInt() * snap) },
                 modifier = Modifier.weight(1f),
             )
-            RepeatStepButton("−", enabled && value > min, description = "$label কমান") { n ->
-                commit(value - step * (1 + (n / 12).coerceAtMost(6)))
+            RepeatStepButton("−", enabled && value > min, description = "$label কমান") { _ ->
+                commit(value - step)
             }
             Box(
                 Modifier.width(54.dp).height(30.dp)
@@ -286,8 +291,8 @@ internal fun ValueRow(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            RepeatStepButton("+", enabled && value < max, description = "$label বাড়ান") { n ->
-                commit(value + step * (1 + (n / 12).coerceAtMost(6)))
+            RepeatStepButton("+", enabled && value < max, description = "$label বাড়ান") { _ ->
+                commit(value + step)
             }
             Text(unit, style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(if (unit.length > 1) 18.dp else 12.dp))
         }
