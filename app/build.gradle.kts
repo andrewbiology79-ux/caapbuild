@@ -13,8 +13,8 @@ android {
         applicationId = "com.questionbank.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 89
-        versionName = "0.2.84-type-cq-subject-delete-screen"
+        versionCode = 90
+        versionName = "0.2.85-type-cq-menu-select-delete-copy-paste"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

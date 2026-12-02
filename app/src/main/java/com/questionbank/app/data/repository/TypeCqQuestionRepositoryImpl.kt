@@ -384,8 +384,12 @@ class TypeCqQuestionRepositoryImpl(
         false
     }
 
-    override suspend fun duplicateGroup(topicId: String, groupKey: String): SaveResult {
-        val original = loadOriginal(topicId, groupKey) ?: return SaveResult.Failed("প্রশ্ন কার্ডটি আর পাওয়া যাচ্ছে না")
+    override suspend fun duplicateGroup(topicId: String, groupKey: String): SaveResult = copyGroupToTopic(topicId, groupKey, topicId)
+
+    override suspend fun copyGroupToTopic(sourceTopicId: String, groupKey: String, targetTopicId: String): SaveResult {
+        val topicId = targetTopicId
+        if (sourceTopicId != targetTopicId && dao.countTopic(targetTopicId) == 0) return SaveResult.Failed("গন্তব্য টপিক পাওয়া যায়নি")
+        val original = loadOriginal(sourceTopicId, groupKey) ?: return SaveResult.Failed("প্রশ্ন কার্ডটি আর পাওয়া যাচ্ছে না")
         val subQuestions = original.subQuestions.mapNotNull { question ->
             val label = question.label ?: return@mapNotNull null
             com.questionbank.app.domain.question.SubQuestionInput(
