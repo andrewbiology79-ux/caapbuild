@@ -27,7 +27,7 @@ enum class PdfTextStyle {
     /** The solution text. */
     SOLUTION,
 
-    /** The note (দ্রষ্টব্য) line: italic, centred. */
+    /** The note (দ্রষ্টব্য) line: upright (Bengali has no real italic), centred. */
     NOTE,
 
     /** "— সমাপ্ত —" after the last question: centred. */

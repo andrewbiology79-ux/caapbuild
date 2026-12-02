@@ -40,7 +40,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
@@ -289,7 +288,13 @@ private fun SheetHead(header: PreviewHeader, fontSp: TextUnit) {
             }
             HorizontalDivider(color = RuleColor)
             if (note.isNotEmpty()) {
-                Text(note, color = InkSoftColor, fontSize = fontSp * 0.92f, fontStyle = FontStyle.Italic)
+                Text(
+                    note,
+                    color = InkSoftColor,
+                    fontSize = fontSp * 0.92f,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
     }

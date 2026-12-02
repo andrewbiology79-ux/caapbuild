@@ -71,7 +71,15 @@ internal object PaperPdfWriter {
     private const val DIVIDER_COLOR = 0xFF8A8F95.toInt()
     private const val SEPARATOR_COLOR = 0xFFC9CDD2.toInt()
 
-    private class Metrics(val fontPt: Float, val bold: Boolean, val italic: Boolean, val centered: Boolean, val indent: Float)
+    private class Metrics(
+        val fontPt: Float,
+        val bold: Boolean,
+        val italic: Boolean,
+        val centered: Boolean,
+        val indent: Float,
+        /** Draw a text-only line as one string (shaped as a whole) and centre it by its real width. */
+        val wholeLine: Boolean = false,
+    )
 
     /** The bold label and right-edge text of a block, drawn on its first line. */
     private class Decoration(val label: String, val right: String, val paint: Paint, val indent: Float, val width: Float) {
@@ -266,7 +274,7 @@ internal object PaperPdfWriter {
             PdfTextStyle.ANSWER -> Metrics(body, false, false, false, INDENT_PT)
             PdfTextStyle.SOLUTION_HEADING -> Metrics(body, true, false, false, 0f)
             PdfTextStyle.SOLUTION -> Metrics(body, false, false, false, INDENT_PT)
-            PdfTextStyle.NOTE -> Metrics(body * 0.92f, false, true, true, 0f)
+            PdfTextStyle.NOTE -> Metrics(body * 0.92f, false, false, true, 0f, wholeLine = true) // upright: Bengali has no real italic
             PdfTextStyle.END_MARK -> Metrics(body, true, false, true, 0f)
         }
     }
@@ -421,8 +429,18 @@ internal object PaperPdfWriter {
             val baseline = (height - contentHeight) / 2f + above
             val startX = textLeft + if (m.centered) (availWidth - line.width) / 2f else 0f
             val decoration = if (lineIndex == 0) deco else null
+            val plainLine = m.wholeLine && items.none { it is Piece.Formula }
+            val lineText = if (plainLine) {
+                items.joinToString("") { if (it is Piece.Word) it.text else if (it is Piece.Space) " " else "" }.trim()
+            } else ""
             PdfDrawSlice(height, 0f) { canvas, y ->
                 decoration?.draw(canvas, y + baseline)
+                if (plainLine) {
+                    // the whole line in one drawText: no per-word gaps or overlaps, each line centred by its own width
+                    val w = paint.measureText(lineText)
+                    val x0 = (textLeft + (availWidth - w) / 2f).coerceAtLeast(textLeft)
+                    canvas.drawText(lineText, x0, y + baseline, paint)
+                } else {
                 var x = startX
                 items.forEach { piece ->
                     when (piece) {
@@ -438,6 +456,7 @@ internal object PaperPdfWriter {
                         }
                         Piece.Break -> Unit
                     }
+                }
                 }
             }
         }

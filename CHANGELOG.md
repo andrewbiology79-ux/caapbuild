@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.91 - Note (দ্রষ্টব্য): centred, wraps line by line, no garbled letters
+* **PDF** (`PaperPdfWriter.kt`): the note line was drawn in *italic*, but Bengali fonts have no real italic, so Android slanted the letters artificially and the glyphs ran into each other in the PDF. The note is now **upright** (`PdfTextStyle.NOTE`, `Metrics.italic = false`).
+* **PDF**: a note line is drawn as **one string per line** (`Metrics.wholeLine`) instead of word by word, and each line is centred by its own measured width. Long notes still wrap by words: a line is filled, the rest goes to the next line, and every line is centred. Formulas inside the note still use the old word-by-word drawing.
+* **Preview** (`PaperPreviewScreen.kt`): the note is no longer italic; it fills the full width with `TextAlign.Center`, so every wrapped line is centred.
+* Only the note line changed: the title, the subject line and everything else are as before. No Room schema change. Version 0.2.91 (versionCode 96); `AppSourceInfo` names `QuestionBank_NoteCentred.zip`. Not compiled here (no Gradle / Android SDK): CI and a hand test (short note, long note over several lines, PDF and preview) are still to do.
+
 ## 0.2.90 - Note (দ্রষ্টব্য): empty by default, shown exactly as written
 * The default note of a new paper is now **empty** (`AppSettings.DEFAULT_PAPER_NOTE = ""`). The old default already held "[ দ্রষ্টব্য: … ]" and the renderers wrapped it again, giving "[দ্রষ্টব্য: [ দ্রষ্টব্য: … ] ]".
 * PDF (`PdfPaperContent`) and preview (`PaperPreviewScreen`) show the note **exactly as the owner wrote it**: no "দ্রষ্টব্য:" label and no brackets are added.
