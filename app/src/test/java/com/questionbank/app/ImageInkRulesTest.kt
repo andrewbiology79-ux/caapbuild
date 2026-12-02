@@ -25,14 +25,25 @@ class ImageInkRulesTest {
         assertEquals(listOf(InkPoint(0f, 1f), InkPoint(0f, 0f)), turned[0].points)
     }
 
+    private fun assertSamePoints(expected: List<InkStroke>, actual: List<InkStroke>) {
+        assertEquals(expected.size, actual.size)
+        for (i in expected.indices) {
+            assertEquals(expected[i].points.size, actual[i].points.size)
+            for (j in expected[i].points.indices) {
+                // Float arithmetic (1 - (1 - y)) is not exact, so compare with a tiny tolerance.
+                assertEquals(expected[i].points[j].x, actual[i].points[j].x, 1e-5f)
+                assertEquals(expected[i].points[j].y, actual[i].points[j].y, 1e-5f)
+            }
+        }
+    }
+
     @Test
     fun leftUndoesRightAndFourTurnsAreNoChange() {
         val original = listOf(stroke(0.2f to 0.7f, 0.5f to 0.1f))
-        assertEquals(original, rotateInkLeft(rotateInkRight(original)))
+        assertSamePoints(original, rotateInkLeft(rotateInkRight(original)))
         var turned = original
         repeat(4) { turned = rotateInkRight(turned) }
-        assertEquals(original[0].points.map { it.x to it.y }.map { (a, b) -> a.toDouble() to b.toDouble() },
-            turned[0].points.map { it.x.toDouble() to it.y.toDouble() })
+        assertSamePoints(original, turned)
     }
 
     @Test

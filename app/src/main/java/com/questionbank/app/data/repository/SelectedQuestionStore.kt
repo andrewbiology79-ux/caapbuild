@@ -4,6 +4,7 @@ import com.questionbank.app.data.local.dao.SharedDataDao
 import com.questionbank.app.data.local.entity.AppMetadataEntity
 import com.questionbank.app.domain.paper.SelectedQuestionRef
 import com.questionbank.app.domain.paper.SelectedQuestions
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,6 +34,10 @@ class SelectedQuestionStore(
     private val lock = Any()
     private val writeMutex = Mutex()
 
+    // Completed when the first read of the saved list is over. Saving waits for it: otherwise a save could finish first and the late
+    // read would then bring back a card that was just unselected ("সব বাদ দিন" right after a pick).
+    private val loaded = CompletableDeferred<Unit>()
+
     // True once the person has changed the selection before the saved list arrived; the saved list is then merged, not replaced.
     private var touched = false
 
@@ -41,10 +46,14 @@ class SelectedQuestionStore(
     }
 
     private suspend fun load() {
-        val stored = runCatching { SelectedQuestions.decode(dao.metadata(KEY)) }.getOrDefault(emptyList())
-        if (stored.isEmpty()) return
-        synchronized(lock) {
-            state.value = if (touched) SelectedQuestions.merge(stored, state.value) else stored
+        try {
+            val stored = runCatching { SelectedQuestions.decode(dao.metadata(KEY)) }.getOrDefault(emptyList())
+            if (stored.isEmpty()) return
+            synchronized(lock) {
+                state.value = if (touched) SelectedQuestions.merge(stored, state.value) else stored
+            }
+        } finally {
+            loaded.complete(Unit)
         }
     }
 
@@ -68,6 +77,7 @@ class SelectedQuestionStore(
 
     private fun persist() {
         scope.launch {
+            loaded.await()
             writeMutex.withLock {
                 val snapshot = state.value
                 runCatching {

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.86-fix1 - CI fixes for the drawing step
+* `ImageInkRulesTest.leftUndoesRightAndFourTurnsAreNoChange` compared floats exactly (1 - (1 - 0.1) is 0.100000024); it now compares with a tolerance (1e-5). Test only, no app change.
+* `SelectedQuestionStore`: the first read of the saved selection ran at the same time as the first save, so a late read could bring a just-unselected card back (`SelectedQuestionStoreTest.clearingRemovesTheSavedRow` failed on the emulator). Saving now waits (`loaded`) until the first read is over. This also protects the new "সব বাদ দিন" button of the Create window, which uses `clear()`. No schema change.
+
 ## 0.2.86 - Picture editor: drawing (pen)
 * `ImageEditDialog` got a drawing tool, like a mark-up app. Below the picture: "✎ আঁকুন" turns drawing on; then "ব্রাশ" / "ইরেজার", seven colours (red, black, blue, green, yellow, orange, white), a size slider and "সব মুছুন". One finger draws on the picture (the window does not scroll while drawing). A tap makes a dot. The eraser removes only the drawing, never the photo.
 * The drawing is kept in the picture's own proportions (`ImageInk.kt`: points are 0..1 of the rotated picture, the pen width is a fraction of its longer side), so it looks the same in the preview and in the saved picture. Order of work when saving: rotate -> scan mode -> DRAWING -> crop -> resize (colours stay colours even in a grey / black-and-white scan; a drawing outside the kept part is cut off with the rest). Turning the picture left / right turns the drawing with it.
