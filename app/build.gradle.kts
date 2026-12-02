@@ -13,8 +13,8 @@ android {
         applicationId = "com.questionbank.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 90
-        versionName = "0.2.85-type-cq-menu-select-delete-copy-paste"
+        versionCode = 91
+        versionName = "0.2.86-image-editor-drawing"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

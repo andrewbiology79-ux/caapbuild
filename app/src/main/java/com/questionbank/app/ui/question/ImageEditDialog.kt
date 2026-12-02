@@ -31,6 +31,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -112,6 +120,19 @@ internal fun ImageEditDialog(
     // Resize target (0 = keep size). Applied after rotate/crop/scan; the whole picture is scaled to exactly this size (it may stretch).
     var targetW by remember(imageId) { mutableStateOf(0) }
     var targetH by remember(imageId) { mutableStateOf(0) }
+    // Drawing (pen): the strokes (in the picture's own proportions), the stroke being drawn now, and the pen settings.
+    var strokes by remember(imageId) { mutableStateOf<List<InkStroke>>(emptyList()) }
+    // Counts every change of [strokes], so the preview / undo logic never has to compare whole point lists.
+    var inkRev by remember(imageId) { mutableStateOf(0) }
+    var liveStroke by remember(imageId) { mutableStateOf<InkStroke?>(null) }
+    var drawMode by remember(imageId) { mutableStateOf(false) }
+    var inkTool by remember { mutableStateOf(InkTool.BRUSH) }
+    var inkColor by remember { mutableStateOf(INK_COLORS.first()) }
+    var inkSize by remember { mutableStateOf(INK_DEFAULT_SIZE) }
+    fun setStrokes(list: List<InkStroke>) {
+        strokes = list
+        inkRev += 1
+    }
     val context = LocalContext.current
     // Pictures of an unsaved folder import ("pending-file:...") are not in the image pipeline yet; they are read from the import folder.
     val pendingFiles = LocalImportImageFiles.current
@@ -121,8 +142,8 @@ internal fun ImageEditDialog(
     // A crop/rotation/scan change invalidates the old preview immediately. Do not allow Save
     // until the preview that matches the current controls has finished rendering.
     var previewKey by remember(imageId) { mutableStateOf("") }
-    val currentPreviewKey = "$rotation|$top|$bottom|$left|$right|${scan.name}|$targetW|$targetH"
-    val hasEdits = targetW > 0 || rotation != 0 || top > 0f || bottom > 0f || left > 0f || right > 0f || scan != ImageScanMode.ORIGINAL
+    val currentPreviewKey = "$rotation|$top|$bottom|$left|$right|${scan.name}|$targetW|$targetH|$inkRev"
+    val hasEdits = targetW > 0 || rotation != 0 || top > 0f || bottom > 0f || left > 0f || right > 0f || scan != ImageScanMode.ORIGINAL || strokes.isNotEmpty()
 
     LaunchedEffect(imageId, pendingFiles) {
         loading = true
@@ -147,10 +168,12 @@ internal fun ImageEditDialog(
         baseKey = renderKey
     }
     val base = baseState.value
-    LaunchedEffect(base, baseKey, rotation, top, bottom, left, right, scan, targetW, targetH) {
+    LaunchedEffect(base, baseKey, rotation, top, bottom, left, right, scan, targetW, targetH, inkRev) {
         if (base == null || baseKey != "$rotation|${scan.name}") return@LaunchedEffect
-        val renderKey = "$rotation|$top|$bottom|$left|$right|${scan.name}|$targetW|$targetH"
-        val next = withContext(Dispatchers.Default) { cropAndResize(base, top, bottom, left, right, targetW, targetH) }
+        val renderKey = "$rotation|$top|$bottom|$left|$right|${scan.name}|$targetW|$targetH|$inkRev"
+        val inkNow = strokes
+        // Order of work: the drawing goes on the rotated + scanned picture, then comes the crop and the resize.
+        val next = withContext(Dispatchers.Default) { cropAndResize(renderInk(base, inkNow), top, bottom, left, right, targetW, targetH) }
         previewState.value = next
         previewKey = renderKey
     }
@@ -160,9 +183,9 @@ internal fun ImageEditDialog(
     val undoStack = remember(imageId) { mutableStateListOf<ImageEditState>() }
     val redoStack = remember(imageId) { mutableStateListOf<ImageEditState>() }
     var committed by remember(imageId) { mutableStateOf(ImageEditState()) }
-    val currentEdit = ImageEditState(rotation, top, bottom, left, right, scan, targetW, targetH)
+    val currentEdit = ImageEditState(rotation, top, bottom, left, right, scan, targetW, targetH, strokes)
     fun commitPending() {
-        val now = ImageEditState(rotation, top, bottom, left, right, scan, targetW, targetH)
+        val now = ImageEditState(rotation, top, bottom, left, right, scan, targetW, targetH, strokes)
         if (now != committed) {
             undoStack.add(committed)
             redoStack.clear()
@@ -178,6 +201,8 @@ internal fun ImageEditDialog(
         scan = state.scan
         targetW = state.targetW
         targetH = state.targetH
+        liveStroke = null
+        setStrokes(state.strokes)
         committed = state
     }
     fun undoEdit() {
@@ -192,7 +217,7 @@ internal fun ImageEditDialog(
         undoStack.add(committed)
         restoreEdit(redoStack.removeAt(redoStack.lastIndex))
     }
-    LaunchedEffect(currentEdit) {
+    LaunchedEffect(rotation, top, bottom, left, right, scan, targetW, targetH, inkRev) {
         delay(350)
         commitPending()
     }
@@ -284,7 +309,24 @@ internal fun ImageEditDialog(
                             CircularProgressIndicator()
                             Text("ছবি লোড হচ্ছে…")
                         }
-                        fixedPicture != null -> CropPreview(fixedPicture, top, bottom, left, right)
+                        fixedPicture != null -> CropPreview(
+                            fixedPicture, top, bottom, left, right,
+                            ink = InkInput(
+                                enabled = drawMode && !saving,
+                                strokes = strokes,
+                                live = liveStroke,
+                                onStart = { p ->
+                                    val width = if (inkTool == InkTool.ERASER) inkSize * INK_ERASER_FACTOR else inkSize
+                                    liveStroke = InkStroke(listOf(p), inkColor, width, erase = inkTool == InkTool.ERASER)
+                                },
+                                onMove = { p -> liveStroke = liveStroke?.let { it.copy(points = it.points + p) } },
+                                onEnd = {
+                                    liveStroke?.let { setStrokes(strokes + it) }
+                                    liveStroke = null
+                                    commitPending()
+                                },
+                            ),
+                        )
                         source != null -> Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             CircularProgressIndicator()
                             Text("প্রিভিউ তৈরি হচ্ছে…")
@@ -292,16 +334,29 @@ internal fun ImageEditDialog(
                         else -> Text(error.ifBlank { "ছবি দেখা যাচ্ছে না।" }, modifier = Modifier.padding(20.dp))
                     }
                 }
+                InkControls(
+                    enabled = !saving && source != null,
+                    drawMode = drawMode,
+                    onDrawMode = { drawMode = it },
+                    tool = inkTool,
+                    onTool = { inkTool = it },
+                    color = inkColor,
+                    onColor = { inkColor = it; inkTool = InkTool.BRUSH },
+                    size = inkSize,
+                    onSize = { inkSize = it },
+                    hasStrokes = strokes.isNotEmpty(),
+                    onClearAll = { liveStroke = null; setStrokes(emptyList()); commitPending() },
+                )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         enabled = !saving && source != null,
                         modifier = Modifier.weight(1f),
-                        onClick = { rotation = (rotation + 270) % 360; top = 0f; bottom = 0f; left = 0f; right = 0f },
+                        onClick = { rotation = (rotation + 270) % 360; top = 0f; bottom = 0f; left = 0f; right = 0f; liveStroke = null; if (strokes.isNotEmpty()) setStrokes(rotateInkLeft(strokes)) },
                     ) { Text("↶ বাঁয়ে ঘোরাও") }
                     OutlinedButton(
                         enabled = !saving && source != null,
                         modifier = Modifier.weight(1f),
-                        onClick = { rotation = (rotation + 90) % 360; top = 0f; bottom = 0f; left = 0f; right = 0f },
+                        onClick = { rotation = (rotation + 90) % 360; top = 0f; bottom = 0f; left = 0f; right = 0f; liveStroke = null; if (strokes.isNotEmpty()) setStrokes(rotateInkRight(strokes)) },
                     ) { Text("↷ ডানে ঘোরাও") }
                 }
                 Text("ক্রপ (কেটে ফেলার অংশ)", style = MaterialTheme.typography.titleSmall)
@@ -371,6 +426,7 @@ private data class ImageEditState(
     val scan: ImageScanMode = ImageScanMode.ORIGINAL,
     val targetW: Int = 0,
     val targetH: Int = 0,
+    val strokes: List<InkStroke> = emptyList(),
 )
 
 /** Undo / redo button of the ribbon (same ↶ / ↷ signs as the editor's top bar). */
@@ -396,7 +452,7 @@ private fun EditHistoryButton(symbol: String, description: String, enabled: Bool
  * The box is sized to the picture's exact shape, so the shading lines up with the real pixels.
  */
 @Composable
-private fun CropPreview(base: Bitmap, top: Float, bottom: Float, left: Float, right: Float) {
+private fun CropPreview(base: Bitmap, top: Float, bottom: Float, left: Float, right: Float, ink: InkInput) {
     val accent = MaterialTheme.colorScheme.primary
     val picture = remember(base) { base.asImageBitmap() }
     BoxWithConstraints(
@@ -407,13 +463,42 @@ private fun CropPreview(base: Bitmap, top: Float, bottom: Float, left: Float, ri
         val widthByHeight = 272.dp * aspect
         val shownWidth = if (widthByHeight < maxWidth) widthByHeight else maxWidth
         val shownHeight = shownWidth / aspect
-        Box(Modifier.size(shownWidth, shownHeight)) {
+        val inkNow by rememberUpdatedState(ink)
+        Box(
+            Modifier.size(shownWidth, shownHeight).pointerInput(ink.enabled) {
+                if (!ink.enabled) return@pointerInput
+                // One finger draws. While drawing the picture takes the touch, so the window does not scroll.
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    down.consume()
+                    fun norm(x: Float, y: Float) = InkPoint(
+                        (x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f),
+                        (y / size.height.coerceAtLeast(1)).coerceIn(0f, 1f),
+                    )
+                    inkNow.onStart(norm(down.position.x, down.position.y))
+                    do {
+                        val event = awaitPointerEvent()
+                        event.changes.forEach { change ->
+                            if (change.positionChanged()) {
+                                inkNow.onMove(norm(change.position.x, change.position.y))
+                                change.consume()
+                            }
+                        }
+                    } while (event.changes.any { it.pressed })
+                    inkNow.onEnd()
+                }
+            },
+        ) {
             Image(
                 bitmap = picture,
                 contentDescription = "ক্রপের প্রিভিউ",
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.FillBounds,
             )
+            // The drawing, in its own layer so the eraser (Clear) only cuts the drawing and not the picture below.
+            Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
+                drawInkStrokes(ink.strokes, ink.live)
+            }
             Canvas(Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height
@@ -429,6 +514,76 @@ private fun CropPreview(base: Bitmap, top: Float, bottom: Float, left: Float, ri
                 drawRect(shade, Offset(x1, y0), Size(w - x1, y1 - y0))
                 // Frame around the part that stays.
                 drawRect(accent, Offset(x0, y0), Size(x1 - x0, y1 - y0), style = Stroke(width = 2.dp.toPx()))
+            }
+        }
+    }
+}
+
+/** What the picture needs to let a finger draw: the strokes to show, and what to do when a stroke starts, moves and ends. */
+private class InkInput(
+    val enabled: Boolean,
+    val strokes: List<InkStroke>,
+    val live: InkStroke?,
+    val onStart: (InkPoint) -> Unit,
+    val onMove: (InkPoint) -> Unit,
+    val onEnd: () -> Unit,
+)
+
+/** The pen controls: on / off, brush or eraser, colours, size, and "clear all drawing". */
+@Composable
+private fun InkControls(
+    enabled: Boolean,
+    drawMode: Boolean,
+    onDrawMode: (Boolean) -> Unit,
+    tool: InkTool,
+    onTool: (InkTool) -> Unit,
+    color: Int,
+    onColor: (Int) -> Unit,
+    size: Float,
+    onSize: (Float) -> Unit,
+    hasStrokes: Boolean,
+    onClearAll: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = drawMode,
+                onClick = { onDrawMode(!drawMode) },
+                enabled = enabled,
+                label = { Text(if (drawMode) "✎ আঁকা চালু" else "✎ আঁকুন") },
+            )
+            if (drawMode) {
+                FilterChip(selected = tool == InkTool.BRUSH, onClick = { onTool(InkTool.BRUSH) }, enabled = enabled, label = { Text("ব্রাশ") })
+                FilterChip(selected = tool == InkTool.ERASER, onClick = { onTool(InkTool.ERASER) }, enabled = enabled, label = { Text("ইরেজার") })
+                Spacer(Modifier.weight(1f))
+                TextButton(enabled = enabled && hasStrokes, onClick = onClearAll) { Text("সব মুছুন", color = cs.error) }
+            }
+        }
+        if (drawMode) {
+            Text("ছবির ওপর আঙুল টেনে আঁকুন। ইরেজার শুধু আঁকা অংশ মোছে, ছবি নয়।", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                INK_COLORS.forEach { c ->
+                    val picked = tool == InkTool.BRUSH && c == color
+                    Box(
+                        Modifier.size(30.dp)
+                            .clip(CircleShape)
+                            .background(Color(c))
+                            .border(if (picked) 3.dp else 1.dp, if (picked) cs.primary else cs.outline, CircleShape)
+                            .clickable(enabled = enabled) { onColor(c) }
+                            .semantics { contentDescription = "রং" },
+                    )
+                }
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("সাইজ", style = MaterialTheme.typography.bodySmall)
+                Slider(
+                    value = size.coerceIn(INK_MIN_SIZE, INK_MAX_SIZE),
+                    onValueChange = onSize,
+                    valueRange = INK_MIN_SIZE..INK_MAX_SIZE,
+                    enabled = enabled,
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
     }
