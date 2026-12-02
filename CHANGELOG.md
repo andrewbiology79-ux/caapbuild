@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.90 - Note (দ্রষ্টব্য): empty by default, shown exactly as written
+* The default note of a new paper is now **empty** (`AppSettings.DEFAULT_PAPER_NOTE = ""`). The old default already held "[ দ্রষ্টব্য: … ]" and the renderers wrapped it again, giving "[দ্রষ্টব্য: [ দ্রষ্টব্য: … ] ]".
+* PDF (`PdfPaperContent`) and preview (`PaperPreviewScreen`) show the note **exactly as the owner wrote it**: no "দ্রষ্টব্য:" label and no brackets are added.
+* Tests: `PdfPaperContentTest` (note text unchanged), `AppSettingsTest` (empty default). Papers already saved keep the note they were saved with; an old default text remembered in the form's dropdown can be removed with its 🗑. Not compiled here.
+
 ## 0.2.89 - Create window: new-paper form shows the total marks and remembers earlier texts
 * **মোট মান** (`NewPaperTexts.totalMarks`, `CreateScreen.kt`): beside "N টি নির্বাচিত প্রশ্ন এই প্রশ্নপত্রে যুক্ত হবে" the form shows "মোট মান: ৫০", the sum of the marks of every part (ক/খ/গ/ঘ) of the selected cards. A card without marks counts 0. It follows the selection (added / removed cards) because `CreateViewModel` asks the new `PaperRepository.totalMarksOfCards` only when the picked cards change.
 * **Dropdown with earlier texts** (`HistoryDropdown`): each of the five boxes (title, subject line, note, time, full marks) has a "▾" at its right end. It lists that box's own remembered texts (newest first); a tap puts the text into the box (replacing what is there); the 🗑 beside a text deletes it at once, without a question. Category has no list.

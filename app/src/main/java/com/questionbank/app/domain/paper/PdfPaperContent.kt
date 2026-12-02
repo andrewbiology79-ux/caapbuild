@@ -108,7 +108,7 @@ object PdfPaperContent {
         val fullMarks = PaperPreviewRules.fullMarksLine(header)
         if (duration.isNotEmpty() || fullMarks.isNotEmpty()) top += PdfBlock.Text(duration, PdfTextStyle.HEADER_ROW, right = fullMarks)
         val note = PaperPreviewRules.noteLine(header)
-        if (note.isNotEmpty()) top += PdfBlock.Text("[দ্রষ্টব্য: $note]", PdfTextStyle.NOTE)
+        if (note.isNotEmpty()) top += PdfBlock.Text(note, PdfTextStyle.NOTE)
         top += PdfBlock.Rule(heavy = true)
 
         val questions = input.cards.mapIndexed { index, card -> questionBlocks(index, card, mode) }

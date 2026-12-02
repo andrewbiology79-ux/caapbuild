@@ -62,7 +62,7 @@ class AppSettings(context: Context) {
         private set
 
     /**
-     * Note ("দ্রষ্টব্য") a new question paper starts with. Never chosen = [DEFAULT_PAPER_NOTE]; chosen empty = no note
+     * Note ("দ্রষ্টব্য") a new question paper starts with. Never chosen = [DEFAULT_PAPER_NOTE] (empty); chosen empty = no note
      * (the old app's "ফাঁকা রাখলে কোনো দ্রষ্টব্য আসবে না").
      */
     var defaultPaperNote by mutableStateOf(
@@ -161,9 +161,8 @@ class AppSettings(context: Context) {
     companion object {
         const val PREFS_NAME = "app_settings"
 
-        /** The old app's note for a new paper (plan 2026-11-30, step A). */
-        const val DEFAULT_PAPER_NOTE =
-            "[ দ্রষ্টব্য: ডান পাশের সংখ্যা প্রশ্নের পূর্ণমান নির্দেশক। প্রয়োজনীয় ক্ষেত্রে চিত্র অঙ্কন আবশ্যক। ]"
+        /** A new paper starts with NO note: the owner writes it (the text is shown exactly as written). */
+        const val DEFAULT_PAPER_NOTE = ""
 
         /** The old app's title for a new paper when none was chosen in the settings. */
         const val DEFAULT_PAPER_TITLE = "পদার্থবিজ্ঞান ১ম পত্র - মডেল টেস্ট"

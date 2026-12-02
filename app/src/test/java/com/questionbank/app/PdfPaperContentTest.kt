@@ -49,7 +49,9 @@ class PdfPaperContentTest {
         assertEquals("মডেল টেস্ট", top.texts()[0].text)
         val all = top.joined()
         assertTrue(all.contains("বিষয়: রসায়ন"))
-        assertTrue(all.contains("দ্রষ্টব্য: সব প্রশ্নের উত্তর দাও"))
+        assertTrue(all.contains("সব প্রশ্নের উত্তর দাও"))
+        // the note is shown exactly as written: no label and no brackets are added
+        assertEquals("সব প্রশ্নের উত্তর দাও", top.texts().single { it.style == PdfTextStyle.NOTE }.text)
         // the time stands at the left of one row and the full marks at its right edge, like the sample paper
         val row = top.texts().single { it.style == PdfTextStyle.HEADER_ROW }
         assertEquals("সময়: ২ ঘণ্টা", row.text)

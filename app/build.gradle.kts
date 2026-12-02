@@ -13,8 +13,8 @@ android {
         applicationId = "com.questionbank.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 94
-        versionName = "0.2.89-create-form-history"
+        versionCode = 95
+        versionName = "0.2.90-note-as-written"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

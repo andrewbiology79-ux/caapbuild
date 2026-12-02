@@ -58,11 +58,12 @@ class AppSettingsTest {
     // ---- plan 2026-11-30, step A: defaults for a new question paper ----
 
     @Test
-    fun paperDefaultsStartAsTheOldAppsTitleAndNote() {
+    fun paperDefaultsStartAsTheOldAppsTitleAndAnEmptyNote() {
         val settings = AppSettings(context)
         assertEquals("", settings.defaultPaperTitle)
         assertEquals(AppSettings.DEFAULT_PAPER_TITLE, settings.effectiveDefaultPaperTitle)
-        assertEquals(AppSettings.DEFAULT_PAPER_NOTE, settings.defaultPaperNote)
+        assertEquals("", AppSettings.DEFAULT_PAPER_NOTE)
+        assertEquals("", settings.defaultPaperNote)
     }
 
     @Test

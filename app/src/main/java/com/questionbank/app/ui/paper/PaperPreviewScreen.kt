@@ -289,7 +289,7 @@ private fun SheetHead(header: PreviewHeader, fontSp: TextUnit) {
             }
             HorizontalDivider(color = RuleColor)
             if (note.isNotEmpty()) {
-                Text("দ্রষ্টব্য: $note", color = InkSoftColor, fontSize = fontSp * 0.92f, fontStyle = FontStyle.Italic)
+                Text(note, color = InkSoftColor, fontSize = fontSp * 0.92f, fontStyle = FontStyle.Italic)
             }
         }
     }
