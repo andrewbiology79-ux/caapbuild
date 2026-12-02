@@ -118,6 +118,24 @@ internal fun ToolChip(label: String, selected: Boolean, enabled: Boolean = true,
     }
 }
 
+/** A small square icon-only button (no text); [selected] shows it as pressed in (an on / off switch). */
+@Composable
+internal fun IconChip(symbol: String, description: String, selected: Boolean, enabled: Boolean = true, size: Int = 32, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(10.dp)
+    Box(
+        Modifier.size(size.dp)
+            .clip(shape)
+            .background(if (selected) cs.primary else cs.primaryContainer.copy(alpha = if (enabled) 1f else 0.4f))
+            .border(1.dp, if (selected) cs.primary else cs.outlineVariant, shape)
+            .clickable(enabled = enabled, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(symbol, color = if (selected) cs.onPrimary else if (enabled) cs.primary else cs.onSurface.copy(alpha = 0.35f), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
 /**
  * A button that acts once when pressed and, while it stays pressed, keeps acting at a steady pace:
  * the first repeat comes after [REPEAT_FIRST_MS], then one every [REPEAT_EVERY_MS]. It never speeds up,

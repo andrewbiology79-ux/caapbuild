@@ -87,7 +87,7 @@ private const val FILTER_STEP = 0.30f
 private fun baseKeyOf(rotation: Int, scan: ImageScanMode, filters: ImageFilters): String = "$rotation|${scan.name}|$filters"
 
 /**
- * Picture editor. Layout: a ribbon (undo, redo, size, resize), the picture in a fixed window (zoom and move), a zoom row,
+ * Picture editor. Layout: a ribbon (undo, redo, size, resize), the picture in a fixed window (zoom and move),
  * then folding bars (crop, filters, draw, rotate) that scroll. Full screen: Back (left of undo) asks before leaving, the tick (right of resize) saves.
  * Order of work when saving: rotate -> scan mode -> filters -> drawing -> crop -> resize.
  */
@@ -334,6 +334,25 @@ internal fun ImageEditDialog(
         )
     }
 
+    // Zoom group (icons only, one bordered box); it sits inside the "আঁকুন" bar next to brush / eraser / colour picker.
+    val zoomGroup: @Composable () -> Unit = {
+        Row(
+            Modifier.border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp)).padding(horizontal = 6.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            IconChip("↺", "রিসেট", selected = false, enabled = base != null, size = 30) { view = ViewTransform() }
+            IconChip("✋", "সরান", selected = panLock, enabled = base != null, size = 30) { panLock = !panLock }
+            Text("${(view.zoom * 100).roundToInt()}%", style = MaterialTheme.typography.labelSmall, fontSize = 11.sp)
+            RepeatStepButton("−", base != null && view.zoom > ZOOM_MIN, description = "জুম আউট", size = 30) { n ->
+                applyView(if (n == 0) 1f / ZOOM_TAP_FACTOR else 1f / ZOOM_HOLD_FACTOR, 0f, 0f, 0f, 0f)
+            }
+            RepeatStepButton("+", base != null && view.zoom < ZOOM_MAX, description = "জুম ইন", size = 30) { n ->
+                applyView(if (n == 0) ZOOM_TAP_FACTOR else ZOOM_HOLD_FACTOR, 0f, 0f, 0f, 0f)
+            }
+        }
+    }
+
     val screenHeightDp = LocalConfiguration.current.screenHeightDp
     val viewportHeight = (screenHeightDp * VIEWPORT_SCREEN_SHARE).dp
     val editEnabled = !saving && source != null
@@ -471,28 +490,6 @@ internal fun ImageEditDialog(
                         }
                     }
                 }
-                // Zoom group (one bordered box): reset, "only zoom / move" switch, zoom percent, zoom out, zoom in.
-                Row(
-                    Modifier.fillMaxWidth()
-                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    ToolChip("↺ রিসেট", selected = false, enabled = base != null) { view = ViewTransform() }
-                    ToolChip(if (panLock) "✋ সরানো চালু" else "✋ সরান", selected = panLock, enabled = base != null) { panLock = !panLock }
-                    Spacer(Modifier.weight(1f))
-                    if (previewState.value != null && previewKey != currentPreviewKey && !loading) {
-                        CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                    }
-                    Text("🔍 ${(view.zoom * 100).roundToInt()}%", style = MaterialTheme.typography.labelMedium)
-                    RepeatStepButton("−", base != null && view.zoom > ZOOM_MIN, description = "জুম আউট", size = 34) { n ->
-                        applyView(if (n == 0) 1f / ZOOM_TAP_FACTOR else 1f / ZOOM_HOLD_FACTOR, 0f, 0f, 0f, 0f)
-                    }
-                    RepeatStepButton("+", base != null && view.zoom < ZOOM_MAX, description = "জুম ইন", size = 34) { n ->
-                        applyView(if (n == 0) ZOOM_TAP_FACTOR else ZOOM_HOLD_FACTOR, 0f, 0f, 0f, 0f)
-                    }
-                }
                 // The options: only this part scrolls.
                 Column(
                     Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
@@ -532,6 +529,7 @@ internal fun ImageEditDialog(
                     }
                     EditorBar("আঁকুন", drawOpen, { drawOpen = !drawOpen; if (!drawOpen) pickMode = false }) {
                         InkControls(
+                            zoomGroup = zoomGroup,
                             enabled = editEnabled,
                             tool = inkTool,
                             onTool = { inkTool = it; pickMode = false },
@@ -604,6 +602,7 @@ private fun EditHistoryButton(symbol: String, description: String, enabled: Bool
 /** The pen controls: brush / eraser / colour picker, the colour palette, the pen size and "clear all drawing". */
 @Composable
 private fun InkControls(
+    zoomGroup: @Composable () -> Unit,
     enabled: Boolean,
     tool: InkTool,
     onTool: (InkTool) -> Unit,
@@ -619,17 +618,23 @@ private fun InkControls(
 ) {
     val cs = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            ToolChip("🖌 ব্রাশ", selected = tool == InkTool.BRUSH && !pickMode, enabled = enabled) { onTool(InkTool.BRUSH) }
-            ToolChip("🧽 ইরেজার", selected = tool == InkTool.ERASER && !pickMode, enabled = enabled) { onTool(InkTool.ERASER) }
-            ToolChip("💧 রং নিন", selected = pickMode, enabled = enabled) { onPickMode(!pickMode) }
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            IconChip("🖌", "ব্রাশ", selected = tool == InkTool.BRUSH && !pickMode, enabled = enabled) { onTool(InkTool.BRUSH) }
+            IconChip("🧽", "ইরেজার", selected = tool == InkTool.ERASER && !pickMode, enabled = enabled) { onTool(InkTool.ERASER) }
+            IconChip("💧", "রং নিন", selected = pickMode, enabled = enabled) { onPickMode(!pickMode) }
+            zoomGroup()
         }
-        Text(
-            if (pickMode) "ছবির যেকোনো জায়গায় ট্যাপ করুন, সেই জায়গার রং ব্রাশের রং হবে। জুম করে নিলে আরও নিখুঁত রং পাওয়া যায়।"
-            else "এক আঙুলে আঁকুন, দুই আঙুলে জুম ও সরান। শুধু জুম বা সরাতে চাইলে ছবির নিচের ✋ সরান চালু করুন। ইরেজার শুধু আঁকা অংশ মোছে, ছবি নয়।",
-            style = MaterialTheme.typography.bodySmall,
-            color = cs.onSurfaceVariant,
-        )
+        if (pickMode) {
+            Text(
+                "ছবির যেকোনো জায়গায় ট্যাপ করুন, সেই জায়গার রং ব্রাশের রং হবে। জুম করে নিলে আরও নিখুঁত রং পাওয়া যায়।",
+                style = MaterialTheme.typography.bodySmall,
+                color = cs.onSurfaceVariant,
+            )
+        }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             (pickedColors + INK_COLORS).distinct().forEach { c ->
                 ColorSwatch(c, picked = tool == InkTool.BRUSH && c == color, enabled = enabled) { onColor(c) }
