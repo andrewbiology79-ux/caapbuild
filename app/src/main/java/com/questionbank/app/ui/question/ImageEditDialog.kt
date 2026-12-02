@@ -4,86 +4,64 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color as AndroidColor
 import android.graphics.Matrix
-import androidx.compose.foundation.Image
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.AlertDialog
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import kotlinx.coroutines.delay
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChanged
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.questionbank.app.media.ImagePipeline
 import com.questionbank.app.media.ImageScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.max
@@ -92,7 +70,21 @@ import kotlin.math.roundToInt
 private enum class ImageScanMode { ORIGINAL, CLEAN_GRAY, BLACK_WHITE }
 private enum class CropSide(val label: String) { TOP("উপর"), BOTTOM("নিচ"), LEFT("বাম"), RIGHT("ডান") }
 
-/** Legacy-equivalent image editor: rotate, four-edge crop, clean grayscale and Otsu black/white scan. */
+/** One tap on a crop − / + button moves the edge by this many percent (holding the button keeps going and speeds up). */
+private const val CROP_STEP = 0.30f
+/** The pen width range shown to the user, in pixels of the picture. */
+private const val BRUSH_MIN_PX = 1f
+private const val BRUSH_MAX_PX = 100f
+/** The picture window takes this share of the screen height and stays fixed; only the options below it scroll. */
+private const val VIEWPORT_SCREEN_SHARE = 0.40f
+
+private fun baseKeyOf(rotation: Int, scan: ImageScanMode, filters: ImageFilters): String = "$rotation|${scan.name}|$filters"
+
+/**
+ * Picture editor. Layout: a ribbon (undo, redo, size, resize), the picture in a fixed window (zoom and move), a zoom row,
+ * then folding bars (crop, filters, draw, rotate) that scroll, and Cancel / Save at the bottom.
+ * Order of work when saving: rotate -> scan mode -> filters -> drawing -> crop -> resize.
+ */
 @Composable
 internal fun ImageEditDialog(
     pipeline: ImagePipeline,
@@ -104,9 +96,9 @@ internal fun ImageEditDialog(
     val scope = rememberCoroutineScope()
     val sourceState = remember(imageId) { mutableStateOf<Bitmap?>(null) }
     val previewState = remember(imageId) { mutableStateOf<Bitmap?>(null) }
-    // The full (rotated + scan-mode) picture shown while cropping. It never shrinks: the cut part is only shaded on top of it.
+    // The full (rotated + scan-mode + filtered) picture shown while editing. It never shrinks: the cut part is only shaded on top of it.
     val baseState = remember(imageId) { mutableStateOf<Bitmap?>(null) }
-    // Which rotation / scan mode the base picture above was made for (so a stale one is never used for Save).
+    // Which rotation / scan mode / filters the base picture above was made for (so a stale one is never used for Save).
     var baseKey by remember(imageId) { mutableStateOf("") }
     var loading by remember(imageId) { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
@@ -117,6 +109,7 @@ internal fun ImageEditDialog(
     var left by remember(imageId) { mutableStateOf(0f) }
     var right by remember(imageId) { mutableStateOf(0f) }
     var scan by remember(imageId) { mutableStateOf(ImageScanMode.ORIGINAL) }
+    var filters by remember(imageId) { mutableStateOf(ImageFilters()) }
     // Resize target (0 = keep size). Applied after rotate/crop/scan; the whole picture is scaled to exactly this size (it may stretch).
     var targetW by remember(imageId) { mutableStateOf(0) }
     var targetH by remember(imageId) { mutableStateOf(0) }
@@ -125,10 +118,22 @@ internal fun ImageEditDialog(
     // Counts every change of [strokes], so the preview / undo logic never has to compare whole point lists.
     var inkRev by remember(imageId) { mutableStateOf(0) }
     var liveStroke by remember(imageId) { mutableStateOf<InkStroke?>(null) }
-    var drawMode by remember(imageId) { mutableStateOf(false) }
     var inkTool by remember { mutableStateOf(InkTool.BRUSH) }
     var inkColor by remember { mutableStateOf(INK_COLORS.first()) }
     var inkSize by remember { mutableStateOf(INK_DEFAULT_SIZE) }
+    var pickMode by remember { mutableStateOf(false) }
+    var pickedColors by remember { mutableStateOf<List<Int>>(emptyList()) }
+    // The folding bars: all closed at first. Drawing is on while the "আঁকুন" bar is open.
+    var cropOpen by remember(imageId) { mutableStateOf(false) }
+    var filterOpen by remember(imageId) { mutableStateOf(false) }
+    var drawOpen by remember(imageId) { mutableStateOf(false) }
+    var rotateOpen by remember(imageId) { mutableStateOf(false) }
+    // Zoom / move of the picture window (only how it is shown, never part of the saved picture).
+    var view by remember(imageId) { mutableStateOf(ViewTransform()) }
+    var viewW by remember { mutableStateOf(0f) }
+    var viewH by remember { mutableStateOf(0f) }
+    // On: one finger only zooms / moves the picture, nothing is drawn.
+    var panLock by remember { mutableStateOf(false) }
     fun setStrokes(list: List<InkStroke>) {
         strokes = list
         inkRev += 1
@@ -139,11 +144,12 @@ internal fun ImageEditDialog(
     var customSizes by remember { mutableStateOf(loadCustomSizes(context)) }
     var resizeMenuOpen by remember { mutableStateOf(false) }
     var addSizeOpen by remember { mutableStateOf(false) }
-    // A crop/rotation/scan change invalidates the old preview immediately. Do not allow Save
+    // A crop/rotation/scan/filter change invalidates the old preview immediately. Do not allow Save
     // until the preview that matches the current controls has finished rendering.
     var previewKey by remember(imageId) { mutableStateOf("") }
-    val currentPreviewKey = "$rotation|$top|$bottom|$left|$right|${scan.name}|$targetW|$targetH|$inkRev"
-    val hasEdits = targetW > 0 || rotation != 0 || top > 0f || bottom > 0f || left > 0f || right > 0f || scan != ImageScanMode.ORIGINAL || strokes.isNotEmpty()
+    val currentPreviewKey = "$rotation|$top|$bottom|$left|$right|${scan.name}|$filters|$targetW|$targetH|$inkRev"
+    val hasEdits = targetW > 0 || rotation != 0 || top > 0f || bottom > 0f || left > 0f || right > 0f ||
+        scan != ImageScanMode.ORIGINAL || !filters.isNone || strokes.isNotEmpty()
 
     LaunchedEffect(imageId, pendingFiles) {
         loading = true
@@ -158,34 +164,39 @@ internal fun ImageEditDialog(
     }
 
     val source = sourceState.value
-    // Order of work, so that what you see is what gets saved: rotate -> scan mode on the WHOLE picture -> crop -> resize.
+    // Order of work, so that what you see is what gets saved: rotate -> scan mode on the WHOLE picture -> filters -> crop -> resize.
     // Choose black-and-white and the picture itself turns black-and-white; cropping then cuts that black-and-white picture.
-    LaunchedEffect(source, rotation, scan) {
+    LaunchedEffect(source, rotation, scan, filters) {
         if (source == null) return@LaunchedEffect
-        val renderKey = "$rotation|${scan.name}"
-        val full = withContext(Dispatchers.Default) { renderBase(source, rotation, scan) }
+        // A burst of changes (dragging a bar, holding −/+) waits a moment, so only the last one is rendered.
+        if (baseState.value != null) delay(120)
+        val renderKey = baseKeyOf(rotation, scan, filters)
+        val full = withContext(Dispatchers.Default) {
+            val renderScope = this
+            renderBase(source, rotation, scan, filters) { renderScope.ensureActive() }
+        }
         baseState.value = full
         baseKey = renderKey
     }
     val base = baseState.value
-    LaunchedEffect(base, baseKey, rotation, top, bottom, left, right, scan, targetW, targetH, inkRev) {
-        if (base == null || baseKey != "$rotation|${scan.name}") return@LaunchedEffect
-        val renderKey = "$rotation|$top|$bottom|$left|$right|${scan.name}|$targetW|$targetH|$inkRev"
+    LaunchedEffect(base, baseKey, rotation, top, bottom, left, right, scan, filters, targetW, targetH, inkRev) {
+        if (base == null || baseKey != baseKeyOf(rotation, scan, filters)) return@LaunchedEffect
+        val renderKey = "$rotation|$top|$bottom|$left|$right|${scan.name}|$filters|$targetW|$targetH|$inkRev"
         val inkNow = strokes
-        // Order of work: the drawing goes on the rotated + scanned picture, then comes the crop and the resize.
+        // Order of work: the drawing goes on the rotated + scanned + filtered picture, then comes the crop and the resize.
         val next = withContext(Dispatchers.Default) { cropAndResize(renderInk(base, inkNow), top, bottom, left, right, targetW, targetH) }
         previewState.value = next
         previewKey = renderKey
     }
 
-    // Undo / redo of every edit in this window (rotate, crop, scan mode, resize). A burst of changes (dragging a bar,
-    // typing a number) is one step: it is stored once the controls have been still for a moment, or when Undo / Redo is pressed.
+    // Undo / redo of every edit in this window (rotate, crop, scan mode, filters, resize, drawing). A burst of changes (dragging a bar,
+    // typing a number, holding −/+) is one step: it is stored once the controls have been still for a moment, or when Undo / Redo is pressed.
     val undoStack = remember(imageId) { mutableStateListOf<ImageEditState>() }
     val redoStack = remember(imageId) { mutableStateListOf<ImageEditState>() }
     var committed by remember(imageId) { mutableStateOf(ImageEditState()) }
-    val currentEdit = ImageEditState(rotation, top, bottom, left, right, scan, targetW, targetH, strokes)
+    val currentEdit = ImageEditState(rotation, top, bottom, left, right, scan, targetW, targetH, strokes, filters)
     fun commitPending() {
-        val now = ImageEditState(rotation, top, bottom, left, right, scan, targetW, targetH, strokes)
+        val now = ImageEditState(rotation, top, bottom, left, right, scan, targetW, targetH, strokes, filters)
         if (now != committed) {
             undoStack.add(committed)
             redoStack.clear()
@@ -199,6 +210,7 @@ internal fun ImageEditDialog(
         left = state.left
         right = state.right
         scan = state.scan
+        filters = state.filters
         targetW = state.targetW
         targetH = state.targetH
         liveStroke = null
@@ -217,7 +229,7 @@ internal fun ImageEditDialog(
         undoStack.add(committed)
         restoreEdit(redoStack.removeAt(redoStack.lastIndex))
     }
-    LaunchedEffect(rotation, top, bottom, left, right, scan, targetW, targetH, inkRev) {
+    LaunchedEffect(rotation, top, bottom, left, right, scan, filters, targetW, targetH, inkRev) {
         delay(350)
         commitPending()
     }
@@ -232,6 +244,31 @@ internal fun ImageEditDialog(
             CropSide.LEFT -> left = value
             CropSide.RIGHT -> right = value
         }
+    }
+
+    fun applyView(zoomFactor: Float, focusX: Float, focusY: Float, panDx: Float, panDy: Float) {
+        val b = baseState.value ?: return
+        val fit = fitSize(viewW, viewH, b.width.toFloat() / b.height.toFloat().coerceAtLeast(1f))
+        view = transformView(view, zoomFactor, focusX, focusY, panDx, panDy, viewW, viewH, fit)
+    }
+
+    fun rotateBy(delta: Int) {
+        rotation = (rotation + delta) % 360
+        top = 0f; bottom = 0f; left = 0f; right = 0f
+        liveStroke = null
+        view = ViewTransform()
+        if (strokes.isNotEmpty()) setStrokes(if (delta == 90) rotateInkRight(strokes) else rotateInkLeft(strokes))
+    }
+
+    fun pickColorAt(p: InkPoint) {
+        val b = baseState.value ?: return
+        val x = (p.x * (b.width - 1)).roundToInt().coerceIn(0, b.width - 1)
+        val y = (p.y * (b.height - 1)).roundToInt().coerceIn(0, b.height - 1)
+        val argb = b.getPixel(x, y) or (0xFF shl 24)
+        inkColor = argb
+        inkTool = InkTool.BRUSH
+        pickMode = false
+        pickedColors = (listOf(argb) + pickedColors.filter { it != argb }).take(8)
     }
 
     if (addSizeOpen) {
@@ -249,16 +286,28 @@ internal fun ImageEditDialog(
         )
     }
 
+    val screenHeightDp = LocalConfiguration.current.screenHeightDp
+    val viewportHeight = (screenHeightDp * VIEWPORT_SCREEN_SHARE).dp
+    val editEnabled = !saving && source != null
+    val role = when {
+        saving || panLock -> PointerRole.MOVE
+        pickMode && drawOpen -> PointerRole.PICK
+        drawOpen -> PointerRole.DRAW
+        else -> PointerRole.MOVE
+    }
+    // The pen size is shown in pixels of the picture; it is kept as a fraction of the longer side (so it survives rotation and resize).
+    val longSide = (base?.let { max(it.width, it.height) } ?: 1000).toFloat()
+    val brushPx = (inkSize * longSide).coerceIn(BRUSH_MIN_PX, BRUSH_MAX_PX)
+
     Dialog(onDismissRequest = { if (!saving) onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
-            modifier = Modifier.fillMaxWidth(0.96f).heightIn(max = 760.dp),
+            modifier = Modifier.fillMaxWidth(0.96f).fillMaxHeight(0.96f),
             shape = MaterialTheme.shapes.extraLarge,
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 8.dp,
         ) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("ছবি এডিট", style = MaterialTheme.typography.titleLarge)
-                // Ribbon: undo / redo, current resolution, resize dropdown.
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Ribbon: undo / redo, current resolution, resize dropdown (left to right).
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     EditHistoryButton("↶", "আনডু", canUndo) { undoEdit() }
                     EditHistoryButton("↷", "রিডু", canRedo) { redoEdit() }
@@ -273,7 +322,7 @@ internal fun ImageEditDialog(
                     )
                     Box {
                         OutlinedButton(
-                            enabled = !saving && source != null,
+                            enabled = editEnabled,
                             onClick = { resizeMenuOpen = true },
                             contentPadding = PaddingValues(horizontal = 8.dp),
                         ) {
@@ -298,21 +347,25 @@ internal fun ImageEditDialog(
                         }
                     }
                 }
+                // The picture window: fixed (it does not scroll with the options below), the picture is shown whole and can be zoomed.
                 Surface(
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp),
+                    modifier = Modifier.fillMaxWidth().height(viewportHeight),
                     color = MaterialTheme.colorScheme.surfaceVariant,
                     shape = MaterialTheme.shapes.medium,
                 ) {
-                    val fixedPicture = baseState.value
                     when {
-                        loading -> Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            CircularProgressIndicator()
-                            Text("ছবি লোড হচ্ছে…")
+                        loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                CircularProgressIndicator()
+                                Text("ছবি লোড হচ্ছে…")
+                            }
                         }
-                        fixedPicture != null -> CropPreview(
-                            fixedPicture, top, bottom, left, right,
+                        base != null -> EditViewport(
+                            base = base,
+                            top = top, bottom = bottom, left = left, right = right,
+                            transform = view,
+                            role = role,
                             ink = InkInput(
-                                enabled = drawMode && !saving,
                                 strokes = strokes,
                                 live = liveStroke,
                                 onStart = { p ->
@@ -325,69 +378,112 @@ internal fun ImageEditDialog(
                                     liveStroke = null
                                     commitPending()
                                 },
+                                onCancel = { liveStroke = null },
                             ),
+                            onViewSize = { w, h -> viewW = w; viewH = h },
+                            onTransform = { z, fx, fy, dx, dy -> applyView(z, fx, fy, dx, dy) },
+                            onPick = { p -> pickColorAt(p) },
+                            modifier = Modifier.fillMaxSize(),
                         )
-                        source != null -> Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            CircularProgressIndicator()
-                            Text("প্রিভিউ তৈরি হচ্ছে…")
+                        source != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                CircularProgressIndicator()
+                                Text("প্রিভিউ তৈরি হচ্ছে…")
+                            }
                         }
-                        else -> Text(error.ifBlank { "ছবি দেখা যাচ্ছে না।" }, modifier = Modifier.padding(20.dp))
+                        else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(error.ifBlank { "ছবি দেখা যাচ্ছে না।" }, modifier = Modifier.padding(20.dp))
+                        }
                     }
                 }
-                InkControls(
-                    enabled = !saving && source != null,
-                    drawMode = drawMode,
-                    onDrawMode = { drawMode = it },
-                    tool = inkTool,
-                    onTool = { inkTool = it },
-                    color = inkColor,
-                    onColor = { inkColor = it; inkTool = InkTool.BRUSH },
-                    size = inkSize,
-                    onSize = { inkSize = it },
-                    hasStrokes = strokes.isNotEmpty(),
-                    onClearAll = { liveStroke = null; setStrokes(emptyList()); commitPending() },
-                )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        enabled = !saving && source != null,
-                        modifier = Modifier.weight(1f),
-                        onClick = { rotation = (rotation + 270) % 360; top = 0f; bottom = 0f; left = 0f; right = 0f; liveStroke = null; if (strokes.isNotEmpty()) setStrokes(rotateInkLeft(strokes)) },
-                    ) { Text("↶ বাঁয়ে ঘোরাও") }
-                    OutlinedButton(
-                        enabled = !saving && source != null,
-                        modifier = Modifier.weight(1f),
-                        onClick = { rotation = (rotation + 90) % 360; top = 0f; bottom = 0f; left = 0f; right = 0f; liveStroke = null; if (strokes.isNotEmpty()) setStrokes(rotateInkRight(strokes)) },
-                    ) { Text("↷ ডানে ঘোরাও") }
-                }
-                Text("ক্রপ (কেটে ফেলার অংশ)", style = MaterialTheme.typography.titleSmall)
-                CropSide.entries.forEach { side ->
-                    val value = when (side) {
-                        CropSide.TOP -> top
-                        CropSide.BOTTOM -> bottom
-                        CropSide.LEFT -> left
-                        CropSide.RIGHT -> right
-                    }
-                    CropRow(
-                        label = side.label,
-                        value = value,
-                        maxValue = 100f,
-                        enabled = !saving && source != null,
-                        onChange = { updateCrop(side, it) },
-                    )
-                }
-                Text("স্ক্যান মোড (কাগজের ছবির জন্য)", style = MaterialTheme.typography.titleSmall)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    FilterChip(selected = scan == ImageScanMode.ORIGINAL, onClick = { scan = ImageScanMode.ORIGINAL }, label = { Text("যেমন আছে") }, enabled = !saving, modifier = Modifier.weight(1f))
-                    FilterChip(selected = scan == ImageScanMode.CLEAN_GRAY, onClick = { scan = ImageScanMode.CLEAN_GRAY }, label = { Text("পরিষ্কার (গ্রে)") }, enabled = !saving, modifier = Modifier.weight(1f))
-                    FilterChip(selected = scan == ImageScanMode.BLACK_WHITE, onClick = { scan = ImageScanMode.BLACK_WHITE }, label = { Text("সাদা-কালো") }, enabled = !saving, modifier = Modifier.weight(1f))
-                }
-                if (previewState.value != null && previewKey != currentPreviewKey && !loading) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Zoom row: reset, "only zoom / move" switch (no drawing while it is on), zoom out, zoom in.
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ToolChip("↺ রিসেট", selected = false, enabled = base != null) { view = ViewTransform() }
+                    ToolChip(if (panLock) "✋ সরানো চালু" else "✋ সরান", selected = panLock, enabled = base != null) { panLock = !panLock }
+                    Spacer(Modifier.weight(1f))
+                    if (previewState.value != null && previewKey != currentPreviewKey && !loading) {
                         CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                        Text("পরিবর্তিত প্রিভিউ তৈরি হচ্ছে…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text("${(view.zoom * 100).roundToInt()}%", style = MaterialTheme.typography.labelMedium)
+                    RepeatStepButton("−", base != null && view.zoom > ZOOM_MIN, description = "জুম আউট", size = 34) { n ->
+                        applyView(if (n == 0) 1f / ZOOM_TAP_FACTOR else 1f / ZOOM_HOLD_FACTOR, 0f, 0f, 0f, 0f)
+                    }
+                    RepeatStepButton("+", base != null && view.zoom < ZOOM_MAX, description = "জুম ইন", size = 34) { n ->
+                        applyView(if (n == 0) ZOOM_TAP_FACTOR else ZOOM_HOLD_FACTOR, 0f, 0f, 0f, 0f)
                     }
                 }
-                if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                // The options: only this part scrolls.
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    EditorBar("ক্রপ করুন (কেটে ফেলার অংশ)", cropOpen, { cropOpen = !cropOpen }) {
+                        CropSide.entries.forEach { side ->
+                            val value = when (side) {
+                                CropSide.TOP -> top
+                                CropSide.BOTTOM -> bottom
+                                CropSide.LEFT -> left
+                                CropSide.RIGHT -> right
+                            }
+                            ValueRow(
+                                label = side.label,
+                                value = value,
+                                min = 0f,
+                                max = 100f,
+                                step = CROP_STEP,
+                                enabled = editEnabled,
+                                unit = "%",
+                                onChange = { updateCrop(side, it) },
+                            )
+                        }
+                    }
+                    EditorBar("ফিল্টার", filterOpen, { filterOpen = !filterOpen }) {
+                        Text("স্ক্যান মোড (কাগজের ছবির জন্য)", style = MaterialTheme.typography.labelMedium)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            FilterChip(selected = scan == ImageScanMode.ORIGINAL, onClick = { scan = ImageScanMode.ORIGINAL }, label = { Text("যেমন আছে") }, enabled = !saving, modifier = Modifier.weight(1f))
+                            FilterChip(selected = scan == ImageScanMode.CLEAN_GRAY, onClick = { scan = ImageScanMode.CLEAN_GRAY }, label = { Text("পরিষ্কার (গ্রে)") }, enabled = !saving, modifier = Modifier.weight(1f))
+                            FilterChip(selected = scan == ImageScanMode.BLACK_WHITE, onClick = { scan = ImageScanMode.BLACK_WHITE }, label = { Text("সাদা-কালো") }, enabled = !saving, modifier = Modifier.weight(1f))
+                        }
+                        ValueRow("Contrast (কনট্রাস্ট)", filters.contrast, -100f, 100f, 1f, editEnabled, "%", { filters = filters.copy(contrast = it) }, snap = 1f, stacked = true)
+                        ValueRow("B&W High Contrast", filters.bwHigh, 0f, 100f, 1f, editEnabled, "%", { filters = filters.copy(bwHigh = it) }, snap = 1f, stacked = true)
+                        ValueRow("Sharpen (শার্পেন)", filters.sharpen, 0f, 100f, 1f, editEnabled, "%", { filters = filters.copy(sharpen = it) }, snap = 1f, stacked = true)
+                        ValueRow("Auto Tone (অটো টোন)", filters.autoTone, 0f, 100f, 1f, editEnabled, "%", { filters = filters.copy(autoTone = it) }, snap = 1f, stacked = true)
+                    }
+                    EditorBar("আঁকুন", drawOpen, { drawOpen = !drawOpen; if (!drawOpen) pickMode = false }) {
+                        InkControls(
+                            enabled = editEnabled,
+                            tool = inkTool,
+                            onTool = { inkTool = it; pickMode = false },
+                            color = inkColor,
+                            onColor = { inkColor = it; inkTool = InkTool.BRUSH; pickMode = false },
+                            pickMode = pickMode,
+                            onPickMode = { pickMode = it },
+                            pickedColors = pickedColors,
+                            sizePx = brushPx,
+                            onSizePx = { px -> inkSize = px.coerceIn(BRUSH_MIN_PX, BRUSH_MAX_PX) / longSide },
+                            hasStrokes = strokes.isNotEmpty(),
+                            onClearAll = { liveStroke = null; setStrokes(emptyList()); commitPending() },
+                        )
+                    }
+                    EditorBar("ঘোরাও (রোটেট)", rotateOpen, { rotateOpen = !rotateOpen }) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                enabled = editEnabled,
+                                modifier = Modifier.weight(1f),
+                                onClick = { rotateBy(270) },
+                            ) { Text("↶ বাঁয়ে ঘোরাও") }
+                            OutlinedButton(
+                                enabled = editEnabled,
+                                modifier = Modifier.weight(1f),
+                                onClick = { rotateBy(90) },
+                            ) { Text("↷ ডানে ঘোরাও") }
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                }
+                if (error.isNotBlank() && !loading && source != null) {
+                    Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     TextButton(enabled = !saving, onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("বাতিল") }
                     Button(
@@ -410,7 +506,6 @@ internal fun ImageEditDialog(
                         else Text("ঠিক আছে / সংরক্ষণ")
                     }
                 }
-                Spacer(Modifier.height(2.dp))
             }
         }
     }
@@ -427,6 +522,7 @@ private data class ImageEditState(
     val targetW: Int = 0,
     val targetH: Int = 0,
     val strokes: List<InkStroke> = emptyList(),
+    val filters: ImageFilters = ImageFilters(),
 )
 
 /** Undo / redo button of the ribbon (same ↶ / ↷ signs as the editor's top bar). */
@@ -446,220 +542,60 @@ private fun EditHistoryButton(symbol: String, description: String, enabled: Bool
     }
 }
 
-/**
- * Crop preview: the whole picture stays still and only the part that will be cut off is shaded
- * (top / bottom / left / right), with a frame around the part that is kept.
- * The box is sized to the picture's exact shape, so the shading lines up with the real pixels.
- */
-@Composable
-private fun CropPreview(base: Bitmap, top: Float, bottom: Float, left: Float, right: Float, ink: InkInput) {
-    val accent = MaterialTheme.colorScheme.primary
-    val picture = remember(base) { base.asImageBitmap() }
-    BoxWithConstraints(
-        Modifier.fillMaxWidth().heightIn(min = 152.dp).padding(4.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        val aspect = base.width.toFloat() / base.height.toFloat().coerceAtLeast(1f)
-        val widthByHeight = 272.dp * aspect
-        val shownWidth = if (widthByHeight < maxWidth) widthByHeight else maxWidth
-        val shownHeight = shownWidth / aspect
-        val inkNow by rememberUpdatedState(ink)
-        Box(
-            Modifier.size(shownWidth, shownHeight).pointerInput(ink.enabled) {
-                if (!ink.enabled) return@pointerInput
-                // One finger draws. While drawing the picture takes the touch, so the window does not scroll.
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    down.consume()
-                    fun norm(x: Float, y: Float) = InkPoint(
-                        (x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f),
-                        (y / size.height.coerceAtLeast(1)).coerceIn(0f, 1f),
-                    )
-                    inkNow.onStart(norm(down.position.x, down.position.y))
-                    do {
-                        val event = awaitPointerEvent()
-                        event.changes.forEach { change ->
-                            if (change.positionChanged()) {
-                                inkNow.onMove(norm(change.position.x, change.position.y))
-                                change.consume()
-                            }
-                        }
-                    } while (event.changes.any { it.pressed })
-                    inkNow.onEnd()
-                }
-            },
-        ) {
-            Image(
-                bitmap = picture,
-                contentDescription = "ক্রপের প্রিভিউ",
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.FillBounds,
-            )
-            // The drawing, in its own layer so the eraser (Clear) only cuts the drawing and not the picture below.
-            Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
-                drawInkStrokes(ink.strokes, ink.live)
-            }
-            Canvas(Modifier.fillMaxSize()) {
-                val w = size.width
-                val h = size.height
-                val x0 = (w * left / 100f).coerceIn(0f, w)
-                val x1 = (w * (1f - right / 100f)).coerceIn(x0, w)
-                val y0 = (h * top / 100f).coerceIn(0f, h)
-                val y1 = (h * (1f - bottom / 100f)).coerceIn(y0, h)
-                val shade = Color.Black.copy(alpha = 0.55f)
-                // Four shaded bands: the part that will be cut off.
-                drawRect(shade, Offset(0f, 0f), Size(w, y0))
-                drawRect(shade, Offset(0f, y1), Size(w, h - y1))
-                drawRect(shade, Offset(0f, y0), Size(x0, y1 - y0))
-                drawRect(shade, Offset(x1, y0), Size(w - x1, y1 - y0))
-                // Frame around the part that stays.
-                drawRect(accent, Offset(x0, y0), Size(x1 - x0, y1 - y0), style = Stroke(width = 2.dp.toPx()))
-            }
-        }
-    }
-}
-
-/** What the picture needs to let a finger draw: the strokes to show, and what to do when a stroke starts, moves and ends. */
-private class InkInput(
-    val enabled: Boolean,
-    val strokes: List<InkStroke>,
-    val live: InkStroke?,
-    val onStart: (InkPoint) -> Unit,
-    val onMove: (InkPoint) -> Unit,
-    val onEnd: () -> Unit,
-)
-
-/** The pen controls: on / off, brush or eraser, colours, size, and "clear all drawing". */
+/** The pen controls: brush / eraser / colour picker, the colour palette, the pen size and "clear all drawing". */
 @Composable
 private fun InkControls(
     enabled: Boolean,
-    drawMode: Boolean,
-    onDrawMode: (Boolean) -> Unit,
     tool: InkTool,
     onTool: (InkTool) -> Unit,
     color: Int,
     onColor: (Int) -> Unit,
-    size: Float,
-    onSize: (Float) -> Unit,
+    pickMode: Boolean,
+    onPickMode: (Boolean) -> Unit,
+    pickedColors: List<Int>,
+    sizePx: Float,
+    onSizePx: (Float) -> Unit,
     hasStrokes: Boolean,
     onClearAll: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-                selected = drawMode,
-                onClick = { onDrawMode(!drawMode) },
-                enabled = enabled,
-                label = { Text(if (drawMode) "✎ আঁকা চালু" else "✎ আঁকুন") },
-            )
-            if (drawMode) {
-                FilterChip(selected = tool == InkTool.BRUSH, onClick = { onTool(InkTool.BRUSH) }, enabled = enabled, label = { Text("ব্রাশ") })
-                FilterChip(selected = tool == InkTool.ERASER, onClick = { onTool(InkTool.ERASER) }, enabled = enabled, label = { Text("ইরেজার") })
-                Spacer(Modifier.weight(1f))
-                TextButton(enabled = enabled && hasStrokes, onClick = onClearAll) { Text("সব মুছুন", color = cs.error) }
-            }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ToolChip("ব্রাশ", selected = tool == InkTool.BRUSH && !pickMode, enabled = enabled) { onTool(InkTool.BRUSH) }
+            ToolChip("ইরেজার", selected = tool == InkTool.ERASER && !pickMode, enabled = enabled) { onTool(InkTool.ERASER) }
+            ToolChip("💧 রং নিন", selected = pickMode, enabled = enabled) { onPickMode(!pickMode) }
         }
-        if (drawMode) {
-            Text("ছবির ওপর আঙুল টেনে আঁকুন। ইরেজার শুধু আঁকা অংশ মোছে, ছবি নয়।", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                INK_COLORS.forEach { c ->
-                    val picked = tool == InkTool.BRUSH && c == color
-                    Box(
-                        Modifier.size(30.dp)
-                            .clip(CircleShape)
-                            .background(Color(c))
-                            .border(if (picked) 3.dp else 1.dp, if (picked) cs.primary else cs.outline, CircleShape)
-                            .clickable(enabled = enabled) { onColor(c) }
-                            .semantics { contentDescription = "রং" },
-                    )
-                }
-            }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("সাইজ", style = MaterialTheme.typography.bodySmall)
-                Slider(
-                    value = size.coerceIn(INK_MIN_SIZE, INK_MAX_SIZE),
-                    onValueChange = onSize,
-                    valueRange = INK_MIN_SIZE..INK_MAX_SIZE,
-                    enabled = enabled,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-    }
-}
-
-private fun cropText(v: Float): String =
-    String.format(java.util.Locale.US, "%.2f", v).trimEnd('0').trimEnd('.')
-
-/** One crop edge: label, fine slider (0.01% steps, no limit), − / + buttons (0.30% per tap) and a box to type an exact value such as 12.5. */
-@Composable
-private fun CropRow(label: String, value: Float, maxValue: Float, enabled: Boolean, onChange: (Float) -> Unit) {
-    val cs = MaterialTheme.colorScheme
-    var text by remember { mutableStateOf(cropText(value)) }
-    // Follow outside changes (slider, rotate reset, opposite edge limit) without fighting the user's typing ("12." stays "12.").
-    LaunchedEffect(value) {
-        val parsed = text.toFloatOrNull()
-        if (parsed != null && kotlin.math.abs(parsed - value) > 0.0001f) text = cropText(value)
-    }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(label, modifier = Modifier.width(30.dp), style = MaterialTheme.typography.bodySmall)
-        Slider(
-            value = value.coerceIn(0f, maxValue),
-            onValueChange = { onChange((it * 100f).roundToInt() / 100f) },
-            valueRange = 0f..maxValue,
-            enabled = enabled,
-            modifier = Modifier.weight(1f),
+        Text(
+            if (pickMode) "ছবির যেকোনো জায়গায় ট্যাপ করুন, সেই জায়গার রং ব্রাশের রং হবে। জুম করে নিলে আরও নিখুঁত রং পাওয়া যায়।"
+            else "এক আঙুলে আঁকুন, দুই আঙুলে জুম ও সরান। শুধু জুম বা সরাতে চাইলে ছবির নিচের ✋ সরান চালু করুন। ইরেজার শুধু আঁকা অংশ মোছে, ছবি নয়।",
+            style = MaterialTheme.typography.bodySmall,
+            color = cs.onSurfaceVariant,
         )
-        CropStepButton("−", enabled && value > 0f) { onChange((((value * 100f).roundToInt() - CROP_STEP_HUNDREDTHS) / 100f).coerceIn(0f, maxValue)) }
-        Box(
-            Modifier.width(52.dp).height(28.dp)
-                .border(1.dp, cs.outline, RoundedCornerShape(6.dp))
-                .padding(horizontal = 5.dp),
-            contentAlignment = Alignment.CenterEnd,
-        ) {
-            BasicTextField(
-                value = text,
-                onValueChange = { raw ->
-                    val clean = raw.filter { it.isDigit() || it == '.' }.take(6)
-                    if (clean.count { it == '.' } <= 1) {
-                        text = clean
-                        clean.toFloatOrNull()?.let { typed ->
-                            val limited = (typed * 100f).roundToInt() / 100f
-                            onChange(limited.coerceIn(0f, maxValue))
-                        }
-                    }
-                },
-                enabled = enabled,
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                textStyle = TextStyle(color = cs.onSurface, fontSize = 12.sp, textAlign = TextAlign.End),
-                cursorBrush = SolidColor(cs.primary),
-                modifier = Modifier.fillMaxWidth(),
-            )
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            (pickedColors + INK_COLORS).distinct().forEach { c ->
+                ColorSwatch(c, picked = tool == InkTool.BRUSH && c == color, enabled = enabled) { onColor(c) }
+            }
         }
-        CropStepButton("+", enabled && value < maxValue) { onChange((((value * 100f).roundToInt() + CROP_STEP_HUNDREDTHS) / 100f).coerceIn(0f, maxValue)) }
-        Text("%", style = MaterialTheme.typography.labelSmall)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ColorSwatch(color, picked = false, enabled = false) {}
+            Text(String.format(java.util.Locale.US, "#%06X", color and 0xFFFFFF), style = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.weight(1f))
+            TextButton(enabled = enabled && hasStrokes, onClick = onClearAll) { Text("সব মুছুন", color = cs.error) }
+        }
+        ValueRow(
+            label = "ব্রাশের মাপ",
+            value = sizePx,
+            min = BRUSH_MIN_PX,
+            max = BRUSH_MAX_PX,
+            step = 0.1f,
+            enabled = enabled,
+            unit = "px",
+            onChange = onSizePx,
+            snap = 0.1f,
+            stacked = true,
+        )
     }
 }
-
-/** Small − / + button: one tap moves the crop edge by [CROP_STEP_HUNDREDTHS] hundredths of a percent (30 = 0.30%). */
-@Composable
-private fun CropStepButton(symbol: String, enabled: Boolean, onClick: () -> Unit) {
-    val cs = MaterialTheme.colorScheme
-    Box(
-        Modifier.size(26.dp)
-            .clip(RoundedCornerShape(6.dp))
-            .background(if (enabled) cs.primaryContainer else cs.surfaceVariant)
-            .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(symbol, color = if (enabled) cs.primary else cs.onSurface.copy(alpha = 0.3f), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-    }
-}
-
-/** One tap on a crop − / + button, in hundredths of a percent: 30 = 0.30%. Change this one number to change the step. */
-private const val CROP_STEP_HUNDREDTHS = 30
 
 private val DEFAULT_RESIZE_SIZES = listOf(1024 to 350, 1024 to 400)
 private const val RESIZE_PREFS = "image_edit_prefs"
@@ -716,14 +652,16 @@ private fun AddResizeSizeDialog(onDismiss: () -> Unit, onAdd: (Int, Int) -> Unit
     )
 }
 
-/** Step 1-2: rotate, then apply the scan mode (grey / black-and-white) to the whole picture. */
-private fun renderBase(source: Bitmap, rotation: Int, scan: ImageScanMode): Bitmap {
+/** Step 1-3: rotate, apply the scan mode (grey / black-and-white) to the whole picture, then the filters (contrast, sharpen ...). */
+private fun renderBase(source: Bitmap, rotation: Int, scan: ImageScanMode, filters: ImageFilters, check: () -> Unit): Bitmap {
     val working = source.copy(Bitmap.Config.ARGB_8888, true)
     val rotated = if (rotation % 360 == 0) working else {
         val matrix = Matrix().apply { postRotate(rotation.toFloat()) }
         Bitmap.createBitmap(working, 0, 0, working.width, working.height, matrix, true).also { if (it !== working) working.recycle() }
     }
     if (scan != ImageScanMode.ORIGINAL) applyScanMode(rotated, scan)
+    check()
+    applyImageFilters(rotated, filters, check)
     return rotated
 }
 

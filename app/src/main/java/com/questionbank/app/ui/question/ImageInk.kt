@@ -43,6 +43,10 @@ internal val INK_COLORS: List<Int> = listOf(
     0xFFFFC107.toInt(), // yellow
     0xFFFF7A00.toInt(), // orange
     0xFFFFFFFF.toInt(), // white
+    0xFF8E24AA.toInt(), // purple
+    0xFF795548.toInt(), // brown
+    0xFF00ACC1.toInt(), // cyan
+    0xFF757575.toInt(), // grey
 )
 
 internal const val INK_MIN_SIZE = 0.002f
@@ -99,23 +103,30 @@ internal fun renderInk(base: Bitmap, strokes: List<InkStroke>): Bitmap {
 }
 
 /** Draws the strokes on the live preview (must be inside an offscreen layer so the eraser's Clear only cuts the drawing). */
-internal fun DrawScope.drawInkStrokes(strokes: List<InkStroke>, live: InkStroke?) {
+internal fun DrawScope.drawInkStrokes(strokes: List<InkStroke>, live: InkStroke?) =
+    drawInkStrokesIn(strokes, live, 0f, 0f, size.width, size.height)
+
+/**
+ * Same, but the picture occupies the rectangle ([left], [top], [width] x [height]) of the drawing area
+ * (a zoomed and moved picture): points and pen width are scaled to that rectangle.
+ */
+internal fun DrawScope.drawInkStrokesIn(strokes: List<InkStroke>, live: InkStroke?, left: Float, top: Float, width: Float, height: Float) {
     val all = if (live != null) strokes + live else strokes
     for (s in all) {
         if (s.points.isEmpty()) continue
-        val width = inkWidthPx(s.widthFraction, size.width, size.height)
+        val penWidth = inkWidthPx(s.widthFraction, width, height)
         val color = Color(s.color)
         val blend = if (s.erase) BlendMode.Clear else BlendMode.SrcOver
         if (s.points.size == 1) {
             val p = s.points[0]
-            drawCircle(color, radius = width / 2f, center = Offset(p.x * size.width, p.y * size.height), blendMode = blend)
+            drawCircle(color, radius = penWidth / 2f, center = Offset(left + p.x * width, top + p.y * height), blendMode = blend)
         } else {
             val path = Path()
-            path.moveTo(s.points[0].x * size.width, s.points[0].y * size.height)
-            for (i in 1 until s.points.size) path.lineTo(s.points[i].x * size.width, s.points[i].y * size.height)
+            path.moveTo(left + s.points[0].x * width, top + s.points[0].y * height)
+            for (i in 1 until s.points.size) path.lineTo(left + s.points[i].x * width, top + s.points[i].y * height)
             drawPath(
                 path, color,
-                style = Stroke(width = width, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                style = Stroke(width = penWidth, cap = StrokeCap.Round, join = StrokeJoin.Round),
                 blendMode = blend,
             )
         }

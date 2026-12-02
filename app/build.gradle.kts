@@ -13,8 +13,8 @@ android {
         applicationId = "com.questionbank.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 91
-        versionName = "0.2.86-image-editor-drawing"
+        versionCode = 92
+        versionName = "0.2.87-image-editor-layout"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
