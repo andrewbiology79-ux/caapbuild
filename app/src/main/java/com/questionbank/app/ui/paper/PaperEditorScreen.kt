@@ -374,6 +374,7 @@ private fun EditorCardItem(
             ) { Text(PaperEditorTexts.BTN_DOWN, fontSize = 18.sp) }
         }
 
+        view?.topStimulusImages?.forEach { image -> PaperImageThumbnail(image) }
         if (stimulus.isNotBlank()) {
             RichLatexText(
                 text = stimulus,

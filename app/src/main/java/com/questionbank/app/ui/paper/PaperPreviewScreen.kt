@@ -308,6 +308,7 @@ private fun SheetQuestion(index: Int, loaded: LoadedPreviewCard, fontSp: TextUni
         Row(modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(PaperPreviewRules.numberLabel(index), color = InkColor, fontSize = fontSp, fontWeight = FontWeight.Bold)
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                loaded.topStimulusImages.forEach { image -> PaperImageThumbnail(image) }
                 if (card.stimulus.isNotBlank()) {
                     RichLatexText(
                         text = card.stimulus,

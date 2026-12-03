@@ -10,10 +10,11 @@ import com.questionbank.app.domain.paper.PreviewPart
 import com.questionbank.app.domain.repository.PaperRepository
 import kotlinx.coroutines.flow.first
 
-/** A card of the preview with the pictures printed under its stimulus. */
+/** A card of the preview: [topStimulusImages] are printed above its stimulus, [stimulusImages] below it. */
 data class LoadedPreviewCard(
     val card: PreviewCard,
     val stimulusImages: List<PaperImagesEntity>,
+    val topStimulusImages: List<PaperImagesEntity> = emptyList(),
 )
 
 /** Everything the A4 preview prints, read once from the saved paper. */
@@ -46,8 +47,12 @@ object PaperPreviewLoader {
     private suspend fun loadCard(repository: PaperRepository, item: PaperQuestionItemsEntity): LoadedPreviewCard {
         val override: PaperItemOverridesEntity? = repository.loadItemOverride(item.itemId)
         val images = repository.loadItemImages(item.itemId)
-        val placements = repository.loadItemImageLinks(item.itemId).associate { it.paperImageId to it.placement }
-        val stimulusImages = images.filter { placements[it.paperImageId] != "SOLUTION" }
+        val links = repository.loadItemImageLinks(item.itemId)
+        val placements = links.associate { it.paperImageId to it.placement }
+        val positions = links.associate { it.paperImageId to it.position }
+        val ordered = images.sortedWith(compareBy({ positions[it.paperImageId] ?: Long.MAX_VALUE }, { it.paperImageId }))
+        val topImages = ordered.filter { placements[it.paperImageId] == "STIMULUS_TOP" }
+        val stimulusImages = ordered.filter { placements[it.paperImageId] != "SOLUTION" && placements[it.paperImageId] != "STIMULUS_TOP" }
         val json = item.snapshotJson
         val parts = PaperSnapshotCodec.parts(json).map { PreviewPart(it.label, it.text, it.marks) }
         val card = PreviewCard(
@@ -57,6 +62,6 @@ object PaperPreviewLoader {
             questionOverride = override?.questionTextOverride?.takeIf { it.isNotBlank() },
             marks = item.marksOverride ?: override?.marksOverride ?: PaperSnapshotCodec.marks(json),
         )
-        return LoadedPreviewCard(card, stimulusImages)
+        return LoadedPreviewCard(card, stimulusImages, topImages)
     }
 }

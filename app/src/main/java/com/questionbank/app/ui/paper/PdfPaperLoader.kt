@@ -35,12 +35,17 @@ internal object PdfPaperLoader {
             val override = repository.loadItemOverride(item.itemId)
             val assetById = repository.loadItemImages(item.itemId).associateBy { it.paperImageId }
             val links = repository.loadItemImageLinks(item.itemId).sortedWith(compareBy({ it.position }, { it.paperImageId }))
+            val topIds = ArrayList<String>()
             val stimulusIds = ArrayList<String>()
             val solutionIds = ArrayList<String>()
             links.forEach { link ->
                 val asset = assetById[link.paperImageId] ?: return@forEach
                 images[asset.paperImageId] = asset
-                if (link.placement == "SOLUTION") solutionIds += asset.paperImageId else stimulusIds += asset.paperImageId
+                when (link.placement) {
+                    "SOLUTION" -> solutionIds += asset.paperImageId
+                    "STIMULUS_TOP" -> topIds += asset.paperImageId
+                    else -> stimulusIds += asset.paperImageId
+                }
             }
             val json = item.snapshotJson
             val parts = PaperSnapshotCodec.parts(json)
@@ -53,6 +58,7 @@ internal object PdfPaperLoader {
                     marks = item.marksOverride ?: override?.marksOverride ?: PaperSnapshotCodec.marks(json),
                 ),
                 stimulusImageIds = stimulusIds,
+                stimulusTopImageIds = topIds,
                 partAnswers = parts.map { it.shortAnswer },
                 answerOverride = override?.shortAnswerOverride?.takeIf { it.isNotBlank() },
                 solutions = PaperSnapshotCodec.solutionTexts(json, override).map { PdfSolutionText(it.first, it.second) },

@@ -37,11 +37,13 @@ data class EditorCardView(
     val itemId: String,
     val snapshotJson: String,
     val savedOverride: PaperItemOverridesEntity?,
-    /** Pictures of the stimulus (above and below it) - shown with the stimulus. */
+    /** Pictures of the stimulus placed BELOW its text - shown after the stimulus. */
     val stimulusImages: List<PaperImagesEntity>,
     /** Pictures of the solution - shown with the solution. */
     val solutionImages: List<PaperImagesEntity>,
     val usedBefore: String?,
+    /** Pictures of the stimulus placed ABOVE its text (STIMULUS_TOP) - shown before the stimulus. */
+    val topStimulusImages: List<PaperImagesEntity> = emptyList(),
 )
 
 data class PaperEditorUiState(
@@ -115,8 +117,12 @@ class PaperEditorViewModel(
     private suspend fun readView(item: PaperQuestionItemsEntity): EditorCardView {
         val override = repository.loadItemOverride(item.itemId)
         val images = repository.loadItemImages(item.itemId)
-        val placements = repository.loadItemImageLinks(item.itemId).associate { it.paperImageId to it.placement }
-        val (solutionImages, stimulusImages) = images.partition { placements[it.paperImageId] == "SOLUTION" }
+        val links = repository.loadItemImageLinks(item.itemId)
+        val placements = links.associate { it.paperImageId to it.placement }
+        val positions = links.associate { it.paperImageId to it.position }
+        val ordered = images.sortedWith(compareBy({ positions[it.paperImageId] ?: Long.MAX_VALUE }, { it.paperImageId }))
+        val (solutionImages, stimulusAll) = ordered.partition { placements[it.paperImageId] == "SOLUTION" }
+        val (topStimulusImages, stimulusImages) = stimulusAll.partition { placements[it.paperImageId] == "STIMULUS_TOP" }
         val uses = repository.loadPaperUsesOfQuestions(PaperSnapshotCodec.questionIds(item.snapshotJson))
         return EditorCardView(
             itemId = item.itemId,
@@ -125,6 +131,7 @@ class PaperEditorViewModel(
             stimulusImages = stimulusImages,
             solutionImages = solutionImages,
             usedBefore = PaperEditor.usedBeforeText(uses, paperId),
+            topStimulusImages = topStimulusImages,
         )
     }
 

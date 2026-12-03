@@ -29,6 +29,7 @@ class PdfPaperContentTest {
         solutions: List<PdfSolutionText> = listOf(PdfSolutionText("ক", "ক সমাধান"), PdfSolutionText("খ", "খ সমাধান")),
         stimulusImages: List<String> = emptyList(),
         solutionImages: List<String> = emptyList(),
+        topImages: List<String> = emptyList(),
     ) = PdfCardInput(
         card = PreviewCard("i1", stimulus, parts, questionOverride, marks),
         stimulusImageIds = stimulusImages,
@@ -36,6 +37,7 @@ class PdfPaperContentTest {
         answerOverride = answerOverride,
         solutions = solutions,
         solutionImageIds = solutionImages,
+        stimulusTopImageIds = topImages,
     )
 
     private fun input(vararg cards: PdfCardInput, h: PreviewHeader = header) = PdfPaperInput(h, "মডেল টেস্ট-১", "রসায়ন", cards.toList())
@@ -200,5 +202,23 @@ class PdfPaperContentTest {
         val q = PdfPaperContent.build(input(card(parts = listOf(PreviewPart("ক", "মান \$x^2\$ কত?", 10.0)))), PdfAnswerMode.QUESTIONS_ONLY)
             .questions.single().texts()
         assertTrue(q.any { it.text.contains("\$x^2\$") })
+    }
+
+    @Test fun topPicturesComeBeforeTheStimulusAndCarryTheQuestionNumber() {
+        val q = PdfPaperContent.build(input(card(topImages = listOf("t1", "t2"), stimulusImages = listOf("b1"))), PdfAnswerMode.QUESTIONS_ONLY).questions.single()
+        assertEquals(PdfBlock.Image("t1", label = "১।"), q[0])
+        assertEquals(PdfBlock.Image("t2"), q[1])
+        val stimulus = q[2] as PdfBlock.Text
+        assertEquals(PdfTextStyle.STIMULUS, stimulus.style)
+        assertEquals("", stimulus.label) // the number is already printed with the picture
+        assertEquals(PdfBlock.Image("b1"), q[3])
+        // the first part keeps its own label, without the number
+        assertEquals("ক.", (q[4] as PdfBlock.Text).label)
+    }
+
+    @Test fun withoutTopPicturesTheNumberStaysWithTheStimulusText() {
+        val q = PdfPaperContent.build(input(card(stimulusImages = listOf("b1"))), PdfAnswerMode.QUESTIONS_ONLY).questions.single()
+        assertEquals("১।", (q[0] as PdfBlock.Text).label)
+        assertEquals(PdfBlock.Image("b1"), q[1])
     }
 }

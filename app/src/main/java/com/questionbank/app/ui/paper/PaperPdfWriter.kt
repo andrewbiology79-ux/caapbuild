@@ -215,7 +215,14 @@ internal object PaperPdfWriter {
                     inStimulus = block.style == PdfTextStyle.STIMULUS
                     layoutText(ctx, block, keepLast)
                 }
-                is PdfBlock.Image -> layoutImage(ctx, block.imageId).map { it.withKeep(inStimulus) }
+                is PdfBlock.Image -> {
+                    // a picture above the stimulus stays with the next block, like a picture below it stays with the stimulus
+                    var j = index + 1
+                    while (blocks.getOrNull(j) is PdfBlock.Image) j++
+                    val after = blocks.getOrNull(j)
+                    val opensStimulus = after is PdfBlock.Text && after.style == PdfTextStyle.STIMULUS
+                    layoutImage(ctx, block.imageId, block.label).map { it.withKeep(inStimulus || opensStimulus) }
+                }
                 is PdfBlock.Rule -> {
                     inStimulus = false
                     layoutRule(ctx, block.heavy)
@@ -486,14 +493,21 @@ internal object PaperPdfWriter {
 
     // ---- pictures ----
 
-    private fun layoutImage(ctx: LayoutContext, imageId: String): List<PdfDrawSlice> {
+    private fun layoutImage(ctx: LayoutContext, imageId: String, label: String = ""): List<PdfDrawSlice> {
         val image = ctx.resolved.getOrPut(imageId) { resolveImage(ctx, imageId) }
+        // a picture that opens the question carries the bold question number at the left edge; the picture hangs to its right
+        val labelMetrics = metricsFor(PdfTextStyle.STIMULUS, ctx.zoom)
+        val labelPaint = paintFor(labelMetrics, bold = true)
+        val hang = if (label.isNotEmpty()) labelPaint.measureText(label + " ") else 0f
+        val availWidth = (ctx.width - hang).coerceAtLeast(MIN_TEXT_WIDTH)
         val maxHeight = PdfLayoutRules.CONTENT_HEIGHT_PT * IMAGE_MAX_HEIGHT_FACTOR
-        val scale = minOf(ctx.width / image.widthPx, maxHeight / image.heightPx, 1f)
+        val scale = minOf(availWidth / image.widthPx, maxHeight / image.heightPx, 1f)
         val w = image.widthPx * scale
         val h = image.heightPx * scale
-        val left = (ctx.width - w) / 2f
-        val slice = PdfDrawSlice(h + IMAGE_GAP, 0f) { canvas, y ->
+        val left = hang + (availWidth - w) / 2f
+        val sliceHeight = maxOf(h, if (label.isNotEmpty()) labelMetrics.fontPt * 1.3f else 0f) + IMAGE_GAP
+        val slice = PdfDrawSlice(sliceHeight, 0f) { canvas, y ->
+            if (label.isNotEmpty()) canvas.drawText(label, 0f, y + labelMetrics.fontPt, labelPaint)
             val bitmap = decodeBounded(image.file, (w * PdfFormulaRenderer.PX_PER_PT).toInt(), (h * PdfFormulaRenderer.PX_PER_PT).toInt())
             if (bitmap != null) {
                 try {

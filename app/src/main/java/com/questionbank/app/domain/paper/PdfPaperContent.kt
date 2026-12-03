@@ -43,7 +43,8 @@ enum class PdfTextStyle {
  */
 sealed interface PdfBlock {
     data class Text(val text: String, val style: PdfTextStyle, val label: String = "", val right: String = "") : PdfBlock
-    data class Image(val imageId: String) : PdfBlock
+    /** [label] is the question number when the picture opens the question (a picture above the stimulus); empty otherwise. */
+    data class Image(val imageId: String, val label: String = "") : PdfBlock
 
     /** A full-width line; [heavy] is the thick one under the header. */
     data class Rule(val heavy: Boolean) : PdfBlock
@@ -58,11 +59,14 @@ data class PdfSolutionText(val label: String, val text: String)
  */
 data class PdfCardInput(
     val card: PreviewCard,
+    /** Stimulus pictures placed BELOW the stimulus text (placement STIMULUS_BOTTOM; also any picture without a top placement). */
     val stimulusImageIds: List<String>,
     val partAnswers: List<String>,
     val answerOverride: String?,
     val solutions: List<PdfSolutionText>,
     val solutionImageIds: List<String>,
+    /** Stimulus pictures placed ABOVE the stimulus text (placement STIMULUS_TOP). The question number is printed with the first one. */
+    val stimulusTopImageIds: List<String> = emptyList(),
 )
 
 /** A whole paper as the PDF reads it. */
@@ -136,6 +140,8 @@ object PdfPaperContent {
             return listOf(number, partLabel).filter { it.isNotEmpty() }.joinToString(" ")
         }
 
+        // pictures above the stimulus come first and the question number goes with the first of them (not with the text)
+        input.stimulusTopImageIds.forEach { blocks += PdfBlock.Image(it, label = labelWith("")) }
         if (card.stimulus.isNotBlank()) {
             blocks += PdfBlock.Text(card.stimulus.trim(), PdfTextStyle.STIMULUS, label = labelWith(""))
         }
