@@ -4,7 +4,13 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -134,11 +140,66 @@ private fun InlineLatexRun(
 }
 
 /**
+ * One formula, scrollable sideways when it is wider than the line. The formula is drawn once into a bitmap ([FormulaBitmapRenderer]) that
+ * is kept in [FormulaBitmapCache]: when a list item comes back on the screen the formula is there in the first frame, at its final size,
+ * so the text around it does not move. Only when a formula cannot be drawn into a bitmap, the live RaTeX view ([LiveLatexFormula]) is used.
+ */
+@Composable
+private fun ScrollableLatexFormula(
+    formula: String,
+    color: Color,
+    fontSize: TextUnit,
+    displayMode: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val colorArgb = color.toArgb()
+    val metrics = context.resources.displayMetrics
+    val fontScale = context.resources.configuration.fontScale
+    val cacheKey = remember(formula, fontSize, displayMode, colorArgb, metrics.density, fontScale) {
+        formulaCacheKey(formula, fontSize.value, displayMode, colorArgb, metrics.density, fontScale)
+    }
+    var drawn by remember(cacheKey) { mutableStateOf(FormulaBitmapCache.get(cacheKey)) }
+    var bitmapFailed by remember(cacheKey) { mutableStateOf(false) }
+    LaunchedEffect(cacheKey) {
+        if (drawn == null) {
+            val result = FormulaBitmapRenderer.render(context, formula, fontSize.value, displayMode, colorArgb)
+            if (result != null) {
+                FormulaBitmapCache.put(cacheKey, result)
+                drawn = result
+            } else {
+                bitmapFailed = true
+            }
+        }
+    }
+    val ready = drawn
+    when {
+        ready != null -> {
+            val density = LocalDensity.current
+            val widthDp = with(density) { ready.bitmap.width.toDp() }
+            val heightDp = with(density) { ready.bitmap.height.toDp() }
+            Box(modifier.horizontalScroll(rememberScrollState())) {
+                Image(
+                    bitmap = ready.bitmap.asImageBitmap(),
+                    contentDescription = null,
+                    modifier = Modifier.requiredSize(widthDp, heightDp),
+                    contentScale = ContentScale.None,
+                )
+            }
+        }
+        bitmapFailed -> LiveLatexFormula(formula, color, fontSize, displayMode, modifier)
+        // First time this formula is drawn: nothing to show for a moment (the same as the live view before it had its size).
+        else -> Spacer(modifier.heightIn(min = 1.dp))
+    }
+}
+
+/**
+ * The live-view way (the fallback of [ScrollableLatexFormula] when a formula cannot be drawn into a bitmap):
  * RaTeX is hosted inside a native HorizontalScrollView so Android handles swipe gestures reliably.
  * Both native scrollbars are disabled; the formula's fontSize is never scaled to fit the viewport.
  */
 @Composable
-private fun ScrollableLatexFormula(
+private fun LiveLatexFormula(
     formula: String,
     color: Color,
     fontSize: TextUnit,
