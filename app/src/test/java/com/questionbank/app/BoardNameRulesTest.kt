@@ -19,11 +19,12 @@ class BoardNameRulesTest {
         assertEquals("ঢাকা ক্যান্টনমেন্ট কলেজ (২০২২)", BoardRules.customBoardName("ঢাকা ক্যান্টনমেন্ট কলেজ (২০২২)"))
         assertEquals("St. Joseph-School_1", BoardRules.customBoardName("St. Joseph-School_1"))
         assertEquals("র\u200Dযাব", BoardRules.customBoardName("র\u200Dযাব")) // zero-width joiner inside a Bengali word
+        assertEquals("সরকারি হোসেন শহীদ সোহরাওয়ার্দী কলেজ, মাগুরা", BoardRules.customBoardName("সরকারি হোসেন শহীদ সোহরাওয়ার্দী কলেজ, মাগুরা")) // comma: college, place
     }
 
     @Test fun otherCharactersEmptyAndTooLongNamesAreRefused() {
         assertNull(BoardRules.customBoardName("ঢাকা/১"))
-        assertNull(BoardRules.customBoardName("ঢাকা, নটর ডেম"))
+        assertNull(BoardRules.customBoardName("ঢাকা;১"))
         assertNull(BoardRules.customBoardName("ঢাকা 😀"))
         assertNull(BoardRules.customBoardName("   "))
         assertNull(BoardRules.customBoardName(""))

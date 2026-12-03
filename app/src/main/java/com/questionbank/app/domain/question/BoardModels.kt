@@ -73,7 +73,7 @@ object BoardRules {
     const val MIN_YEAR = 1900
     const val MAX_YEAR = 2200
     const val MAX_CODE_LENGTH = 20
-    const val MAX_NAME_LENGTH = 40
+    const val MAX_NAME_LENGTH = 100
     const val MAX_TAGS_PER_BLOCK = 30
 
     private val CODE_PATTERN = Regex("[A-Z0-9_]+")
@@ -135,7 +135,7 @@ object BoardRules {
     /**
      * Plan 2026-11-29 part 13.2: the name of a board made from now on, which is also its code (the card chip shows the code, and a
      * college's initials are not readable). Same cleaning as [cleanName]; in addition only letters (Bengali or English), digits,
-     * spaces and ( ) . - _ are allowed. Case is NOT changed. Null when empty, longer than [MAX_NAME_LENGTH] or with another character.
+     * spaces and ( ) . , - _ are allowed (the comma separates a college from its place). Case is NOT changed. Null when empty, longer than [MAX_NAME_LENGTH] or with another character.
      * The 11 built-in codes (DHA ...) and boards made before this rule (short codes) are not touched by it.
      */
     fun customBoardName(raw: String): String? {
@@ -147,7 +147,7 @@ object BoardRules {
     fun customBoardCode(raw: String): String? = customBoardName(raw)
 
     private fun isAllowedNameChar(c: Char): Boolean {
-        if (c == ' ' || c == '(' || c == ')' || c == '.' || c == '-' || c == '_') return true
+        if (c == ' ' || c == '(' || c == ')' || c == '.' || c == '-' || c == '_' || c == ',') return true
         if (c == '\u200C' || c == '\u200D') return true // zero-width (non-)joiner, used inside Bengali words
         if (c.isLetterOrDigit()) return true
         val type = Character.getType(c)

@@ -298,4 +298,15 @@ class CqImportParserTest {
         assertEquals("৪টি প্রশ্ন, ১টিতে ভুল, ২টিতে সতর্কতা", CqImportParser.summary(d))
         assertEquals("১টি প্রশ্ন", CqImportParser.summary(doc("""{"version":1,"questions":[{"id":"q1","ka":{"text":"a"}}]}""")))
     }
+
+    @Test fun twoBoardsWrittenAsOneTextAreAnErrorButACollegeWithItsPlaceIsFine() {
+        fun q(board: String) = one("""{"id":"q1","ka":{"text":"a","boards":[{"board":"$board","years":[2024]}]}}""")
+        assertTrue(q("DB, RB").hasErrors)
+        assertTrue(q("DB; RB'24").hasErrors)
+        assertTrue(q("ঢাকা, রাজশাহী").hasErrors)
+        assertTrue(q("Ctg.B, BB").hasErrors)
+        assertFalse(q("সরকারি হোসেন শহীদ সোহরাওয়ার্দী কলেজ, মাগুরা").hasErrors)
+        assertFalse(q("সরকারি কলেজ, ঢাকা").hasErrors) // the place is one known word only
+        assertFalse(q("DB").hasErrors)
+    }
 }

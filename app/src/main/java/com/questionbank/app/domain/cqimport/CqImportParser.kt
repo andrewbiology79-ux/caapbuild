@@ -295,6 +295,9 @@ object CqImportParser {
             unknownKeys(map.keys, BOARD_KEYS, "$at-এ")?.let { issues += warning(it) }
             val board = (map["board"] as? String)?.trim().orEmpty()
             if (board.isEmpty()) issues += err("$at: board (কোড বা বাংলা নাম) নেই।")
+            if (looksLikeSeveralBoards(board)) {
+                issues += err("$at: \"$board\"-এ একাধিক বোর্ড কমা বা সেমিকোলন দিয়ে একসাথে লেখা হয়েছে। প্রতিটি বোর্ড আলাদা বস্তুতে ({ \"board\", \"years\" }) লিখুন।")
+            }
             val yearsRaw = map["years"]
             val years = ArrayList<Int>()
             if (yearsRaw !is List<*> || yearsRaw.isEmpty()) {
@@ -320,6 +323,25 @@ object CqImportParser {
             issues += err("$where: ${pairs.toBengali()}টি বোর্ড-সালের জোড়া আছে; সর্বোচ্চ ${BoardRules.MAX_TAGS_PER_BLOCK.toBengali()}টি।")
         }
         return out
+    }
+
+    /** Built-in board codes, the book's abbreviations and the Bengali short names, compared without case, dots, spaces and a trailing year. */
+    private val KNOWN_BOARD_WORDS: Set<String> = setOf(
+        "dha", "raj", "com", "jes", "ctg", "bar", "syl", "din", "mym", "mad", "tec",
+        "db", "rb", "cb", "jb", "ctgb", "bb", "sb", "dinb", "mb", "madb",
+        "ঢাকা", "রাজশাহী", "কুমিল্লা", "যশোর", "চট্টগ্রাম", "বরিশাল", "সিলেট", "দিনাজপুর", "ময়মনসিংহ", "মাদ্রাসা", "কারিগরি",
+    )
+
+    private fun boardWordKey(part: String): String =
+        part.trim().lowercase().replace(Regex("[\\s.]"), "").replace(Regex("[\\u2019'`]*\\d*$"), "")
+
+    /**
+     * One "board" holds ONE board. A comma may belong to a college name ("... কলেজ, মাগুরা"), so a text is refused only when, split at
+     * "," or ";", at least TWO of its parts are known boards (for example "DB, RB" or "ঢাকা; রাজশাহী").
+     */
+    internal fun looksLikeSeveralBoards(board: String): Boolean {
+        if (!board.contains(',') && !board.contains(';')) return false
+        return board.split(',', ';').count { boardWordKey(it) in KNOWN_BOARD_WORDS } >= 2
     }
 
     // ---------------------------------------------------------------- helpers

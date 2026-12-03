@@ -189,7 +189,7 @@ class CqImportViewModel(
         viewModelScope.launch {
             boardMessage.value = when (val result = repository.addBoardByName(name)) {
                 is AddBoardResult.Added -> null
-                AddBoardResult.BadName, AddBoardResult.BadCode -> "\"$name\" বোর্ডের নাম হিসেবে বৈধ নয় (খালি, ৪০ অক্ষরের বেশি, বা অনুমোদিত নয় এমন চিহ্ন আছে)। \"মেলান\" বা \"বাদ দিন\" ব্যবহার করুন।"
+                AddBoardResult.BadName, AddBoardResult.BadCode -> "\"$name\" বোর্ডের নাম হিসেবে বৈধ নয় (খালি, ১০০ অক্ষরের বেশি, বা অনুমোদিত নয় এমন চিহ্ন আছে)। \"মেলান\" বা \"বাদ দিন\" ব্যবহার করুন।"
                 AddBoardResult.CodeExists, AddBoardResult.NameExists -> "\"$name\" নামে বা কোডে একটি বোর্ড আগে থেকেই আছে; \"মেলান\" দিয়ে সেটি বাছুন।"
                 is AddBoardResult.Failed -> "বোর্ড যোগ করা যায়নি: ${result.reason}"
             }
