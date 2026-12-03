@@ -108,6 +108,7 @@ private fun InlineLatexRun(
                 Spacer(Modifier.fillMaxWidth().height(with(density) { (fontSize * lineSpacingMultiplier).toDp() }))
             } else {
                 // FlowRow lets normal prose wrap while keeping each math expression as its own scroll target.
+                val lineHasMath = line.any { it.math }
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(0.dp),
@@ -123,14 +124,36 @@ private fun InlineLatexRun(
                                 modifier = Modifier.align(Alignment.CenterVertically),
                             )
                         } else if (segment.content.isNotEmpty()) {
-                            Text(
-                                text = segment.content,
-                                color = color,
-                                fontSize = fontSize,
-                                lineHeight = fontSize * lineSpacingMultiplier,
-                                fontFamily = fontFamily,
-                                fontWeight = fontWeight,
-                            )
+                            if (!lineHasMath) {
+                                Text(
+                                    text = segment.content,
+                                    color = color,
+                                    fontSize = fontSize,
+                                    lineHeight = fontSize * lineSpacingMultiplier,
+                                    fontFamily = fontFamily,
+                                    fontWeight = fontWeight,
+                                )
+                            } else {
+                                // A line with a formula: FlowRow cannot break one item, so the text goes in word by word and breaks
+                                // between words (otherwise a whole sentence after a formula jumped to the next line).
+                                splitProseForFlow(segment.content).forEach { piece ->
+                                    when (piece) {
+                                        is ProsePiece.Words -> Text(
+                                            text = piece.text,
+                                            color = color,
+                                            fontSize = fontSize,
+                                            lineHeight = fontSize * lineSpacingMultiplier,
+                                            fontFamily = fontFamily,
+                                            fontWeight = fontWeight,
+                                        )
+                                        // a full-width item without height: it only forces what follows onto a new line
+                                        ProsePiece.LineBreak -> Spacer(Modifier.fillMaxWidth())
+                                        ProsePiece.BlankLine -> Spacer(
+                                            Modifier.fillMaxWidth().height(with(density) { (fontSize * lineSpacingMultiplier).toDp() }),
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }

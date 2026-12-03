@@ -112,3 +112,40 @@ internal fun buildRenderRuns(segments: List<LatexSegment>): List<LatexRenderRun>
     flushInline(beforeBlock = false)
     return runs
 }
+
+/**
+ * A piece of ordinary text inside a FlowRow line that also holds a formula. FlowRow cannot break one item, so a whole sentence after
+ * a formula used to jump to the next line when it did not fit beside the formula. Splitting the text into words lets the line break
+ * between words, as normal text does.
+ */
+internal sealed interface ProsePiece {
+    /** One word with the blanks that follow it (a blank in front of the first word stays with it). Never split inside a word. */
+    data class Words(val text: String) : ProsePiece
+
+    /** A real newline typed in the text: the next piece starts on a new line. */
+    object LineBreak : ProsePiece
+
+    /** An empty line between two newlines. */
+    object BlankLine : ProsePiece
+}
+
+internal fun splitProseForFlow(text: String): List<ProsePiece> {
+    if (text.isEmpty()) return emptyList()
+    val parts = text.split(Regex("\r?\n"))
+    val out = mutableListOf<ProsePiece>()
+    parts.forEachIndexed { index, part ->
+        if (index > 0) out += ProsePiece.LineBreak
+        if (part.isEmpty()) {
+            if (index in 1 until parts.lastIndex) out += ProsePiece.BlankLine
+            return@forEachIndexed
+        }
+        val words = Regex("[^ \\t]+[ \\t]*").findAll(part).map { it.value }.toList()
+        if (words.isEmpty()) {
+            out += ProsePiece.Words(part) // only blanks: kept, they are the space between two formulas
+        } else {
+            val leading = part.takeWhile { it == ' ' || it == '\t' }
+            words.forEachIndexed { i, word -> out += ProsePiece.Words(if (i == 0) leading + word else word) }
+        }
+    }
+    return out
+}
