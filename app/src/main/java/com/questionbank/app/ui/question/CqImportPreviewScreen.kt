@@ -45,6 +45,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import com.questionbank.app.domain.cqimport.AiInstructionFile
+import com.questionbank.app.domain.cqimport.AiNoteMatcher
 import com.questionbank.app.domain.cqimport.BoardDecision
 import com.questionbank.app.domain.cqimport.CqImportFolder
 import com.questionbank.app.domain.cqimport.CqImportBoards
@@ -255,6 +256,9 @@ private fun PreviewItemBlock(
                 color = if (item.canAdd) MaterialTheme.colorScheme.onSurfaceVariant else red,
                 modifier = Modifier.weight(1f),
             )
+            // The AI's notes for this question only (the full list stays at the top of the page): red "i" to the left of "সম্পাদনা".
+            val questionNotes = remember(item.draft.source.id, state.aiNotes) { AiNoteMatcher.notesFor(item.draft.source.id, state.aiNotes) }
+            AiNoteInfoButton(questionNotes, size = 24)
             TextButton(onClick = { onEdit(item.draft.source.index) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
                 Text("সম্পাদনা", fontSize = 12.sp)
             }

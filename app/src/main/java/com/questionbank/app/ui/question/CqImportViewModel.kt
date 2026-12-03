@@ -226,6 +226,13 @@ class CqImportViewModel(
     fun draftOf(index: Int): DraftText? =
         (state.value as? ImportPageState.Ready)?.items?.firstOrNull { it.draft.source.index == index }?.draft?.draft
 
+    /** The AI's notes that belong to the question at file position [index] (empty when it has none). */
+    fun aiNotesOf(index: Int): List<String> {
+        val ready = state.value as? ImportPageState.Ready ?: return emptyList()
+        val id = ready.items.firstOrNull { it.draft.source.index == index }?.draft?.source?.id ?: return emptyList()
+        return com.questionbank.app.domain.cqimport.AiNoteMatcher.notesFor(id, ready.aiNotes)
+    }
+
     /** Step 6: the person confirmed the editor; the edited draft replaces the converted one for this question. */
     fun applyEdit(index: Int, draft: DraftText) {
         editedDrafts.value = editedDrafts.value + (index to draft)

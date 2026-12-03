@@ -591,6 +591,7 @@ fun AppNavHost() {
                                     topicName = editorTopicName,
                                     onSaved = { navController.popBackStack() },
                                     onBack = { navController.popBackStack() },
+                                    importAiNotes = remember(entry) { importVm.aiNotesOf(index) },
                                 )
                             }
                         }

@@ -432,6 +432,9 @@ fun EditorTopBar(
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     onSave: () -> Unit,
+    /** Import-only editor ("ফোল্ডার থেকে প্রশ্ন"): the title text is left out and the AI notes of this question sit behind a red "i" button. */
+    importMode: Boolean = false,
+    aiNotes: List<String> = emptyList(),
 ) {
     val container = if (LocalDarkTheme.current) HeaderDark else HeaderLight
     val primary = MaterialTheme.colorScheme.primary
@@ -448,15 +451,21 @@ fun EditorTopBar(
                 Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onClose).semantics { contentDescription = "বন্ধ করুন" },
                 contentAlignment = Alignment.Center,
             ) { EdIconGlyph(EdIcon.CLOSE, Color.White, Modifier.size(20.dp)) }
-            Text(
-                title,
-                color = Color.White,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).padding(start = 4.dp),
-            )
+            if (importMode) {
+                Box(Modifier.weight(1f).padding(start = 4.dp), contentAlignment = Alignment.CenterStart) {
+                    AiNoteInfoButton(aiNotes, size = 28)
+                }
+            } else {
+                Text(
+                    title,
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(start = 4.dp),
+                )
+            }
             if (unsaved) {
                 Text(
                     "অসংরক্ষিত",

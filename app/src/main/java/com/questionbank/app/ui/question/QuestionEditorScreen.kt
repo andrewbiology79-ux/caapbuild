@@ -96,6 +96,8 @@ fun QuestionEditorScreen(
     onSaved: (Int) -> Unit,
     onBack: () -> Unit,
     topicName: String? = null,
+    /** Only the import editor ("ফোল্ডার থেকে প্রশ্ন"): hides the title and shows these AI notes behind a red "i". Null = the normal editor, unchanged. */
+    importAiNotes: List<String>? = null,
 ) {
     val draft = viewModel.draft
     val cs = MaterialTheme.colorScheme
@@ -143,6 +145,8 @@ fun QuestionEditorScreen(
                 onUndo = viewModel::undo,
                 onRedo = viewModel::redo,
                 onSave = { if (viewModel.duplicateWarning) showDuplicateConfirm = true else saveNow() },
+                importMode = importAiNotes != null,
+                aiNotes = importAiNotes.orEmpty(),
             )
         },
     ) { innerPadding ->
