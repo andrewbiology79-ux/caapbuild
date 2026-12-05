@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.103 - Instrumented test fixes (2 of 239 tests failed in the emulator run)
+* **Result for 0.2.102:** unit tests, APK builds and androidTest compilation succeeded; the emulator ran 239 instrumented tests and 237 passed. The two failures were test-source mistakes, not app defects.
+* **Journey test:** `onNodeWithContentDescription("গাণিতিক সূত্র")` threw because two formulas (stimulus and question) are on screen, so the wait never finished (20 s timeout). The waits now count all matching nodes with `onAllNodesWithContentDescription(...).fetchSemanticsNodes()`.
+* **`topicScopedQueriesHandleMoreThanSqliteBindParameterLimit`:** inserted questions with the hard-coded type `'qt1'`, which does not exist in this test class's database (it has the default question types), so SQLite rejected the rows (FOREIGN KEY constraint, code 787). The insert now takes an existing type via `(SELECT question_type_id FROM type_cq_question_types ORDER BY sort_order, question_type_id LIMIT 1)`.
+* **Profile/version:** `QuestionBank_RenderingPerformance_v0_2_103.zip`, `Rendering_Performance_Plan_v12.txt`, version `0.2.103-instrumented-test-fix` (versionCode 108). No production code, schema or dependency change.
+
 ## 0.2.102 - androidTest compile fix (CI run 173 and instrumented run)
 * **CI result for 0.2.101:** `testDebugUnitTest`, `assembleDebug` and `assembleRelease` succeeded (exit code 0). Only `compileDebugAndroidTestKotlin` failed, which also stopped the emulator workflow before any test ran.
 * **Error 1 fixed:** `QuestionListPerformanceJourneyTest.kt:6` imported `androidx.compose.ui.test.assertExists`; it is a member function of `SemanticsNodeInteraction`, not a top-level function. The import is removed.

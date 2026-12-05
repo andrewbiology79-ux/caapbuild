@@ -1,4 +1,59 @@
-প্রশ্নব্যাংক: Rendering ও Performance বাস্তবায়ন ও স্বাধীন অডিট পরিকল্পনা v11
+প্রশ্নব্যাংক: Rendering ও Performance বাস্তবায়ন ও স্বাধীন অডিট পরিকল্পনা v12
+তারিখ: ৫ ডিসেম্বর ২০২৬
+
+বর্তমান ডেলিভারি
+----------------
+ডেলিভারি ZIP: QuestionBank_RenderingPerformance_v0_2_103.zip
+অ্যাপ versionName: 0.2.103-instrumented-test-fix
+অ্যাপ versionCode: 108
+Profile plan: Rendering_Performance_Plan_v12.txt
+Profile > অ্যাপ তথ্য AppSourceInfo থেকে এই ZIP ও plan-এর নাম দেখায়।
+
+v0.2.102 রিপোর্টের ফল
+---------------------
+- Android Test and APK Build: সফল (exit code 0)।
+- Instrumented workflow: androidTest compile সফল; emulator (Android 14) এ ২৩৯টি test চলেছে, ২৩৭টি pass, ২টি fail। gradle exit code ১ শুধু ওই দুই test-এর কারণে।
+- দুইটি ব্যর্থতাই test source-এর ভুল; অ্যাপের কোনো ত্রুটি নয়।
+
+সমস্যা ও সমাধান
+----------------
+১. QuestionListPerformanceJourneyTest.opensScrollsAndLoadsTheNextQuestionPage — ComposeTimeoutException (লাইন ১১৪, ২০ সেকেন্ড)
+   কারণ: test seed করা ১ নম্বর card-এ দুইটি সূত্র আছে (উদ্দীপকে x^2 এবং প্রশ্নে \frac{a}{b}); দুটিই সফলভাবে render হয়েছে (log: formula_render success=true দুইবার)। কিন্তু test `onNodeWithContentDescription("গাণিতিক সূত্র")` ব্যবহার করত, যা ঠিক একটি node চায়। দুইটি পেয়ে assertExists exception ছুড়ত, `runCatching` তা false করে দিত, ফলে অপেক্ষা কখনো শেষ হতো না।
+   সমাধান: `onAllNodesWithContentDescription(...).fetchSemanticsNodes().isNotEmpty()` ব্যবহার করা হয়েছে (সূত্র ও ছবি দুটি অপেক্ষাতেই)।
+   বাকি ঝুঁকি: এই অপেক্ষার পরের ধাপগুলো (load-more, ৪৫ নম্বর card-এ scroll, উপরে ফেরা) এখনো কখনো চলেনি; পরের রানে নতুন ব্যর্থতা আসতে পারে।
+
+২. TypeCqQuestionRepositoryTest.topicScopedQueriesHandleMoreThanSqliteBindParameterLimit — SQLException: FOREIGN KEY constraint failed (code 787, TypeCqQuestionRepositoryTest.kt:118)
+   কারণ: test ১,২০০ প্রশ্ন সরাসরি SQL দিয়ে বসাত `question_type_id = 'qt1'` দিয়ে। এই test class-এর database-এ default question type আছে (৪টি), 'qt1' নেই (qt1 অন্য test helper seedHierarchy বসায়)। তাই foreign key ভাঙত।
+   সমাধান: SQL-এ `(SELECT question_type_id FROM type_cq_question_types ORDER BY sort_order, question_type_id LIMIT 1)` ব্যবহার করা হয়েছে; এই database-এ থাকা প্রথম question type নেয়।
+   বাকি ঝুঁকি: এই test-এর পরের assertion (১,২০০ প্রশ্ন, solution, stimulus image ইত্যাদি) এখনো চলেনি।
+
+এই রানে যা প্রমাণিত হয়েছে (emulator log থেকে)
+---------------------------------------------
+- Chapter CQ ও Type CQ-র ১,২০০-question delete/read-back test, RaTeX compatibility test (সব পাঁচটি command, \frac সহ, supported=true) এবং scale benchmark (২০,০০০ row; CONSISTENCY questions=19800 fts_rows=19800) pass করেছে।
+- `type_cq_content_enrich` event এখন বিভিন্ন DefaultDispatcher worker thread-এ চলছে (main thread নয়) এবং ছোট dataset-এ ০-১ms: flowOn(Dispatchers.Default) কাজ করছে।
+- CI emulator-এ একটি card-এর প্রথম সূত্র render প্রায় ৩০৬ms, পরের সূত্রগুলো প্রায় ৫২ms; ৪৫-card topic-এর open-to-data প্রায় ১,১০৮ms (compose ও শুরুর কাজসহ)। এগুলো CI emulator-এর সংখ্যা; বাস্তব ফোনের সমান নয়, এবং আগের build-এর সঙ্গে তুলনা না হওয়ায় "দ্রুত হয়েছে" বলা যাবে না।
+
+যা বদলায়নি
+-----------
+production কোড, Room schema, dependency version এবং আগের সব সংশোধন। শুধু দুইটি test ফাইল ও version/plan metadata বদলেছে।
+
+যাচাইয়ের সীমা
+--------------
+এই পরিবেশে Gradle নেই; সমাধান দুটি CI log ও test source পড়ে করা, চালানো হয়নি। পরের CI রানই প্রমাণ।
+
+পরবর্তী কাজ
+------------
+১. আবার দুই workflow চালান। সব pass হলে instrumented report-এর qb-perf-logcat.txt সংরক্ষণ করুন।
+২. তারপর ফোনে v0.2.99, v0.2.100 ও এই সংস্করণের তুলনা (warm/cold, অন্তত ৫ বার, median/p95)।
+৩. sort bottleneck প্রমাণিত হলে composite index (Room v2->v3 migration ও test-সহ); Paging-এর আগে "সব নির্বাচন"-এর অর্থ নির্ধারণ।
+
+GitHub repository root
+----------------------
+ZIP-এর `proj/proj/`-এর ভেতরের সবকিছু repository root-এ রাখুন; outer `proj/` সহ নয়।
+
+---
+
+ঐতিহাসিক নথি: Rendering ও Performance পরিকল্পনা v11 (v12 দ্বারা প্রতিস্থাপিত; বর্তমান অবস্থা নয়)
 তারিখ: ৫ ডিসেম্বর ২০২৬
 
 বর্তমান ডেলিভারি
