@@ -1,5 +1,6 @@
 package com.questionbank.app.ui.question
 
+import com.questionbank.app.perf.QbPerf
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -37,7 +38,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -53,6 +56,7 @@ import com.questionbank.app.domain.cqimport.ImportSeverity
 import com.questionbank.app.domain.cqimport.NewBoard
 import com.questionbank.app.domain.cqimport.PreviewCounts
 import com.questionbank.app.domain.cqimport.PreviewItem
+import com.questionbank.app.domain.question.SavedGroup
 import com.questionbank.app.media.ImagePipeline
 import com.questionbank.app.ui.components.AppHeader
 import com.questionbank.app.ui.format.toBengali
@@ -160,6 +164,27 @@ private fun ChooseBody(names: List<String>, onPick: (String) -> Unit) {
     }
 }
 
+private data class ImportFormulaCandidate(val field: String, val latex: String, val displayMode: Boolean)
+
+private fun importFormulaCandidates(group: SavedGroup): List<ImportFormulaCandidate> {
+    val fields = buildList {
+        if (group.stimulusText.isNotBlank()) add("উদ্দীপক" to group.stimulusText)
+        group.subQuestions.forEach { question ->
+            val label = question.label?.letter ?: "প্রশ্ন"
+            if (question.text.isNotBlank()) add("$label প্রশ্ন" to question.text)
+            if (question.shortAnswer.isNotBlank()) add("$label সংক্ষিপ্ত উত্তর" to question.shortAnswer)
+            question.solutionParts.forEachIndexed { index, text -> if (text.isNotBlank()) add("$label সমাধান ${index + 1}" to text) }
+            question.orderedSolutionParts.forEachIndexed { index, part ->
+                part.textContent?.takeIf { it.isNotBlank() }?.let { add("$label সমাধান ${index + 1}" to it) }
+            }
+        }
+    }
+    return fields.flatMap { (field, text) ->
+        tokenizeLatexText(text).filter { it.math && it.content.isNotBlank() }
+            .map { ImportFormulaCandidate(field, it.content, it.block) }
+    }.distinctBy { Triple(it.field, it.latex, it.displayMode) }
+}
+
 @Composable
 private fun ReadyBody(
     state: ImportPageState.Ready,
@@ -180,6 +205,29 @@ private fun ReadyBody(
         var next = 1
         state.items.map { item -> next.also { next += item.cards.size.coerceAtLeast(1) } }
     }
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val formulaColor = MaterialTheme.colorScheme.onSurface.toArgb()
+    var formulaWarnings by remember(state.items) { mutableStateOf<Map<Int, List<String>>>(emptyMap()) }
+    LaunchedEffect(state.items, density.density, density.fontScale, formulaColor) {
+        val byQuestion = linkedMapOf<Int, List<String>>()
+        val fontDp = formulaFontSizeDp(16f, density.fontScale)
+        for (item in state.items) {
+            val candidates = item.cards.flatMap(::importFormulaCandidates)
+            val warnings = mutableListOf<String>()
+            for (candidate in candidates) {
+                val key = formulaCacheKey(candidate.latex, fontDp, candidate.displayMode, formulaColor, density.density, density.fontScale)
+                val rendered = FormulaBitmapRenderer.render(context, candidate.latex, fontDp, candidate.displayMode, formulaColor, key)
+                if (rendered == null) {
+                    val formula = candidate.latex.replace('\n', ' ').take(140)
+                    warnings += "প্রশ্ন ${item.draft.source.index}, ${candidate.field}: RaTeX 0.1.15 সূত্রটি আঁকতে পারেনি [$formula]"
+                }
+            }
+            if (warnings.isNotEmpty()) byQuestion[item.draft.source.index] = warnings.distinct()
+        }
+        formulaWarnings = byQuestion
+        QbPerf.eventLazy("import_formula_validation") { "questions=${state.items.size} warnings=${byQuestion.values.sumOf { it.size }}" }
+    }
     CompositionLocalProvider(LocalImportImageFiles provides state.imageFiles) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -194,7 +242,11 @@ private fun ReadyBody(
                 item(key = "removed") { RemovedPanel(state.removed, onRestoreQuestion) }
             }
             items(state.items.size, key = { state.items[it].draft.source.index }) { i ->
-                PreviewItemBlock(state.items[i], firstNumber[i], state, imagePipeline, onRemoveQuestion, onEditQuestion, onRevertEdit)
+                PreviewItemBlock(
+                    state.items[i], firstNumber[i], state, imagePipeline,
+                    formulaWarnings[state.items[i].draft.source.index].orEmpty(),
+                    onRemoveQuestion, onEditQuestion, onRevertEdit,
+                )
             }
         }
     }
@@ -238,6 +290,7 @@ private fun PreviewItemBlock(
     firstNumber: Int,
     state: ImportPageState.Ready,
     imagePipeline: ImagePipeline,
+    formulaWarnings: List<String>,
     onRemove: (Int) -> Unit,
     onEdit: (Int) -> Unit,
     onRevert: (Int) -> Unit,
@@ -276,6 +329,7 @@ private fun PreviewItemBlock(
         }
         item.errors.forEach { IssueLine(true, it) }
         item.warnings.forEach { IssueLine(false, it) }
+        formulaWarnings.forEach { IssueLine(false, it) }
         state.duplicates[item.draft.source.index]?.let { IssueLine(false, it.message) }
         if (item.edited) {
             TextButton(onClick = { onRevert(item.draft.source.index) }, contentPadding = PaddingValues(0.dp)) {

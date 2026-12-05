@@ -10,12 +10,24 @@ import com.questionbank.app.data.local.entity.ChapterCqQuestionCategoriesEntity
 import com.questionbank.app.data.local.entity.ChapterCqSolutionPartsEntity
 import com.questionbank.app.data.local.dao.ChapterCqQuestionCardDb
 import com.questionbank.app.data.local.dao.QuestionPaperUsageDb
+import com.questionbank.app.domain.question.QuestionStimulusImage
 import com.questionbank.app.domain.hierarchy.AddResult
 import com.questionbank.app.domain.hierarchy.EditResult
 import com.questionbank.app.domain.hierarchy.HierarchyRow
 import com.questionbank.app.data.local.entity.ChapterCqQuestionBoardsEntity
 import com.questionbank.app.data.local.entity.ChapterCqQuestionCategoryLinksEntity
 import kotlinx.coroutines.flow.Flow
+
+
+/** All per-card display metadata for one chapter, fetched in a bounded set of chapter-scoped queries. */
+data class ChapterCqCardMetadata(
+    val questionBoards: Map<String, List<ChapterCqQuestionBoardsEntity>>,
+    val solutionParts: Map<String, List<ChapterCqSolutionPartsEntity>>,
+    val paperUsages: Map<String, List<QuestionPaperUsageDb>>,
+    val stimulusBoards: Map<String, List<ChapterCqStimulusBoardsEntity>>,
+    val stimulusImages: Map<String, List<QuestionStimulusImage>>,
+    val stimulusReferences: Map<String, String>,
+)
 
 interface ChapterCqRepository {
     fun observeSubjects(): Flow<List<ChapterCqSubjectsEntity>>
@@ -26,6 +38,7 @@ interface ChapterCqRepository {
     fun observeCategories(): Flow<List<ChapterCqQuestionCategoriesEntity>>
     fun observeQuestions(chapterId: String): Flow<List<ChapterCqQuestionsEntity>>
     fun observeQuestionCards(chapterId: String): Flow<List<ChapterCqQuestionCardDb>>
+    suspend fun loadChapterCardMetadata(chapterId: String): ChapterCqCardMetadata
     suspend fun loadQuestion(questionId: String): ChapterCqQuestionsEntity?
     suspend fun deleteQuestion(questionId: String, chapterId: String): Boolean
     /** Atomically deletes a selected set in one chapter; restricted paper references roll the whole batch back. */

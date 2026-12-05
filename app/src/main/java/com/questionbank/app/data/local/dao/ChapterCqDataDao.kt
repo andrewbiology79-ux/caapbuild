@@ -12,6 +12,11 @@ import com.questionbank.app.data.local.FtsIdAllocator
 import kotlinx.coroutines.flow.Flow
 import java.util.UUID
 
+/** Bound dynamic ID lists conservatively for older Android SQLite builds as well as bundled SQLite. */
+private const val CHAPTER_CQ_SQL_ID_CHUNK_SIZE = 400
+private fun chapterCqSqlIdChunks(ids: List<String>): List<List<String>> =
+    ids.distinct().chunked(CHAPTER_CQ_SQL_ID_CHUNK_SIZE)
+
 data class ChapterCqQuestionCardDb(
     @ColumnInfo(name = "question_id") val questionId: String,
     @ColumnInfo(name = "stimulus_id") val stimulusId: String?,
@@ -33,6 +38,16 @@ data class ChapterCqEditorProjectionDb(
     @ColumnInfo(name = "stimulus_text") val stimulusText: String?,
     @ColumnInfo(name = "reference_text") val referenceText: String?,
     @ColumnInfo(name = "marks") val marks: Double,
+)
+
+/** Chapter-scoped stimulus image data, including intrinsic dimensions for stable first-frame layout. */
+data class ChapterCqStimulusImageWithSizeDb(
+    @ColumnInfo(name = "stimulus_id") val stimulusId: String,
+    @ColumnInfo(name = "image_id") val imageId: String,
+    @ColumnInfo(name = "position") val position: Long,
+    @ColumnInfo(name = "placement") val placement: String,
+    @ColumnInfo(name = "width") val width: Long,
+    @ColumnInfo(name = "height") val height: Long,
 )
 
 /** Chapter_CQ-only persistence. Deliberately contains no Type_CQ topic or question-type access. */
@@ -99,6 +114,23 @@ abstract class ChapterCqDataDao {
     @Query("SELECT * FROM chapter_cq_stimulus_boards WHERE stimulus_id=:stimulusId ORDER BY sort_order, year, board_code")
     abstract suspend fun stimulusBoards(stimulusId: String): List<ChapterCqStimulusBoardsEntity>
 
+    @Query("SELECT * FROM chapter_cq_stimuli WHERE chapter_id=:chapterId ORDER BY stimulus_id")
+    abstract suspend fun stimuliForChapter(chapterId: String): List<ChapterCqStimuliEntity>
+
+    @Query("SELECT sb.* FROM chapter_cq_stimulus_boards sb JOIN chapter_cq_stimuli s ON s.stimulus_id=sb.stimulus_id WHERE s.chapter_id=:chapterId ORDER BY sb.stimulus_id, sb.sort_order, sb.year, sb.board_code")
+    abstract suspend fun stimulusBoardsForChapter(chapterId: String): List<ChapterCqStimulusBoardsEntity>
+
+    @Query("""
+        SELECT si.stimulus_id AS stimulus_id, si.image_id AS image_id, si.position AS position,
+               si.placement AS placement, COALESCE(im.width,0) AS width, COALESCE(im.height,0) AS height
+        FROM chapter_cq_stimulus_images si
+        JOIN chapter_cq_stimuli s ON s.stimulus_id=si.stimulus_id
+        LEFT JOIN chapter_cq_images im ON im.image_id=si.image_id
+        WHERE s.chapter_id=:chapterId
+        ORDER BY si.stimulus_id, si.position, si.image_id
+    """)
+    abstract suspend fun stimulusImagesForChapter(chapterId: String): List<ChapterCqStimulusImageWithSizeDb>
+
     @Query("DELETE FROM chapter_cq_questions WHERE question_id = :questionId AND chapter_id = :chapterId")
     abstract suspend fun deleteQuestionRow(questionId: String, chapterId: String): Int
 
@@ -109,25 +141,61 @@ abstract class ChapterCqDataDao {
     abstract suspend fun deleteStimulusRow(stimulusId: String, chapterId: String): Int
 
     @Query("SELECT DISTINCT stimulus_id FROM chapter_cq_questions WHERE question_id IN (:questionIds) AND chapter_id = :chapterId AND stimulus_id IS NOT NULL")
-    abstract suspend fun stimulusIdsForQuestionIds(questionIds: List<String>, chapterId: String): List<String>
+    abstract suspend fun stimulusIdsForQuestionIdsChunk(questionIds: List<String>, chapterId: String): List<String>
+
+    open suspend fun stimulusIdsForQuestionIds(questionIds: List<String>, chapterId: String): List<String> {
+        val result = LinkedHashSet<String>()
+        for (chunk in chapterCqSqlIdChunks(questionIds)) result.addAll(stimulusIdsForQuestionIdsChunk(chunk, chapterId))
+        return result.toList()
+    }
 
     @Query("SELECT COUNT(*) FROM chapter_cq_questions WHERE question_id IN (:questionIds) AND chapter_id = :chapterId")
-    abstract suspend fun countQuestionIdsInChapter(questionIds: List<String>, chapterId: String): Int
+    abstract suspend fun countQuestionIdsInChapterChunk(questionIds: List<String>, chapterId: String): Int
+
+    open suspend fun countQuestionIdsInChapter(questionIds: List<String>, chapterId: String): Int {
+        var count = 0
+        for (chunk in chapterCqSqlIdChunks(questionIds)) count += countQuestionIdsInChapterChunk(chunk, chapterId)
+        return count
+    }
 
     @Query("DELETE FROM chapter_cq_questions WHERE question_id IN (:questionIds) AND chapter_id = :chapterId")
-    abstract suspend fun deleteQuestionRows(questionIds: List<String>, chapterId: String): Int
+    abstract suspend fun deleteQuestionRowsChunk(questionIds: List<String>, chapterId: String): Int
+
+    open suspend fun deleteQuestionRows(questionIds: List<String>, chapterId: String): Int {
+        var deleted = 0
+        for (chunk in chapterCqSqlIdChunks(questionIds)) deleted += deleteQuestionRowsChunk(chunk, chapterId)
+        return deleted
+    }
+
+    @Query("""
+        DELETE FROM chapter_cq_stimuli
+        WHERE chapter_id = :chapterId
+          AND stimulus_id IN (:stimulusIds)
+          AND NOT EXISTS (
+              SELECT 1 FROM chapter_cq_questions
+              WHERE chapter_cq_questions.stimulus_id = chapter_cq_stimuli.stimulus_id
+          )
+    """)
+    abstract suspend fun deleteUnusedStimulusRowsChunk(stimulusIds: List<String>, chapterId: String): Int
+
+    /** Delete unused candidate stimuli in bounded SQL batches instead of one COUNT + DELETE per stimulus. */
+    open suspend fun deleteUnusedStimulusRows(stimulusIds: List<String>, chapterId: String): Int {
+        var deleted = 0
+        for (chunk in chapterCqSqlIdChunks(stimulusIds)) deleted += deleteUnusedStimulusRowsChunk(chunk, chapterId)
+        return deleted
+    }
 
     /** Atomically removes selected questions and only the stimuli no longer referenced by any question. */
     @Transaction
     open suspend fun deleteQuestionBatchAndUnusedStimuli(questionIds: List<String>, chapterId: String): Boolean {
         if (chapterId.isBlank() || questionIds.isEmpty() || questionIds.any(String::isBlank) || questionIds.distinct().size != questionIds.size) return false
+        // Each Room statement binds at most 401 values: 400 question IDs plus chapterId.
         if (countQuestionIdsInChapter(questionIds, chapterId) != questionIds.size) return false
-        val stimuli = stimulusIdsForQuestionIds(questionIds, chapterId).distinct()
+        val stimuli = stimulusIdsForQuestionIds(questionIds, chapterId)
         check(deleteQuestionRows(questionIds, chapterId) == questionIds.size) { "Chapter_CQ bulk delete failed" }
         if (countQuestionIdsInChapter(questionIds, chapterId) != 0) error("Chapter_CQ bulk delete read-back failed")
-        stimuli.forEach { stimulusId ->
-            if (countQuestionsForStimulusId(stimulusId) == 0) deleteStimulusRow(stimulusId, chapterId)
-        }
+        // One correlated bulk DELETE per 400 candidate stimuli avoids a COUNT/DELETE pair for every stimulus.
+        deleteUnusedStimulusRows(stimuli, chapterId)
         return true
     }
 
@@ -253,8 +321,22 @@ abstract class ChapterCqDataDao {
     """)
     abstract suspend fun paperUsagesForQuestion(questionId: String): List<QuestionPaperUsageDb>
 
+    @Query("""
+        SELECT DISTINCT pq.chapter_cq_question_id AS question_id, p.paper_id AS paper_id,
+               p.short_name AS short_name, p.title AS title
+        FROM paper_question_items pq
+        JOIN papers p ON p.paper_id=pq.paper_id
+        JOIN chapter_cq_questions q ON q.question_id=pq.chapter_cq_question_id
+        WHERE q.chapter_id=:chapterId
+        ORDER BY pq.chapter_cq_question_id, p.short_name, p.title, p.paper_id
+    """)
+    abstract suspend fun paperUsagesForChapter(chapterId: String): List<QuestionPaperUsageDb>
+
     @Query("SELECT * FROM chapter_cq_solution_parts WHERE question_id = :questionId ORDER BY position, part_id")
     abstract suspend fun solutionParts(questionId: String): List<ChapterCqSolutionPartsEntity>
+
+    @Query("SELECT sp.* FROM chapter_cq_solution_parts sp JOIN chapter_cq_questions q ON q.question_id=sp.question_id WHERE q.chapter_id=:chapterId ORDER BY sp.question_id, sp.position, sp.part_id")
+    abstract suspend fun solutionPartsForChapter(chapterId: String): List<ChapterCqSolutionPartsEntity>
 
     /** Every question (ক/খ/গ/ঘ part) of one card, for copying the whole card into a paper (step E). */
     @Query("SELECT question_id FROM chapter_cq_questions WHERE stimulus_id = :stimulusId ORDER BY sort_order, question_id")
@@ -262,6 +344,9 @@ abstract class ChapterCqDataDao {
 
     @Query("SELECT * FROM chapter_cq_question_boards WHERE question_id = :questionId ORDER BY sort_order, year, board_code")
     abstract suspend fun questionBoards(questionId: String): List<ChapterCqQuestionBoardsEntity>
+
+    @Query("SELECT qb.* FROM chapter_cq_question_boards qb JOIN chapter_cq_questions q ON q.question_id=qb.question_id WHERE q.chapter_id=:chapterId ORDER BY qb.question_id, qb.sort_order, qb.year, qb.board_code")
+    abstract suspend fun questionBoardsForChapter(chapterId: String): List<ChapterCqQuestionBoardsEntity>
 
     @Query("SELECT * FROM chapter_cq_question_category_links WHERE question_id = :questionId ORDER BY assigned_at, category_id")
     abstract suspend fun questionCategories(questionId: String): List<ChapterCqQuestionCategoryLinksEntity>

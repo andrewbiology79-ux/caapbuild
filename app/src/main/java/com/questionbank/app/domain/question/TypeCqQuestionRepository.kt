@@ -24,7 +24,12 @@ interface TypeCqQuestionRepository {
      * [QuestionSearchRules.filterByBoards]) AND one of its tags, or of its stimulus, fits the filter. With a non-empty filter the text may be empty
      * (then every question of the topic is checked against the filter); text that has no usable word is still [SearchOutcome.NoTerms].
      */
-    suspend fun search(topicId: String, rawQuery: String, filter: BoardFilter? = null): SearchOutcome
+    suspend fun search(
+        topicId: String,
+        rawQuery: String,
+        filter: BoardFilter? = null,
+        sourceGroups: List<SavedGroup>? = null,
+    ): SearchOutcome
 
     /** One card as saved now, for the edit screen (v0.2.28). Null when it no longer exists. [groupKey] comes from [QuestionGroupKey]. */
     suspend fun loadGroup(topicId: String, groupKey: String): SavedGroup?

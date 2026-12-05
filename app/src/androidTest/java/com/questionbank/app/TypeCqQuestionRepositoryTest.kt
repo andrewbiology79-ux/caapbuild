@@ -3,6 +3,7 @@ package com.questionbank.app
 import android.content.Context
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.Transactor
 import androidx.room.useReaderConnection
 import androidx.room.useWriterConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
@@ -104,6 +105,105 @@ class TypeCqQuestionRepositoryTest {
         assertEquals(2L, count("SELECT COUNT(DISTINCT fts_id) FROM type_cq_questions"))
     }
 
+    @Test
+    fun topicScopedQueriesHandleMoreThanSqliteBindParameterLimit() = runBlocking {
+        db.useWriterConnection { tx ->
+            tx.withTransaction(Transactor.SQLiteTransactionType.IMMEDIATE) {
+                exec(
+                    "INSERT INTO type_cq_stimuli(stimulus_id, topic_id, stimulus_text, rating, reference_text, created_at, updated_at) VALUES('large-stimulus', ?, 'বড় উদ্দীপক', NULL, '', 1, 1)",
+                    topicId,
+                )
+                for (i in 1..1_200) {
+                    val questionId = "large-question-$i"
+                    exec(
+                        "INSERT INTO type_cq_questions(question_id, fts_id, stimulus_id, topic_id, question_type_id, subquestion_label, marks, question_text, short_answer, rating, sort_order, created_at, updated_at) VALUES(?, ?, 'large-stimulus', ?, 'qt1', 'ক', 1, ?, '', NULL, ?, 1, 1)",
+                        questionId, i.toLong(), topicId, "প্রশ্ন $i", i.toLong(),
+                    )
+                    exec(
+                        "INSERT INTO type_cq_solution_parts(part_id, question_id, position, part_type, text_content, image_id, created_at) VALUES(?, ?, 0, 'TEXT', ?, NULL, 1)",
+                        "large-solution-$i", questionId, "সমাধান $i",
+                    )
+                }
+            }
+        }
+
+        val largeGroup = repo.observeGroups(topicId).first().single { it.stimulusId == "large-stimulus" }
+        assertEquals(1_200, largeGroup.subQuestions.size)
+        assertEquals(
+            "সমাধান 1200",
+            largeGroup.subQuestions.single { it.id == "large-question-1200" }.solutionParts.single(),
+        )
+
+        // Exercise the actual Editor source-loading path, not only the individual DAO helpers.
+        val editorSource = repo.loadGroup(topicId, "s-large-stimulus")
+        assertEquals(1_200, editorSource?.subQuestions?.size)
+        assertEquals(
+            "সমাধান 1200",
+            editorSource?.subQuestions?.single { it.id == "large-question-1200" }?.orderedSolutionParts?.single()?.textContent,
+        )
+
+        // Exercise the Editor/Copy read-back helpers too: these accept question IDs, unlike the topic-scoped list queries.
+        val questionIds = (1..1_200).map { "large-question-$it" }
+        val dao = db.typeCqQuestionDao()
+        assertEquals(1_200, dao.readBack(questionIds).size)
+        assertEquals(1_200, dao.solutionPartsIn(questionIds).size)
+        assertEquals(1_200, dao.countQuestionsIn(questionIds, topicId))
+        assertEquals(1_200, dao.countQuestionIds(questionIds))
+        assertEquals(listOf("large-stimulus"), dao.stimulusIdsForQuestions(questionIds, topicId))
+        assertTrue(dao.categoryLinksIn(questionIds).isEmpty())
+        assertTrue(dao.questionBoardsIn(questionIds).isEmpty())
+        // Exercise the same repository API used by the app; it reloads the Editor source,
+        // then performs the chunked transactional count/delete/read-back path in the DAO.
+        assertTrue(repo.deleteGroup(topicId, "s-large-stimulus"))
+        assertEquals(0, dao.countQuestionIds(questionIds))
+    }
+
+    @Test
+    fun observeGroupsLoadsStimulusImageDimensionsInOneTopicBatchAndKeepsPositionOrder() = runBlocking {
+        val first = repo.saveGroup(
+            QuestionGroupInput(
+                topicId = topicId,
+                stimulusText = "প্রথম উদ্দীপক",
+                subQuestions = listOf(SubQuestionInput(CqLabel.KA, "প্রথম প্রশ্ন", "", solutionParts = listOf("প্রথম সমাধান"))),
+            ),
+        ) as SaveResult.Saved
+        val firstStimulusId = first.stimulusId!!
+        val second = repo.saveGroup(group("দ্বিতীয় উদ্দীপক", Triple(CqLabel.KA, "দ্বিতীয় প্রশ্ন", ""))) as SaveResult.Saved
+        val secondStimulusId = second.stimulusId!!
+        repo.saveGroup(group("ছবি ছাড়া উদ্দীপক", Triple(CqLabel.KA, "তৃতীয় প্রশ্ন", "")))
+
+        db.useWriterConnection { tx ->
+            tx.withTransaction(Transactor.SQLiteTransactionType.IMMEDIATE) {
+                val rows = listOf(
+                    Triple("img-first-bottom", 640L, 320L),
+                    Triple("img-first-top", 320L, 640L),
+                    Triple("img-second", 1200L, 800L),
+                )
+                rows.forEachIndexed { index, (id, width, height) ->
+                    val digest = (('a'.code + index).toChar().toString()).repeat(64)
+                    tx.exec(
+                        "INSERT INTO type_cq_images(image_id,relative_path,original_name,stored_name,mime_type,width,height,byte_size,sha256,processing_status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,'READY',1,1)",
+                        id, "media/type_cq/$id.jpg", "$id.jpg", "$id.jpg", "image/jpeg", width, height, 100L, digest,
+                    )
+                }
+                tx.exec("INSERT INTO type_cq_stimulus_images(stimulus_id,image_id,position,placement) VALUES(?,?,?,?)", firstStimulusId, "img-first-bottom", 1L, "BOTTOM")
+                tx.exec("INSERT INTO type_cq_stimulus_images(stimulus_id,image_id,position,placement) VALUES(?,?,?,?)", firstStimulusId, "img-first-top", 0L, "TOP")
+                tx.exec("INSERT INTO type_cq_stimulus_images(stimulus_id,image_id,position,placement) VALUES(?,?,?,?)", secondStimulusId, "img-second", 0L, "TOP")
+            }
+        }
+
+        val cards = repo.observeGroups(topicId).first()
+        val firstCard = cards.single { it.stimulusId == firstStimulusId }
+        val secondCard = cards.single { it.stimulusId == secondStimulusId }
+        val noImageCard = cards.single { it.stimulusText == "ছবি ছাড়া উদ্দীপক" }
+        assertEquals(listOf("img-first-top", "img-first-bottom"), firstCard.stimulusImages.map { it.imageId })
+        assertEquals(listOf(320L to 640L, 640L to 320L), firstCard.stimulusImages.map { it.width to it.height })
+        assertEquals(listOf("প্রথম সমাধান"), firstCard.subQuestions.single().solutionParts)
+        assertEquals("প্রথম সমাধান", firstCard.subQuestions.single().orderedSolutionParts.single().textContent)
+        assertEquals("img-second", secondCard.stimulusImages.single().imageId)
+        assertEquals(1200L, secondCard.stimulusImages.single().width)
+        assertTrue(noImageCard.stimulusImages.isEmpty())
+    }
 
     @Test
     fun stimulusCategoriesPersistLoadInCardAndDuplicateWithTheStimulus() = runBlocking {
@@ -274,7 +374,7 @@ class TypeCqQuestionRepositoryTest {
 
         assertEquals(1L, count("SELECT COUNT(*) FROM type_cq_stimuli WHERE stimulus_id = '${first.stimulusId}' AND updated_at = 77"))
         assertEquals(before, repo.observeGroups(topicId).first().map { it.stimulusId })
-        assertEquals(listOf("touch-b"), repo.observeGroups(topicId).first().first { it.stimulusId == first.stimulusId }.stimulusCategoryIds)
+        assertEquals(listOf("touch-b"), repo.observeGroups(topicId).first().first { it.stimulusId == firstStimulusId }.stimulusCategoryIds)
     }
 
     private suspend fun insertTypeCategory(id: String, name: String) {

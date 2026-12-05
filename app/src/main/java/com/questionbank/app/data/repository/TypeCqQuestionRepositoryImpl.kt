@@ -1,5 +1,6 @@
 package com.questionbank.app.data.repository
 
+import com.questionbank.app.perf.QbPerf
 import com.questionbank.app.data.local.dao.BoardRowDb
 import com.questionbank.app.data.local.dao.NewQuestionRow
 import com.questionbank.app.data.local.dao.NewTagRow
@@ -45,11 +46,12 @@ import com.questionbank.app.domain.question.SavedSubQuestion
 import com.questionbank.app.domain.question.TypeCqQuestionRepository
 import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapLatest
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -72,37 +74,74 @@ class TypeCqQuestionRepositoryImpl(
 
     override fun observeTopicName(topicId: String): Flow<String?> = dao.observeTopicName(topicId)
 
-    override fun observeGroups(topicId: String): Flow<List<SavedGroup>> =
-        combine(
-            // Review fix P1: the category link tables are observed too, so a link-only change (category reassign) re-emits the cards.
-            combine(
-                dao.observeByTopic(topicId),
-                dao.observeCategoryLinksOfTopic(topicId),
-                dao.observeStimulusCategoryLinksOfTopic(topicId),
-            ) { rows, _, _ -> rows }.mapLatest { rows ->
-                if (rows.isEmpty()) emptyList()
-                else enrichGroups(group(rows, tagsOfTopic(topicId)), emptyMap())
-            },
-            dao.observePaperUsagesForTopic(topicId).distinctUntilChanged(),
-        ) { groups, paperRows ->
-            attachPaperCategoryUsages(groups, paperRows.groupBy { it.questionId })
+    override fun observeGroups(topicId: String): Flow<List<SavedGroup>> {
+        val contentFlow = combine(
+            dao.observeByTopic(topicId).distinctUntilChanged(),
+            dao.observeSolutionPartsForTopic(topicId).distinctUntilChanged(),
+            dao.observeStimulusImagesOfTopic(topicId).distinctUntilChanged(),
+        ) { rows, solutionRows, imageRows ->
+            val started = android.os.SystemClock.elapsedRealtime()
+            val base = if (rows.isEmpty()) emptyList() else {
+                enrichGroups(group(rows, Tags(emptyMap(), emptyMap())), solutionRows, imageRows)
+            }
+            QbPerf.eventLazy("type_cq_content_enrich", android.os.SystemClock.elapsedRealtime() - started) {
+                "contentSourceFlows=3 groups=${base.size} questions=${base.sumOf { it.subQuestions.size }}"
+            }
+            base
         }
 
+        // Board/category links are a separate stream. Updating a chip must not reload every solution and image in the topic.
+        val tagsFlow = combine(
+            dao.observeCategoryLinksOfTopic(topicId).distinctUntilChanged(),
+            dao.observeStimulusCategoryLinksOfTopic(topicId).distinctUntilChanged(),
+            dao.observeStimulusBoardsOfTopic(topicId).distinctUntilChanged(),
+            dao.observeQuestionBoardsOfTopic(topicId).distinctUntilChanged(),
+        ) { questionCategories, stimulusCategories, stimulusBoards, questionBoards ->
+            Tags(
+                stimulus = toTags(stimulusBoards),
+                question = toTags(questionBoards),
+                categories = questionCategories.groupBy({ it.questionId }, { it.categoryId }),
+                stimulusCategories = stimulusCategories.groupBy({ it.stimulusId }, { it.categoryId }),
+            )
+        }
+
+        return combine(
+            contentFlow,
+            tagsFlow,
+            dao.observePaperUsagesForTopic(topicId).distinctUntilChanged(),
+        ) { content, tags, paperRows ->
+            val tagged = content.map { saved ->
+                saved.copy(
+                    stimulusBoards = saved.stimulusId?.let { tags.stimulus[it] }.orEmpty(),
+                    stimulusCategoryIds = saved.stimulusId?.let { tags.stimulusCategories[it] }.orEmpty(),
+                    subQuestions = saved.subQuestions.map { question ->
+                        question.copy(
+                            boards = tags.question[question.id].orEmpty(),
+                            categoryIds = tags.categories[question.id].orEmpty(),
+                        )
+                    },
+                )
+            }
+            attachPaperCategoryUsages(tagged, paperRows.groupBy { it.questionId })
+        }.flowOn(Dispatchers.Default) // grouping/enriching a large topic must not run on the Main thread
+    }
+
     /** Attach ordered solution text/images and stimulus image placement for normal and searched card results. */
-    private suspend fun enrichGroups(
+    private fun enrichGroups(
         groups: List<SavedGroup>,
-        observedPaperRows: Map<String, List<TypeCqPaperCategoryUsageDb>>? = null,
+        solutionRows: List<com.questionbank.app.data.local.entity.TypeCqSolutionPartsEntity>,
+        imageRows: List<com.questionbank.app.data.local.dao.TypeCqStimulusImageWithSizeDb>,
     ): List<SavedGroup> {
         if (groups.isEmpty()) return emptyList()
-        val questionIds = groups.flatMap { it.subQuestions }.map { it.id }.distinct()
-        val solutionRows = dao.solutionPartsIn(questionIds).groupBy { it.questionId }
-        val paperRows = observedPaperRows ?: dao.paperUsagesForQuestions(questionIds).groupBy { it.questionId }
-        val imageRows = groups.mapNotNull { it.stimulusId }.distinct().associateWith { dao.stimulusImagesFor(it) }
-        val enriched = groups.map { saved ->
+        val solutionsByQuestion = solutionRows.groupBy { it.questionId }
+        val imagesByStimulus = imageRows.groupBy { it.stimulusId }
+        return groups.map { saved ->
             saved.copy(
-                stimulusImages = imageRows[saved.stimulusId].orEmpty().map { QuestionStimulusImage(it.imageId, it.placement, it.position) },
+                stimulusImages = imagesByStimulus[saved.stimulusId].orEmpty().map {
+                    QuestionStimulusImage(it.imageId, it.placement, it.position, it.width, it.height)
+                },
                 subQuestions = saved.subQuestions.map { question ->
-                    val parts = solutionRows[question.id].orEmpty().map { part ->
+                    val parts = solutionsByQuestion[question.id].orEmpty().map { part ->
                         QuestionSolutionPart(part.partId, part.partType, part.position, part.textContent, part.imageId)
                     }
                     question.copy(
@@ -112,7 +151,6 @@ class TypeCqQuestionRepositoryImpl(
                 },
             )
         }
-        return attachPaperCategoryUsages(enriched, paperRows)
     }
 
     /** Update category chips independently; metadata-only changes must not reload solutions or stimulus images. */
@@ -299,7 +337,12 @@ class TypeCqQuestionRepositoryImpl(
         imageId.isNullOrBlank() || dao.imageExistsForQuestion(imageId) == 0
 
 
-    override suspend fun search(topicId: String, rawQuery: String, filter: BoardFilter?): SearchOutcome {
+    override suspend fun search(
+        topicId: String,
+        rawQuery: String,
+        filter: BoardFilter?,
+        sourceGroups: List<SavedGroup>?,
+    ): SearchOutcome {
         val f = filter?.takeIf { !it.isEmpty }
         val tokens = QuestionSearchRules.tokens(rawQuery)
         // Text that was typed but has no usable word is NoTerms (also with a filter); no text and no filter is NoTerms too.
@@ -307,7 +350,13 @@ class TypeCqQuestionRepositoryImpl(
         // null when every word is a hashtag word (or there is no word): then nothing is asked from FTS5 (v0.2.29).
         val match = QuestionSearchRules.ftsQuery(tokens)
         return try {
-            val groups = enrichGroups(group(dao.selectByTopic(topicId), tagsOfTopic(topicId)))
+            // The screen passes the already enriched StateFlow snapshot. Standalone callers use topic-scoped queries
+            // rather than expanding a potentially very large topic into an SQLite IN (:questionIds) parameter list.
+            val groups = sourceGroups ?: run {
+                val base = group(dao.selectByTopic(topicId), tagsOfTopic(topicId))
+                val enriched = enrichGroups(base, dao.solutionPartsForTopic(topicId), dao.stimulusImagesOfTopic(topicId))
+                attachPaperCategoryUsages(enriched, dao.paperUsagesForTopic(topicId).groupBy { it.questionId })
+            }
             val found = if (tokens.isEmpty()) {
                 // No text, only the board / year filter (v0.2.30c-3).
                 QuestionSearchRules.filterByBoards(groups, null, emptySet(), f!!)
@@ -318,9 +367,9 @@ class TypeCqQuestionRepositoryImpl(
                     .filter { (ftsIds == null || it.id in ftsIds) && QuestionSearchRules.hashWordsMatch(it.text, it.shortAnswer, tokens) }
                     .map { it.id }
                     .toSet()
-                val matchedStimuli = dao.stimuliOfTopic(topicId)
-                    .filter { QuestionSearchRules.containsAll(it.stimulusText, tokens) }
-                    .map { it.stimulusId }
+                val matchedStimuli = groups.asSequence()
+                    .filter { it.stimulusId != null && QuestionSearchRules.containsAll(it.stimulusText, tokens) }
+                    .mapNotNull { it.stimulusId }
                     .toSet()
                 if (f == null) {
                     QuestionSearchRules.filter(groups, matchedQuestions, matchedStimuli)
@@ -419,21 +468,23 @@ class TypeCqQuestionRepositoryImpl(
         }
         val stimulusIds = rows.mapNotNull { it.stimulusId }.distinct()
         val questionIds = rows.map { it.questionId }.distinct()
+        // A single stimulus can contain more questions than SQLite permits in one IN-list.
+        // DAO read-back helpers split large ID lists into safe chunks; reuse each result once.
+        val questionCategoryRows = if (questionIds.isEmpty()) emptyList() else dao.categoryLinksIn(questionIds)
+        val stimulusCategoryRows = if (stimulusIds.isEmpty()) emptyList() else dao.stimulusCategoryLinksIn(stimulusIds)
+        val solutionRows = if (questionIds.isEmpty()) emptyList() else dao.solutionPartsIn(questionIds)
         val tags = Tags(
             stimulus = if (stimulusIds.isEmpty()) emptyMap() else toTags(dao.stimulusBoardsIn(stimulusIds)),
             question = if (questionIds.isEmpty()) emptyMap() else toTags(dao.questionBoardsIn(questionIds)),
-            categories = if (questionIds.isEmpty()) emptyMap() else dao.categoryLinksIn(questionIds).groupBy({ it.questionId }, { it.categoryId }),
-            stimulusCategories = if (stimulusIds.isEmpty()) emptyMap() else dao.stimulusCategoryLinksIn(stimulusIds).groupBy({ it.stimulusId }, { it.categoryId }),
+            categories = questionCategoryRows.groupBy({ it.questionId }, { it.categoryId }),
+            stimulusCategories = stimulusCategoryRows.groupBy({ it.stimulusId }, { it.categoryId }),
         )
-        val solutions = if (questionIds.isEmpty()) emptyMap() else dao.solutionPartsIn(questionIds)
-            .filter { it.partType == "TEXT" && it.textContent != null }
+        val solutions = solutionRows.filter { it.partType == "TEXT" && it.textContent != null }
             .groupBy({ it.questionId }, { it.textContent.orEmpty() })
-        val categories = if (questionIds.isEmpty()) emptyMap() else dao.categoryLinksIn(questionIds)
-            .groupBy({ it.questionId }, { it.categoryId })
-        val base = group(rows, tags, solutions, categories).firstOrNull() ?: return null
+        val base = group(rows, tags, solutions).firstOrNull() ?: return null
         val stimulusImageRows = stimulusIds.firstOrNull()?.let { dao.stimulusImagesFor(it) }.orEmpty()
             .map { com.questionbank.app.domain.question.QuestionStimulusImage(it.imageId, it.placement, it.position) }
-        val orderedParts = if (questionIds.isEmpty()) emptyMap() else dao.solutionPartsIn(questionIds).groupBy({ it.questionId }, { part ->
+        val orderedParts = solutionRows.groupBy({ it.questionId }, { part ->
             com.questionbank.app.domain.question.QuestionSolutionPart(part.partId, part.partType, part.position, part.textContent, part.imageId)
         })
         return base.copy(

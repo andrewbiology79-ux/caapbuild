@@ -1,5 +1,6 @@
 package com.questionbank.app.ui.question
 
+import com.questionbank.app.perf.QbPerf
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -10,7 +11,14 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import io.ratex.RaTeXView
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
@@ -51,55 +59,102 @@ internal object FormulaBitmapCache {
  * Gives null when the formula cannot be drawn this way; the caller then falls back to the live view.
  */
 internal object FormulaBitmapRenderer {
-    private const val MAX_SIDE_PX = 4096
     private const val WAIT_STEP_MS = 50L
     private const val MAX_WAIT_STEPS = 12
+    private val inFlightMutex = Mutex()
+    private val inFlight = ConcurrentHashMap<String, CompletableDeferred<FormulaBitmap?>>()
+    // At most three renders in flight: bounds off-screen native RaTeX memory (each bitmap <= ~6 MiB) while one slow
+    // formula that is still waiting for its size (up to ~600 ms) cannot block every other visible formula.
+    private val renderPermit = Semaphore(3)
 
-    suspend fun render(context: Context, latex: String, fontSize: Float, displayMode: Boolean, colorArgb: Int): FormulaBitmap? {
-        if (latex.isBlank() || fontSize <= 0f) return null
-        return withContext(Dispatchers.Main) {
-            try {
-                val view = RaTeXView(context)
-                view.latex = latex
-                view.fontSize = fontSize
-                view.displayMode = displayMode
-                view.color = colorArgb
-                val host = HorizontalScrollView(context).apply {
-                    isHorizontalScrollBarEnabled = false
-                    isVerticalScrollBarEnabled = false
-                    addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-                }
-                val atMost = View.MeasureSpec.makeMeasureSpec(MAX_SIDE_PX, View.MeasureSpec.AT_MOST)
-                var width: Int
-                var height: Int
-                var waited = 0
-                while (true) {
-                    host.measure(atMost, atMost)
-                    width = view.measuredWidth
-                    height = view.measuredHeight
-                    if (width <= 0 || height <= 0) {
-                        view.measure(atMost, atMost)
-                        width = view.measuredWidth
-                        height = view.measuredHeight
+    suspend fun render(
+        context: Context,
+        latex: String,
+        fontSizeDp: Float,
+        displayMode: Boolean,
+        colorArgb: Int,
+        cacheKey: String = formulaCacheKey(latex, fontSizeDp, displayMode, colorArgb, context.resources.displayMetrics.density, context.resources.configuration.fontScale),
+    ): FormulaBitmap? {
+        if (latex.isBlank() || fontSizeDp <= 0f) return null
+        FormulaBitmapCache.get(cacheKey)?.let {
+            QbPerf.event("formula_cache_hit")
+            return it
+        }
+        val (deferred, owner) = inFlightMutex.withLock {
+            val current = inFlight[cacheKey]
+            if (current != null) current to false else {
+                CompletableDeferred<FormulaBitmap?>().also { inFlight[cacheKey] = it } to true
+            }
+        }
+        if (!owner) return deferred.await()
+        val started = QbPerf.nowNanos()
+        var renderSucceeded = false
+        try {
+            val result = renderPermit.withPermit {
+                withContext(Dispatchers.Main) {
+                    try {
+                        val appContext = context.applicationContext
+                        val view = RaTeXView(appContext)
+                        view.latex = latex
+                        view.fontSize = fontSizeDp
+                        view.displayMode = displayMode
+                        view.color = colorArgb
+                        val host = HorizontalScrollView(appContext).apply {
+                            isHorizontalScrollBarEnabled = false
+                            isVerticalScrollBarEnabled = false
+                            addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                        }
+                        val atMost = View.MeasureSpec.makeMeasureSpec(MAX_FORMULA_BITMAP_SIDE_PX, View.MeasureSpec.AT_MOST)
+                        var width: Int
+                        var height: Int
+                        var waited = 0
+                        while (true) {
+                            host.measure(atMost, atMost)
+                            width = view.measuredWidth
+                            height = view.measuredHeight
+                            if (width <= 0 || height <= 0) {
+                                view.measure(atMost, atMost)
+                                width = view.measuredWidth
+                                height = view.measuredHeight
+                            }
+                            if (width > 0 && height > 0) break
+                            if (waited >= MAX_WAIT_STEPS) return@withContext null
+                            waited++
+                            delay(WAIT_STEP_MS)
+                        }
+                        // Side limits alone still permit large allocations; the total-pixel cap keeps this bitmap near 6 MiB.
+                        // Larger formulas use the live horizontally-scrollable RaTeX view instead.
+                        if (!isFormulaBitmapSizeSafe(width, height)) return@withContext null
+                        view.layout(0, 0, width, height)
+                        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                        view.draw(Canvas(bitmap))
+                        FormulaBitmap(bitmap).also { FormulaBitmapCache.put(cacheKey, it) }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        null
+                    } catch (_: LinkageError) {
+                        null
+                    } catch (_: OutOfMemoryError) {
+                        null
                     }
-                    if (width > 0 && height > 0) break
-                    if (waited >= MAX_WAIT_STEPS) return@withContext null
-                    waited++
-                    delay(WAIT_STEP_MS)
                 }
-                if (width > MAX_SIDE_PX || height > MAX_SIDE_PX) return@withContext null
-                view.layout(0, 0, width, height)
-                val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-                view.draw(Canvas(bitmap))
-                FormulaBitmap(bitmap)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                null
-            } catch (_: LinkageError) {
-                null
-            } catch (_: OutOfMemoryError) {
-                null
+            }
+            renderSucceeded = result != null
+            deferred.complete(result)
+            return result
+        } catch (cancelled: CancellationException) {
+            // A waiting visible card must not inherit the owner's cancellation and remain stuck on its placeholder.
+            // Complete the shared attempt as unavailable; waiters can fall back to the live RaTeX view.
+            deferred.complete(null)
+            throw cancelled
+        } catch (error: Throwable) {
+            deferred.completeExceptionally(error)
+            throw error
+        } finally {
+            QbPerf.eventLazy("formula_render", QbPerf.elapsedMs(started)) { "success=$renderSucceeded" }
+            withContext(NonCancellable) {
+                inFlightMutex.withLock { if (inFlight[cacheKey] === deferred) inFlight.remove(cacheKey) }
             }
         }
     }

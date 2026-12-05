@@ -31,6 +31,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onEach
+import com.questionbank.app.perf.QbPerf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -62,6 +64,7 @@ class QuestionListViewModel(
 ) : ViewModel() {
 
     val groups: StateFlow<List<SavedGroup>?> = repository.observeGroups(topicId)
+        .onEach { rows -> QbPerf.eventLazy("question_list_ready") { "groups=${rows.size} questions=${rows.sumOf { it.subQuestions.size }}" } }
         .map<List<SavedGroup>, List<SavedGroup>?> { it }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -101,13 +104,15 @@ class QuestionListViewModel(
         // v0.2.30c-3: a filter change searches at once (no typing to wait for).
         snapshotFlow { filter },
         // v0.2.28: a saved edit changes the topic's rows; the same text is searched again so the result never shows old text.
-        repository.observeGroups(topicId),
-    ) { text, f, _ -> text to f }
-        .mapLatest { (text, f) ->
+        groups,
+    ) { text, f, currentGroups -> Triple(text, f, currentGroups) }
+        .mapLatest { (text, f, currentGroups) ->
             if (text.isBlank() && f.isEmpty) {
                 SearchUiState.Idle
+            } else if (currentGroups == null) {
+                SearchUiState.Idle
             } else {
-                when (val outcome = repository.search(topicId, text, f)) {
+                when (val outcome = repository.search(topicId, text, f, currentGroups)) {
                     SearchOutcome.NoTerms -> SearchUiState.NoTerms
                     is SearchOutcome.Found -> SearchUiState.Results(outcome.groups)
                     is SearchOutcome.Failed -> SearchUiState.Failed(outcome.reason)

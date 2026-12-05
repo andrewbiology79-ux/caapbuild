@@ -1,5 +1,6 @@
 package com.questionbank.app.ui.question
 
+import com.questionbank.app.perf.QbPerf
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -183,6 +184,8 @@ internal fun MediaFullWidthImage(
     pipeline: ImagePipeline,
     imageId: String,
     imageScope: ImageScope,
+    originalWidth: Long = 0L,
+    originalHeight: Long = 0L,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val targetWidthPx = with(LocalDensity.current) { maxWidth.roundToPx().coerceAtLeast(1) }
@@ -195,6 +198,7 @@ internal fun MediaFullWidthImage(
             pendingFiles,
         ) {
             value = withContext(Dispatchers.IO) {
+                val decodeStarted = QbPerf.nowNanos()
                 try {
                     val file = fileForCardImage(pipeline, imageId, imageScope, pendingFiles)
                         ?: return@withContext ThumbnailState.Missing
@@ -231,26 +235,31 @@ internal fun MediaFullWidthImage(
                     ThumbnailState.Missing
                 } catch (_: OutOfMemoryError) {
                     ThumbnailState.Missing
+                } finally {
+                    QbPerf.eventLazy("image_decode", QbPerf.elapsedMs(decodeStarted)) { "scope=${imageScope.name}" }
                 }
             }
         }
+        val placeholder = boundedStimulusImageAspectRatio(originalWidth, originalHeight)?.let { ratio ->
+            Modifier.fillMaxWidth().aspectRatio(ratio)
+        } ?: Modifier.fillMaxWidth().height(96.dp)
         when (val current = state) {
             is ThumbnailState.Ready -> {
-                val ratio = current.bitmap.width.toFloat() / current.bitmap.height.toFloat()
+                // Match the placeholder's bounded ratio even for unusually wide/tall source images.
+                // Fit preserves the entire image inside that reserved frame instead of cropping it.
+                val ratio = boundedStimulusImageAspectRatio(current.bitmap.width.toLong(), current.bitmap.height.toLong()) ?: 1f
                 Image(
                     current.bitmap.asImageBitmap(),
                     contentDescription = "উদ্দীপকের ছবি",
                     modifier = Modifier.fillMaxWidth().aspectRatio(ratio),
-                    contentScale = ContentScale.FillWidth,
+                    contentScale = ContentScale.Fit,
                 )
             }
             ThumbnailState.Loading -> Box(
-                Modifier.fillMaxWidth().height(96.dp)
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                placeholder.background(MaterialTheme.colorScheme.surfaceVariant),
             )
             ThumbnailState.Missing -> Box(
-                Modifier.fillMaxWidth().height(96.dp)
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                placeholder.background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center,
             ) {
                 Text("ছবি অনুপলব্ধ", style = MaterialTheme.typography.labelSmall)

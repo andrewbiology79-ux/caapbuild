@@ -419,6 +419,8 @@ fun EdCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() ->
     }
 }
 
+internal fun shouldShowAiNoteInfoButton(importMode: Boolean, aiNotes: List<String>): Boolean = importMode && aiNotes.isNotEmpty()
+
 /** Blue top bar: close, title, "unsaved" badge, undo, redo and a round white save button. */
 @Composable
 fun EditorTopBar(
@@ -451,7 +453,7 @@ fun EditorTopBar(
                 Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onClose).semantics { contentDescription = "বন্ধ করুন" },
                 contentAlignment = Alignment.Center,
             ) { EdIconGlyph(EdIcon.CLOSE, Color.White, Modifier.size(20.dp)) }
-            if (importMode) {
+            if (shouldShowAiNoteInfoButton(importMode, aiNotes)) {
                 Box(Modifier.weight(1f).padding(start = 4.dp), contentAlignment = Alignment.CenterStart) {
                     AiNoteInfoButton(aiNotes, size = 28)
                 }

@@ -18,6 +18,11 @@ import com.questionbank.app.data.local.entity.TypeCqStimulusImagesEntity
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 
+/** Keep every dynamic IN-list comfortably below SQLite's bind-parameter limit. */
+private const val SQLITE_BIND_ID_CHUNK_SIZE = 400
+private fun sqlIdChunks(ids: List<String>): List<List<String>> =
+    ids.distinct().chunked(SQLITE_BIND_ID_CHUNK_SIZE)
+
 /** Legacy paper title metadata for a Chapter CQ source question. */
 data class QuestionPaperUsageDb(
     @ColumnInfo(name = "question_id") val questionId: String,
@@ -35,6 +40,16 @@ data class TypeCqPaperCategoryUsageDb(
     @ColumnInfo(name = "category_id") val categoryId: String,
     @ColumnInfo(name = "category_name") val categoryName: String,
     @ColumnInfo(name = "linked_at") val linkedAt: Long,
+)
+
+/** Stimulus image metadata for all cards in one topic; dimensions are read before decoding to prevent layout jumps. */
+data class TypeCqStimulusImageWithSizeDb(
+    @ColumnInfo(name = "stimulus_id") val stimulusId: String,
+    @ColumnInfo(name = "image_id") val imageId: String,
+    @ColumnInfo(name = "position") val position: Long,
+    @ColumnInfo(name = "placement") val placement: String,
+    @ColumnInfo(name = "width") val width: Long,
+    @ColumnInfo(name = "height") val height: Long,
 )
 
 /** One question row joined with its stimulus text (null when the question has no stimulus). */
@@ -231,7 +246,13 @@ abstract class TypeCqQuestionDao {
     abstract suspend fun categoryAlreadyLinked(questionId: String, categoryId: String): Int
 
     @Query("SELECT * FROM type_cq_question_category_links WHERE question_id IN (:ids) ORDER BY question_id, assigned_at, category_id")
-    abstract suspend fun categoryLinksIn(ids: List<String>): List<TypeCqQuestionCategoryLinksEntity>
+    abstract suspend fun categoryLinksInChunk(ids: List<String>): List<TypeCqQuestionCategoryLinksEntity>
+
+    open suspend fun categoryLinksIn(ids: List<String>): List<TypeCqQuestionCategoryLinksEntity> {
+        val rows = ArrayList<TypeCqQuestionCategoryLinksEntity>()
+        for (chunk in sqlIdChunks(ids)) rows.addAll(categoryLinksInChunk(chunk))
+        return rows
+    }
 
     @Query("SELECT * FROM type_cq_question_category_links WHERE question_id IN (SELECT question_id FROM type_cq_questions WHERE topic_id = :topicId) ORDER BY question_id, assigned_at, category_id")
     abstract suspend fun categoryLinksOfTopic(topicId: String): List<TypeCqQuestionCategoryLinksEntity>
@@ -240,7 +261,13 @@ abstract class TypeCqQuestionDao {
     abstract suspend fun categoryExists(categoryId: String): Int
 
     @Query("SELECT * FROM type_cq_stimulus_category_links WHERE stimulus_id IN (:ids) ORDER BY stimulus_id, assigned_at, category_id")
-    abstract suspend fun stimulusCategoryLinksIn(ids: List<String>): List<TypeCqStimulusCategoryLinksEntity>
+    abstract suspend fun stimulusCategoryLinksInChunk(ids: List<String>): List<TypeCqStimulusCategoryLinksEntity>
+
+    open suspend fun stimulusCategoryLinksIn(ids: List<String>): List<TypeCqStimulusCategoryLinksEntity> {
+        val rows = ArrayList<TypeCqStimulusCategoryLinksEntity>()
+        for (chunk in sqlIdChunks(ids)) rows.addAll(stimulusCategoryLinksInChunk(chunk))
+        return rows
+    }
 
     @Query("SELECT * FROM type_cq_stimulus_category_links WHERE stimulus_id IN (SELECT stimulus_id FROM type_cq_stimuli WHERE topic_id = :topicId) ORDER BY stimulus_id, assigned_at, category_id")
     abstract suspend fun stimulusCategoryLinksOfTopic(topicId: String): List<TypeCqStimulusCategoryLinksEntity>
@@ -251,6 +278,12 @@ abstract class TypeCqQuestionDao {
 
     @Query("SELECT * FROM type_cq_stimulus_category_links WHERE stimulus_id IN (SELECT stimulus_id FROM type_cq_stimuli WHERE topic_id = :topicId) ORDER BY stimulus_id, assigned_at, category_id")
     abstract fun observeStimulusCategoryLinksOfTopic(topicId: String): Flow<List<TypeCqStimulusCategoryLinksEntity>>
+
+    @Query(STIMULUS_BOARDS_SELECT + "JOIN type_cq_stimuli s ON s.stimulus_id = sb.stimulus_id WHERE s.topic_id = :topicId ORDER BY sb.stimulus_id, sb.sort_order, sb.year, sb.board_code")
+    abstract fun observeStimulusBoardsOfTopic(topicId: String): Flow<List<BoardRowDb>>
+
+    @Query(QUESTION_BOARDS_SELECT + "JOIN type_cq_questions q ON q.question_id = qb.question_id WHERE q.topic_id = :topicId ORDER BY qb.question_id, qb.sort_order, qb.year, qb.board_code")
+    abstract fun observeQuestionBoardsOfTopic(topicId: String): Flow<List<BoardRowDb>>
 
     @Query("SELECT category_id FROM type_cq_stimulus_category_links WHERE stimulus_id = :stimulusId ORDER BY assigned_at, category_id")
     abstract suspend fun stimulusCategoryIdsFor(stimulusId: String): List<String>
@@ -326,29 +359,65 @@ abstract class TypeCqQuestionDao {
     abstract suspend fun countStimulus(stimulusId: String, topicId: String): Int
 
     @Query("SELECT COUNT(*) FROM type_cq_questions WHERE question_id IN (:ids) AND topic_id = :topicId")
-    abstract suspend fun countQuestionsIn(ids: List<String>, topicId: String): Int
+    abstract suspend fun countQuestionsInChunk(ids: List<String>, topicId: String): Int
+
+    open suspend fun countQuestionsIn(ids: List<String>, topicId: String): Int {
+        var count = 0
+        for (chunk in sqlIdChunks(ids)) count += countQuestionsInChunk(chunk, topicId)
+        return count
+    }
 
     @Query("SELECT COUNT(*) FROM type_cq_questions WHERE question_id IN (:ids) AND topic_id = :topicId AND stimulus_id IS :stimulusId")
-    abstract suspend fun countQuestionsInGroup(ids: List<String>, topicId: String, stimulusId: String?): Int
+    abstract suspend fun countQuestionsInGroupChunk(ids: List<String>, topicId: String, stimulusId: String?): Int
+
+    open suspend fun countQuestionsInGroup(ids: List<String>, topicId: String, stimulusId: String?): Int {
+        var count = 0
+        for (chunk in sqlIdChunks(ids)) count += countQuestionsInGroupChunk(chunk, topicId, stimulusId)
+        return count
+    }
 
     @Query("SELECT COUNT(*) FROM type_cq_questions WHERE topic_id = :topicId AND stimulus_id IS :stimulusId")
     abstract suspend fun countQuestionsInTargetGroup(topicId: String, stimulusId: String?): Int
 
     @Query("SELECT COUNT(*) FROM type_cq_questions WHERE question_id IN (:ids)")
-    abstract suspend fun countQuestionIds(ids: List<String>): Int
+    abstract suspend fun countQuestionIdsChunk(ids: List<String>): Int
+
+    open suspend fun countQuestionIds(ids: List<String>): Int {
+        var count = 0
+        for (chunk in sqlIdChunks(ids)) count += countQuestionIdsChunk(chunk)
+        return count
+    }
 
     @Query("DELETE FROM type_cq_questions WHERE question_id IN (:ids) AND topic_id = :topicId AND stimulus_id IS :stimulusId")
-    abstract suspend fun deleteQuestionsInGroup(ids: List<String>, topicId: String, stimulusId: String?): Int
+    abstract suspend fun deleteQuestionsInGroupChunk(ids: List<String>, topicId: String, stimulusId: String?): Int
+
+    open suspend fun deleteQuestionsInGroup(ids: List<String>, topicId: String, stimulusId: String?): Int {
+        var deleted = 0
+        for (chunk in sqlIdChunks(ids)) deleted += deleteQuestionsInGroupChunk(chunk, topicId, stimulusId)
+        return deleted
+    }
 
     @Query("DELETE FROM type_cq_stimuli WHERE stimulus_id = :stimulusId AND topic_id = :topicId AND NOT EXISTS (SELECT 1 FROM type_cq_questions WHERE stimulus_id = :stimulusId)")
     abstract suspend fun deleteStimulusIfUnused(stimulusId: String, topicId: String): Int
 
 
     @Query("SELECT DISTINCT stimulus_id FROM type_cq_questions WHERE question_id IN (:ids) AND topic_id = :topicId AND stimulus_id IS NOT NULL")
-    abstract suspend fun stimulusIdsForQuestions(ids: List<String>, topicId: String): List<String>
+    abstract suspend fun stimulusIdsForQuestionsChunk(ids: List<String>, topicId: String): List<String>
+
+    open suspend fun stimulusIdsForQuestions(ids: List<String>, topicId: String): List<String> {
+        val stimulusIds = LinkedHashSet<String>()
+        for (chunk in sqlIdChunks(ids)) stimulusIds.addAll(stimulusIdsForQuestionsChunk(chunk, topicId))
+        return stimulusIds.toList()
+    }
 
     @Query("DELETE FROM type_cq_questions WHERE question_id IN (:ids) AND topic_id = :topicId")
-    abstract suspend fun deleteQuestionRowsByIds(ids: List<String>, topicId: String): Int
+    abstract suspend fun deleteQuestionRowsByIdsChunk(ids: List<String>, topicId: String): Int
+
+    open suspend fun deleteQuestionRowsByIds(ids: List<String>, topicId: String): Int {
+        var deleted = 0
+        for (chunk in sqlIdChunks(ids)) deleted += deleteQuestionRowsByIdsChunk(chunk, topicId)
+        return deleted
+    }
 
     /** Deletes all selected complete card contents atomically. A foreign-key restriction rolls the complete selection back. */
     @Transaction
@@ -396,20 +465,22 @@ abstract class TypeCqQuestionDao {
     @Query("SELECT question_id FROM type_cq_solution_parts WHERE part_id = :partId LIMIT 1")
     abstract suspend fun ownerOfPart(partId: String): String?
 
+    /** One-shot topic lookup for standalone search callers; no unbounded question-id IN list. */
     @Query("""
         SELECT pq.type_cq_question_id AS question_id, p.paper_id AS paper_id,
                p.short_name AS short_name, p.title AS title,
                pc.paper_category_id AS category_id, pc.name AS category_name,
                MAX(pq.created_at) AS linked_at
         FROM paper_question_items pq
+        JOIN type_cq_questions q ON q.question_id = pq.type_cq_question_id
         JOIN papers p ON p.paper_id = pq.paper_id
         JOIN paper_categories pc ON pc.paper_category_id = p.paper_category_id
-        WHERE pq.type_cq_question_id IN (:ids)
+        WHERE q.topic_id = :topicId
         GROUP BY pq.type_cq_question_id, p.paper_id, p.short_name, p.title,
                  pc.paper_category_id, pc.name
         ORDER BY linked_at DESC, pc.paper_category_id, p.paper_id
     """)
-    abstract suspend fun paperUsagesForQuestions(ids: List<String>): List<TypeCqPaperCategoryUsageDb>
+    abstract suspend fun paperUsagesForTopic(topicId: String): List<TypeCqPaperCategoryUsageDb>
 
     /** Type CQ paper-category metadata for every question in one topic; Room invalidates it on all joined-table changes. */
     @Query("""
@@ -429,10 +500,48 @@ abstract class TypeCqQuestionDao {
     abstract fun observePaperUsagesForTopic(topicId: String): Flow<List<TypeCqPaperCategoryUsageDb>>
 
     @Query("SELECT * FROM type_cq_solution_parts WHERE question_id IN (:ids) ORDER BY question_id, position, part_id")
-    abstract suspend fun solutionPartsIn(ids: List<String>): List<TypeCqSolutionPartsEntity>
+    abstract suspend fun solutionPartsInChunk(ids: List<String>): List<TypeCqSolutionPartsEntity>
+
+    open suspend fun solutionPartsIn(ids: List<String>): List<TypeCqSolutionPartsEntity> {
+        val rows = ArrayList<TypeCqSolutionPartsEntity>()
+        for (chunk in sqlIdChunks(ids)) rows.addAll(solutionPartsInChunk(chunk))
+        return rows
+    }
+
+    /** Topic-scoped solution rows avoid expanding a large topic into thousands of SQLite bind parameters. */
+    @Query("SELECT sp.* FROM type_cq_solution_parts sp JOIN type_cq_questions q ON q.question_id = sp.question_id WHERE q.topic_id = :topicId ORDER BY sp.question_id, sp.position, sp.part_id")
+    abstract suspend fun solutionPartsForTopic(topicId: String): List<TypeCqSolutionPartsEntity>
+
+    /** Reactive counterpart: solution-only edits refresh cards without relying on question-row invalidation. */
+    @Query("SELECT sp.* FROM type_cq_solution_parts sp JOIN type_cq_questions q ON q.question_id = sp.question_id WHERE q.topic_id = :topicId ORDER BY sp.question_id, sp.position, sp.part_id")
+    abstract fun observeSolutionPartsForTopic(topicId: String): Flow<List<TypeCqSolutionPartsEntity>>
 
     @Query("SELECT * FROM type_cq_stimulus_images WHERE stimulus_id = :stimulusId ORDER BY position, image_id")
     abstract suspend fun stimulusImagesFor(stimulusId: String): List<TypeCqStimulusImagesEntity>
+
+    /** One topic-scoped batch query (image dimensions are stored with the image row). */
+    @Query("""
+        SELECT si.stimulus_id AS stimulus_id, si.image_id AS image_id, si.position AS position,
+               si.placement AS placement, COALESCE(im.width, 0) AS width, COALESCE(im.height, 0) AS height
+        FROM type_cq_stimulus_images si
+        JOIN type_cq_stimuli st ON st.stimulus_id = si.stimulus_id
+        LEFT JOIN type_cq_images im ON im.image_id = si.image_id
+        WHERE st.topic_id = :topicId
+        ORDER BY si.stimulus_id, si.position, si.image_id
+    """)
+    abstract suspend fun stimulusImagesOfTopic(topicId: String): List<TypeCqStimulusImageWithSizeDb>
+
+    /** Reacts to image-link and image-dimension changes independently of question-row updates. */
+    @Query("""
+        SELECT si.stimulus_id AS stimulus_id, si.image_id AS image_id, si.position AS position,
+               si.placement AS placement, COALESCE(im.width, 0) AS width, COALESCE(im.height, 0) AS height
+        FROM type_cq_stimulus_images si
+        JOIN type_cq_stimuli st ON st.stimulus_id = si.stimulus_id
+        LEFT JOIN type_cq_images im ON im.image_id = si.image_id
+        WHERE st.topic_id = :topicId
+        ORDER BY si.stimulus_id, si.position, si.image_id
+    """)
+    abstract fun observeStimulusImagesOfTopic(topicId: String): Flow<List<TypeCqStimulusImageWithSizeDb>>
 
     @Query("SELECT COUNT(*) FROM type_cq_images WHERE image_id = :imageId")
     abstract suspend fun imageExistsForQuestion(imageId: String): Int
@@ -556,11 +665,23 @@ abstract class TypeCqQuestionDao {
 
     /** For a few stimuli only (one card, the read-back): never call it with a topic-sized list. */
     @Query(STIMULUS_BOARDS_SELECT + "WHERE sb.stimulus_id IN (:ids) ORDER BY sb.stimulus_id, sb.sort_order, sb.year, sb.board_code")
-    abstract suspend fun stimulusBoardsIn(ids: List<String>): List<BoardRowDb>
+    abstract suspend fun stimulusBoardsInChunk(ids: List<String>): List<BoardRowDb>
 
-    /** For a few questions only (one card, the read-back): never call it with a topic-sized list. */
+    open suspend fun stimulusBoardsIn(ids: List<String>): List<BoardRowDb> {
+        val rows = ArrayList<BoardRowDb>()
+        for (chunk in sqlIdChunks(ids)) rows.addAll(stimulusBoardsInChunk(chunk))
+        return rows
+    }
+
+    /** For read-back paths; large ID lists are split before Room binds them. */
     @Query(QUESTION_BOARDS_SELECT + "WHERE qb.question_id IN (:ids) ORDER BY qb.question_id, qb.sort_order, qb.year, qb.board_code")
-    abstract suspend fun questionBoardsIn(ids: List<String>): List<BoardRowDb>
+    abstract suspend fun questionBoardsInChunk(ids: List<String>): List<BoardRowDb>
+
+    open suspend fun questionBoardsIn(ids: List<String>): List<BoardRowDb> {
+        val rows = ArrayList<BoardRowDb>()
+        for (chunk in sqlIdChunks(ids)) rows.addAll(questionBoardsInChunk(chunk))
+        return rows
+    }
 
     @Insert
     abstract suspend fun insertStimulus(row: TypeCqStimuliEntity)
@@ -569,7 +690,13 @@ abstract class TypeCqQuestionDao {
     abstract suspend fun insertQuestion(row: TypeCqQuestionsEntity)
 
     @Query("SELECT question_id, question_text, short_answer, rating, question_type_id, marks FROM type_cq_questions WHERE question_id IN (:ids)")
-    abstract suspend fun readBack(ids: List<String>): List<StoredTextDb>
+    abstract suspend fun readBackChunk(ids: List<String>): List<StoredTextDb>
+
+    open suspend fun readBack(ids: List<String>): List<StoredTextDb> {
+        val rows = ArrayList<StoredTextDb>()
+        for (chunk in sqlIdChunks(ids)) rows.addAll(readBackChunk(chunk))
+        return rows
+    }
 
     @Query("SELECT stimulus_text FROM type_cq_stimuli WHERE stimulus_id = :stimulusId")
     abstract suspend fun readStimulusText(stimulusId: String): String?

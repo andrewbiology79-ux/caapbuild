@@ -1,8 +1,11 @@
 package com.questionbank.app.data.repository
 
+import com.questionbank.app.perf.QbPerf
 import com.questionbank.app.data.local.dao.ChapterCqDataDao
 import com.questionbank.app.data.local.entity.*
 import com.questionbank.app.domain.repository.ChapterCqRepository
+import com.questionbank.app.domain.repository.ChapterCqCardMetadata
+import com.questionbank.app.domain.question.QuestionStimulusImage
 import com.questionbank.app.domain.hierarchy.AddResult
 import com.questionbank.app.domain.hierarchy.EditResult
 import com.questionbank.app.domain.hierarchy.HierarchyName
@@ -25,6 +28,18 @@ class ChapterCqRepositoryImpl(
     override fun observeCategories(): Flow<List<ChapterCqQuestionCategoriesEntity>> = dao.observeCategories()
     override fun observeQuestions(chapterId: String): Flow<List<ChapterCqQuestionsEntity>> = dao.observeQuestions(chapterId)
     override fun observeQuestionCards(chapterId: String) = dao.observeQuestionCards(chapterId)
+    override suspend fun loadChapterCardMetadata(chapterId: String): ChapterCqCardMetadata {
+        // Six bounded chapter-level queries replace per-question / per-stimulus N+1 reads in the workspace.
+        val questionBoards = dao.questionBoardsForChapter(chapterId).groupBy { it.questionId }
+        val solutions = dao.solutionPartsForChapter(chapterId).groupBy { it.questionId }
+        val papers = dao.paperUsagesForChapter(chapterId).groupBy { it.questionId }
+        val stimulusBoards = dao.stimulusBoardsForChapter(chapterId).groupBy { it.stimulusId }
+        val stimulusImages = dao.stimulusImagesForChapter(chapterId).groupBy({ it.stimulusId }, { row ->
+            QuestionStimulusImage(row.imageId, row.placement, row.position, row.width, row.height)
+        })
+        val references = dao.stimuliForChapter(chapterId).associate { it.stimulusId to it.referenceText }
+        return ChapterCqCardMetadata(questionBoards, solutions, papers, stimulusBoards, stimulusImages, references)
+    }
     override suspend fun loadQuestion(questionId: String): ChapterCqQuestionsEntity? = dao.question(questionId)
     override suspend fun deleteQuestion(questionId: String, chapterId: String): Boolean = try {
         beforeWrite()

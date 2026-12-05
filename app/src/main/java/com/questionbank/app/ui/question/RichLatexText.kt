@@ -47,8 +47,8 @@ import kotlinx.coroutines.CancellationException
 
 /**
  * Offline native KaTeX-compatible rich-text renderer.
- * Every formula is independently horizontally scrollable; the scroll indicators are hidden and
- * the requested font size is passed through unchanged. Ordinary text remains line-wrapped.
+ * Every formula is independently horizontally scrollable; the scroll indicators are hidden. Formula
+ * size is converted from Compose sp to RaTeX dp using the active system font scale. Ordinary text remains line-wrapped.
  * Writing "<br>" anywhere starts the following content on a new line (see LatexLineBreaks.kt).
  */
 @Composable
@@ -177,18 +177,18 @@ private fun ScrollableLatexFormula(
 ) {
     val context = LocalContext.current
     val colorArgb = color.toArgb()
-    val metrics = context.resources.displayMetrics
-    val fontScale = context.resources.configuration.fontScale
-    val cacheKey = remember(formula, fontSize, displayMode, colorArgb, metrics.density, fontScale) {
-        formulaCacheKey(formula, fontSize.value, displayMode, colorArgb, metrics.density, fontScale)
+    val density = LocalDensity.current
+    val fontScale = density.fontScale
+    val fontSizeDp = formulaFontSizeDp(fontSize.value, fontScale)
+    val cacheKey = remember(formula, fontSizeDp, displayMode, colorArgb, density.density, fontScale) {
+        formulaCacheKey(formula, fontSizeDp, displayMode, colorArgb, density.density, fontScale)
     }
     var drawn by remember(cacheKey) { mutableStateOf(FormulaBitmapCache.get(cacheKey)) }
     var bitmapFailed by remember(cacheKey) { mutableStateOf(false) }
     LaunchedEffect(cacheKey) {
         if (drawn == null) {
-            val result = FormulaBitmapRenderer.render(context, formula, fontSize.value, displayMode, colorArgb)
+            val result = FormulaBitmapRenderer.render(context, formula, fontSizeDp, displayMode, colorArgb, cacheKey)
             if (result != null) {
-                FormulaBitmapCache.put(cacheKey, result)
                 drawn = result
             } else {
                 bitmapFailed = true
@@ -204,22 +204,22 @@ private fun ScrollableLatexFormula(
             Box(modifier.horizontalScroll(rememberScrollState())) {
                 Image(
                     bitmap = ready.bitmap.asImageBitmap(),
-                    contentDescription = null,
+                    contentDescription = "গাণিতিক সূত্র",
                     modifier = Modifier.requiredSize(widthDp, heightDp),
                     contentScale = ContentScale.None,
                 )
             }
         }
-        bitmapFailed -> LiveLatexFormula(formula, color, fontSize, displayMode, modifier)
-        // First time this formula is drawn: nothing to show for a moment (the same as the live view before it had its size).
-        else -> Spacer(modifier.heightIn(min = 1.dp))
+        bitmapFailed -> LiveLatexFormula(formula, color, fontSize, displayMode, modifier, fontSizeDp)
+        // Reserve an estimated final height on the first frame so surrounding text does not jump after the bitmap arrives.
+        else -> Spacer(modifier.height(estimateFormulaHeightDp(formula, fontSizeDp, displayMode).dp))
     }
 }
 
 /**
  * The live-view way (the fallback of [ScrollableLatexFormula] when a formula cannot be drawn into a bitmap):
  * RaTeX is hosted inside a native HorizontalScrollView so Android handles swipe gestures reliably.
- * Both native scrollbars are disabled; the formula's fontSize is never scaled to fit the viewport.
+ * Both native scrollbars are disabled; the formula keeps its system-scaled dp size and is never shrunk to fit the viewport.
  */
 @Composable
 private fun LiveLatexFormula(
@@ -228,10 +228,11 @@ private fun LiveLatexFormula(
     fontSize: TextUnit,
     displayMode: Boolean,
     modifier: Modifier = Modifier,
+    fontSizeDp: Float,
 ) {
     val context = LocalContext.current
-    val renderKey = remember(formula, fontSize, displayMode, color) {
-        listOf(formula, fontSize.value, displayMode, color.toArgb())
+    val renderKey = remember(formula, fontSizeDp, displayMode, color) {
+        listOf(formula, fontSizeDp, displayMode, color.toArgb())
     }
     var renderError by remember(formula, displayMode) { mutableStateOf(false) }
 
@@ -273,7 +274,7 @@ private fun LiveLatexFormula(
                 if (formulaView != null) {
                     try {
                         formulaView.latex = formula
-                        formulaView.fontSize = fontSize.value
+                        formulaView.fontSize = fontSizeDp
                         formulaView.displayMode = displayMode
                         formulaView.color = color.toArgb()
                         formulaView.requestLayout()

@@ -1,5 +1,6 @@
 package com.questionbank.app.ui.question
 
+import com.questionbank.app.perf.QbPerf
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.activity.compose.BackHandler
@@ -349,30 +350,26 @@ fun ChapterCqWorkspaceScreen(
         if (cards.isEmpty()) {
             questionMetadata = emptyMap(); stimulusMetadata = emptyMap(); stimulusReferences = emptyMap()
         } else {
-            val questionRows = linkedMapOf<String, ChapterCqQuestionPresentation>()
-            val stimulusRows = linkedMapOf<String, ChapterCqStimulusPresentation>()
-            val referenceRows = linkedMapOf<String, String>()
-            cards.forEach { card ->
-                val questionBoards = repository.loadQuestionBoards(card.questionId).map { BoardTag(it.boardCode, it.year.toInt()) }
-                val solutionParts = repository.loadSolutionParts(card.questionId).sortedBy { it.position }.map {
-                    QuestionSolutionPart(it.partId, it.partType, it.position, it.textContent, it.imageId)
-                }
-                val paperUsages = repository.loadQuestionPaperUsages(card.questionId).map { PaperUsage(it.paperId, it.shortName, it.title) }
-                questionRows[card.questionId] = ChapterCqQuestionPresentation(card, questionBoards, solutionParts, paperUsages)
-                card.stimulusId?.let { stimulusIdValue ->
-                    if (stimulusIdValue !in stimulusRows) {
-                        val images = repository.loadStimulusImages(stimulusIdValue).sortedBy { it.position }.map {
-                            QuestionStimulusImage(it.imageId, it.placement, it.position)
-                        }
-                        val tags = repository.loadStimulusBoards(stimulusIdValue).map { BoardTag(it.boardCode, it.year.toInt()) }
-                        stimulusRows[stimulusIdValue] = ChapterCqStimulusPresentation(tags, images)
-                        referenceRows[stimulusIdValue] = repository.loadStimulus(stimulusIdValue)?.referenceText.orEmpty()
-                    }
-                }
+            val started = QbPerf.nowNanos()
+            val metadata = repository.loadChapterCardMetadata(chapterId)
+            questionMetadata = cards.associate { card ->
+                card.questionId to ChapterCqQuestionPresentation(
+                    row = card,
+                    boards = metadata.questionBoards[card.questionId].orEmpty().map { BoardTag(it.boardCode, it.year.toInt()) },
+                    solutionParts = metadata.solutionParts[card.questionId].orEmpty().map {
+                        QuestionSolutionPart(it.partId, it.partType, it.position, it.textContent, it.imageId)
+                    },
+                    paperUsages = metadata.paperUsages[card.questionId].orEmpty().map { PaperUsage(it.paperId, it.shortName, it.title) },
+                )
             }
-            questionMetadata = questionRows
-            stimulusMetadata = stimulusRows
-            stimulusReferences = referenceRows
+            stimulusMetadata = metadata.stimulusBoards.keys.union(metadata.stimulusImages.keys).associateWith { stimulusId ->
+                ChapterCqStimulusPresentation(
+                    boards = metadata.stimulusBoards[stimulusId].orEmpty().map { BoardTag(it.boardCode, it.year.toInt()) },
+                    images = metadata.stimulusImages[stimulusId].orEmpty(),
+                )
+            }
+            stimulusReferences = metadata.stimulusReferences
+            QbPerf.eventLazy("chapter_cq_enrich", QbPerf.elapsedMs(started)) { "cards=${cards.size} batchQueries=6" }
         }
     }
     val allQuestionGroups = remember(cards, questionMetadata, stimulusMetadata, stimulusReferences) {
@@ -389,7 +386,8 @@ fun ChapterCqWorkspaceScreen(
                 fallbackRating = fallback,
                 referenceText = stimulusIdValue?.let { stimulusReferences[it] }.orEmpty(),
                 stimulus = stimulusIdValue?.let { stimulusMetadata[it] } ?: ChapterCqStimulusPresentation(),
-                questions = sortedRows.mapNotNull { questionMetadata[it.questionId] },
+                // Show every question at once from the card rows; boards/solutions/papers join in when the batch metadata arrives (no layout jump).
+                questions = sortedRows.map { questionMetadata[it.questionId] ?: ChapterCqQuestionPresentation(row = it) },
                 allQuestionIds = sortedRows.map { it.questionId },
                 paperUsages = sortedRows.flatMap { questionMetadata[it.questionId]?.paperUsages.orEmpty() }.distinctBy { it.paperId },
             )

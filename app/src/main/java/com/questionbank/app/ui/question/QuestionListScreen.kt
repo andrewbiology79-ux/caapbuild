@@ -1,5 +1,6 @@
 package com.questionbank.app.ui.question
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -32,7 +34,6 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -65,6 +66,7 @@ import com.questionbank.app.ui.theme.HeaderDark
 import com.questionbank.app.ui.theme.HeaderLight
 import com.questionbank.app.ui.theme.LocalDarkTheme
 import com.questionbank.app.media.ImagePipeline
+import com.questionbank.app.perf.QbPerf
 
 internal fun marksText(marks: Double): String =
     (if (marks % 1.0 == 0.0) marks.toInt().toString() else marks.toString()).toBengaliDigits()
@@ -97,12 +99,24 @@ fun QuestionListScreen(
     /** The copy / cut clipboard (null = the menu options stay grey). */
     clipboard: CardClipboard? = null,
 ) {
-    val groups by viewModel.groups.collectAsState()
-    val topicPath by viewModel.topicPath.collectAsState()
-    val searchState by viewModel.searchState.collectAsState()
-    val boardCatalog by viewModel.boardCatalog.collectAsState()
-    val categoryCatalog by viewModel.categoryCatalog.collectAsState()
-    val questionTypeCatalog by viewModel.questionTypeCatalog.collectAsState()
+    val groups by viewModel.groups.collectAsStateWithLifecycle()
+    // Measures screen entry to the first database-backed card snapshot (not later refreshes).
+    val listOpenStartedNanos = remember(viewModel) { QbPerf.nowNanos() }
+    var firstListSnapshotLogged by remember(viewModel) { mutableStateOf(false) }
+    LaunchedEffect(groups) {
+        val snapshot = groups
+        if (!firstListSnapshotLogged && snapshot != null) {
+            QbPerf.eventLazy("question_list_open_to_data", QbPerf.elapsedMs(listOpenStartedNanos)) {
+                "groups=${snapshot.size} questions=${snapshot.sumOf { it.subQuestions.size }}"
+            }
+            firstListSnapshotLogged = true
+        }
+    }
+    val topicPath by viewModel.topicPath.collectAsStateWithLifecycle()
+    val searchState by viewModel.searchState.collectAsStateWithLifecycle()
+    val boardCatalog by viewModel.boardCatalog.collectAsStateWithLifecycle()
+    val categoryCatalog by viewModel.categoryCatalog.collectAsStateWithLifecycle()
+    val questionTypeCatalog by viewModel.questionTypeCatalog.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val deleteMessage = viewModel.deleteMessage
 
@@ -144,10 +158,11 @@ fun QuestionListScreen(
     }
 
     val typeOrder = questionTypeCatalog.map { it.questionTypeId }
-    val sortedGroups = remember(groups, sort, typeOrder) { groups?.let { CardSortRules.sort(it, sort, typeOrder) } }
+    // Sort only the list actually being displayed. The former normal-list and visible-list paths sorted the same cards twice.
     val visibleGroups = remember(showSearch, searchState, groups, sort, typeOrder) {
         CardSortRules.sort(if (showSearch) (searchState as? SearchUiState.Results)?.groups.orEmpty() else groups.orEmpty(), sort, typeOrder)
     }
+    val sortedGroups: List<SavedGroup>? = if (groups == null && !showSearch) null else visibleGroups
     // "সব নির্বাচন করুন" works on the cards shown now (the search / filter result, or the whole list).
     val shownKeys = remember(visibleGroups) { visibleGroups.mapNotNull { QuestionGroupKey.of(it) } }
     val allShownSelected = shownKeys.isNotEmpty() && shownKeys.all { it in selectedKeys }
@@ -155,7 +170,7 @@ fun QuestionListScreen(
     val selectedHereKeys = remember(groups, selectedKeys) {
         groups.orEmpty().mapNotNull { QuestionGroupKey.of(it) }.filter { it in selectedKeys }
     }
-    val clip by (clipboard?.content ?: remember { kotlinx.coroutines.flow.MutableStateFlow<CardClipboard.Content?>(null) }).collectAsState()
+    val clip by (clipboard?.content ?: remember { kotlinx.coroutines.flow.MutableStateFlow<CardClipboard.Content?>(null) }).collectAsStateWithLifecycle()
     val topicIdHere = topicPath?.topic?.id
     var confirmDeleteSelected by rememberSaveable { mutableStateOf(false) }
     Scaffold(
@@ -337,10 +352,14 @@ private fun CardList(
     var shown by remember(groups) { mutableStateOf(pageSize) }
     val page = groups.take(shown)
     LazyColumn(
-        modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 96.dp),
+        modifier = Modifier.fillMaxSize().testTag("question_list"), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        itemsIndexed(page, key = { _, group -> QuestionGroupKey.of(group) ?: group.subQuestions.first().id }) { index, group ->
+        itemsIndexed(
+            page,
+            key = { _, group -> QuestionGroupKey.of(group) ?: group.subQuestions.first().id },
+            contentType = { _, _ -> "question-card" },
+        ) { index, group ->
             val key = QuestionGroupKey.of(group).orEmpty()
             QuestionCard(
                 number = index + 1,
@@ -356,7 +375,7 @@ private fun CardList(
                 onCopy = { onCopy(group) },
             )
         }
-        if (shown < groups.size) item(key = "load-more") {
+        if (shown < groups.size) item(key = "load-more", contentType = "load-more") {
             TextButton(onClick = { shown = (shown + pageSize).coerceAtMost(groups.size) }, modifier = Modifier.fillMaxWidth()) {
                 Text("আরও ${minOf(pageSize, groups.size - shown).toBengali()} টি দেখুন")
             }

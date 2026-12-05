@@ -30,6 +30,9 @@ data class QuestionStimulusImage(
     val imageId: String,
     val placement: String = "TOP",
     val position: Long = 0L,
+    /** Original image dimensions; zero means metadata was unavailable and UI keeps its legacy placeholder. */
+    val width: Long = 0L,
+    val height: Long = 0L,
 )
 
 /** Ordered text/image solution content. IMAGE rows reference an existing scoped image record. */

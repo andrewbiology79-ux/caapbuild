@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -288,9 +289,9 @@ fun QuestionCard(
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         upperImages.forEach { image ->
                             if (imagePipeline != null) {
-                                StimulusImageFrame(imagePipeline, image.imageId, dark)
+                                StimulusImageFrame(imagePipeline, image.imageId, dark, image.width, image.height)
                             } else {
-                                StimulusImageUnavailableFrame(dark)
+                                StimulusImageUnavailableFrame(dark, image.width, image.height)
                             }
                         }
                     }
@@ -306,9 +307,9 @@ fun QuestionCard(
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         lowerImages.forEach { image ->
                             if (imagePipeline != null) {
-                                StimulusImageFrame(imagePipeline, image.imageId, dark)
+                                StimulusImageFrame(imagePipeline, image.imageId, dark, image.width, image.height)
                             } else {
-                                StimulusImageUnavailableFrame(dark)
+                                StimulusImageUnavailableFrame(dark, image.width, image.height)
                             }
                         }
                     }
@@ -575,7 +576,7 @@ private fun AwardMark(color: Color) {
 }
 
 @Composable
-private fun StimulusImageFrame(imagePipeline: ImagePipeline, imageId: String, dark: Boolean) {
+private fun StimulusImageFrame(imagePipeline: ImagePipeline, imageId: String, dark: Boolean, width: Long, height: Long) {
     val shape = RoundedCornerShape(12.dp)
     Box(
         Modifier.fillMaxWidth()
@@ -587,16 +588,18 @@ private fun StimulusImageFrame(imagePipeline: ImagePipeline, imageId: String, da
                 shape,
             ),
     ) {
-        MediaFullWidthImage(imagePipeline, imageId, ImageScope.TYPE_CQ)
+        MediaFullWidthImage(imagePipeline, imageId, ImageScope.TYPE_CQ, width, height)
     }
 }
 
 @Composable
-private fun StimulusImageUnavailableFrame(dark: Boolean) {
+private fun StimulusImageUnavailableFrame(dark: Boolean, width: Long, height: Long) {
     val shape = RoundedCornerShape(12.dp)
+    val placeholder = boundedStimulusImageAspectRatio(width, height)?.let { ratio ->
+        Modifier.fillMaxWidth().aspectRatio(ratio)
+    } ?: Modifier.fillMaxWidth().height(96.dp)
     Box(
-        Modifier.fillMaxWidth()
-            .height(96.dp)
+        placeholder
             .clip(shape)
             .background(if (dark) QuestionCardPalette.DarkBoardBackground else QuestionCardPalette.LightBoardBackground)
             .border(
