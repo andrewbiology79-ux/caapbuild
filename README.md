@@ -26,6 +26,10 @@ Steps A (foundation), B (paper list), C (selection mode, copy / cut / paste, mov
 Grey parts of the screen have no function yet. Code: `ui/paper/CreateScreen.kt`, `CreateViewModel.kt`, `domain/paper/*` (pure Kotlin rules),
 tests `CreateListRulesTest`, `PaperSelectionRulesTest`, `SelectedQuestionRulesTest`, `NewPaperFormRulesTest`, `PaperLabelRulesTest`, `PaperClipboardRulesTest`, `PdfExportFolderTest`, `PaperEditorRulesTest`, `PaperEditorDraftTest`, `PaperPreviewRulesTest`, `PdfPaperContentTest`, `PdfLineBreakerTest`, `PdfBatchRulesTest` (JVM) and `PaperCreateFromSelectionTest`, `PaperEditorSaveTest`, `PaperAddCardsTest`, `PaperPreviewLoadTest`, `PaperPdfSaverTest`, `PaperPdfBatchTest` (emulator).
 
+## androidTest compile fix (0.2.102)
+
+CI run 173 passed unit tests and APK builds; only androidTest compilation failed (a wrong import and a variable used outside its scope). Fixed in test sources only. Files: `QuestionBank_RenderingPerformance_v0_2_102.zip` and `Rendering_Performance_Plan_v11.txt`.
+
 ## Review-fix update (0.2.101)
 
 Fixes from the independent review of 0.2.100: journey-test void/scroll errors, `flowOn(Dispatchers.Default)` for list enrichment, three formula render permits, lazy `QB_PERF` strings, no Chapter CQ first-frame jump. The matching files are `QuestionBank_RenderingPerformance_v0_2_101.zip` and `Rendering_Performance_Plan_v10.txt`; Profile > অ্যাপ তথ্য reads these values from `AppSourceInfo`. Runtime verification (GitHub Actions, emulator, phone) is still pending.

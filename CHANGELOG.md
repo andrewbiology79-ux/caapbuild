@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.102 - androidTest compile fix (CI run 173 and instrumented run)
+* **CI result for 0.2.101:** `testDebugUnitTest`, `assembleDebug` and `assembleRelease` succeeded (exit code 0). Only `compileDebugAndroidTestKotlin` failed, which also stopped the emulator workflow before any test ran.
+* **Error 1 fixed:** `QuestionListPerformanceJourneyTest.kt:6` imported `androidx.compose.ui.test.assertExists`; it is a member function of `SemanticsNodeInteraction`, not a top-level function. The import is removed.
+* **Error 2 fixed:** `TypeCqQuestionRepositoryTest.kt:377` used `firstStimulusId`, a local variable of a different test method. This test has its own `first`, so it now uses `first.stimulusId`.
+* **Profile/version:** `QuestionBank_RenderingPerformance_v0_2_102.zip`, `Rendering_Performance_Plan_v11.txt`, version `0.2.102-androidtest-compile-fix` (versionCode 107). No production code, schema or dependency change.
+
 ## 0.2.101 - Fixes from the independent code review of 0.2.100
 * **Journey test could never pass (fixed):** `QuestionListPerformanceJourneyTest` used an expression body (`= runBlocking { ... assertExists() }`), so the JUnit method returned a Compose node instead of void and JUnit4 rejects it. It now has a block body; `setUp` is `runBlocking<Unit>`.
 * **Journey test scrolling (fixed):** `performScrollTo()` cannot reach lazy items that are not composed (the "load more" button and card 45). The list now carries `testTag("question_list")` and the test uses `performScrollToNode(hasText(...))`.

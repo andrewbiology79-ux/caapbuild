@@ -1,4 +1,51 @@
-প্রশ্নব্যাংক: Rendering ও Performance বাস্তবায়ন ও স্বাধীন অডিট পরিকল্পনা v10
+প্রশ্নব্যাংক: Rendering ও Performance বাস্তবায়ন ও স্বাধীন অডিট পরিকল্পনা v11
+তারিখ: ৫ ডিসেম্বর ২০২৬
+
+বর্তমান ডেলিভারি
+----------------
+ডেলিভারি ZIP: QuestionBank_RenderingPerformance_v0_2_102.zip
+অ্যাপ versionName: 0.2.102-androidtest-compile-fix
+অ্যাপ versionCode: 107
+Profile plan: Rendering_Performance_Plan_v11.txt
+Profile > অ্যাপ তথ্য AppSourceInfo থেকে এই ZIP ও plan-এর নাম দেখায়।
+
+CI run 173 (v0.2.101) রিপোর্টের ফল
+--------------------------------
+- Android Test and APK Build: unit test ও debug APK ও release assemble সফল (gradle exit code 0, BUILD SUCCESSFUL)।
+- androidTest compile ধাপ (`compileDebugAndroidTestKotlin`) ব্যর্থ। Instrumented workflow-ও একই compile error-এ থেমে গেছে, তাই emulator-এ কোনো test চলেনি এবং qb-perf-logcat.txt ফাঁকা। অর্থাৎ ব্যর্থতার কারণ একটিই, test source-এর দুইটি compile error।
+
+সমস্যা ও সমাধান
+----------------
+১. QuestionListPerformanceJourneyTest.kt লাইন ৬: `Unresolved reference 'assertExists'`
+   কারণ: `import androidx.compose.ui.test.assertExists` ভুল ছিল। assertExists top-level function নয়, SemanticsNodeInteraction-এর member function (`node.assertExists()`)। এই import আমার আগের v0.2.101 পরিবর্তনের আগেও ছিল, এবং আমি তা ধরতে পারিনি।
+   সমাধান: ভুল import সরানো হয়েছে। test-এর বাকি অংশে `.assertExists()` member call-ই আছে, তাই আর কিছু বদলানো লাগেনি।
+
+২. TypeCqQuestionRepositoryTest.kt লাইন ৩৭৭: `Unresolved reference 'firstStimulusId'`
+   কারণ: `firstStimulusId` অন্য test method-এর (লাইন ১৭০) local variable। লাইন ৩৭৭-এর test-এ শুধু `first` আছে।
+   সমাধান: `it.stimulusId == first.stimulusId` ব্যবহার করা হয়েছে।
+
+যা বদলায়নি
+-----------
+production কোড, Room schema/migration, dependency version এবং v0.2.101-এর সব সংশোধন (flowOn, formula permit, QbPerf lazy, Chapter CQ first-frame, journey test-এর block body ও scroll) হুবহু একই। শুধু দুইটি test source ফাইল ও version/plan metadata বদলেছে।
+
+যাচাইয়ের সীমা
+--------------
+- compile error দুইটি CI log থেকে সরাসরি নেওয়া ও source পড়ে ঠিক করা হয়েছে। এই পরিবেশে Gradle নেই, তাই ঠিক হয়েছে কি না চূড়ান্তভাবে CI-তেই জানা যাবে। androidTest compile সফল হলেও পরের ধাপে অন্য compile বা runtime error বেরোতে পারে; journey test ও RaTeX test এখনো কখনো চলেনি।
+- নতুন করে কোনো গতি বা runtime pass দাবি করা হচ্ছে না।
+
+পরবর্তী কাজ
+------------
+১. দুই workflow আবার চালান: প্রথমে "Android Test and APK Build", তারপর "Android Instrumented Tests and Scale Benchmark"।
+২. ব্যর্থ হলে আবার QuestionBank-ci-report ও QuestionBank-instrumented-report পাঠান। emulator test চললে qb-perf-logcat.txt-এ QB_PERF event থাকবে।
+৩. তারপর আগের plan-এর (v10) ফোনে v0.2.99/100/102 তুলনার ধাপ।
+
+GitHub repository root
+----------------------
+ZIP-এর `proj/proj/`-এর ভেতরের সবকিছু repository root-এ রাখুন; outer `proj/` সহ নয়।
+
+---
+
+ঐতিহাসিক নথি: Rendering ও Performance পরিকল্পনা v10 (v11 দ্বারা প্রতিস্থাপিত; বর্তমান অবস্থা নয়)
 তারিখ: ৫ ডিসেম্বর ২০২৬
 
 বর্তমান ডেলিভারি

@@ -374,7 +374,7 @@ class TypeCqQuestionRepositoryTest {
 
         assertEquals(1L, count("SELECT COUNT(*) FROM type_cq_stimuli WHERE stimulus_id = '${first.stimulusId}' AND updated_at = 77"))
         assertEquals(before, repo.observeGroups(topicId).first().map { it.stimulusId })
-        assertEquals(listOf("touch-b"), repo.observeGroups(topicId).first().first { it.stimulusId == firstStimulusId }.stimulusCategoryIds)
+        assertEquals(listOf("touch-b"), repo.observeGroups(topicId).first().first { it.stimulusId == first.stimulusId }.stimulusCategoryIds)
     }
 
     private suspend fun insertTypeCategory(id: String, name: String) {
