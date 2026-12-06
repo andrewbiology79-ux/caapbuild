@@ -1,4 +1,69 @@
-প্রশ্নব্যাংক: Rendering ও Performance বাস্তবায়ন ও স্বাধীন অডিট পরিকল্পনা v12
+প্রশ্নব্যাংক: Rendering ও Performance বাস্তবায়ন ও স্বাধীন অডিট পরিকল্পনা v13
+তারিখ: ৬ ডিসেম্বর ২০২৬
+
+বর্তমান ডেলিভারি
+----------------
+ডেলিভারি ZIP: QuestionBank_RenderingPerformance_v0_2_104.zip
+অ্যাপ versionName: 0.2.104-formula-size-index-image-ratio
+অ্যাপ versionCode: 109
+Profile plan: Rendering_Performance_Plan_v13.txt
+Profile > অ্যাপ তথ্য AppSourceInfo থেকে এই ZIP ও plan-এর নাম দেখায়।
+v0.2.103-এর CI/instrumented ফল এই রাউন্ডে পাঠানো হয়নি; এই ডেলিভারি v0.2.103-এর ওপর, তার ফল ছাড়াই বানানো।
+
+মালিকের রিপোর্ট
+----------------
+সূত্র (formula) দেখানো বা লেখা লোড হওয়ার সময় স্ক্রিন লাফায়।
+মালিকের নির্দেশ: Type CQ বদলানো হচ্ছে; Chapter CQ-তে পরে বড় আপডেট আসবে। তাই পরিবর্তন shared স্তরে (FormulaBitmaps.kt, FormulaLayoutRules.kt, RichLatexText.kt, MediaFullWidthImage) রাখা হয়েছে; RichLatexText-এর signature, Room schema, migration ও dependency বদলায়নি।
+
+লাফের কারণ (কোড পড়ে পাওয়া; ফোনে মাপা হয়নি)
+-------------------------------------------
+১. Inline সূত্রের placeholder-এর প্রস্থ ছিল ০ (Spacer-এ শুধু height)। bitmap এলে প্রস্থ হঠাৎ বসত, আশপাশের শব্দ পরের লাইনে সরত ও কার্ডের উচ্চতা বদলাত।
+২. উচ্চতা শুধু অনুমান (ফন্ট সাইজের ১.৬৫×/২.৩৫×/৩.১×); আসল উচ্চতার সঙ্গে না মিললে ওই পার্থক্য পরিমাণ লাফ।
+৩. bitmap LRU cache থেকে বাদ পড়লে সূত্র আবার আঁকা হত এবং আবার অনুমানের মাপে শুরু হত।
+৪. ছবিতে placeholder-এর অনুপাত আসত DB-র width/height থেকে, কিন্তু ছবি আসার পর অনুপাত আসত decode করা bitmap থেকে (inSampleSize-এর পর পূর্ণসংখ্যায় গোল); সামান্য পার্থক্যে ১-২px লাফ।
+
+এই ডেলিভারিতে করা পরিবর্তন
+---------------------------
+১. FormulaSizeIndex (FormulaBitmaps.kt): প্রতিটি আঁকা সূত্রের আসল width/height (pixel) process-wide LruCache-এ থাকে (সর্বোচ্চ ২০,০০০ entry, প্রতিটি কয়েক byte)। bitmap-এর cache-এর put-এর সময়ই লেখা হয়। bitmap বাদ পড়লেও মাপ থাকে। disk-এ রাখা হয় না; অ্যাপ নতুন করে চালু হলে খালি থেকে শুরু।
+২. formulaPlaceholder (FormulaLayoutRules.kt): মাপ জানা থাকলে placeholder ঠিক সেই মাপ (px/density = dp)। জানা না থাকলে estimateFormulaWidthDp (দৃশ্যমান অক্ষর x ফন্ট সাইজের ০.৫৫, সীমা ফন্টের ০.৬× থেকে ৩০×) ও আগের উচ্চতার অনুমান। Display সূত্রে প্রস্থ দেওয়া হয় না, কারণ সেটি পুরো লাইন নেয়।
+৩. stimulusImageFrameRatio (FormulaLayoutRules.kt, MediaFullWidthImage-এ ব্যবহৃত): ছবির frame-এর অনুপাত DB-র মাপ থেকে; decode করা bitmap-এর অনুপাত শুধু তখন যখন DB-র মাপ নেই বা ৫%-এর বেশি আলাদা (পুরোনো/ভুল metadata)।
+৪. QB_PERF-এ নতুন event formula_shift: bitmap এলে বলে placeholder ঠিক ছিল কি না (exact=true/false) এবং আসল মাপ থেকে প্রস্থ/উচ্চতার পার্থক্য (dw, dh, dp-তে)। exact=true হলে dh প্রায় ০ হওয়ার কথা। এটিই লাফ মাপার উপায়। log বন্ধ থাকলে string তৈরি হয় না (eventLazy)।
+৫. নতুন test: FormulaPlaceholderTest (JVM): মাপ জানা থাকলে exact dp, display সূত্রে প্রস্থ নেই, অর্ধেক-জানা বা ০ মাপ exact নয়, প্রস্থ অনুমানের বৃদ্ধি/সীমা/নীরব command, ছবির অনুপাত (DB জেতে, পুরোনো মাপে decode জেতে, সীমা)।
+
+ইচ্ছাকৃতভাবে করা হয়নি (আগে মেপে দেখে)
+---------------------------------------
+- Disk cache (cacheDir; key-তে সূত্র, font size/scale, density, রং, renderer version; আকারের সীমা; atomic write)।
+- পরের কার্ডের সূত্র আগে থেকে আঁকা (prefetch) এবং Main thread থেকে আঁকা সরানো (RaTeX view ছাড়া আঁকা যায় কি না এখনো অজানা)।
+- ফোনে v0.2.99/100/103/104 তুলনা না হওয়া পর্যন্ত এগুলোর লাভ প্রমাণিত নয়।
+
+যা এখনো লাফাতে পারে (জানা সীমা)
+-------------------------------
+- কখনো না-দেখা সূত্র প্রথমবার আন্দাজি প্রস্থে বসে; \frac-এর মতো গঠনে অনুমান আসলের চেয়ে বড় বা ছোট হতে পারে। শুধু আগে একবার আঁকা সূত্র (এই run-এর মধ্যে) নিখুঁত।
+- আঁকা এখনো Main thread-এ হয়, তাই স্ক্রলের আটকে যাওয়া (stutter) এই ডেলিভারিতে কমবে না; কমবে স্থান-লাফ।
+- bitmap-এ আঁকা না গেলে (খুব বড় সূত্র) live RaTeX view-তে যায়; তার মাপ আগে থেকে জানা নেই।
+- ছবির width/height ০ থাকলে (পুরোনো/অসম্পূর্ণ metadata) ৯৬dp placeholder থেকে আসল উচ্চতায় লাফ থাকে।
+- Type CQ কার্ডে boards/solution/ক্যাটাগরি পরে এসে উচ্চতা বদলায় কি না যাচাই হয়নি।
+- ছবি edit/crop করার পর DB-র মাপ ফাইলের সঙ্গে মেলে কি না test দিয়ে যাচাই হয়নি (ImagePipeline-এ metadataCopy আছে)।
+
+যাচাইয়ের সীমা
+--------------
+এই পরিবেশে Gradle ও Android SDK নেই। কোড ও test শুধু পড়ে ও হাতে হিসাব করে লেখা, কম্পাইল বা চালানো হয়নি। build, test pass বা গতি/লাফ কমেছে, এমন দাবি নেই। CI-ই প্রমাণ।
+
+পরবর্তী কাজ
+------------
+১. দুই workflow চালান: "Android Test and APK Build", তারপর "Android Instrumented Tests and Scale Benchmark"। ব্যর্থ হলে দুই report পাঠান।
+২. ফোনে এই APK দিয়ে তালিকায় সূত্রসহ কার্ডে স্ক্রল করুন (উপরে-নিচে দুবার), তারপর QB_PERF log-এর formula_shift লাইন দেখুন: প্রথমবার exact=false, ফেরার সময় exact=true ও dh≈০ হওয়ার কথা।
+৩. ছবিযুক্ত কার্ডে স্ক্রল করে দেখুন ছবি আসার সময় উচ্চতা নড়ে কি না।
+৪. ফলাফল দেখে ঠিক করুন disk cache ও prefetch লাগবে কি না; তার আগে ফোনে v0.2.99/100/103/104 তুলনা (warm/cold, অন্তত ৫ বার, median/p95)।
+৫. sort bottleneck প্রমাণিত হলে composite index (Room migration ও test-সহ); Paging-এর আগে "সব নির্বাচন"-এর অর্থ নির্ধারণ।
+
+GitHub repository root
+----------------------
+ZIP-এর `proj/proj/`-এর ভেতরের সবকিছু repository root-এ রাখুন; outer `proj/` সহ নয়।
+
+---
+
+ঐতিহাসিক নথি: Rendering ও Performance পরিকল্পনা v12 (v13 দ্বারা প্রতিস্থাপিত; বর্তমান অবস্থা নয়)
 তারিখ: ৫ ডিসেম্বর ২০২৬
 
 বর্তমান ডেলিভারি

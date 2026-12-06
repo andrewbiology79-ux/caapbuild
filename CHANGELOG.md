@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.104 - Formula size index, exact placeholders, image frame ratio (layout jump while formulas/images load)
+* **Reported problem:** the screen jumps when formulas are shown or texts load. Cause found by reading the code (not measured on a phone): an undrawn inline formula reserved zero width and only an estimated height, so when its bitmap arrived the words around it re-flowed and the card changed height; a formula whose bitmap was evicted from the cache started from the estimate again; a stimulus image used the stored ratio while loading but the decoded bitmap's ratio when finished (off by 1-2 px after `inSampleSize`).
+* **`FormulaSizeIndex` (new, `FormulaBitmaps.kt`):** remembers the real pixel size of every formula drawn in this process (LruCache, 20,000 entries, a few bytes each). It is written by `FormulaBitmapCache.put` and outlives the bitmap. Memory only, not on disk.
+* **`formulaPlaceholder` (new, `FormulaLayoutRules.kt`, used in `ScrollableLatexFormula`):** a known size is reserved exactly (px / density = dp). An unknown inline formula now reserves an estimated width (`estimateFormulaWidthDp`: visible glyphs x 0.55 of the font size, bounded) as well as the estimated height. A display formula reserves only height because it fills the line.
+* **`stimulusImageFrameRatio` (new, used in `MediaFullWidthImage`):** the frame of a finished picture uses the stored width/height, the same ratio as the loading placeholder; the decoded bitmap's ratio is only used if the stored size is missing or differs by more than 5%.
+* **Measuring:** new `QB_PERF` event `formula_shift` (when a formula bitmap arrives: `exact`, and `dw`/`dh` in dp between the reserved and the real size; `dh` near 0 with `exact=true` is the goal). Strings are built only when logging is on (`eventLazy`).
+* **Tests:** new JVM `FormulaPlaceholderTest` (exact dp, no width for display formulas, half-known/zero sizes not exact, width estimate growth/bounds/silent commands, image ratio rules). Not compiled or run here.
+* **Not done on purpose:** disk cache, prefetch and drawing off the Main thread (decide after measuring on the phone). Scrolling stutter is not addressed by this version, only the position jump. Never-seen formulas still start from an estimate.
+* **Scope:** only shared rendering code; Room schema, migrations, dependencies, `RichLatexText` signature and the Type CQ / Chapter CQ screens are unchanged.
+* **Profile/version:** `QuestionBank_RenderingPerformance_v0_2_104.zip`, `Rendering_Performance_Plan_v13.txt`, version `0.2.104-formula-size-index-image-ratio` (versionCode 109). Not compiled here (no Gradle / Android SDK): CI, the emulator run and a phone check are still to do.
+
 ## 0.2.103 - Instrumented test fixes (2 of 239 tests failed in the emulator run)
 * **Result for 0.2.102:** unit tests, APK builds and androidTest compilation succeeded; the emulator ran 239 instrumented tests and 237 passed. The two failures were test-source mistakes, not app defects.
 * **Journey test:** `onNodeWithContentDescription("গাণিতিক সূত্র")` threw because two formulas (stimulus and question) are on screen, so the wait never finished (20 s timeout). The waits now count all matching nodes with `onAllNodesWithContentDescription(...).fetchSemanticsNodes()`.

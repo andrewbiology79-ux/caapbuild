@@ -245,9 +245,10 @@ internal fun MediaFullWidthImage(
         } ?: Modifier.fillMaxWidth().height(96.dp)
         when (val current = state) {
             is ThumbnailState.Ready -> {
-                // Match the placeholder's bounded ratio even for unusually wide/tall source images.
                 // Fit preserves the entire image inside that reserved frame instead of cropping it.
-                val ratio = boundedStimulusImageAspectRatio(current.bitmap.width.toLong(), current.bitmap.height.toLong()) ?: 1f
+                // The stored size decides the frame (the same ratio as the loading placeholder), so the height does not change when the
+                // picture arrives; the decoded size is only the fallback (see stimulusImageFrameRatio).
+                val ratio = stimulusImageFrameRatio(originalWidth, originalHeight, current.bitmap.width.toLong(), current.bitmap.height.toLong()) ?: 1f
                 Image(
                     current.bitmap.asImageBitmap(),
                     contentDescription = "উদ্দীপকের ছবি",

@@ -26,6 +26,10 @@ Steps A (foundation), B (paper list), C (selection mode, copy / cut / paste, mov
 Grey parts of the screen have no function yet. Code: `ui/paper/CreateScreen.kt`, `CreateViewModel.kt`, `domain/paper/*` (pure Kotlin rules),
 tests `CreateListRulesTest`, `PaperSelectionRulesTest`, `SelectedQuestionRulesTest`, `NewPaperFormRulesTest`, `PaperLabelRulesTest`, `PaperClipboardRulesTest`, `PdfExportFolderTest`, `PaperEditorRulesTest`, `PaperEditorDraftTest`, `PaperPreviewRulesTest`, `PdfPaperContentTest`, `PdfLineBreakerTest`, `PdfBatchRulesTest` (JVM) and `PaperCreateFromSelectionTest`, `PaperEditorSaveTest`, `PaperAddCardsTest`, `PaperPreviewLoadTest`, `PaperPdfSaverTest`, `PaperPdfBatchTest` (emulator).
 
+## Formula size index and image frame ratio (0.2.104)
+
+Fixes the layout jump while formulas and images load: a formula that was drawn once keeps its real size (`FormulaSizeIndex`), so its place in the layout is exact even after its bitmap left the cache; an undrawn inline formula reserves an estimated width as well as height; a finished stimulus image uses the stored width/height for its frame like the loading placeholder. New log event `formula_shift` in `QB_PERF`. New JVM test `FormulaPlaceholderTest`. No schema change; not compiled here. Files: `QuestionBank_RenderingPerformance_v0_2_104.zip` and `Rendering_Performance_Plan_v13.txt`.
+
 ## Instrumented test fixes (0.2.103)
 
 Emulator run of 0.2.102: 237 of 239 tests passed; the two failures were test mistakes (two matching formula nodes; a missing question type row). Fixed in test sources only. Files: `QuestionBank_RenderingPerformance_v0_2_103.zip` and `Rendering_Performance_Plan_v12.txt`.

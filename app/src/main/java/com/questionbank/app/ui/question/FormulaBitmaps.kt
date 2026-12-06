@@ -46,10 +46,28 @@ internal object FormulaBitmapCache {
 
     fun put(key: String, value: FormulaBitmap) {
         cache.put(key, value)
+        FormulaSizeIndex.put(key, value.bitmap.width, value.bitmap.height)
     }
 
     private fun budgetBytes(): Int =
         (Runtime.getRuntime().maxMemory() / 16L).coerceIn(4L * 1024L * 1024L, 24L * 1024L * 1024L).toInt()
+}
+
+/**
+ * Process-wide record of how big each drawn formula was (a few bytes per formula). It outlives the bitmap in [FormulaBitmapCache]: when
+ * a bitmap was evicted and the list item comes back, the formula is drawn again, but its place in the layout is already the exact size,
+ * so the text around it does not move. Not stored on disk; a restart starts empty.
+ */
+internal object FormulaSizeIndex {
+    private const val MAX_ENTRIES = 20_000
+
+    private val sizes = object : LruCache<String, FormulaSizePx>(MAX_ENTRIES) {}
+
+    fun get(key: String): FormulaSizePx? = sizes.get(key)
+
+    fun put(key: String, width: Int, height: Int) {
+        if (width > 0 && height > 0) sizes.put(key, FormulaSizePx(width, height))
+    }
 }
 
 /**

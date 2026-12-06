@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +43,7 @@ import com.questionbank.app.ui.theme.LocalBlockGapDp
 import com.questionbank.app.ui.theme.LocalBreakGapDp
 import com.questionbank.app.ui.theme.LocalLineSpacingMultiplier
 import com.questionbank.app.ui.theme.LocalQuestionBodyTextSize
+import com.questionbank.app.perf.QbPerf
 import io.ratex.RaTeXView
 import kotlinx.coroutines.CancellationException
 
@@ -185,10 +187,22 @@ private fun ScrollableLatexFormula(
     }
     var drawn by remember(cacheKey) { mutableStateOf(FormulaBitmapCache.get(cacheKey)) }
     var bitmapFailed by remember(cacheKey) { mutableStateOf(false) }
+    // What the layout holds while the picture is not there: the exact size when this formula was drawn before, else an estimate.
+    val placeholder = remember(cacheKey) {
+        val known = FormulaSizeIndex.get(cacheKey)
+        formulaPlaceholder(known?.width, known?.height, density.density, formula, fontSizeDp, displayMode)
+    }
     LaunchedEffect(cacheKey) {
         if (drawn == null) {
             val result = FormulaBitmapRenderer.render(context, formula, fontSizeDp, displayMode, colorArgb, cacheKey)
             if (result != null) {
+                // How far the real size is from what was reserved: the layout shift this formula caused (0 when exact).
+                QbPerf.eventLazy("formula_shift", null) {
+                    val finalWidthDp = result.bitmap.width / density.density
+                    val finalHeightDp = result.bitmap.height / density.density
+                    "exact=${placeholder.exact} display=$displayMode " +
+                        "dw=${placeholder.widthDp?.let { finalWidthDp - it }} dh=${finalHeightDp - placeholder.heightDp}"
+                }
                 drawn = result
             } else {
                 bitmapFailed = true
@@ -211,8 +225,12 @@ private fun ScrollableLatexFormula(
             }
         }
         bitmapFailed -> LiveLatexFormula(formula, color, fontSize, displayMode, modifier, fontSizeDp)
-        // Reserve an estimated final height on the first frame so surrounding text does not jump after the bitmap arrives.
-        else -> Spacer(modifier.height(estimateFormulaHeightDp(formula, fontSizeDp, displayMode).dp))
+        // Reserve the final size on the first frame (exact when known, else an estimate of width and height) so the text around it
+        // does not jump after the bitmap arrives. A display formula fills the line, so only its height is reserved.
+        else -> Spacer(
+            if (placeholder.widthDp != null) modifier.size(placeholder.widthDp.dp, placeholder.heightDp.dp)
+            else modifier.height(placeholder.heightDp.dp),
+        )
     }
 }
 
