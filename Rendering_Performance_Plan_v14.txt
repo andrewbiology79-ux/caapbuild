@@ -1,4 +1,60 @@
-প্রশ্নব্যাংক: Rendering ও Performance বাস্তবায়ন ও স্বাধীন অডিট পরিকল্পনা v13
+প্রশ্নব্যাংক: Rendering ও Performance বাস্তবায়ন ও স্বাধীন অডিট পরিকল্পনা v14
+তারিখ: ৭ ডিসেম্বর ২০২৬
+
+বর্তমান ডেলিভারি
+----------------
+ডেলিভারি ZIP: QuestionBank_RenderingPerformance_v0_2_105.zip
+অ্যাপ versionName: 0.2.105-import-guide-files
+অ্যাপ versionCode: 110
+Profile plan: Rendering_Performance_Plan_v14.txt
+Profile > অ্যাপ তথ্য AppSourceInfo থেকে এই ZIP ও plan-এর নাম দেখায়।
+v0.2.104-এর CI/instrumented ফল এই রাউন্ডে পাঠানো হয়নি; এই ডেলিভারি v0.2.104-এর ওপর, তার ফল ছাড়াই বানানো।
+এই রাউন্ডে rendering/performance-এর কোড বদলায়নি (v13-এর সূত্র-মাপ ও ছবির অনুপাতের পরিবর্তন যেমন ছিল তেমন); কাজটি "ফোল্ডার থেকে প্রশ্ন" পাতার সহায়ক ফাইল ও একটি সূত্র-সামঞ্জস্য test।
+
+মালিকের অনুরোধ
+----------------
+১. "ফোল্ডার থেকে প্রশ্ন তৈরি কর" পাতায় "AI Instruction" নামে একটি অপশন, যাতে নতুন টেক্সট ফাইল (AI_Instruction_Steps_Edition3_7.txt) থাকবে; চাপলে ফাইলটি Download ফোল্ডারে সেভ হবে।
+২. একই পাতায় "Sample Json" নামে আরেকটি অপশন, যাতে JSON ফাইলের গঠন থাকবে; এটিও চাপলে Download ফোল্ডারে সেভ হবে।
+৩. নতুন AI ইন্সট্রাকশনের সূত্র-কমান্ড (aligned, vmatrix, \overrightarrow, \hat ইত্যাদি) অ্যাপের RaTeX renderer সত্যিই আঁকতে পারে কি না তার test।
+
+এই ডেলিভারিতে করা পরিবর্তন
+---------------------------
+১. পাতার header-এ ⋮ মেনু (ImportGuideMenu, CqImportPreviewScreen.kt): "AI Instruction" ও "Sample Json"। চাপলে ফাইল Download ফোল্ডারে (/storage/emulated/0/Download, import ফোল্ডারে নয়) সেভ হয়, Toast-এ পথ দেখায়। import ফোল্ডারে না রাখার কারণ: নমুনা JSON সেখানে থাকলে সেটিই প্রশ্ন হিসেবে পড়া হত। "সব ফাইলের অনুমতি" না থাকলে সেভ হয় না; Toast সেটি বলে।
+২. ফাইল দুটি অ্যাপের assets-এ: QuestionBank_AI_Instruction.txt (মালিকের Edition 3.7 ফাইলের হুবহু কপি, ১৫ ধাপ) এবং QuestionBank_Sample.json (ওই টেক্সটের শেষের নমুনা JSON, স্ক্রিপ্টে কেটে নেওয়া; JVM test দুটিকে সমান রাখে)।
+৩. কোড: নতুন domain/cqimport/ImportGuide.kt (enum ImportGuide = নাম + asset; ImportGuideFiles.saveTo)। AiInstructionFile.saveTo-তে ফাইল-নামসহ overload (পুরোনোটি এটিকে ডাকে; path-চিহ্নযুক্ত বা ফাঁকা নাম নাকচ; বার্তায় সেভ-করা ফাইলের নাম)। AiInstructionAccess-এ loadAsset, downloadsFolder, saveGuideToDownloads। আগের "এআই নির্দেশ" বোতাম ও ডায়ালগ (import ফোল্ডারে সেভ / কপি / শেয়ার) বাদ; copy ও share ফাংশন কোডে আছে, বোতাম নেই।
+৪. নতুন test: ImportGuideFilesTest (JVM), ImportGuideAssetTest (emulator), এবং RaTeXCompatibilityTest-এ commandsTheAiInstructionAsksForCanBeDrawn: নির্দেশনার ধাপ ৮-এর ৪১টি সূত্র সবকটি আঁকা যেতে হবে; ব্যর্থ হলে ব্যর্থ সবগুলোর তালিকা এক রানেই দেখায়। \nless পুরোনো "শুধু রিপোর্ট" test-এ যোগ হয়েছে।
+
+নির্দেশনা পড়ে পাওয়া খোলা বিষয় (কোড বদলানো হয়নি)
+------------------------------------------------
+- INFER_UNCLEAR-এর ডিফল্ট yes (ধাপ ১.২, ৩খ): AI অস্পষ্ট ছোট অংশ অনুমান করে লিখতে পারে। সতর্ক যাচাই ছাড়া ভুল সরাসরি প্রশ্নব্যাংকে ঢুকবে; ডিফল্ট no করা বা শুধু ঝাপসা স্ক্যানে yes দেওয়ার সুপারিশ।
+- নমুনায় question_no "1" (সাধারণ অঙ্ক), অথচ ধাপ ৬ বলে ছাপার অঙ্কের ধরন রাখতে; নমুনায় "১" লিখলে AI-কে ভুল ইঙ্গিত যাবে না।
+- ৬৩ KB-র দীর্ঘ নির্দেশ: ১৫ ধাপের সব চেক AI আসলেই করে কি না আসল স্ক্যান পাতা দিয়ে পরীক্ষা করা দরকার।
+- ধাপ ৮-এর ≯ (\ngtr) ও ≮ (\nless) অ্যাপে কেমন আঁকা হয় তা মানুষকে দেখতে বলা আছে।
+
+ইচ্ছাকৃতভাবে বদলানো হয়নি
+--------------------------
+- পুরোনো AI_Instruction_Sample.json (পুরোনো নির্দেশ + ২টি নমুনা প্রশ্ন) assets-এ রয়ে গেছে: CqImportBoardsTest, CqImportDraftAdapterTest, AiInstructionFileTest ও AiInstructionAssetTest সেটি ব্যবহার করে। এটি APK-তে যায় কিন্তু কোনো বোতাম এখন এটি দেয় না। src/test/resources-এ সরানো আলাদা ধাপ।
+- Room schema, migration, dependency ও rendering কোড অপরিবর্তিত।
+
+যাচাইয়ের সীমা
+--------------
+এই পরিবেশে Gradle ও Android SDK নেই। কোড ও test শুধু পড়ে ও ব্রেস/ব্র্যাকেট মিলিয়ে লেখা, কম্পাইল বা চালানো হয়নি। নমুনা JSON আলাদা স্ক্রিপ্টে পার্স করে নিয়ম মেলানো হয়েছে, Kotlin পার্সারে নয়। build, test pass বা সূত্র আঁকা যাওয়ার দাবি নেই। CI-ই প্রমাণ।
+
+পরবর্তী কাজ
+------------
+১. দুই workflow চালান: "Android Test and APK Build", তারপর "Android Instrumented Tests and Scale Benchmark"। ব্যর্থ হলে দুই report পাঠান।
+২. নতুন RaTeX test ব্যর্থ হলে তালিকার প্রতিটি সূত্র ধাপ ৮ থেকে বাদ দিন বা "শুধু রিপোর্ট" test-এ সরান।
+৩. ফোনে ⋮ মেনুর দুই অপশন চাপুন, Download ফোল্ডারে দুটি ফাইল আছে কিনা এবং (অনুমতি না থাকলে) Toast-এর বার্তা দেখুন।
+৪. একটি আসল স্ক্যান পাতা এই নির্দেশনাসহ AI-কে দিয়ে JSON বানিয়ে অ্যাপে ইমপোর্ট করে দেখুন কোন ধাপ বাদ পড়ে।
+৫. v13-এর বাকি কাজ (সূত্র লাফ ফোনে মাপা, disk cache/prefetch-এর সিদ্ধান্ত) নিচের ঐতিহাসিক v13-এর "পরবর্তী কাজ" অনুযায়ী এখনো বাকি।
+
+GitHub repository root
+----------------------
+ZIP-এর `proj/proj/`-এর ভেতরের সবকিছু repository root-এ রাখুন; outer `proj/` সহ নয়।
+
+---
+
+ঐতিহাসিক নথি: Rendering ও Performance পরিকল্পনা v13 (v14 দ্বারা প্রতিস্থাপিত; বর্তমান অবস্থা নয়)
 তারিখ: ৬ ডিসেম্বর ২০২৬
 
 বর্তমান ডেলিভারি

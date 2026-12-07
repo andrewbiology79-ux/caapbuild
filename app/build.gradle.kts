@@ -13,8 +13,8 @@ android {
         applicationId = "com.questionbank.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 109
-        versionName = "0.2.104-formula-size-index-image-ratio"
+        versionCode = 110
+        versionName = "0.2.105-import-guide-files"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

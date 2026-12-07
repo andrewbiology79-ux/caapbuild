@@ -29,26 +29,35 @@ object AiInstructionFile {
     /** Name of the asset inside the APK (same as the file name the person sees in the folder). */
     const val ASSET_NAME = FILE_NAME
 
-    private const val TEMP_NAME = ".$FILE_NAME.tmp"
+    private fun tempName(fileName: String) = ".$fileName.tmp"
 
     /**
      * Writes [content] as [FILE_NAME] in [folder] (UTF-8, no byte-order mark). The folder is created when it is missing (never any other
      * file). The text goes to a temporary file first and replaces the real one in a single step, so a failure never leaves a half-written
      * instruction file. The app deletes nothing of the person's.
      */
-    fun saveTo(folder: File, content: String): AiInstructionSave {
+    fun saveTo(folder: File, content: String): AiInstructionSave = saveTo(folder, FILE_NAME, content)
+
+    /**
+     * Same as [saveTo] for any plain file name (no path): the two guide files of "ফোল্ডার থেকে প্রশ্ন" ([ImportGuide]) go to the
+     * Download folder this way. [fileName] must be a bare name; anything with a path separator is refused.
+     */
+    fun saveTo(folder: File, fileName: String, content: String): AiInstructionSave {
+        if (fileName.isBlank() || fileName.contains('/') || fileName.contains('\\')) {
+            return AiInstructionSave.Failed("ফাইলের নাম ঠিক নেই: $fileName")
+        }
         try {
             if (!folder.exists() && !folder.mkdirs()) {
                 return AiInstructionSave.Failed("ফোল্ডার তৈরি করা যায়নি (সব ফাইলের অনুমতি দেওয়া আছে?)। পথ: ${folder.path}")
             }
             if (!folder.isDirectory) return AiInstructionSave.Failed("এই পথটি ফোল্ডার নয়: ${folder.path}")
-            val target = File(folder, FILE_NAME)
+            val target = File(folder, fileName)
             val existed = target.exists()
             if (existed) {
-                if (!target.isFile) return AiInstructionSave.Failed("$FILE_NAME নামে একটি ফোল্ডার আছে; ফাইল লেখা যায়নি।")
+                if (!target.isFile) return AiInstructionSave.Failed("$fileName নামে একটি ফোল্ডার আছে; ফাইল লেখা যায়নি।")
                 if (target.readText(Charsets.UTF_8) == content) return AiInstructionSave.Unchanged(target)
             }
-            val temp = File(folder, TEMP_NAME)
+            val temp = File(folder, tempName(fileName))
             try {
                 temp.writeText(content, Charsets.UTF_8)
                 if (temp.readText(Charsets.UTF_8) != content) throw IOException("লেখার পর যাচাইয়ে মেলেনি")
@@ -72,8 +81,8 @@ object AiInstructionFile {
     /** The sentence the window shows after [saveTo]. */
     fun message(result: AiInstructionSave): String = when (result) {
         is AiInstructionSave.Created -> "সংরক্ষিত হয়েছে: ${result.file.path}"
-        is AiInstructionSave.Updated -> "ফোল্ডারের আগের $FILE_NAME নতুন লেখা দিয়ে বদলানো হয়েছে: ${result.file.path}"
-        is AiInstructionSave.Unchanged -> "$FILE_NAME ফোল্ডারে আগে থেকেই একই লেখায় আছে: ${result.file.path}"
+        is AiInstructionSave.Updated -> "ফোল্ডারের আগের ${result.file.name} নতুন লেখা দিয়ে বদলানো হয়েছে: ${result.file.path}"
+        is AiInstructionSave.Unchanged -> "${result.file.name} ফোল্ডারে আগে থেকেই একই লেখায় আছে: ${result.file.path}"
         is AiInstructionSave.Failed -> result.message
     }
 

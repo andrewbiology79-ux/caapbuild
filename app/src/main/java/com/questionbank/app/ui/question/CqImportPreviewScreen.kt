@@ -47,10 +47,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
-import com.questionbank.app.domain.cqimport.AiInstructionFile
 import com.questionbank.app.domain.cqimport.AiNoteMatcher
 import com.questionbank.app.domain.cqimport.BoardDecision
-import com.questionbank.app.domain.cqimport.CqImportFolder
 import com.questionbank.app.domain.cqimport.CqImportBoards
 import com.questionbank.app.domain.cqimport.ImportSeverity
 import com.questionbank.app.domain.cqimport.NewBoard
@@ -60,6 +58,11 @@ import com.questionbank.app.domain.question.SavedGroup
 import com.questionbank.app.media.ImagePipeline
 import com.questionbank.app.ui.components.AppHeader
 import com.questionbank.app.ui.format.toBengali
+import android.widget.Toast
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.questionbank.app.domain.cqimport.ImportGuide
 
 /** The one-line summary of the preview, e.g. "১২টি প্রশ্ন · ৩টিতে ভুল · ২টিতে সতর্কতা" (plan 6.3). */
 internal fun importSummaryLine(c: PreviewCounts): String = buildString {
@@ -95,10 +98,16 @@ fun CqImportPreviewScreen(
     val hasAccess = remember(resumeTick) { ImportStorageAccess.hasAllFilesAccess() }
     LaunchedEffect(resumeTick, hasAccess) { if (hasAccess) viewModel.refresh() }
 
-    // Step 7ক: the instruction + sample JSON for another AI. The button is in the header so it is there in every state, also when the
-    // folder is empty or has no JSON yet (which is exactly when the person needs the file).
-    var showAiDialog by remember { mutableStateOf(false) }
-    if (showAiDialog) AiInstructionDialog(hasAccess = hasAccess, onClose = { showAiDialog = false })
+    // "AI Instruction" and "Sample Json": the two files for another AI. The menu is in the header so it is there in every state, also when
+    // the folder is empty or has no JSON yet (which is exactly when the person needs them). A tap saves the file into the Download folder.
+    val onPickGuide: (ImportGuide) -> Unit = { guide ->
+        val message = if (hasAccess) {
+            AiInstructionAccess.saveGuideToDownloads(context, guide).second
+        } else {
+            "সংরক্ষণ করতে \"সব ফাইলের অনুমতি\" লাগবে।"
+        }
+        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+    }
 
     val pageState = state
     Scaffold(
@@ -107,7 +116,7 @@ fun CqImportPreviewScreen(
                 title = "ফোল্ডার থেকে প্রশ্ন",
                 onBack = onBack,
                 actions = {
-                    TextButton(onClick = { showAiDialog = true }) { Text("এআই নির্দেশ", fontSize = 12.sp, color = Color.White) }
+                    ImportGuideMenu(onPick = onPickGuide)
                 },
             )
         },
@@ -472,58 +481,27 @@ private fun RemovedPanel(removed: List<RemovedItem>, onRestore: (Int) -> Unit) {
 }
 
 /**
- * Step 7ক of the plan 2026-11-30 (12.1): \"এআই-এর জন্য নির্দেশ ও নমুনা JSON\". Three ways to hand the shipped file to another AI: save it into the
- * import folder, copy the text, or share the text. Nothing here touches the database or the questions on the page.
+ * The header menu of the page: "AI Instruction" and "Sample Json". Each item saves its shipped file into the Download folder
+ * ([AiInstructionAccess.saveGuideToDownloads]); the sentence that says where it went is shown by the caller. Nothing here touches the
+ * database or the questions on the page.
  */
 @Composable
-private fun AiInstructionDialog(hasAccess: Boolean, onClose: () -> Unit) {
-    val context = LocalContext.current
-    val text = remember { AiInstructionAccess.loadText(context) }
-    var message by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text("এআই-এর জন্য নির্দেশ ও নমুনা JSON", fontSize = 16.sp) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    "প্রশ্নের ছবি বা পিডিএফ অন্য এআইকে দেওয়ার সময় সঙ্গে এই ফাইলটি দিন। এতে এআই-এর জন্য নিয়ম ও একটি নমুনা আছে; এআই ঠিক এই গঠনে JSON বানাবে এবং কোন ছবি কী নামে রাখতে হবে তার তালিকাও দেবে।",
-                    fontSize = 13.sp,
+private fun ImportGuideMenu(onPick: (ImportGuide) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }, modifier = Modifier.semantics { contentDescription = "এআই-এর জন্য ফাইল" }) {
+            Text("⋮", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            ImportGuide.entries.forEach { guide ->
+                DropdownMenuItem(
+                    text = { Text(guide.label) },
+                    onClick = {
+                        open = false
+                        onPick(guide)
+                    },
                 )
-                Text(
-                    "ফাইলটি ফোল্ডারে রাখলে এটি নিজেই একটি বৈধ JSON — তখন নমুনা প্রশ্ন তৈরি হবে (পরীক্ষার কাজে লাগে)। নিজের JSON-এর সঙ্গে এটি থাকলে ফাইল বাছার তালিকা আসবে।",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (text == null) {
-                    IssueLine(true, "অ্যাপের ভেতরের ফাইলটি পড়া যায়নি।")
-                } else {
-                    Button(
-                        onClick = {
-                            val r = AiInstructionFile.saveTo(CqImportFolder.defaultFolder(), text)
-                            message = AiInstructionFile.isOk(r) to AiInstructionFile.message(r)
-                        },
-                        enabled = hasAccess,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text("\"00. Create QA\" ফোল্ডারে সংরক্ষণ") }
-                    if (!hasAccess) {
-                        Text("সংরক্ষণ করতে \"সব ফাইলের অনুমতি\" লাগবে।", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = {
-                                message = if (AiInstructionAccess.copy(context, text)) true to "কপি করা হয়েছে।" else false to "কপি করা যায়নি।"
-                            },
-                            modifier = Modifier.weight(1f),
-                        ) { Text("কপি করুন") }
-                        OutlinedButton(
-                            onClick = { if (!AiInstructionAccess.share(context, text)) message = false to "শেয়ার করা যায়নি।" },
-                            modifier = Modifier.weight(1f),
-                        ) { Text("শেয়ার করুন") }
-                    }
-                }
-                message?.let { (ok, msg) -> IssueLine(!ok, msg) }
             }
-        },
-        confirmButton = { TextButton(onClick = onClose) { Text("বন্ধ করুন") } },
-    )
+        }
+    }
 }
