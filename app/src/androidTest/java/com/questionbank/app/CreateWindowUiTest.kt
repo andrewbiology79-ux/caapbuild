@@ -9,16 +9,15 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performLongClick
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -95,7 +94,7 @@ class CreateWindowUiTest {
             assertTrue(opened)
             assertTrue(actions == setOf("category", "copy", "cut", "pdf", "delete"))
         }
-        composeRule.onNodeWithText("পদার্থবিজ্ঞান ১ম পত্র").performLongClick()
+        composeRule.onNodeWithText("পদার্থবিজ্ঞান ১ম পত্র").performTouchInput { longClick() }
         composeRule.runOnIdle { assertTrue(enteredSelection) }
     }
 

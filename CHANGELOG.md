@@ -6,6 +6,7 @@
 * **New:** the search is a button in the Create header ribbon (search icon, "খুঁজুন"); it opens the search field (focused) and, tapped again, closes it and clears the text. The field stays open while it holds text. Search rules are unchanged.
 * **Plan items:** "নতুন থেকে পুরোনো" is 11sp (was 10sp); saving label is "সংরক্ষণ হচ্ছে…"; the category picker marks the paste target ("✓", state "বর্তমান"); the paper card no longer overrides its accessibility text, so TalkBack reads title, marks, question count and date.
 * **Tests:** `CreateWindowUiTest` fixed (the last test expects the category text twice: button + error) and extended (header search button, selected-card state, cancel, valid save, saving state, invalid marks, history pick/remove).
+* **CI run 180:** main/release compile and 770 unit tests passed; only `compileDebugAndroidTestKotlin` failed (4 errors in `CreateWindowUiTest`: `assertExists`/`assertDoesNotExist` are members, not imports; `performLongClick` does not exist). Fixed with `performTouchInput { longClick() }`.
 * **Not compiled or run here** (no Gradle / Android SDK): CI, the emulator run and a phone check are still to do. The plan's screenshot / font-scale / rotation checks are still pending.
 
 ## Unreleased - Profile and Settings windows re-organised (UI only)
