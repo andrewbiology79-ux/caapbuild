@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased - Create window redesign, review fixes (UI only)
+* **Fixed (would not compile):** `CreateScreen.kt` now imports `Row` and `heightIn`; `NewPaperFormDialog.kt` imports `KeyboardOptions` / `KeyboardActions` from `androidx.compose.foundation.text`.
+* **Fixed (layout):** the 840dp maximum width of the Create list now works (`widthIn` before `fillMaxSize`).
+* **New:** the search is a button in the Create header ribbon (search icon, "খুঁজুন"); it opens the search field (focused) and, tapped again, closes it and clears the text. The field stays open while it holds text. Search rules are unchanged.
+* **Plan items:** "নতুন থেকে পুরোনো" is 11sp (was 10sp); saving label is "সংরক্ষণ হচ্ছে…"; the category picker marks the paste target ("✓", state "বর্তমান"); the paper card no longer overrides its accessibility text, so TalkBack reads title, marks, question count and date.
+* **Tests:** `CreateWindowUiTest` fixed (the last test expects the category text twice: button + error) and extended (header search button, selected-card state, cancel, valid save, saving state, invalid marks, history pick/remove).
+* **Not compiled or run here** (no Gradle / Android SDK): CI, the emulator run and a phone check are still to do. The plan's screenshot / font-scale / rotation checks are still pending.
+
 ## Unreleased - Profile and Settings windows re-organised (UI only)
 * **Profile** is now a hub: an app card (name, version), then groups "প্রশ্নপত্র ও ডেটা" (categories, reference data, media), "ব্যাকআপ" (backup and restore, with its status line) and "অ্যাপ" (Settings, and a quick dark-theme switch). Rows have icons and chevrons.
 * **Settings** has three tabs: "পড়ার লেখা" (live preview pinned on top; line spacing, `<br>` gap, `$$` gap, font size, each with slider, minus/plus, default and a reset-all button), "পছন্দ" (dark theme, high contrast, default editor mode, search highlight, image policy) and "লগ ও তথ্য" (activity log, editor log, app information). These options moved here from Profile; their behaviour and storage are unchanged.

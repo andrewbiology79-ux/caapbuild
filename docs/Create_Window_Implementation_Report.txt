@@ -1,0 +1,242 @@
+CREATE WINDOW — IMPLEMENTATION REPORT
+QuestionBank Android App | Jetpack Compose
+তারিখ: ৭ ডিসেম্বর ২০২৬
+
+======================================================================
+১. কাজের ভিত্তি ও ফলাফল
+======================================================================
+
+কাজের ভিত্তি ZIP:
+QuestionBank_RenderingPerformance_v0_2_108_profile_settings_ui.zip
+
+অনুসৃত পরিকল্পনা:
+Create_Window_Professional_Design_Plan.txt
+
+Create Window-এর UI redesign পরিকল্পনা অনুযায়ী প্রকল্পের source code-এ পরিবর্তন
+করা হয়েছে। মূল লক্ষ্য ছিল Create Home, Paper Selection Mode এবং New Paper Form-এর
+ব্যবহারযোগ্যতা ও visual hierarchy উন্নত করা, কিন্তু বিদ্যমান business logic, database,
+navigation এবং PDF flow অপরিবর্তিত রাখা।
+
+গুরুত্বপূর্ণ build status:
+UI implementation source-এ সম্পন্ন করা হয়েছে; কিন্তু এই runtime-এ Gradle distribution
+ডাউনলোডে DNS/network বাধার কারণে Android compile, unit test ও emulator test চালিয়ে
+সফলতার প্রমাণ পাওয়া যায়নি। তাই build/test PASS হয়েছে—এমন দাবি করা হচ্ছে না।
+
+======================================================================
+২. বাস্তবায়িত UI পরিবর্তন
+======================================================================
+
+২.১ Create Home
+- Header-এ “Create” এবং “প্রশ্নপত্র তৈরি ও ব্যবস্থাপনা” subtitle রাখা হয়েছে।
+- More menu-তে প্রথমে প্রশ্নপত্র নির্বাচন, পরে Paste, divider এবং শেষে disabled
+  folder-sync option রাখা হয়েছে।
+- একই কাজের duplicate “নতুন প্রশ্নপত্র” text action সরানো হয়েছে।
+- সাধারণ Create action-এর জন্য একটি Extended FAB রাখা হয়েছে।
+- FAB selection mode এবং keyboard/IME visible থাকলে লুকানো থাকে।
+- Empty list-এও “নতুন প্রশ্নপত্র” CTA দেওয়া হয়েছে।
+- content area 840dp maximum width-এর মধ্যে centered; FAB-ও একই content width-এ
+  anchored, তাই বড় স্ক্রিনে list-এর বাইরে সরে যায় না।
+- Search text এবং list scroll state rememberSaveable/Saveable state mechanism-এ
+  রাখা হয়েছে।
+
+২.২ Selected Question ও Clipboard Banner
+- Type CQ/Chapter CQ থেকে selected question count ও মোট নম্বর dynamic state থেকে
+  দেখানো হয়।
+- নির্বাচিত প্রশ্ন না থাকলে “প্রশ্ন বাছাই করুন” action থাকে।
+- প্রশ্ন নির্বাচিত থাকলে “নির্বাচিত প্রশ্ন দিয়ে তৈরি করুন” এবং confirmation-সহ
+  “নির্বাচন বাতিল” থাকে।
+- Clipboard banner-এ COPY/CUT-এর বর্তমান mode message, item count এবং destination
+  category দেখানো হয়।
+- Paste এবং clipboard clear callback আগের ViewModel flow-তেই যুক্ত।
+
+২.৩ Search, Category Chips ও Paper Cards
+- Search field-এ leading search icon, trailing clear action ও keyboard search action
+  যোগ করা হয়েছে।
+- Category chips horizontal scroll করে এবং 48dp minimum touch height পায়।
+- বর্তমান query অনুযায়ী category count/label তৈরির existing CreateListRules ব্যবহার
+  করা হয়েছে; নতুন count calculation যোগ করা হয়নি।
+- Paper Card-এ shortName, title, title থেকে আলাদা হলে optional subject line,
+  পূর্ণমান, CQ question count এবং বাংলা তারিখ দেখানো হয়।
+- Title সর্বোচ্চ দুই লাইনে দেখায়; card fixed-height নয়।
+- Card tap Preview-তে যায়; long-press selection mode শুরু করে।
+- Selection mode-এ checkbox, selected border/tint এবং accessibility state description
+  থাকে।
+- No paper, no search match এবং category empty—তিনটি আলাদা empty state রাখা হয়েছে।
+- Loading-এর জন্য পৃথক progress state রাখা হয়েছে।
+
+২.৪ Selection Mode
+- Header-এ selected count ও বর্তমানে দেখানো ফলাফল select/unselect করার action আছে।
+- পাঁচটি legacy action একই ক্রমে icon + label সহ দেখানো হয়:
+  ক্যাটাগরি | কপি | কাট | PDF | ডিলিট
+- selection না থাকলে action-গুলো disabled থাকে।
+- Delete action error color ব্যবহার করে; confirmation dialog আগের মতোই থাকে।
+- Category move, COPY/CUT, Paste, PDF options/progress/result এবং Delete-এর
+  execution আগের ViewModel/repository flow-তেই dispatch হয়।
+- selection mode-এ সাধারণ Create FAB দেখা যায় না।
+
+২.৫ New Paper Form
+- ছোট Dialog-এর বদলে full-screen Dialog surface ব্যবহার করা হয়েছে।
+- Header স্থির; form body scrollable; Cancel/Create action footer স্থির।
+- IME এবং navigation bar inset-এর জন্য sticky footer padding যোগ করা হয়েছে।
+- Form content সর্বোচ্চ 720dp width-এ centered থাকে।
+- Field grouping:
+  (১) প্রাথমিক তথ্য: শিরোনাম*, ক্যাটাগরি*, বিষয় লাইন, দ্রষ্টব্য
+  (২) পরীক্ষার বিবরণ: সময়, পূর্ণমান
+- নির্বাচিত প্রশ্ন থাকলে count ও মোট নম্বরের summary দেখায়।
+- পাঁচটি text field-এর existing field-specific history dropdown বজায় রাখা হয়েছে;
+  history থেকে text বসানো ও আলাদা entry delete করা যায়।
+- নতুন Category inline যোগ করা যায়; save চলাকালে duplicate tap আটকানো হয়।
+- Required title/category এবং invalid marks-এর inline error ও semantics error যুক্ত।
+- Existing character limit, default, Bengali/Latin marks parsing ও NewPaperForm
+  request mapping অপরিবর্তিত।
+- Create চলাকালে button disabled এবং loading indicator/text দেখায়।
+- সফল creation-এর পরেই form history remember হয় এবং Paper Editor খোলে।
+- Creation failure হলে Form খোলা থাকে; user-এর লেখা মুছে যায় না।
+- Cancel/Back selected questions মুছে দেয় না।
+
+======================================================================
+৩. পরিবর্তিত ফাইল
+======================================================================
+
+MODIFIED:
+1. app/src/main/java/com/questionbank/app/ui/paper/CreateScreen.kt
+   - Create Home, screen orchestration, menu order, search/list, FAB, modal states।
+
+2. app/src/main/java/com/questionbank/app/ui/paper/CreateViewModel.kt
+   - নতুন category save চলাকালে in-flight state এবং duplicate request guard।
+   - Paper create, selection, clipboard ও PDF business flow-এর algorithm পরিবর্তন নয়।
+
+ADDED:
+3. app/src/main/java/com/questionbank/app/ui/paper/CreateComponents.kt
+   - Search, category chips, clipboard/selected-question banners, Paper Card,
+     empty state এবং selection action bar-এর reusable UI components।
+
+4. app/src/main/java/com/questionbank/app/ui/paper/CreateGlyphs.kt
+   - নতুন dependency ছাড়া small Canvas vector glyphs।
+
+5. app/src/main/java/com/questionbank/app/ui/paper/NewPaperFormDialog.kt
+   - Full-screen responsive form, validation rendering, history, category add,
+     sticky actions এবং IME handling।
+
+6. app/src/androidTest/java/com/questionbank/app/CreateWindowUiTest.kt
+   - Create UI component এবং form-এর instrumented Compose tests।
+
+এই implementation-এ নতুন dependency যোগ করা হয়নি।
+
+======================================================================
+৪. অপরিবর্তিত রাখা হয়েছে
+======================================================================
+
+Original ZIP-এর সঙ্গে file-to-file byte comparison-এ নিচের protected files একই পাওয়া গেছে:
+- app/build.gradle.kts (Compose/Material3 ও অন্য dependency version অপরিবর্তিত)
+- app/src/main/java/com/questionbank/app/ui/navigation/AppNavHost.kt
+- PaperPreviewScreen.kt এবং PaperEditorScreen.kt
+- CreateListRules.kt
+- NewPaperFormRules.kt
+- NewPaperHistoryRules.kt
+- PaperSelectionRules.kt
+- PaperClipboardRules.kt
+- PaperRepositoryImpl.kt
+- SelectedQuestionStore.kt
+- gradle/wrapper/gradle-wrapper.properties
+- Room schema 1.json এবং 2.json; schema directory-এর .gitkeep
+
+এছাড়া global bottom navigation, database schema/migration, repository contract,
+question snapshot transaction, selected-question store, PDF generation algorithm
+বা অন্য tab-এর source পরিবর্তন করা হয়নি।
+
+======================================================================
+৫. যোগ করা Instrumented UI Tests
+======================================================================
+
+নতুন CreateWindowUiTest.kt-তে ৭টি test case যোগ করা হয়েছে:
+1. Paper Card metadata, preview click, long-press selection এবং five action callback।
+2. Search clear এবং Category chip selection।
+3. Clipboard banner-এ mode/destination text এবং Paste/Clear callback।
+4. Selection না থাকলে পাঁচটি action disabled state।
+5. Empty paper state থেকে নতুন প্রশ্নপত্র তৈরির CTA।
+6. Selected-question banner-এ count/marks এবং contextual callbacks।
+7. Form-এর six field/section, selected-question summary এবং required field validation।
+
+এই tests source-এ যোগ করা হয়েছে, কিন্তু নিচে উল্লেখিত Gradle network বাধার কারণে
+এগুলো চালানো যায়নি।
+
+======================================================================
+৬. Verification ফলাফল ও সীমাবদ্ধতা
+======================================================================
+
+৬.১ Source archive integrity
+- Input ZIP: 400টি file entry।
+- Updated working project: 405টি file (৪০০ + ৫টি নতুন; review-fix zip-এ আর কোনো নতুন file নেই)।
+- Source/UI/test implementation difference: ২টি modified এবং ৪টি added (মোট ৬টি code/test file)।
+- Updated project-এর docs/ folder-এ এই Implementation Report-টিও অতিরিক্ত documentation
+  হিসেবে যোগ করা হয়েছে; ফলে output ZIP-এ মোট ২টি modified + ৫টি added file আছে।
+- কোনো original project file delete হয়নি।
+- Protected business/data/navigation/dependency/schema file byte-identical পাওয়া গেছে।
+
+৬.২ Kotlin source syntax scan
+- Local kotlinc দিয়ে পরিবর্তিত Kotlin source ও নতুন test source parse করার চেষ্টা করা হয়েছে।
+- Android/Jetpack Compose ও project dependency classpath উপলব্ধ না থাকায় compiler
+  unresolved AndroidX/project symbol-এ থেমেছে।
+- Parser-এর syntax/expecting/unclosed-brace diagnostics পাওয়া যায়নি।
+- এটি Android compile বা type-check pass-এর বিকল্প নয়।
+
+৬.৩ Gradle build
+চালানো command:
+./gradlew :app:compileDebugKotlin --no-daemon
+
+ফলাফল:
+Gradle Wrapper gradle-8.14.3-bin.zip ডাউনলোড করতে চেয়েছে, কিন্তু
+services.gradle.org resolve হয়নি:
+java.net.UnknownHostException: services.gradle.org
+
+তাই compileDebugKotlin, testDebugUnitTest, compileDebugAndroidTestKotlin,
+assembleDebug, assembleRelease এবং connectedDebugAndroidTest—কোনোটিরই local pass
+result পাওয়া যায়নি।
+
+৬.৪ GitHub Actions verification
+Input ZIP-এ থাকা existing workflows অপরিবর্তিত আছে:
+- .github/workflows/android-build.yml:
+  testDebugUnitTest + assembleDebug; blocking compileDebugAndroidTestKotlin;
+  assembleRelease; diagnostic artifact upload।
+- .github/workflows/android-instrumented.yml:
+  emulator-এ connectedDebugAndroidTest চালায় এবং report upload করে।
+
+Updated ZIP GitHub-এ push করার পর এই workflows চালিয়ে প্রকৃত compile/test status
+নিশ্চিত করতে হবে। এই report কোনো GitHub run হয়েছে বা pass করেছে—এমন দাবি করে না।
+
+৬.৫ Visual device verification
+- এই runtime-এ Android emulator/physical device screenshot চালানো সম্ভব হয়নি।
+- তাই 320dp compact device, font scale 1.3/1.5/2.0, Dark/High Contrast এবং keyboard
+  open অবস্থার screenshot regression এখনো pending।
+
+======================================================================
+৭. ব্যবহারের জন্য পরবর্তী যাচাই
+======================================================================
+
+Updated project GitHub-এ push করে:
+1. Android Test and APK Build workflow সফল হওয়া নিশ্চিত করুন।
+2. Android Instrumented Tests and Scale Benchmark workflow সফল হওয়া নিশ্চিত করুন।
+3. Emulator/device-এ Create Home, selection, PDF dialog এবং full-screen form পরীক্ষা করুন।
+4. Light, Dark, High Contrast, small width ও বড় font scale-এ clipping/overlap দেখুন।
+5. Create থেকে paper তৈরি করে Editor-এ যাওয়া এবং selected CQ question-এর order/marks
+   ঠিক আছে কি না যাচাই করুন।
+
+চূড়ান্ত অবস্থা:
+- Create Window redesign source implementation: সম্পন্ন।
+- Protected data/business/navigation/dependency scope: অপরিবর্তিত।
+- Static archive/source comparison: সম্পন্ন।
+- Android compile/unit/instrumented build verification: network বাধায় pending।
+- Device screenshot verification: pending।
+
+======================================================================
+৮. REVIEW FIX (পরবর্তী সংশোধন)
+======================================================================
+- CreateScreen.kt: Row ও heightIn import; ৮৪০dp width সীমা ঠিক করা; "নতুন থেকে পুরোনো" ১১sp।
+- NewPaperFormDialog.kt: KeyboardOptions/KeyboardActions-এর সঠিক package; saving label "সংরক্ষণ হচ্ছে…"।
+- Search এখন header ribbon-এর বাটন (খুঁজুন); ক্লিক করলে search field খোলে, আবার ক্লিকে বন্ধ হয় ও লেখা মোছে।
+- Category picker-এ বর্তমান paste target চিহ্নিত; Paper card-এ TalkBack এখন পুরো তথ্য পড়ে।
+- CreateWindowUiTest ঠিক করা ও বাড়ানো (১৪টি test)।
+- এখনো compile/test/device যাচাই হয়নি।
+
+END OF REPORT
