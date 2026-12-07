@@ -87,6 +87,11 @@ import com.questionbank.app.ui.question.ChapterCqWorkspaceScreen
 import com.questionbank.app.ui.question.QuestionEditViewModel
 import com.questionbank.app.ui.question.CqImportPreviewScreen
 import com.questionbank.app.ui.question.CqImportViewModel
+import com.questionbank.app.ui.question.CqMultiImportScreen
+import com.questionbank.app.ui.question.CqMultiImportViewModel
+import com.questionbank.app.ui.question.MultiPageState
+import com.questionbank.app.domain.cqimport.MultiChapter
+import com.questionbank.app.domain.cqimport.MultiTopic
 import com.questionbank.app.ui.question.ImportEditSession
 import com.questionbank.app.ui.question.ImportPageState
 import com.questionbank.app.ui.question.LocalImportImageFiles
@@ -97,6 +102,7 @@ import com.questionbank.app.ui.question.QuestionListScreen
 import com.questionbank.app.ui.question.QuestionListViewModel
 import com.questionbank.app.ui.question.QuestionDetailScreen
 import com.questionbank.app.ui.question.GlobalSearchScreen
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
@@ -136,6 +142,9 @@ object Routes {
     const val QUESTION_DETAIL = "type_cq/topics/{topicId}/questions/detail/{groupKey}"
     const val QUESTION_IMPORT = "type_cq/topics/{topicId}/questions/import"
     const val QUESTION_IMPORT_EDIT = "type_cq/topics/{topicId}/questions/import/edit/{index}"
+    /** "ফোল্ডার থেকে একাধিক টপিকে প্রশ্ন তৈরি কর": opened from the ⋮ menu of the topic list; adds questions to many topics of one chapter. */
+    const val MULTI_IMPORT = "type_cq/chapters/{chapterId}/topics/multi_import"
+    const val MULTI_IMPORT_EDIT = "type_cq/chapters/{chapterId}/topics/multi_import/edit/{topicId}/{index}"
     const val REFERENCE_HOME = "type_cq/references"
     const val QUESTION_TYPES = "type_cq/references/question_types"
     const val BOARDS = "type_cq/references/boards"
@@ -153,6 +162,8 @@ object Routes {
     fun questionEdit(topicId: String, groupKey: String) = "type_cq/topics/$topicId/questions/edit/$groupKey"
     fun questionImport(topicId: String) = "type_cq/topics/$topicId/questions/import"
     fun questionImportEdit(topicId: String, index: Int) = "type_cq/topics/$topicId/questions/import/edit/$index"
+    fun multiImport(chapterId: String) = "type_cq/chapters/$chapterId/topics/multi_import"
+    fun multiImportEdit(chapterId: String, topicId: String, index: Int) = "type_cq/chapters/$chapterId/topics/multi_import/edit/$topicId/$index"
     fun questionDetail(topicId: String, groupKey: String) = "type_cq/topics/$topicId/questions/detail/$groupKey"
     fun chapterCqChapters(subjectId: String) = "chapter_cq/subjects/$subjectId/chapters"
     fun chapterCqQuestions(subjectId: String, chapterId: String) = "chapter_cq/subjects/$subjectId/chapters/$chapterId/questions"
@@ -458,6 +469,7 @@ fun AppNavHost() {
                         labels = TOPIC_LABELS,
                         onItemClick = { navController.navigate(Routes.questions(it.id)) },
                         onBack = { navController.popBackStack() },
+                        onMultiCreate = { navController.navigate(Routes.multiImport(chapterId)) },
                         // crumbs: 0 = subject list, 1 = chapter list of that subject, 2 = this list (not tappable)
                         onCrumbClick = { index ->
                             when (index) {
@@ -592,6 +604,93 @@ fun AppNavHost() {
                                     onSaved = { navController.popBackStack() },
                                     onBack = { navController.popBackStack() },
                                     importAiNotes = remember(entry) { importVm.aiNotesOf(index) },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // "ফোল্ডার থেকে একাধিক টপিকে প্রশ্ন তৈরি কর" (⋮ menu of the topic list): reads Multi Create / অধ্যায় / টপিক and adds the questions
+                // to their own topics. Separate from the single-topic import above, which is not changed.
+                composable(
+                    route = Routes.MULTI_IMPORT,
+                    arguments = listOf(navArgument("chapterId") { type = NavType.StringType }),
+                ) { entry ->
+                    val chapterId = entry.arguments?.getString("chapterId").orEmpty()
+                    val vm: CqMultiImportViewModel = viewModel(
+                        factory = CqMultiImportViewModel.factory {
+                            CqMultiImportViewModel(
+                                repository = questionRepo,
+                                // Read again at every refresh, so a topic added (or renamed) later is found.
+                                chapterInfo = {
+                                    val path = repo.observeChapterPath(chapterId).first()
+                                    if (path == null) null
+                                    else MultiChapter(path.chapter.name, repo.observeTopics(chapterId).first().map { MultiTopic(it.id, it.name) })
+                                },
+                                importPicture = { file ->
+                                    container.imagePipeline.importImage(
+                                        android.net.Uri.fromFile(file),
+                                        com.questionbank.app.media.ImageScope.TYPE_CQ,
+                                        reuseSameDigest = true,
+                                    )
+                                },
+                                isReadable = ImportStorageAccess::isDecodableImage,
+                            )
+                        }
+                    )
+                    CqMultiImportScreen(
+                        viewModel = vm,
+                        imagePipeline = container.imagePipeline,
+                        onBack = { navController.popBackStack() },
+                        onEditQuestion = { topicId, index -> navController.navigate(Routes.multiImportEdit(chapterId, topicId, index)) },
+                    )
+                }
+
+                // The existing editor opened on one question of the multi-topic preview. It writes nothing to the database; "save" hands the
+                // edited draft back to the multi-topic window (CqMultiImportViewModel of its back-stack entry).
+                composable(
+                    route = Routes.MULTI_IMPORT_EDIT,
+                    arguments = listOf(
+                        navArgument("chapterId") { type = NavType.StringType },
+                        navArgument("topicId") { type = NavType.StringType },
+                        navArgument("index") { type = NavType.IntType },
+                    ),
+                ) { entry ->
+                    val topicId = entry.arguments?.getString("topicId").orEmpty()
+                    val index = entry.arguments?.getInt("index") ?: 0
+                    val importEntry = remember(entry) { runCatching { navController.getBackStackEntry(Routes.MULTI_IMPORT) }.getOrNull() }
+                    if (importEntry == null) {
+                        androidx.compose.runtime.LaunchedEffect(Unit) { navController.popBackStack() }
+                    } else {
+                        val importVm: CqMultiImportViewModel = viewModel(viewModelStoreOwner = importEntry)
+                        val importState by importVm.state.collectAsState()
+                        val initial = remember(entry) { importVm.draftOf(topicId, index) }
+                        if (initial == null) {
+                            androidx.compose.runtime.LaunchedEffect(Unit) { navController.popBackStack() }
+                        } else {
+                            val vm: QuestionEditorViewModel = viewModel(
+                                factory = QuestionEditorViewModel.factory {
+                                    QuestionEditorViewModel(
+                                        topicId, questionRepo, container.appScope, container.typeCqData.observeQuestionTypes(),
+                                        categoriesFlow = container.typeCqData.observeCategories(),
+                                        addCategoryAction = { name -> container.typeCqData.addCategory(name) },
+                                        importEdit = ImportEditSession(initial) { edited -> importVm.applyEdit(topicId, index, edited) },
+                                    )
+                                }
+                            )
+                            val editorTopicName by questionRepo.observeTopicName(topicId).collectAsState(initial = null)
+                            // This topic's pictures only (two topics may have a picture of the same name).
+                            val topicImages = remember(importState) { (importState as? MultiPageState.Ready)?.sections?.firstOrNull { it.topic.id == topicId }?.imageFiles ?: emptyMap() }
+                            androidx.compose.runtime.CompositionLocalProvider(
+                                LocalImportImageFiles provides topicImages,
+                            ) {
+                                QuestionEditorScreen(
+                                    viewModel = vm,
+                                    imagePipeline = container.imagePipeline,
+                                    topicName = editorTopicName,
+                                    onSaved = { navController.popBackStack() },
+                                    onBack = { navController.popBackStack() },
+                                    importAiNotes = remember(entry) { importVm.aiNotesOf(topicId, index) },
                                 )
                             }
                         }

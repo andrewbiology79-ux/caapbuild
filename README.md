@@ -28,6 +28,10 @@ Steps A (foundation), B (paper list), C (selection mode, copy / cut / paste, mov
 Grey parts of the screen have no function yet. Code: `ui/paper/CreateScreen.kt`, `CreateViewModel.kt`, `domain/paper/*` (pure Kotlin rules),
 tests `CreateListRulesTest`, `PaperSelectionRulesTest`, `SelectedQuestionRulesTest`, `NewPaperFormRulesTest`, `PaperLabelRulesTest`, `PaperClipboardRulesTest`, `PdfExportFolderTest`, `PaperEditorRulesTest`, `PaperEditorDraftTest`, `PaperPreviewRulesTest`, `PdfPaperContentTest`, `PdfLineBreakerTest`, `PdfBatchRulesTest` (JVM) and `PaperCreateFromSelectionTest`, `PaperEditorSaveTest`, `PaperAddCardsTest`, `PaperPreviewLoadTest`, `PaperPdfSaverTest`, `PaperPdfBatchTest` (emulator).
 
+## Multi-topic import (0.2.106)
+
+The ⋮ menu in the header of the Type CQ topic list has "ফোল্ডার থেকে একাধিক টপিকে প্রশ্ন তৈরি কর" (`TopicHeaderMenu`, `CqMultiImportScreen`, `CqMultiImportViewModel`; logic in `CqMultiImportFolder` and `CqMultiImportPreview`). Folders: `00. Create QA/Multi Create/<অধ্যায়>/<টপিক>/`, one JSON and its pictures per topic; the window's buttons "ফোল্ডার তৈরি করুন" and "রিফ্রেশ". The single-topic "ফোল্ডার থেকে প্রশ্ন তৈরি কর" is unchanged. New JVM tests `CqMultiImportFolderTest` and `CqMultiImportPreviewTest`. No schema change; not compiled here. File: `QuestionBank_RenderingPerformance_v0_2_106.zip`.
+
 ## AI Instruction and Sample Json (0.2.105)
 
 The page "ফোল্ডার থেকে প্রশ্ন" has a ⋮ menu with **AI Instruction** and **Sample Json**; each saves its shipped file into the Download folder (`ImportGuide`, `ImportGuideFiles`, `AiInstructionAccess.saveGuideToDownloads`). New JVM test `ImportGuideFilesTest`, new instrumented `ImportGuideAssetTest`; `RaTeXCompatibilityTest` now checks that every command the instruction asks for can be drawn. No schema change; not compiled here. Files: `QuestionBank_RenderingPerformance_v0_2_105.zip` and `Rendering_Performance_Plan_v14.txt`.

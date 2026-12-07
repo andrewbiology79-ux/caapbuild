@@ -98,6 +98,8 @@ fun HierarchyListScreen(
     rootCrumb: String? = "বিষয় তালিকা",
     onManageReferences: (() -> Unit)? = null,
     showHeaderMenu: Boolean = false,
+    /** Topic list only: puts a ⋮ menu in the header with the multi-topic import ("Multi Create"). Null = no menu (every other list). */
+    onMultiCreate: (() -> Unit)? = null,
 ) {
     val listState by viewModel.items.collectAsState()
     val ancestors by viewModel.ancestors.collectAsState()
@@ -160,6 +162,9 @@ fun HierarchyListScreen(
                 // In the multi-select mode the back arrow closes the mode (same as the Back key).
                 onBack = if (picked != null) ({ selected = null }) else onBack,
                 actions = {
+                    if (!showHeaderMenu && onMultiCreate != null && picked == null) {
+                        TopicHeaderMenu(onMultiCreate = onMultiCreate)
+                    }
                     if (showHeaderMenu) {
                         val rows = listState.orEmpty()
                         if (picked != null) {
