@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.109 — Chapter CQ Part 1 audit fixes
+
+* Fixed the `AppContainer` Chapter store construction to use the named `beforeWrite` argument; the previous trailing lambda was incorrectly bound to the final `clock` parameter.
+* Added the missing Chapter CQ `insertStimulusBoard` Room DAO method for the integration test and upcoming stimulus-board write capability. The entity already existed, so this does not change the Room schema or database version.
+* Made Chapter group load/delete validate the stimulus parent and every question referencing the selected stimulus inside Room transactions. Whole-group delete is now an all-or-nothing DAO operation; malformed/cross-chapter references are rejected without deleting any question or stimulus.
+* Tightened `QuestionGroupKey` parsing and `CqScopeSpec.editDraftOwnerId` to reject empty or whitespace-only IDs.
+* Added tests for the Chapter stimulus-board insert, database trigger enforcement, defensive handling of deliberately corrupted cross-chapter rows, malformed group keys, visibility filtering, and removal of unused stimuli after group deletion.
+* Fixed the Android integration test to use Room `useWriterConnection` with `BundledSQLiteDriver`; `RoomDatabase.openHelper` is a SupportSQLite compatibility API and is unavailable after `setDriver()`.
+* No Room entity, schema, migration, seed database, user data or production sample asset was changed. **Build/tests remain NOT RUN here**: Gradle 8.14.3 could not be downloaded because `services.gradle.org` DNS resolution failed. GitHub Actions and emulator verification remain mandatory.
+* Reviewed the pinned build stack against 10 December 2026 release information. KSP 2.3.15 and Compose UI 1.13.1 / Material 3 1.5.0 are newer stable releases; pins were deliberately not bumped without a successful coordinated build. `docs/Dependency_Version_Freeze.md` records the current release/compatibility status.
+
 ## 0.2.108 — Chapter CQ Part 1 foundation
 
 * Added CQ-neutral scope and value models, breadcrumb source, and capability-separated question-store interfaces. Unsupported capabilities are no longer represented as `null`/no-op stubs on the Chapter store.
@@ -144,6 +155,7 @@
 * **AI note header:** an empty AI note shows the normal “প্রশ্ন সম্পাদনা” header; the info button is shown only when a note exists.
 * **Diagnostics/tests:** added `QB_PERF` timing events; instrumented coverage for a 45-question list journey, batch image ordering/dimensions, AI-note header rules, formula sizing/cache identity, and selected RaTeX commands. The instrumented script now saves `qb-perf-logcat.txt` separately from `qb-bench-logcat.txt`.
 * Profile > অ্যাপ তথ্য reports `QuestionBank_RenderingPerformance_v0.2.94.zip` and `Rendering_Performance_Plan_v3.txt`. Version `0.2.94-rendering-performance` (versionCode 99). No Room schema migration.
+* **Plan consistency:** v3.10 aligns the earlier §3.1/§5/§7 interface descriptions with the actual capability-split code and explicitly lists the Type adapter integration test as still required before Part 2.
 * **Verification status:** source-level and archive checks completed. A local Gradle build and emulator execution were not possible in this environment (Gradle distribution download failed with DNS resolution and Android SDK is absent); run both GitHub Actions workflows and the real-device checks in Plan v3. Performance before/after figures are intentionally not claimed before those runs.
 
 ## 0.2.93 - Board name limit 100; AI instruction: reports unreadable pages

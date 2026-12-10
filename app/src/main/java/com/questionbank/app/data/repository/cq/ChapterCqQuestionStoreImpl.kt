@@ -102,6 +102,7 @@ class ChapterCqQuestionStoreImpl(
         }
         val questionIds = rows.map { it.questionId }
         val stimulusIds = rows.mapNotNull { it.stimulusId }.distinct()
+        if (stimulusIds.isNotEmpty() && !dao.stimulusGroupsBelongToChapter(containerId, stimulusIds)) return null
         val questionBoards = dao.questionBoardsForQuestionIds(containerId, questionIds).groupBy { it.questionId }
         val questionCategories = dao.questionCategoriesForQuestionIds(containerId, questionIds).groupBy { it.questionId }
         val paperUsages = dao.paperCategoryUsagesForQuestionIds(containerId, questionIds).groupBy { it.questionId }
@@ -126,43 +127,34 @@ class ChapterCqQuestionStoreImpl(
         ).firstOrNull()
     }
 
-    override suspend fun deleteGroup(containerId: String, groupKey: String): Boolean {
-        val ids = questionIdsForGroup(containerId, groupKey) ?: return false
-        return deleteIds(containerId, ids)
-    }
+    override suspend fun deleteGroup(containerId: String, groupKey: String): Boolean =
+        deleteGroups(containerId, listOf(groupKey))
 
     override suspend fun deleteGroups(containerId: String, groupKeys: List<String>): Boolean {
-        if (containerId.isBlank() || groupKeys.isEmpty() || groupKeys.distinct().size != groupKeys.size) return false
-        val ids = ArrayList<String>()
+        if (containerId.isBlank() || groupKeys.isEmpty() || groupKeys.any(String::isBlank) ||
+            groupKeys.distinct().size != groupKeys.size
+        ) return false
+
+        val singleQuestionIds = ArrayList<String>()
+        val stimulusIds = ArrayList<String>()
         for (key in groupKeys) {
-            val groupIds = questionIdsForGroup(containerId, key) ?: return false
-            ids += groupIds
-        }
-        if (ids.isEmpty() || ids.distinct().size != ids.size) return false
-        return deleteIds(containerId, ids)
-    }
-
-    private suspend fun questionIdsForGroup(chapterId: String, groupKey: String): List<String>? {
-        if (chapterId.isBlank()) return null
-        return when (val parsed = QuestionGroupKey.parse(groupKey) ?: return null) {
-            is QuestionGroupKey.Parsed.Single -> {
-                val row = dao.question(parsed.id) ?: return null
-                if (row.chapterId != chapterId || row.stimulusId != null) null else listOf(row.questionId)
-            }
-            is QuestionGroupKey.Parsed.Stimulus -> {
-                val ids = dao.questionIdsOfStimulusInChapter(parsed.id, chapterId)
-                ids.takeIf { it.isNotEmpty() }
+            when (val parsed = QuestionGroupKey.parse(key) ?: return false) {
+                is QuestionGroupKey.Parsed.Single -> singleQuestionIds += parsed.id
+                is QuestionGroupKey.Parsed.Stimulus -> stimulusIds += parsed.id
             }
         }
-    }
+        if (singleQuestionIds.distinct().size != singleQuestionIds.size ||
+            stimulusIds.distinct().size != stimulusIds.size
+        ) return false
 
-    private suspend fun deleteIds(chapterId: String, ids: List<String>): Boolean = try {
-        beforeWrite()
-        dao.deleteQuestionBatchAndUnusedStimuli(ids, chapterId)
-    } catch (cancelled: CancellationException) {
-        throw cancelled
-    } catch (_: Exception) {
-        false
+        return try {
+            beforeWrite()
+            dao.deleteQuestionGroupsInChapter(containerId, singleQuestionIds, stimulusIds)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
     }
 
     override suspend fun addCustomBoard(rawCode: String, rawName: String): AddBoardResult {

@@ -1,6 +1,7 @@
 package com.questionbank.app.domain.cq
 
 import com.questionbank.app.domain.editor.EditorScope
+import com.questionbank.app.domain.question.QuestionGroupKey
 import com.questionbank.app.media.ImageScope
 
 /** Immutable rules that describe the differences between the two CQ containers. */
@@ -29,7 +30,7 @@ data class CqScopeSpec(
     }
 
     fun editDraftOwnerId(groupKey: String): String {
-        require(groupKey.startsWith("s-") || groupKey.startsWith("q-"))
+        require(QuestionGroupKey.parse(groupKey) != null)
         return "edit:$groupKey"
     }
 

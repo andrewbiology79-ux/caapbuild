@@ -2,6 +2,7 @@ package com.questionbank.app
 
 import android.content.Context
 import androidx.room.useReaderConnection
+import androidx.room.useWriterConnection
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.questionbank.app.data.local.QuestionBankDatabase
@@ -110,8 +111,73 @@ class ChapterCqQuestionStoreTest {
 
         assertTrue(store.deleteGroup("cc1", "s-stim1"))
         assertEquals(0L, db.useReaderConnection { it.scalarLong("SELECT COUNT(*) FROM chapter_cq_questions WHERE question_id='q1'") })
+        assertEquals(0L, db.useReaderConnection { it.scalarLong("SELECT COUNT(*) FROM chapter_cq_stimuli WHERE stimulus_id='stim1'") })
         assertEquals(1L, db.useReaderConnection { it.scalarLong("SELECT COUNT(*) FROM chapter_cq_questions WHERE question_id='q2'") })
         assertEquals(1L, db.useReaderConnection { it.scalarLong("SELECT COUNT(*) FROM chapter_cq_stimuli WHERE stimulus_id='stim2'") })
+    }
+
+    @Test fun canonicalTriggersRejectCrossChapterInsertAndUpdates() = runBlocking {
+        val dao = db.chapterCqDataDao()
+        dao.insertStimulus(ChapterCqStimuliEntity("stim-parent-cc1", "cc1", "উদ্দীপক", null, "", 1, 1))
+
+        val insertError = try {
+            // Use the raw DAO insert so the database trigger—not repository pre-validation—is exercised.
+            dao.insertQuestion(question("q-invalid-cross-chapter", "cc2", "stim-parent-cc1", "ক", 1, ftsId = 8001))
+            null
+        } catch (error: Exception) {
+            error.messageChain()
+        }
+        assertTrue(insertError.orEmpty().contains("Chapter_CQ question chapter must match stimulus chapter"))
+        assertEquals(0L, db.useReaderConnection { it.scalarLong("SELECT COUNT(*) FROM chapter_cq_questions WHERE question_id='q-invalid-cross-chapter'") })
+
+        assertTrue(repository.saveQuestion(question("q-valid", "cc1", "stim-parent-cc1", "ক", 2, ftsId = 8002)))
+
+        val questionUpdateError = try {
+            db.useWriterConnection { connection ->
+                connection.exec("UPDATE chapter_cq_questions SET chapter_id='cc2' WHERE question_id='q-valid'")
+            }
+            null
+        } catch (error: Exception) {
+            error.messageChain()
+        }
+        assertTrue(questionUpdateError.orEmpty().contains("Chapter_CQ question chapter must match stimulus chapter"))
+
+        val stimulusUpdateError = try {
+            db.useWriterConnection { connection ->
+                connection.exec("UPDATE chapter_cq_stimuli SET chapter_id='cc2' WHERE stimulus_id='stim-parent-cc1'")
+            }
+            null
+        } catch (error: Exception) {
+            error.messageChain()
+        }
+        assertTrue(stimulusUpdateError.orEmpty().contains("Cannot move stimulus to a chapter that conflicts with its questions"))
+
+        assertEquals(1L, db.useReaderConnection { it.scalarLong("SELECT COUNT(*) FROM chapter_cq_questions WHERE question_id='q-valid' AND chapter_id='cc1'") })
+        assertEquals(1L, db.useReaderConnection { it.scalarLong("SELECT COUNT(*) FROM chapter_cq_stimuli WHERE stimulus_id='stim-parent-cc1' AND chapter_id='cc1'") })
+    }
+
+    @Test fun deleteRejectsStimulusParentOrMembersOutsideSelectedChapter() = runBlocking {
+        val dao = db.chapterCqDataDao()
+        dao.insertStimulus(ChapterCqStimuliEntity("stim-shared", "cc1", "Shared stimulus", null, "", 1, 1))
+        dao.insertStimulus(ChapterCqStimuliEntity("stim-wrong-parent", "cc2", "Wrong parent", null, "", 1, 1))
+
+        // Normal Room writes are protected by canonical chapter-match triggers. Drop only the insert
+        // trigger in this isolated test to simulate a damaged/legacy database row that bypassed them;
+        // the store must still refuse to delete a mixed or wrong-parent stimulus group.
+        db.useWriterConnection { connection ->
+            connection.exec("DROP TRIGGER IF EXISTS trg_chapter_question_chapter_match_insert")
+        }
+        dao.insertQuestion(question("q-shared-1", "cc1", "stim-shared", "ক", 1, ftsId = 9001))
+        dao.insertQuestion(question("q-shared-2", "cc2", "stim-shared", "খ", 2, ftsId = 9002))
+        dao.insertQuestion(question("q-wrong-parent", "cc1", "stim-wrong-parent", "গ", 3, ftsId = 9003))
+
+        assertFalse(store.deleteGroup("cc1", "s-stim-shared"))
+        assertFalse(store.deleteGroup("cc1", "s-stim-wrong-parent"))
+        assertTrue(store.observeGroups("cc1").first().isEmpty())
+        assertEquals(null, store.loadGroup("cc1", "s-stim-shared"))
+        assertEquals(3L, db.useReaderConnection { it.scalarLong("SELECT COUNT(*) FROM chapter_cq_questions WHERE question_id IN ('q-shared-1','q-shared-2','q-wrong-parent')") })
+        assertEquals(1L, db.useReaderConnection { it.scalarLong("SELECT COUNT(*) FROM chapter_cq_stimuli WHERE stimulus_id='stim-shared'") })
+        assertEquals(1L, db.useReaderConnection { it.scalarLong("SELECT COUNT(*) FROM chapter_cq_stimuli WHERE stimulus_id='stim-wrong-parent'") })
     }
 
     @Test fun boardAdditionReportsValidationAndDuplicateResults() = runBlocking {
@@ -123,15 +189,19 @@ class ChapterCqQuestionStoreTest {
         assertTrue(store.addBoardByName("নতুন কলেজ") is AddBoardResult.Added)
     }
 
+    private fun Throwable.messageChain(): String =
+        generateSequence(this) { it.cause }.mapNotNull { it.message }.joinToString(" | ")
+
     private fun question(
         id: String,
         chapterId: String,
         stimulusId: String?,
         label: String,
         sortOrder: Long,
+        ftsId: Long = 0,
     ) = ChapterCqQuestionsEntity(
         questionId = id,
-        ftsId = 0,
+        ftsId = ftsId,
         stimulusId = stimulusId,
         chapterId = chapterId,
         subquestionLabel = label,

@@ -115,7 +115,11 @@ class AppContainer(private val appContext: Context) {
     /** Scope-neutral ports are introduced in Part 1; existing navigation still uses its legacy ViewModels until Part 2. */
     val typeCqQuestionStore by lazy { TypeCqQuestionStoreAdapter(typeCqQuestions, typeCqData) }
     val chapterCqQuestionStore by lazy {
-        ChapterCqQuestionStoreImpl(database.chapterCqDataDao(), database.sharedDataDao()) { database.forceFullSync() }
+        ChapterCqQuestionStoreImpl(
+            dao = database.chapterCqDataDao(),
+            sharedDao = database.sharedDataDao(),
+            beforeWrite = { database.forceFullSync() },
+        )
     }
 
     /** Separate repositories preserve the Type_CQ / Chapter_CQ write boundary. */

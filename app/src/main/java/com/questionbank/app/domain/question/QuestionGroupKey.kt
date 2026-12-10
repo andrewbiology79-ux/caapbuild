@@ -13,9 +13,14 @@ object QuestionGroupKey {
     fun of(group: SavedGroup): String? =
         group.stimulusId?.let { "s-$it" } ?: group.subQuestions.firstOrNull()?.let { "q-${it.id}" }
 
-    fun parse(key: String): Parsed? = when {
-        key.length > 2 && key.startsWith("s-") -> Parsed.Stimulus(key.substring(2))
-        key.length > 2 && key.startsWith("q-") -> Parsed.Single(key.substring(2))
-        else -> null
+    fun parse(key: String): Parsed? {
+        if (key.length <= 2) return null
+        val id = key.substring(2)
+        if (id.isBlank()) return null
+        return when {
+            key.startsWith("s-") -> Parsed.Stimulus(id)
+            key.startsWith("q-") -> Parsed.Single(id)
+            else -> null
+        }
     }
 }

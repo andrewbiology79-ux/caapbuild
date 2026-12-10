@@ -1,12 +1,10 @@
 # Question Bank (Android)
 
-## Chapter CQ like Type CQ — Part 1 foundation (0.2.108)
+## Chapter CQ like Type CQ — Part 1 double-audit fixes (0.2.109)
 
-Part 1 adds scope-neutral CQ contracts (`CqScopeSpec`, value models, hierarchy source and capability interfaces), a thin Type CQ adapter, and a Chapter CQ read/delete store. The Chapter CQ read model batches card, board, question-category, solution, image-dimension and paper-category metadata and maps it into the shared `SavedGroup` model. The store is registered lazily in `AppContainer`; existing navigation and screens remain unchanged in this part. No Room entity/schema/migration, user data, seed database, or production sample asset was changed. New JVM mapper/scope tests and an Android integration test were added; they still require GitHub Actions / emulator execution.
+This ZIP contains the Part 1 foundation plus fixes found by a second source audit: the Chapter store is wired with a named `beforeWrite` argument; the Chapter DAO has the missing stimulus-board insert; stimulus-group list/load/delete validates parent ownership and every question referencing the selected stimulus; group delete is an all-or-nothing Room transaction; malformed/blank group IDs are rejected. BundledSQLiteDriver test trigger manipulation uses Room useWriterConnection rather than SupportSQLite openHelper. A defensive corruption test deliberately drops the Chapter chapter-match insert trigger in its isolated test DB; the normal database trigger remains unchanged and continues to reject cross-chapter writes. No Room entity/schema/migration, user data, seed database, or production sample asset was changed.
 
-Files: `QuestionBank_RenderingPerformance_v0_2_108_ChapterCQ_Part1.zip` and `Chapter_CQ_Like_Type_CQ_Plan_v3_7.txt`. Build version: `0.2.108-chapter-cq-part1-foundation` (versionCode 113).
-
-Offline question bank (Bengali) built with Kotlin, Jetpack Compose and Room.
+Files: `QuestionBank_RenderingPerformance_v0_2_109_ChapterCQ_Part1_Fixes.zip` and `Chapter_CQ_Like_Type_CQ_Plan_v3_10.txt`. Build version: `0.2.109-chapter-cq-part1-fixes` (versionCode 114). Build, unit tests, Android test compilation and emulator tests are **NOT RUN** in this environment because the Gradle 8.14.3 distribution could not be downloaded (DNS failure); CI execution remains required. Dependency freeze was also reviewed on 10 December 2026: KSP 2.3.15 is now available, but the project remains pinned to KSP 2.3.12 pending a successful coordinated CI build; Compose UI 1.13.1 / Material 3 1.5.0 were not adopted because this project remains on compileSdk 36 / AGP 8.13.2.
 
 ## ফোল্ডার থেকে প্রশ্ন তৈরি কর (Type CQ)
 

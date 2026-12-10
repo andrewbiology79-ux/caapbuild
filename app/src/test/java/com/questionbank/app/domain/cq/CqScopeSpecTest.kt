@@ -24,4 +24,24 @@ class CqScopeSpecTest {
     fun `rejects malformed edit owner key`() {
         CqScopeSpec.CHAPTER.editDraftOwnerId("question-1")
     }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `rejects stimulus group key without an id`() {
+        CqScopeSpec.CHAPTER.editDraftOwnerId("s-")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `rejects question group key without an id`() {
+        CqScopeSpec.CHAPTER.editDraftOwnerId("q-")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `rejects whitespace-only stimulus group id`() {
+        CqScopeSpec.CHAPTER.editDraftOwnerId("s-   ")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `rejects whitespace-only question group id`() {
+        CqScopeSpec.CHAPTER.editDraftOwnerId("q-   ")
+    }
 }
