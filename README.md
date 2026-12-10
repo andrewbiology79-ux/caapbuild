@@ -1,5 +1,11 @@
 # Question Bank (Android)
 
+## Chapter CQ like Type CQ — Part 1 foundation (0.2.108)
+
+Part 1 adds scope-neutral CQ contracts (`CqScopeSpec`, value models, hierarchy source and capability interfaces), a thin Type CQ adapter, and a Chapter CQ read/delete store. The Chapter CQ read model batches card, board, question-category, solution, image-dimension and paper-category metadata and maps it into the shared `SavedGroup` model. The store is registered lazily in `AppContainer`; existing navigation and screens remain unchanged in this part. No Room entity/schema/migration, user data, seed database, or production sample asset was changed. New JVM mapper/scope tests and an Android integration test were added; they still require GitHub Actions / emulator execution.
+
+Files: `QuestionBank_RenderingPerformance_v0_2_108_ChapterCQ_Part1.zip` and `Chapter_CQ_Like_Type_CQ_Plan_v3_7.txt`. Build version: `0.2.108-chapter-cq-part1-foundation` (versionCode 113).
+
 Offline question bank (Bengali) built with Kotlin, Jetpack Compose and Room.
 
 ## ফোল্ডার থেকে প্রশ্ন তৈরি কর (Type CQ)

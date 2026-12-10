@@ -18,6 +18,8 @@ import com.questionbank.app.data.repository.MediaRepositoryImpl
 import com.questionbank.app.data.repository.TypeCqRepositoryImpl
 import com.questionbank.app.data.repository.GlobalQuestionSearchRepositoryImpl
 import com.questionbank.app.data.repository.EditorDraftRepositoryImpl
+import com.questionbank.app.data.repository.cq.TypeCqQuestionStoreAdapter
+import com.questionbank.app.data.repository.cq.ChapterCqQuestionStoreImpl
 import com.questionbank.app.domain.repository.ChapterCqRepository
 import com.questionbank.app.domain.repository.PaperRepository
 import com.questionbank.app.domain.repository.CategoryRepository
@@ -108,6 +110,12 @@ class AppContainer(private val appContext: Context) {
             beforeWrite = { database.forceFullSync() },
             ftsMatch = { topicId, match -> database.typeCqFtsMatch(topicId, match) },
         )
+    }
+
+    /** Scope-neutral ports are introduced in Part 1; existing navigation still uses its legacy ViewModels until Part 2. */
+    val typeCqQuestionStore by lazy { TypeCqQuestionStoreAdapter(typeCqQuestions, typeCqData) }
+    val chapterCqQuestionStore by lazy {
+        ChapterCqQuestionStoreImpl(database.chapterCqDataDao(), database.sharedDataDao()) { database.forceFullSync() }
     }
 
     /** Separate repositories preserve the Type_CQ / Chapter_CQ write boundary. */

@@ -109,7 +109,6 @@ class CreateViewModel(
     private val selection = MutableStateFlow(SelectionState())
     private val messageFlow = MutableStateFlow<String?>(null)
     private val creatingFlow = MutableStateFlow(false)
-    private val addingCategoryFlow = MutableStateFlow(false)
 
     private val cardsOfQuery = query.flatMapLatest { text ->
         repository.observeAllPaperSummaries(text).map { cards -> text to cards }
@@ -175,9 +174,6 @@ class CreateViewModel(
     /** True while a new paper is being created (the form's save button waits). */
     val creating: StateFlow<Boolean> = creatingFlow
 
-    /** True while the optional new category row is being saved from the paper form. */
-    val addingCategory: StateFlow<Boolean> = addingCategoryFlow
-
     /**
      * Step E: creates the paper of the form. With [withSelectedQuestions] the picked CQ cards are copied into it in the order they
      * were picked (the whole creation is one transaction in the repository), then the selection is emptied. [onCreated] gets the
@@ -209,16 +205,12 @@ class CreateViewModel(
 
     /** The form's "নতুন ক্যাটাগরি": makes the category and hands back its id (a message when the name is not allowed). */
     fun addCategory(name: String, onDone: (String) -> Unit) {
-        if (addingCategoryFlow.value || name.isBlank()) return
-        addingCategoryFlow.value = true
         viewModelScope.launch {
             try {
                 onDone(repository.createCategory(name))
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 messageFlow.value = CreateActionTexts.failed(error.message)
-            } finally {
-                addingCategoryFlow.value = false
             }
         }
     }

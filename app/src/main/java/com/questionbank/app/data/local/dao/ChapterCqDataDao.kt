@@ -50,6 +50,17 @@ data class ChapterCqStimulusImageWithSizeDb(
     @ColumnInfo(name = "height") val height: Long,
 )
 
+/** Chapter CQ paper-category usage, shaped like the shared card model and read in one chapter-scoped query. */
+data class ChapterCqPaperCategoryUsageDb(
+    @ColumnInfo(name = "question_id") val questionId: String,
+    @ColumnInfo(name = "paper_id") val paperId: String,
+    @ColumnInfo(name = "short_name") val shortName: String,
+    @ColumnInfo(name = "title") val title: String,
+    @ColumnInfo(name = "category_id") val categoryId: String,
+    @ColumnInfo(name = "category_name") val categoryName: String,
+    @ColumnInfo(name = "linked_at") val linkedAt: Long,
+)
+
 /** Chapter_CQ-only persistence. Deliberately contains no Type_CQ topic or question-type access. */
 @Dao
 abstract class ChapterCqDataDao {
@@ -81,8 +92,48 @@ abstract class ChapterCqDataDao {
     @Query("SELECT q.* FROM chapter_cq_questions q WHERE q.chapter_id = :chapterId ORDER BY q.sort_order, q.question_id")
     abstract fun observeQuestions(chapterId: String): Flow<List<ChapterCqQuestionsEntity>>
 
-    @Query("SELECT q.question_id AS question_id, q.stimulus_id AS stimulus_id, s.stimulus_text AS stimulus_text, q.subquestion_label AS subquestion_label, q.marks AS marks, q.question_text AS question_text, q.short_answer AS short_answer, q.rating AS rating, s.rating AS stimulus_rating FROM chapter_cq_questions q LEFT JOIN chapter_cq_stimuli s ON s.stimulus_id = q.stimulus_id WHERE q.chapter_id = :chapterId ORDER BY q.sort_order, q.question_id")
+    @Query("SELECT q.question_id AS question_id, q.stimulus_id AS stimulus_id, s.stimulus_text AS stimulus_text, q.subquestion_label AS subquestion_label, q.marks AS marks, q.question_text AS question_text, q.short_answer AS short_answer, q.rating AS rating, s.rating AS stimulus_rating FROM chapter_cq_questions q LEFT JOIN chapter_cq_stimuli s ON s.stimulus_id = q.stimulus_id AND s.chapter_id = q.chapter_id WHERE q.chapter_id = :chapterId ORDER BY q.sort_order, q.question_id")
     abstract fun observeQuestionCards(chapterId: String): Flow<List<ChapterCqQuestionCardDb>>
+
+    @Query("SELECT q.question_id AS question_id, q.stimulus_id AS stimulus_id, s.stimulus_text AS stimulus_text, q.subquestion_label AS subquestion_label, q.marks AS marks, q.question_text AS question_text, q.short_answer AS short_answer, q.rating AS rating, s.rating AS stimulus_rating FROM chapter_cq_questions q LEFT JOIN chapter_cq_stimuli s ON s.stimulus_id = q.stimulus_id AND s.chapter_id = q.chapter_id WHERE q.chapter_id = :chapterId AND q.question_id = :questionId LIMIT 1")
+    abstract suspend fun questionCardForChapter(chapterId: String, questionId: String): ChapterCqQuestionCardDb?
+
+    @Query("SELECT q.question_id AS question_id, q.stimulus_id AS stimulus_id, s.stimulus_text AS stimulus_text, q.subquestion_label AS subquestion_label, q.marks AS marks, q.question_text AS question_text, q.short_answer AS short_answer, q.rating AS rating, s.rating AS stimulus_rating FROM chapter_cq_questions q LEFT JOIN chapter_cq_stimuli s ON s.stimulus_id = q.stimulus_id AND s.chapter_id = q.chapter_id WHERE q.chapter_id = :chapterId AND q.stimulus_id = :stimulusId ORDER BY q.sort_order, q.question_id")
+    abstract suspend fun questionCardsForStimulusInChapter(chapterId: String, stimulusId: String): List<ChapterCqQuestionCardDb>
+
+    @Query("SELECT sp.* FROM chapter_cq_solution_parts sp JOIN chapter_cq_questions q ON q.question_id=sp.question_id WHERE q.chapter_id=:chapterId AND sp.question_id IN (:questionIds) ORDER BY sp.question_id, sp.position, sp.part_id")
+    abstract suspend fun solutionPartsForQuestionIds(chapterId: String, questionIds: List<String>): List<ChapterCqSolutionPartsEntity>
+
+    @Query("SELECT qb.* FROM chapter_cq_question_boards qb JOIN chapter_cq_questions q ON q.question_id=qb.question_id WHERE q.chapter_id=:chapterId AND qb.question_id IN (:questionIds) ORDER BY qb.question_id, qb.sort_order, qb.year, qb.board_code")
+    abstract suspend fun questionBoardsForQuestionIds(chapterId: String, questionIds: List<String>): List<ChapterCqQuestionBoardsEntity>
+
+    @Query("SELECT l.* FROM chapter_cq_question_category_links l JOIN chapter_cq_questions q ON q.question_id=l.question_id WHERE q.chapter_id=:chapterId AND l.question_id IN (:questionIds) ORDER BY l.question_id, l.assigned_at, l.category_id")
+    abstract suspend fun questionCategoriesForQuestionIds(chapterId: String, questionIds: List<String>): List<ChapterCqQuestionCategoryLinksEntity>
+
+    @Query("""
+        SELECT pq.chapter_cq_question_id AS question_id, p.paper_id AS paper_id,
+               p.short_name AS short_name, p.title AS title,
+               pc.paper_category_id AS category_id, pc.name AS category_name,
+               MAX(pq.created_at) AS linked_at
+        FROM paper_question_items pq
+        JOIN chapter_cq_questions q ON q.question_id=pq.chapter_cq_question_id
+        JOIN papers p ON p.paper_id=pq.paper_id
+        JOIN paper_categories pc ON pc.paper_category_id=p.paper_category_id
+        WHERE q.chapter_id=:chapterId AND q.question_id IN (:questionIds)
+        GROUP BY pq.chapter_cq_question_id, p.paper_id, p.short_name, p.title,
+                 pc.paper_category_id, pc.name
+        ORDER BY linked_at DESC, pc.paper_category_id, p.paper_id
+    """)
+    abstract suspend fun paperCategoryUsagesForQuestionIds(chapterId: String, questionIds: List<String>): List<ChapterCqPaperCategoryUsageDb>
+
+    @Query("SELECT sb.* FROM chapter_cq_stimulus_boards sb JOIN chapter_cq_stimuli s ON s.stimulus_id=sb.stimulus_id WHERE s.chapter_id=:chapterId AND sb.stimulus_id IN (:stimulusIds) ORDER BY sb.stimulus_id, sb.sort_order, sb.year, sb.board_code")
+    abstract suspend fun stimulusBoardsForIds(chapterId: String, stimulusIds: List<String>): List<ChapterCqStimulusBoardsEntity>
+
+    @Query("SELECT si.stimulus_id AS stimulus_id, si.image_id AS image_id, si.position AS position, si.placement AS placement, COALESCE(im.width,0) AS width, COALESCE(im.height,0) AS height FROM chapter_cq_stimulus_images si JOIN chapter_cq_stimuli s ON s.stimulus_id=si.stimulus_id LEFT JOIN chapter_cq_images im ON im.image_id=si.image_id WHERE s.chapter_id=:chapterId AND si.stimulus_id IN (:stimulusIds) ORDER BY si.stimulus_id, si.position, si.image_id")
+    abstract suspend fun stimulusImagesForIds(chapterId: String, stimulusIds: List<String>): List<ChapterCqStimulusImageWithSizeDb>
+
+    @Query("SELECT * FROM chapter_cq_stimuli WHERE chapter_id=:chapterId AND stimulus_id IN (:stimulusIds) ORDER BY stimulus_id")
+    abstract suspend fun stimuliForIds(chapterId: String, stimulusIds: List<String>): List<ChapterCqStimuliEntity>
 
     @Query("SELECT q.question_id AS question_id, q.chapter_id AS chapter_id, q.stimulus_id AS stimulus_id, q.question_text AS question_text, q.short_answer AS short_answer, s.stimulus_text AS stimulus_text, s.reference_text AS reference_text, q.marks AS marks FROM chapter_cq_questions q LEFT JOIN chapter_cq_stimuli s ON s.stimulus_id = q.stimulus_id WHERE q.question_id = :questionId LIMIT 1")
     abstract suspend fun editorProjection(questionId: String): ChapterCqEditorProjectionDb?
@@ -332,15 +383,40 @@ abstract class ChapterCqDataDao {
     """)
     abstract suspend fun paperUsagesForChapter(chapterId: String): List<QuestionPaperUsageDb>
 
+
+    @Query("""
+        SELECT pq.chapter_cq_question_id AS question_id, p.paper_id AS paper_id,
+               p.short_name AS short_name, p.title AS title,
+               pc.paper_category_id AS category_id, pc.name AS category_name,
+               MAX(pq.created_at) AS linked_at
+        FROM paper_question_items pq
+        JOIN chapter_cq_questions q ON q.question_id=pq.chapter_cq_question_id
+        JOIN papers p ON p.paper_id=pq.paper_id
+        JOIN paper_categories pc ON pc.paper_category_id=p.paper_category_id
+        WHERE q.chapter_id=:chapterId
+        GROUP BY pq.chapter_cq_question_id, p.paper_id, p.short_name, p.title,
+                 pc.paper_category_id, pc.name
+        ORDER BY linked_at DESC, pc.paper_category_id, p.paper_id
+    """)
+    abstract fun observePaperCategoryUsagesForChapter(chapterId: String): Flow<List<ChapterCqPaperCategoryUsageDb>>
+
     @Query("SELECT * FROM chapter_cq_solution_parts WHERE question_id = :questionId ORDER BY position, part_id")
     abstract suspend fun solutionParts(questionId: String): List<ChapterCqSolutionPartsEntity>
 
     @Query("SELECT sp.* FROM chapter_cq_solution_parts sp JOIN chapter_cq_questions q ON q.question_id=sp.question_id WHERE q.chapter_id=:chapterId ORDER BY sp.question_id, sp.position, sp.part_id")
     abstract suspend fun solutionPartsForChapter(chapterId: String): List<ChapterCqSolutionPartsEntity>
 
+
+    @Query("SELECT sp.* FROM chapter_cq_solution_parts sp JOIN chapter_cq_questions q ON q.question_id=sp.question_id WHERE q.chapter_id=:chapterId ORDER BY sp.question_id, sp.position, sp.part_id")
+    abstract fun observeSolutionPartsForChapter(chapterId: String): Flow<List<ChapterCqSolutionPartsEntity>>
+
     /** Every question (ক/খ/গ/ঘ part) of one card, for copying the whole card into a paper (step E). */
     @Query("SELECT question_id FROM chapter_cq_questions WHERE stimulus_id = :stimulusId ORDER BY sort_order, question_id")
     abstract suspend fun questionIdsOfStimulus(stimulusId: String): List<String>
+
+
+    @Query("SELECT question_id FROM chapter_cq_questions WHERE stimulus_id=:stimulusId AND chapter_id=:chapterId ORDER BY sort_order, question_id")
+    abstract suspend fun questionIdsOfStimulusInChapter(stimulusId: String, chapterId: String): List<String>
 
     @Query("SELECT * FROM chapter_cq_question_boards WHERE question_id = :questionId ORDER BY sort_order, year, board_code")
     abstract suspend fun questionBoards(questionId: String): List<ChapterCqQuestionBoardsEntity>
@@ -348,14 +424,28 @@ abstract class ChapterCqDataDao {
     @Query("SELECT qb.* FROM chapter_cq_question_boards qb JOIN chapter_cq_questions q ON q.question_id=qb.question_id WHERE q.chapter_id=:chapterId ORDER BY qb.question_id, qb.sort_order, qb.year, qb.board_code")
     abstract suspend fun questionBoardsForChapter(chapterId: String): List<ChapterCqQuestionBoardsEntity>
 
+
+    @Query("SELECT qb.* FROM chapter_cq_question_boards qb JOIN chapter_cq_questions q ON q.question_id=qb.question_id WHERE q.chapter_id=:chapterId ORDER BY qb.question_id, qb.sort_order, qb.year, qb.board_code")
+    abstract fun observeQuestionBoardsForChapter(chapterId: String): Flow<List<ChapterCqQuestionBoardsEntity>>
+
     @Query("SELECT * FROM chapter_cq_question_category_links WHERE question_id = :questionId ORDER BY assigned_at, category_id")
     abstract suspend fun questionCategories(questionId: String): List<ChapterCqQuestionCategoryLinksEntity>
+
+
+    @Query("SELECT l.* FROM chapter_cq_question_category_links l JOIN chapter_cq_questions q ON q.question_id=l.question_id WHERE q.chapter_id=:chapterId ORDER BY l.question_id, l.assigned_at, l.category_id")
+    abstract fun observeQuestionCategoriesForChapter(chapterId: String): Flow<List<ChapterCqQuestionCategoryLinksEntity>>
 
     @Query("SELECT COUNT(*) FROM chapter_cq_question_boards WHERE question_id = :questionId AND board_code = :boardCode AND year = :year")
     abstract suspend fun boardAlreadyLinked(questionId: String, boardCode: String, year: Long): Int
 
     @Query("SELECT COUNT(*) FROM chapter_cq_question_category_links WHERE question_id = :questionId AND category_id = :categoryId")
     abstract suspend fun categoryAlreadyLinked(questionId: String, categoryId: String): Int
+
+    @Query("SELECT sb.* FROM chapter_cq_stimulus_boards sb JOIN chapter_cq_stimuli s ON s.stimulus_id=sb.stimulus_id WHERE s.chapter_id=:chapterId ORDER BY sb.stimulus_id, sb.sort_order, sb.year, sb.board_code")
+    abstract fun observeStimulusBoardsForChapter(chapterId: String): Flow<List<ChapterCqStimulusBoardsEntity>>
+
+    @Query("SELECT si.stimulus_id AS stimulus_id, si.image_id AS image_id, si.position AS position, si.placement AS placement, COALESCE(im.width,0) AS width, COALESCE(im.height,0) AS height FROM chapter_cq_stimulus_images si JOIN chapter_cq_stimuli s ON s.stimulus_id=si.stimulus_id LEFT JOIN chapter_cq_images im ON im.image_id=si.image_id WHERE s.chapter_id=:chapterId ORDER BY si.stimulus_id, si.position, si.image_id")
+    abstract fun observeStimulusImagesForChapter(chapterId: String): Flow<List<ChapterCqStimulusImageWithSizeDb>>
 
     @Query("SELECT * FROM chapter_cq_stimulus_images WHERE stimulus_id = :stimulusId ORDER BY position, image_id")
     abstract suspend fun stimulusImages(stimulusId: String): List<ChapterCqStimulusImagesEntity>

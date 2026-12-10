@@ -1,13 +1,13 @@
 # Changelog
 
-## Unreleased - Create window redesign, review fixes (UI only)
-* **Fixed (would not compile):** `CreateScreen.kt` now imports `Row` and `heightIn`; `NewPaperFormDialog.kt` imports `KeyboardOptions` / `KeyboardActions` from `androidx.compose.foundation.text`.
-* **Fixed (layout):** the 840dp maximum width of the Create list now works (`widthIn` before `fillMaxSize`).
-* **New:** the search is a button in the Create header ribbon (search icon, "খুঁজুন"); it opens the search field (focused) and, tapped again, closes it and clears the text. The field stays open while it holds text. Search rules are unchanged.
-* **Plan items:** "নতুন থেকে পুরোনো" is 11sp (was 10sp); saving label is "সংরক্ষণ হচ্ছে…"; the category picker marks the paste target ("✓", state "বর্তমান"); the paper card no longer overrides its accessibility text, so TalkBack reads title, marks, question count and date.
-* **Tests:** `CreateWindowUiTest` fixed (the last test expects the category text twice: button + error) and extended (header search button, selected-card state, cancel, valid save, saving state, invalid marks, history pick/remove).
-* **CI run 180:** main/release compile and 770 unit tests passed; only `compileDebugAndroidTestKotlin` failed (4 errors in `CreateWindowUiTest`: `assertExists`/`assertDoesNotExist` are members, not imports; `performLongClick` does not exist). Fixed with `performTouchInput { longClick() }`.
-* **Not compiled or run here** (no Gradle / Android SDK): CI, the emulator run and a phone check are still to do. The plan's screenshot / font-scale / rotation checks are still pending.
+## 0.2.108 — Chapter CQ Part 1 foundation
+
+* Added CQ-neutral scope and value models, breadcrumb source, and capability-separated question-store interfaces. Unsupported capabilities are no longer represented as `null`/no-op stubs on the Chapter store.
+* Added the Type CQ adapter without changing the existing Type CQ repository implementation.
+* Added the Chapter CQ read/delete store and pure `ChapterCqGroupMapper`. Card metadata is fetched through chapter-scoped batch flows (boards, categories, ordered solutions, stimulus image dimensions/references and latest paper-category usage), avoiding per-card DAO lookups.
+* Added lazy `AppContainer` registrations; existing navigation still uses the old routes/ViewModels until Part 2.
+* Added JVM tests for scope/draft-key conventions and card mapping, plus Android integration coverage for scoped reads, metadata, deletes and custom boards. These tests are written but NOT RUN in this environment because the Gradle wrapper distribution could not be downloaded (network/DNS unavailable); Android SDK/emulator execution remains a CI requirement.
+* No Room entity/schema version/migration, database seed, current user data, test database, or production assets were changed.
 
 ## Unreleased - Profile and Settings windows re-organised (UI only)
 * **Profile** is now a hub: an app card (name, version), then groups "প্রশ্নপত্র ও ডেটা" (categories, reference data, media), "ব্যাকআপ" (backup and restore, with its status line) and "অ্যাপ" (Settings, and a quick dark-theme switch). Rows have icons and chevrons.
