@@ -1,0 +1,9 @@
+Chapter CQ v0.2.114 — androidTest compile fix
+তারিখ: ১০ ডিসেম্বর ২০২৬
+
+- ZIP: QuestionBank_RenderingPerformance_v0_2_114_ChapterCQ_AndroidTest_Compile_Fix.zip
+- Plan: Chapter_CQ_Like_Type_CQ_Plan_v3_15.txt
+- versionName 0.2.114-chapter-cq-androidtest-compile-fix · versionCode 119 · Room schema 3
+
+সমস্যা: CI run #11-এ main compile ও debug APK সফল; কিন্তু :app:compileDebugAndroidTestKotlin ব্যর্থ — ChapterCqQuestionStoreTest.kt লাইন 61 ও 243-এ chapterCqFtsMatch unresolved (import নেই)।
+সংশোধন: test file-এ `import com.questionbank.app.data.local.chapterCqFtsMatch` যোগ।

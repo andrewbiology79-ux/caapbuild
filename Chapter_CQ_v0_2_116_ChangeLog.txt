@@ -1,0 +1,8 @@
+Chapter CQ v0.2.116 — CI/instrumented green + schema 3.json
+তারিখ: ১০ ডিসেম্বর ২০২৬
+- ZIP: QuestionBank_RenderingPerformance_v0_2_116_ChapterCQ_CI_Green_Schema3.zip
+- Plan: Chapter_CQ_Like_Type_CQ_Plan_v3_17.txt
+- versionName 0.2.116-chapter-cq-ci-green-schema3 · versionCode 121 · Room schema 3
+
+ফলাফল: CI run #13 সফল (৭৮১ JVM test, ০ failure; APK signed; release OK); instrumented ২৫৯/২৫৯ pass।
+পরিবর্তন: app/schemas/.../3.json (CI artifact থেকে) যোগ; version/doc metadata। কোনো source code পরিবর্তন নেই।

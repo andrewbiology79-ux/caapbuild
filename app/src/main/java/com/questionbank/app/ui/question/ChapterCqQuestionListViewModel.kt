@@ -44,6 +44,7 @@ class ChapterCqQuestionListViewModel(
     private val categoryStore: CqStimulusCategoryStore,
     private val clipboardStore: CqQuestionClipboardStore,
     hierarchySource: CqHierarchySource,
+    private val sharedClipboard: CardClipboard,
 ) : ViewModel() {
     init { require(chapterId.isNotBlank()) }
 
@@ -121,7 +122,15 @@ class ChapterCqQuestionListViewModel(
         val key = com.questionbank.app.domain.question.QuestionGroupKey.of(group)
         if (key == null) { message = "প্রশ্ন কার্ডটি শনাক্ত করা যায়নি।"; return }
         viewModelScope.launch {
-            message = if (store.deleteGroup(chapterId, key)) "সম্পূর্ণ প্রশ্ন কার্ড মুছে ফেলা হয়েছে।" else
+            val deleted = store.deleteGroup(chapterId, key)
+            if (deleted) {
+                sharedClipboard.removeGroups(
+                    com.questionbank.app.domain.cq.CqScopeSpec.CHAPTER_CQ,
+                    chapterId,
+                    setOf(key),
+                )
+            }
+            message = if (deleted) "সম্পূর্ণ প্রশ্ন কার্ড মুছে ফেলা হয়েছে।" else
                 "কার্ডটি মুছতে পারেনি। তথ্য পরিবর্তিত হয়ে থাকলে তালিকা রিফ্রেশ করুন; না হলে আবার চেষ্টা করুন।"
         }
     }
@@ -130,7 +139,15 @@ class ChapterCqQuestionListViewModel(
         val selected = keys.distinct()
         if (selected.isEmpty()) return
         viewModelScope.launch {
-            message = if (store.deleteGroups(chapterId, selected)) "${selected.size} টি সম্পূর্ণ কার্ড মুছে ফেলা হয়েছে।" else
+            val deleted = store.deleteGroups(chapterId, selected)
+            if (deleted) {
+                sharedClipboard.removeGroups(
+                    com.questionbank.app.domain.cq.CqScopeSpec.CHAPTER_CQ,
+                    chapterId,
+                    selected.toSet(),
+                )
+            }
+            message = if (deleted) "${selected.size} টি সম্পূর্ণ কার্ড মুছে ফেলা হয়েছে।" else
                 "নির্বাচিত কার্ডগুলো মুছে ফেলা যায়নি। তথ্য পরিবর্তিত হয়ে থাকলে তালিকা রিফ্রেশ করুন; না হলে আবার চেষ্টা করুন।"
         }
     }
@@ -146,44 +163,37 @@ class ChapterCqQuestionListViewModel(
         }
     }
 
-    /** Paste Chapter-only entries. Successful copies are not retried after a partial failure. */
+    /**
+     * Chapter clipboard copy/paste is deliberately not exposed by the current capability set.
+     * In particular, cut must fail closed until copy+source-delete can be made one atomic move.
+     * This guard prevents a future UI wiring mistake from turning a cut into a duplicate.
+     */
     fun pasteCards(content: CardClipboard.Content, onRemaining: (List<CardClipboard.Entry>) -> Unit) {
+        if (content.cut) {
+            message = "Chapter CQ-তে কাট/পেস্ট এখনো চালু নয়; কোনো কার্ড পরিবর্তন করা হয়নি।"
+            onRemaining(content.entries)
+            return
+        }
+        val entries = content.entries
+        if (entries.size != 1) {
+            message = "একাধিক কার্ড একসঙ্গে পেস্ট এখনো চালু নয়; আংশিক কপি এড়াতে কোনো কার্ড পেস্ট করা হয়নি।"
+            onRemaining(content.entries)
+            return
+        }
+        val entry = entries.single()
+        if (entry.scope != com.questionbank.app.domain.cq.CqScopeSpec.CHAPTER_CQ) {
+            message = "এই ক্লিপবোর্ডে Chapter CQ-র কার্ড নেই।"
+            onRemaining(content.entries)
+            return
+        }
         viewModelScope.launch {
-            val entries = content.entries.filter { it.scope == "chapter_cq" }
-            if (entries.isEmpty()) {
-                message = "এই ক্লিপবোর্ডে Chapter CQ-র কার্ড নেই।"
-                onRemaining(content.entries)
-                return@launch
+            val result = clipboardStore.copyGroupToContainer(entry.containerId, entry.groupKey, chapterId)
+            message = if (result is SaveResult.Saved) {
+                "১টি কার্ড পেস্ট হয়েছে। ক্লিপবোর্ডে মূল নির্বাচন রাখা হয়েছে।"
+            } else {
+                "কার্ডটি পেস্ট হয়নি। ক্লিপবোর্ড অক্ষত আছে; আবার চেষ্টা করার আগে তালিকা যাচাই করুন।"
             }
-            val eligible = if (content.cut) entries.filter { it.containerId != chapterId } else entries
-            if (eligible.isEmpty()) {
-                message = "কাট করা কার্ড একই অধ্যায়ে পেস্ট করা যাবে না।"
-                onRemaining(content.entries)
-                return@launch
-            }
-            val copied = ArrayList<CardClipboard.Entry>()
-            val failed = ArrayList<CardClipboard.Entry>()
-            for (entry in eligible) {
-                val result = clipboardStore.copyGroupToContainer(entry.containerId, entry.groupKey, chapterId)
-                if (result is SaveResult.Saved) copied += entry else failed += entry
-            }
-            if (!content.cut) {
-                message = if (failed.isEmpty()) "${copied.size}টি কার্ড পেস্ট হয়েছে।"
-                    else "${copied.size}টি পেস্ট হয়েছে; ${failed.size}টি ব্যর্থ হয়েছে। ব্যর্থগুলো ক্লিপবোর্ডে রাখা হয়েছে।"
-                onRemaining(if (failed.isEmpty()) content.entries else failed + content.entries.filter { it.scope != "chapter_cq" })
-                return@launch
-            }
-            var sourceDeleteFailed = false
-            for ((sourceChapter, sourceEntries) in copied.groupBy { it.containerId }) {
-                if (!store.deleteGroups(sourceChapter, sourceEntries.map { it.groupKey })) sourceDeleteFailed = true
-            }
-            message = when {
-                failed.isEmpty() && !sourceDeleteFailed -> "${copied.size}টি কার্ড স্থানান্তর হয়েছে।"
-                sourceDeleteFailed -> "${copied.size}টি কার্ড নতুন অধ্যায়ে কপি হয়েছে; উৎস থেকে কিছু মোছা যায়নি, তাই মূল কার্ডও রাখা হয়েছে।"
-                else -> "${copied.size}টি কার্ড স্থানান্তর হয়েছে; ${failed.size}টি কপি ব্যর্থ হয়েছে। ব্যর্থগুলো ক্লিপবোর্ডে রাখা হয়েছে।"
-            }
-            // A successfully copied cut entry must not stay on the clipboard: retrying it would duplicate it.
-            onRemaining(failed + content.entries.filter { it.scope != "chapter_cq" })
+            onRemaining(content.entries)
         }
     }
 

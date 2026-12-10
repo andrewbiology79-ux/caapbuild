@@ -42,6 +42,17 @@ object HierarchyJsonImport {
         }
     }
 
+    /** Warn before confirmation when the destination hierarchy does not support JSON topics. */
+    fun topicsDiscardedWarning(subjects: List<JsonSubject>, destination: String): String? {
+        val topicCount = subjects.sumOf { subject -> subject.chapters.sumOf { chapter -> chapter.topics.size } }
+        if (topicCount == 0) return null
+        return "$destination-তে টপিক স্তর নেই; ${topicCount.toBengali()} টি টপিক আমদানি হবে না।"
+    }
+
+    /** Put destination-specific data-loss warnings before parser warnings, then bound the preview list. */
+    fun prioritizedPreviewWarnings(additionalWarnings: List<String>, parserWarnings: List<String>): List<String> =
+        limited((additionalWarnings + parserWarnings).distinct())
+
     /** The first [MAX_LISTED] of [lines], plus "… আরও N টি" when there are more. */
     fun limited(lines: List<String>): List<String> =
         if (lines.size <= MAX_LISTED) lines else lines.take(MAX_LISTED) + "… আরও ${(lines.size - MAX_LISTED).toBengali()} টি"

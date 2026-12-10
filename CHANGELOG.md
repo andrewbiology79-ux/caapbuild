@@ -1,4 +1,107 @@
+## Chapter CQ — third logic re-check 0.2.122 (source delivery; CI re-run pending)
+
+A further pass found that direct single/bulk Chapter card deletion did not prune clipboard entries for the deleted group keys. Added `CardClipboard.removeGroups(scope, containerId, groupKeys)` and wired the exact shared clipboard into `ChapterCqQuestionListViewModel`; entries are removed only after successful store deletion, while other Chapter containers, other card keys, Type CQ entries and clipboard cut state are preserved. Added `CardClipboardTest.removesDeletedGroupsOnlyFromMatchingChapterAndPreservesOtherEntries` (source only; NOT RUN). Corrected the plan's stale note that Type CQ cross-scope clipboard rejection was incomplete; v0.2.121 already contains the fail-closed guard.
+
+Cumulative re-check fixes include delimiter-safe draft key matching, cancellation propagation in selected suspend call paths and live migration-copy journal-mode validation. Atomic Chapter multi-card cut/paste and complete `.qbbak` restore remain disabled/open. Room schema v3 unchanged. Gradle build and tests require CI re-run; this version is not release-ready.
+
+ZIP: `QuestionBank_RenderingPerformance_v0_2_122_ChapterCQ_Clipboard_Fix.zip` · Plan: `Chapter_CQ_Like_Type_CQ_Plan_v3_23.txt` · versionCode 127.
+
+---
+
+## Chapter CQ — second re-check fixes 0.2.121 (source delivery; CI re-run pending)
+
+Independent source re-check of v0.2.120 found additional correctness issues: delimiter-free legacy draft prefix matching could cross-delete `cc10` data when deleting `cc1`; single Chapter deletion did not prune the clipboard; Type CQ paste could mishandle Chapter/mixed-scope clipboard and clear the wrong scope; suspend `runCatching` wrappers could swallow cancellation; and the backup test did not prove the configured journal mode. v0.2.121 patches these paths and adds regression-test sources.
+
+The source now uses exact/delimited draft keys, invokes deletion cleanup for one Chapter, validates clipboard scope before Type CQ paste, propagates coroutine cancellation from shared/legacy editor and image operations, and checks live `PRAGMA journal_mode=truncate` on the migration copy connection. A manual SQLite fixture verified `cc1` deletion leaves `cc10` draft keys intact. This is not a Room/Android runtime test.
+
+Atomic Chapter multi-card cut/paste, full `.qbbak` restore, writer-vs-delete race, draft failure injection, shared-store/list refactor, Paging/performance and phone checks remain open. Gradle 8.14.3 download was blocked by `UnknownHostException: services.gradle.org`; Kotlin compile, JVM tests, instrumented tests and APKs are NOT RUN/NOT BUILT. Not release-ready.
+
+ZIP: `QuestionBank_RenderingPerformance_v0_2_121_ChapterCQ_Recheck_Fixes.zip` · Plan: `Chapter_CQ_Like_Type_CQ_Plan_v3_22.txt` · versionCode 126.
+
+---
+
+## 0.2.120 — Chapter CQ Part 2/3 audit fixes (source delivery; CI/instrumented re-run pending)
+
+* Draft isolation: the legacy workspace now uses `legacy:new:*` / `legacy:edit:*` owners, separated from canonical full-screen editor keys. Chapter copy/duplicate no longer deletes the target chapter's unsaved New draft: `saveGroup` only deletes an explicitly supplied `editorDraftKey`.
+* Draft persistence status: New/Edit writers now distinguish legacy and canonical persistence, rethrow cancellation, show `FAILED` on actual Chapter canonical-store failure, and expose a retry action. A failed content save re-queues the snapshot rather than displaying false `SAVED`.
+* Archived boards: copy may preserve board codes already attached to the source card, subject to catalog existence; editing may keep already-linked archived boards but cannot add a new archived link.
+* Cleanup/navigation: empty-chapter delete removes canonical/isolated legacy new drafts transactionally; group/subject cleanup preflights legacy edit/new draft image references; subject cascade returns deleted chapter IDs and clears only their Chapter clipboard entries. Removed the old-workspace menu action while retaining the route as a verification fallback.
+* UI/backup: Detail load exceptions show Retry; Chapter search shows visible count; chapter-name Flow is remembered; migration-only backup DB copy uses Room `JournalMode.TRUNCATE` and test source asserts no WAL/SHM sidecars.
+* Safety guard: Chapter cut and multi-card paste remain disabled/fail-closed; atomic multi-card transaction is not implemented. Single-card copy logic remains available behind the existing disabled capability flag.
+* Added regression-test source for draft survival, archived-board copy/edit, legacy draft cleanup, empty chapter draft removal, Chapter JSON import warning/numbering/rollback, cascade clipboard cleanup, CardClipboard filtering and migration sidecar checks.
+* No Room schema or migration change (schema v3). **Gradle build was attempted but did not start**: Gradle 8.14.3 download failed with `UnknownHostException: services.gradle.org`. Compile, JVM, androidTest compile, instrumented and APK are all **NOT RUN / NOT BUILT**. Not release-ready.
+
+ZIP: `QuestionBank_RenderingPerformance_v0_2_120_ChapterCQ_Part2_3_Audit_Fixes.zip` · Plan: `Chapter_CQ_Like_Type_CQ_Plan_v3_21.txt` · versionCode 125.
+
 # Changelog
+
+## 0.2.119 — Part 1 (foundation / read model) audit fixes (source delivery; CI re-run pending)
+
+* **Audit scope:** Part 1 files of the Chapter CQ plan (`domain/cq/*`, `data/repository/cq/*`, `ChapterCqDataDao` read/delete paths, `QuestionGroupKey`) were re-read line by line against plan §১৬.২–১৬.৪ and Type CQ.
+* **Fix 1 — `ChapterCqGroupMapper`:** the card's `unfilteredFallbackRating` used `kotlin.math.round` (round-half-to-even), so an average of exactly 2.5 or 4.5 gave 2 or 4. Rule U-1 (`QuestionCardRules.rating`) says ties round up, and `roundToInt()` is what the same rule uses. Changed to `roundToInt()`; new JVM test `fallback rating rounds an exact half up as rule U-1 states`. Type CQ has the identical `round(...)` line in `TypeCqQuestionRepositoryImpl.group`; it was **not** changed (Type CQ behavior is frozen) — decision pending.
+* **Fix 2 — missing test (plan §১৬.৪ / §১৮ open gap):** added `TypeCqQuestionStoreAdapterContractTest` (androidTest, 8 tests): core read/delete by group key, editor save forcing the container id, search, catalog field mapping, board add + duplicate code, legacy draft round trip, duplicate/copy, stimulus-category link.
+* No schema (Room v3), DAO, navigation or backup change. Not compiled locally (no Gradle/SDK here); verify via CI + instrumented.
+
+Files: `QuestionBank_RenderingPerformance_v0_2_119_ChapterCQ_Part1_Audit_Fixes.zip`, `Chapter_CQ_Like_Type_CQ_Plan_v3_20.txt`.
+
+## 0.2.118 — Editor/Backup compile fixes (CI run #14 failure; re-run pending)
+
+* **Problem:** CI run #14 (commit 333cb6a, v0.2.117 source) and the instrumented run failed at `:app:compileDebugKotlin` (6 errors, exit 1); no test ran.
+* `QuestionEditorScreen.kt:65` — `"$containerLabelটি ..."`: the Bengali letter was parsed as part of the identifier. Changed to `"${containerLabel}টি ..."`.
+* `QuestionEditorScreen.kt:366/373/450` — `QuestionBlockCard` used `imageScope` that was not one of its parameters. Added `imageScope: ImageScope` to its signature and passed `imageScope = imageScope` from `QuestionEditorScreen`, so Chapter CQ screens keep using their own scope.
+* `BackupService.kt:378-379` — `Transactor` has no `prepare`; replaced with `connection.usePrepared("SELECT 1") { it.step() }` (same API as `DatabaseSnapshot.kt`). This also removes the "cannot infer type R" error.
+* No behavior, schema (Room v3) or test change. Not compiled locally; verify via CI.
+
+Files: `QuestionBank_RenderingPerformance_v0_2_118_ChapterCQ_Editor_Backup_Compile_Fixes.zip`, `Chapter_CQ_Like_Type_CQ_Plan_v3_19.txt`.
+
+## 0.2.116 — CI and instrumented green; Room schema 3.json committed
+
+* **Result:** CI run #13 (commit 8cfa821): build success, 781 JVM unit tests / 0 failures, signed debug APK, release assemble OK, androidTest compile 0 errors. Instrumented run: 259/259 passed on emulator-5554 (Android 14, SDK 34); 20,000-row benchmark completed (import ~8.9k rows/s, FTS search 0.1-5 ms, consistency 19,800 questions = 19,800 FTS rows).
+* Added `app/schemas/com.questionbank.app.data.local.QuestionBankDatabase/3.json`, the Room-generated schema from the CI artifact (version 3, 37 entities). `1.json` and `2.json` are byte-identical to the CI copies.
+* No production or test source change versus 0.2.115; version and plan metadata only.
+* Release readiness: still not release-ready; the open Part 2/3 and E2 items remain (plan §২১.৪, §২৫).
+
+Files: `QuestionBank_RenderingPerformance_v0_2_116_ChapterCQ_CI_Green_Schema3.zip`, `Chapter_CQ_Like_Type_CQ_Plan_v3_17.txt`.
+
+## 0.2.115 — instrumented test assertion fixes (2 of 259 failed; re-run pending)
+
+* **Problem:** with CI green, the instrumented run (emulator-5554, API 14) executed 259 tests: 257 passed, 2 failed.
+* `RoomRuntimeTest.installedObjectsMatchInstaller` (RoomRuntimeTest.kt:88): `expected:<36> but was:<37>`. The expected ordinary-table count was stale; schema v3 added `chapter_cq_stimulus_category_links` (v1: 35, v2: +`type_cq_stimulus_category_links` = 36, v3: +chapter = 37). Updated the constant to 37 (confirmed against exported 1/2/3.json).
+* `ChapterCqQuestionStoreTest.stimulusAndSingleQuestionCategoriesArePersistedInTheirOwnChapterLinks` (line 307): asserted the stimulus group was found by `stimulusCategoryId` filtering *after* the test had cleared that stimulus's categories. `QuestionSearchRules` correctly matches a stimulus group only by its stimulus category links. Test now asserts the match before clearing and the non-match after clearing; the single question keeps matching.
+* Test source only; no production, schema (Room v3) or behavior change.
+
+Files: `QuestionBank_RenderingPerformance_v0_2_115_ChapterCQ_AndroidTest_Assertion_Fixes.zip`, `Chapter_CQ_Like_Type_CQ_Plan_v3_16.txt`.
+
+## 0.2.114 — androidTest compile fix (instrumented run failure; re-run pending)
+
+* **Problem:** after 0.2.113, CI run #11 compiled main and produced a signed debug APK, but the instrumented run (and the androidTest compile step) failed at `:app:compileDebugAndroidTestKotlin`: `ChapterCqQuestionStoreTest.kt:61` and `:243` — `Unresolved reference 'chapterCqFtsMatch' on receiver of type 'QuestionBankDatabase'`. No instrumented test ran.
+* **Fix:** added `import com.questionbank.app.data.local.chapterCqFtsMatch` (top-level extension in `ChapterCqFtsSearch.kt`) to `ChapterCqQuestionStoreTest.kt`. Test-source only; no production, schema (Room v3) or behavior change.
+
+Files: `QuestionBank_RenderingPerformance_v0_2_114_ChapterCQ_AndroidTest_Compile_Fix.zip`, `Chapter_CQ_Like_Type_CQ_Plan_v3_15.txt`.
+
+## 0.2.113 — Chapter CQ compile fixes (CI + instrumented build failure; re-run pending)
+
+* **Problem:** CI run #10 and the instrumented run failed at `:app:compileDebugKotlin` (42 errors, Gradle exit code 1). No debug APK was produced (apksigner: `app-debug.apk` not found) and no instrumented test ran.
+* `ChapterCqDataDao.kt:938` — `setOf("ক" to 1, ...)[label]` has no `get` operator; changed to `mapOf(...)`.
+* `ChapterCqQuestionStoreImpl.kt:209` — `!it.isArchived` on a `Long` column; changed to `it.isArchived == 0L`.
+* `ChapterCqQuestionStoreImpl.kt` — added missing `import ...domain.question.SubQuestionInput` (also cleared the follow-on "cannot infer type R" error).
+* `ChapterCqQuestionStoreImpl.kt` (3 calls) and `ChapterCqRepositoryImpl.kt` (1 call) — `withImageCleanup` / `withCascadeMediaJournal` are function-typed properties, so `collectImageIds =` / `commitDatabase =` named arguments are illegal; the two lambdas are now passed positionally (collect first, commit second). `AppContainer.kt` already matched.
+* No behavior, schema (Room v3) or test change. Not compiled locally (no Gradle/SDK in the authoring environment); verify via CI.
+* `schemas/3.json` is generated by Room/KSP at build time (the CI artifact contains it); commit it from the first green build.
+
+Files: `QuestionBank_RenderingPerformance_v0_2_113_ChapterCQ_Compile_Fixes.zip`, `Chapter_CQ_Like_Type_CQ_Plan_v3_14.txt`.
+
+## 0.2.112 — Chapter CQ audit fixes (source only; CI pending)
+
+* Chapter cards now pass `ImageScope.CHAPTER_CQ` through shared stimulus and solution image rendering; Type CQ defaults remain unchanged.
+* Corrected the shared card delete explanation and both Type/Chapter repository contract comments for paper snapshots (`ON DELETE SET NULL`).
+* Chapter clipboard cut now fails closed while the operation remains disabled; copy keeps clipboard entries on partial failure and warns about duplicate retries. Stale entries for the currently open Chapter are pruned after list refresh.
+* Moved Chapter group FTS ID and group sort-order allocation into the DAO's Room transaction to avoid concurrent pre-read races.
+* Subject cascade now validates the complete selection before deleting any 100-ID chunk; mixed valid/missing selections roll back instead of silently partially deleting.
+* Chapter JSON preview warns before confirmation when topic entries cannot be imported; post-import warning truncation reports the remaining count.
+* Added concurrency, stale-cascade and topic-preview test sources. Gradle, Room/KSP, JVM and Android tests were **NOT RUN** in this environment; this is not a release-ready build.
+
+Files: `QuestionBank_RenderingPerformance_v0_2_112_ChapterCQ_Audit_Fixes.zip`, `Chapter_CQ_Like_Type_CQ_Plan_v3_13.txt`.
 
 ## 0.2.111 — Chapter CQ source audit fixes (partial; not release-ready)
 
@@ -439,3 +542,12 @@
 ## সূত্রের পর লেখা নিচের লাইনে ভেঙে যাওয়া (দ্রুত সমাধান)
 - যে লাইনে সূত্র আছে, তার সাধারণ লেখা এখন শব্দ ধরে ভেঙে FlowRow-তে বসে (`splitProseForFlow`), তাই সূত্রের পাশে যতটুকু জায়গা আছে ততটুকুতে লেখা শুরু হয়ে শব্দের মাঝে লাইন ভাঙে।
 - সূত্র ছাড়া লাইন আগের মতোই একটা Text।
+
+
+## 2026-12-10 — v0.2.117 Chapter CQ partial source patch
+
+- Added Chapter shared New/Edit/Detail route wiring, canonical draft scope mapping and Chapter image scope.
+- Routed Global Search Chapter results to the new detail route.
+- Added source for migrating legacy v1/v2 backup database copies through Room 1→2→3 migrations.
+- Added draft mapping JVM test source and legacy backup migration Android test source.
+- **Not release-ready:** Gradle/Android tests were not run in this environment; UI Paging, atomic clipboard, device parity/performance and real backup archive/media acceptance remain open.

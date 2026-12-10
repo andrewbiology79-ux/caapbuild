@@ -1,0 +1,6 @@
+Chapter CQ v0.2.115 — Verification report
+তারিখ: ১০ ডিসেম্বর ২০২৬
+- আগের instrumented run: ২৫৯ test, ২৫৭ PASS, ২ FAIL (উভয়ই test-expectation ভুল, production bug নয়)।
+- দুটি test source সংশোধিত (static); table সংখ্যা 1/2/3.json থেকে যাচাই: 35/36/37।
+- Gradle/instrumented re-run: NOT RUN (এই পরিবেশে Gradle/SDK/emulator নেই)।
+- STATUS: NOT RELEASE-READY until instrumented run green.

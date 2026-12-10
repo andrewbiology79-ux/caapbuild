@@ -81,8 +81,10 @@ data class QuestionGroupInput(
     val referenceText: String = "",
     /** Category IDs for each created question block. Omitted labels receive no category links. */
     val categoriesByLabel: Map<CqLabel, List<String>> = emptyMap(),
-    /** Optional canonical Phase 6 draft key, removed in the same Room transaction as the content save. */
+    /** Optional canonical draft key to remove atomically on a real editor save. Null must never delete another draft. */
     val editorDraftKey: String? = null,
+    /** Existing archived board links may be preserved only by a copy operation, never newly selected in the editor. */
+    val allowArchivedBoardCodes: Set<String> = emptySet(),
     /** Ordered images attached to the optional stimulus; links are committed with the question group. */
     val stimulusImages: List<QuestionStimulusImage> = emptyList(),
     /** Complete mixed TEXT/IMAGE solution order for labels in this group; absent labels use [SubQuestionInput.solutionParts]. */

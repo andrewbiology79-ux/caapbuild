@@ -1,0 +1,45 @@
+Chapter CQ v0.2.117 — Test Report (PARTIAL / NOT RELEASE-READY)
+
+Delivery identity
+- ZIP: QuestionBank_RenderingPerformance_v0_2_117_ChapterCQ_Editor_Backup_Partial.zip
+- Plan: Chapter_CQ_Like_Type_CQ_Plan_v3_18.txt
+- versionName: 0.2.117-chapter-cq-editor-backup-partial
+- versionCode: 122
+- Room schema: 3 (unchanged from v0.2.116)
+
+Baseline results (v0.2.116 only; not a v0.2.117 result)
+- GitHub Actions run #13: 781 JVM tests passed; signed debug APK; assembleRelease succeeded.
+- Android 14 emulator: 259/259 instrumented tests passed.
+- Room schemas/3.json committed.
+
+Changes in this delivery
+- Chapter shared New/Edit/Detail route wiring and repository adapter.
+- Chapter canonical draft scope/owner mapping in shared editor ViewModels.
+- Explicit Chapter image scope on shared editor/edit/detail screens.
+- Global Search Chapter hit navigation to Chapter detail route.
+- BackupService private-copy v1/v2 Room migration path.
+- Added ChapterCqCanonicalDraftAdapterTest and BackupLegacyMigrationTest source.
+
+Checks performed in this environment
+- Static source/diff review: performed.
+- VersionName/versionCode/AppSourceInfo/plan filename consistency: checked.
+- Duplicate ChapterCqDataDao.subjectIdForChapter declaration: checked; only the existing method remains.
+- Kotlin parser screen using installed kotlinc 1.9.0: no syntax-like `expecting`/unexpected-token diagnostics in changed Kotlin files. This is NOT a project compilation and unresolved project/Android/AndroidX symbols were expected without the Gradle classpath.
+- External API review: AndroidX Room 2.8.5 release notes and Room migration/testing guidance reviewed; references are in v3.18 §26.3. Paging guidance and a community scroll-reset report were also reviewed.
+
+NOT RUN (must run in CI/device)
+- ./gradlew testDebugUnitTest
+- ./gradlew compileDebugKotlin compileDebugAndroidTestKotlin
+- ./gradlew assembleDebug assembleRelease
+- ./gradlew connectedDebugAndroidTest
+- New Chapter canonical draft JVM test under project Gradle test task.
+- BackupLegacyMigrationTest on emulator (v1 and v2 Room migration copy).
+- Chapter New/Edit/Detail route, draft rotation/process-death and image-scope device testing.
+- 1,200/5,000 Chapter UI performance, screenshot visual parity, phone manual Type CQ regression.
+- Real v1/v2 .qbbak archive + media restore/cold-start swap acceptance.
+
+Reason: Gradle wrapper 8.14.3 attempted to download from services.gradle.org and failed with UnknownHostException (DNS). ANDROID_HOME/ANDROID_SDK_ROOT and local Android SDK/emulator are not available. No v0.2.117 build/test success is claimed.
+
+Release decision
+STATUS = PARTIAL SOURCE PATCH / BUILD NOT RUN / ANDROID TEST NOT RUN / NOT RELEASE-READY.
+Use v0.2.116 as the last verified green baseline. Do not install or release v0.2.117 until the CI/device gates in plan v3.18 §26.5–26.6 pass.

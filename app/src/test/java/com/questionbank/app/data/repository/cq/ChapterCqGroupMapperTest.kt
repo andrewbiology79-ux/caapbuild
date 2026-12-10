@@ -72,6 +72,19 @@ class ChapterCqGroupMapperTest {
         assertEquals("", mapped.single().subQuestions.single().questionTypeId)
     }
 
+    @Test
+    fun `fallback rating rounds an exact half up as rule U-1 states`() {
+        fun fallback(vararg ratings: Long): Int? = ChapterCqGroupMapper.map(
+            ratings.mapIndexed { index, rating -> card("q-$index", "s-tie", listOf("ক", "খ", "গ", "ঘ")[index], rating = rating) },
+        ).single().unfilteredFallbackRating
+
+        assertEquals(3, fallback(2, 3))
+        assertEquals(5, fallback(4, 5))
+        assertEquals(2, fallback(1, 2))
+        assertEquals(4, fallback(3, 4, 5))
+        assertEquals(3, fallback(3))
+    }
+
     private fun card(id: String, stimulusId: String?, label: String, rating: Long? = null) =
         ChapterCqQuestionCardDb(id, stimulusId, if (stimulusId == null) null else "উদ্দীপক", label, 1.0, "প্রশ্ন $label", "উত্তর", rating, null)
 

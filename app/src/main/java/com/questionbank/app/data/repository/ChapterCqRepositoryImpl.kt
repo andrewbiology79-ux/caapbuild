@@ -26,11 +26,12 @@ class ChapterCqRepositoryImpl(
     private val dao: ChapterCqDataDao,
     private val beforeWrite: suspend () -> Unit = {},
     private val withCascadeMediaJournal: suspend (suspend () -> List<String>, suspend () -> com.questionbank.app.data.local.dao.ChapterCqCascadeDeleted) -> Pair<com.questionbank.app.data.local.dao.ChapterCqCascadeDeleted, Int> = { _, commit -> commit() to 0 },
-    private val afterContentsDeleted: suspend () -> Unit = {},
+    private val afterContentsDeleted: suspend (List<String>) -> Unit = {},
 ) : ChapterCqRepository {
     override fun observeSubjects(): Flow<List<ChapterCqSubjectsEntity>> = dao.observeSubjects()
     override fun observeSubjectRows(): Flow<List<HierarchyRow>> = dao.observeSubjectRows().map { it.toHierarchyRows() }
     override fun observeChapters(subjectId: String): Flow<List<ChapterCqChaptersEntity>> = dao.observeChapters(subjectId)
+    override suspend fun subjectIdForChapter(chapterId: String): String? = dao.subjectIdForChapter(chapterId)
     override fun observeChapterRows(subjectId: String): Flow<List<HierarchyRow>> = dao.observeChapterRows(subjectId).map { it.toHierarchyRows() }
     override fun observeStimuli(chapterId: String): Flow<List<ChapterCqStimuliEntity>> = dao.observeStimuli(chapterId)
     override fun observeCategories(): Flow<List<ChapterCqQuestionCategoriesEntity>> = dao.observeCategories()
@@ -152,7 +153,40 @@ class ChapterCqRepositoryImpl(
     }
 
     override suspend fun deleteSubjectItem(subjectId: String): EditResult = guardedDelete { dao.deleteSubjectIfEmpty(subjectId) }
-    override suspend fun deleteChapterItem(chapterId: String): EditResult = guardedDelete { dao.deleteChapterIfEmpty(chapterId) }
+    override suspend fun deleteChapterItem(chapterId: String): EditResult = try {
+        beforeWrite()
+        var outcome: DeleteOutcome? = null
+        withCascadeMediaJournal(
+            { dao.editorDraftJsonForChapter(chapterId).flatMap(::draftImageIds) },
+            {
+                outcome = dao.deleteChapterIfEmpty(chapterId)
+                val deleted = outcome == DeleteOutcome.Deleted
+                com.questionbank.app.data.local.dao.ChapterCqCascadeDeleted(
+                    counts = DeleteCounts(subjects = 0, chapters = if (deleted) 1 else 0, topics = 0, questions = 0),
+                    imageIds = emptyList(),
+                )
+            },
+        )
+        when (val value = outcome ?: DeleteOutcome.NotFound) {
+            DeleteOutcome.Deleted -> {
+                try {
+                    afterContentsDeleted(listOf(chapterId))
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // The database deletion is already committed; cleanup is best-effort and
+                    // must not turn a successful delete into a false failure.
+                }
+                EditResult.Done
+            }
+            DeleteOutcome.NotFound -> EditResult.NotFound
+            is DeleteOutcome.NotEmpty -> EditResult.NotEmpty(value.childCount, value.questionCount)
+        }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        EditResult.Failed(error.message ?: error.javaClass.simpleName)
+    }
     override suspend fun reorderSubjectItems(orderedIds: List<String>): EditResult = guardedReorder { dao.reorderSubjects(orderedIds, System.currentTimeMillis()) }
     override suspend fun reorderChapterItems(subjectId: String, orderedIds: List<String>): EditResult = guardedReorder { dao.reorderChapters(subjectId, orderedIds, System.currentTimeMillis()) }
 
@@ -183,12 +217,12 @@ class ChapterCqRepositoryImpl(
         val (deleted, removed) = try {
             beforeWrite()
             withCascadeMediaJournal(
-                collectImageIds = {
+                {
                     ids.chunked(100).flatMap { chunk ->
                         dao.imageIdsInSubjects(chunk) + dao.editorDraftJsonInSubjects(chunk).flatMap(::draftImageIds)
                     }.distinct()
                 },
-                commitDatabase = { dao.deleteSubjectsWithContents(ids) },
+                { dao.deleteSubjectsWithContents(ids) },
             )
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -196,7 +230,7 @@ class ChapterCqRepositoryImpl(
             return CascadeDeleteResult.Failed(error.message ?: error.javaClass.simpleName)
         }
         if (deleted.counts.subjects == 0) return CascadeDeleteResult.NotFound
-        try { afterContentsDeleted() }
+        try { afterContentsDeleted(deleted.deletedChapterIds) }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { /* selection is pruned again when the list resumes */ }
         return CascadeDeleteResult.Done(deleted.counts, removed)

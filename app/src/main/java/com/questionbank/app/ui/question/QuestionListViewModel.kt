@@ -219,9 +219,18 @@ class QuestionListViewModel(
      */
     fun pasteCards(content: CardClipboard.Content, onDone: (Boolean) -> Unit) {
         viewModelScope.launch {
-            val entries = content.entries.filter { it.scope == "type_cq" }.let { scoped ->
-                if (content.cut) scoped.filter { it.containerId != topicId } else scoped
+            if (!content.isExclusiveTo("type_cq")) {
+                val containsTypeCards = content.entries.any { it.scope == "type_cq" }
+                deleteMessage = if (containsTypeCards) {
+                    "একাধিক CQ scope-এর কার্ড একসঙ্গে পেস্ট করা যাবে না।"
+                } else {
+                    "এই ক্লিপবোর্ডে Type CQ-র কার্ড নেই।"
+                }
+                // Wrong-scope or mixed content must remain available to its owner.
+                onDone(false)
+                return@launch
             }
+            val entries = if (content.cut) content.entries.filter { it.containerId != topicId } else content.entries
             if (entries.isEmpty()) {
                 deleteMessage = "কাট করা কার্ড এই টপিকেই আছে, তাই সরানোর কিছু নেই।"
                 onDone(content.cut)

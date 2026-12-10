@@ -1,3 +1,61 @@
+## Latest Chapter CQ source delivery — 0.2.122 (verification pending)
+
+Third logic pass on v0.2.121 found stale clipboard entries after deleting individual Chapter cards. Added group-level cleanup for successful single/bulk deletes; it removes only matching Chapter scope + chapter ID + group keys and preserves other Chapter/Type CQ entries and cut state. AppNavHost wires the exact shared clipboard singleton. Added a CardClipboard regression-test source. Corrected a stale plan statement: Type CQ cross-scope clipboard rejection was already implemented in v0.2.121.
+
+Cumulative v0.2.121 fixes retained: delimiter-safe Chapter draft key matching (`cc1` vs `cc10`), single Chapter delete clipboard cleanup, Type CQ cross-scope guard, cancellation propagation in selected editor/image suspend calls and active migration-copy journal-mode assertion.
+
+Chapter multi-card cut/paste remains disabled pending an atomic Room transaction and rollback tests. Complete `.qbbak` restore, draft writer/delete race, full cascade failure-injection, shared architecture, Paging/performance, UI parity and device gates remain open.
+
+ZIP: `QuestionBank_RenderingPerformance_v0_2_122_ChapterCQ_Clipboard_Fix.zip` · Plan: `Chapter_CQ_Like_Type_CQ_Plan_v3_23.txt` · versionCode 127. Build/tests must be rerun on this exact source; do not reuse earlier baseline results. Not release-ready.
+
+---
+
+## Chapter CQ — Part 1 audit fixes 0.2.119 (source delivery; CI/instrumented re-run pending)
+
+Part 1 (foundation / read model) was re-audited. Fixed: Chapter card fallback rating now rounds exact halves up (rule U-1; was round-half-even), and the missing `TypeCqQuestionStoreAdapter` direct contract test was added (`TypeCqQuestionStoreAdapterContractTest`). No behavior outside that rounding, no schema change (Room v3).
+
+ZIP: `QuestionBank_RenderingPerformance_v0_2_119_ChapterCQ_Part1_Audit_Fixes.zip` · Plan: `Chapter_CQ_Like_Type_CQ_Plan_v3_20.txt` · versionCode 124. **Not compiled locally; push and re-run CI + instrumented.**
+
+## Chapter CQ — editor/backup compile fixes 0.2.118 (source delivery; CI/instrumented re-run pending)
+
+CI run #14 (commit 333cb6a, the 0.2.117 source) and the instrumented run failed in `:app:compileDebugKotlin` with 6 Kotlin errors. 0.2.118 fixes them: stray Bengali letter in `$containerLabelটি` (now `${containerLabel}টি`), missing `imageScope` parameter on `QuestionBlockCard` (added and passed from `QuestionEditorScreen`), and `Transactor.prepare` in `BackupService.migrateLegacyDatabaseCopy` (now `connection.usePrepared(...)`). No behavior or schema change (Room v3).
+
+ZIP: `QuestionBank_RenderingPerformance_v0_2_118_ChapterCQ_Editor_Backup_Compile_Fixes.zip` · Plan: `Chapter_CQ_Like_Type_CQ_Plan_v3_19.txt` · versionCode 123. **Not compiled locally; push and re-run CI + instrumented.**
+
+## Chapter CQ — CI and instrumented tests green, Room schema 3.json committed 0.2.116
+
+GitHub Actions run #13 (commit 8cfa821): Gradle exit 0, 781 JVM unit tests (0 failures), debug APK built and signed, release assemble OK. Instrumented run (emulator API 34 / Android 14): 259 of 259 tests passed. The generated Room schema `app/schemas/.../3.json` (Room schema version 3, 37 tables) from that CI artifact is now committed in this ZIP. No production code change versus 0.2.115.
+
+Still open (not covered by these tests): the Chapter shared full-screen editor/detail routes, database paging, atomic clipboard move/paste, device screenshot/performance parity for Chapter, Type CQ regression on a phone, v1/v2 backup compatibility — see plan §২১.৪ / §২৫.
+
+ZIP: `QuestionBank_RenderingPerformance_v0_2_116_ChapterCQ_CI_Green_Schema3.zip` · Plan: `Chapter_CQ_Like_Type_CQ_Plan_v3_17.txt` · versionCode 121.
+
+## Chapter CQ — instrumented test assertion fixes 0.2.115 (source delivery; instrumented re-run pending)
+
+CI is green. The instrumented run now compiles and runs: 257 of 259 tests passed, 2 failed, both because the test expectations were wrong (no production bug found): `RoomRuntimeTest.installedObjectsMatchInstaller` still expected 36 ordinary tables, but schema v3 has 37 (`chapter_cq_stimulus_category_links` was added); `ChapterCqQuestionStoreTest.stimulusAndSingleQuestionCategoriesArePersistedInTheirOwnChapterLinks` asserted the stimulus group still matches the stimulus-category filter after that test had cleared its stimulus categories. Both tests fixed; no production code change.
+
+ZIP: `QuestionBank_RenderingPerformance_v0_2_115_ChapterCQ_AndroidTest_Assertion_Fixes.zip` · Plan: `Chapter_CQ_Like_Type_CQ_Plan_v3_16.txt` · versionCode 120.
+
+## Chapter CQ — androidTest compile fix 0.2.114 (source delivery; CI/instrumented re-run pending)
+
+CI run #11 (commit a3deb8e) now compiles the main source and builds a signed debug APK (0.2.113 fixes worked). The instrumented run still failed: `:app:compileDebugAndroidTestKotlin` could not resolve `chapterCqFtsMatch` in `ChapterCqQuestionStoreTest` (missing import of the extension function `com.questionbank.app.data.local.chapterCqFtsMatch`). 0.2.114 adds that import. No production code change; Room schema stays v3.
+
+ZIP: `QuestionBank_RenderingPerformance_v0_2_114_ChapterCQ_AndroidTest_Compile_Fix.zip` · Plan: `Chapter_CQ_Like_Type_CQ_Plan_v3_15.txt` · versionCode 119. **Not compiled locally; push and re-run the instrumented workflow.**
+
+## Chapter CQ — compile fixes 0.2.113 (source delivery; CI/instrumented re-run pending)
+
+GitHub Actions run #10 (commit 70dba89) and the instrumented run both failed in `:app:compileDebugKotlin` with 42 Kotlin errors, all introduced by the 0.2.112 source-only delivery (which had never been compiled). 0.2.113 fixes them: `setOf(...)[x]` -> `mapOf(...)[x]` in `ChapterCqDataDao`, `!it.isArchived` -> `it.isArchived == 0L` (Long) in `ChapterCqQuestionStoreImpl`, missing `SubQuestionInput` import, and positional lambda arguments for the function-typed `withImageCleanup` / `withCascadeMediaJournal` properties (named arguments are not allowed on function types). No behavior or schema change (Room schema stays v3).
+
+ZIP: `QuestionBank_RenderingPerformance_v0_2_113_ChapterCQ_Compile_Fixes.zip` · Plan: `Chapter_CQ_Like_Type_CQ_Plan_v3_14.txt` · versionCode 118. **Not yet compiled or run locally; push and re-run CI to verify.**
+
+## Chapter CQ — audit fixes 0.2.112 (source delivery; not release-ready)
+
+This update re-audits the v0.2.111 Chapter CQ code and fixes the shared card image-scope bug, paper-snapshot delete wording, clipboard cut fail-closed behavior, concurrent group-save ID/order allocation, partial stale-subject cascade deletion, and the Chapter JSON topic-loss preview warning. It adds regression test source for the concurrent save, stale cascade selection and JSON preview warning.
+
+The Chapter shared full-screen editor/detail routes, database paging, complete atomic clipboard move, generated Room schema/CI verification, Type CQ regression, device rendering/performance and v1/v2 backup compatibility remain open. **Gradle compile, JVM tests, Room/KSP generation and Android tests were not run** because Gradle distribution DNS and Android SDK/emulator are unavailable in this environment. See `Chapter_CQ_Like_Type_CQ_Plan_v3_13.txt` and the v0.2.112 test report.
+
+ZIP: `QuestionBank_RenderingPerformance_v0_2_112_ChapterCQ_Audit_Fixes.zip` · Plan: `Chapter_CQ_Like_Type_CQ_Plan_v3_13.txt` · versionCode 117.
+
 # Question Bank (Android)
 
 ## Chapter CQ like Type CQ — Part 1 double-audit fixes (0.2.109)
@@ -117,3 +175,8 @@ This snapshot contains source-level corrections from a second review of the 0.2.
 The 1,200-card Chapter core instrumented test and stimulus-category filter logic already exist in source; do not report them as missing. They have not been executed here. Room schema v3 is in source, but `schemas/3.json` must be generated by the configured Room KSP build; never create its identity hash by hand.
 
 Delivery identity: `QuestionBank_RenderingPerformance_v0_2_111_ChapterCQ_Source_Audit_Fixes.zip`, version `0.2.111-chapter-cq-source-audit-fixes` (versionCode 116), plan `Chapter_CQ_Like_Type_CQ_Plan_v3_12.txt`. Build/test status: **NOT RUN** because the Gradle 8.14.3 distribution could not be resolved from `services.gradle.org`; no Android SDK/emulator is present.
+
+
+## Chapter CQ v0.2.117 partial source patch (2026-12-10)
+
+This delivery adds Chapter-scoped shared New/Edit/Detail route wiring, canonical draft ownership, Chapter image-scope plumbing, Global Search detail navigation, and a source implementation for migrating v1/v2 backup database copies through Room migrations. It is a **partial, unverified source patch**, not a release build. The last verified green baseline remains v0.2.116 (CI run #13: 781 JVM tests and 259/259 instrumented tests). See `Chapter_CQ_Like_Type_CQ_Plan_v3_18.txt` and `Chapter_CQ_v0_2_117_Test_Report.txt` for exact status and remaining gates.

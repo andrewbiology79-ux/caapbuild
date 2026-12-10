@@ -76,11 +76,13 @@ fun QuestionCard(
     group: SavedGroup,
     boards: List<BoardItem> = emptyList(),
     imagePipeline: ImagePipeline? = null,
+    imageScope: ImageScope = ImageScope.TYPE_CQ,
     selected: Boolean = false,
     onToggleSelected: ((Boolean) -> Unit)? = null,
     onEdit: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
     onCopy: (() -> Unit)? = null,
+    onDetail: (() -> Unit)? = null,
     categories: List<CqCategory> = emptyList(),
     onSetStimulusCategories: ((List<String>, (Boolean) -> Unit) -> Unit)? = null,
 ) {
@@ -107,7 +109,7 @@ fun QuestionCard(
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("প্রশ্ন কার্ড মুছবেন?") },
-            text = { Text("এই কার্ডের অন্তর্ভুক্ত সব প্রশ্ন মুছে যাবে। সার্চের ফলাফলে কিছু প্রশ্ন দেখা গেলেও সম্পূর্ণ গ্রুপটি মুছবে। সংরক্ষিত প্রশ্নপত্রে ব্যবহৃত প্রশ্ন হলে মুছে ফেলা আটকে যেতে পারে।") },
+            text = { Text("এই কার্ডের অন্তর্ভুক্ত সব প্রশ্ন মুছে যাবে। আগে তৈরি প্রশ্নপত্রে সংরক্ষিত snapshot থাকবে; মূল প্রশ্নের সংযোগ বিচ্ছিন্ন হবে।") },
             confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete?.invoke() }) { Text("মুছুন") } },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("বাতিল") } },
         )
@@ -205,7 +207,7 @@ fun QuestionCard(
                 )
                 Spacer(Modifier.width(4.dp))
                 TypeCqRatingBadge(QuestionCardRules.rating(group))
-                if (onEdit != null || onDelete != null || onCopy != null || group.stimulusId != null) {
+                if (onEdit != null || onDelete != null || onCopy != null || onDetail != null || group.stimulusId != null) {
                     Spacer(Modifier.width(5.dp))
                     Box {
                         Box(
@@ -220,6 +222,9 @@ fun QuestionCard(
                             Text("⋮", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
                         }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            if (onDetail != null) {
+                                DropdownMenuItem(text = { Text("বিস্তারিত খুলুন") }, onClick = { menuOpen = false; onDetail() })
+                            }
                             if (onEdit != null) {
                                 DropdownMenuItem(text = { Text("প্রশ্ন সম্পাদনা") }, onClick = { menuOpen = false; onEdit() })
                             }
@@ -289,7 +294,7 @@ fun QuestionCard(
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         upperImages.forEach { image ->
                             if (imagePipeline != null) {
-                                StimulusImageFrame(imagePipeline, image.imageId, dark, image.width, image.height)
+                                StimulusImageFrame(imagePipeline, image.imageId, imageScope, dark, image.width, image.height)
                             } else {
                                 StimulusImageUnavailableFrame(dark, image.width, image.height)
                             }
@@ -307,7 +312,7 @@ fun QuestionCard(
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         lowerImages.forEach { image ->
                             if (imagePipeline != null) {
-                                StimulusImageFrame(imagePipeline, image.imageId, dark, image.width, image.height)
+                                StimulusImageFrame(imagePipeline, image.imageId, imageScope, dark, image.width, image.height)
                             } else {
                                 StimulusImageUnavailableFrame(dark, image.width, image.height)
                             }
@@ -328,6 +333,7 @@ fun QuestionCard(
                                 question = question,
                                 boards = boards,
                                 imagePipeline = imagePipeline,
+                                imageScope = imageScope,
                                 showQuestionBoards = group.stimulusId != null,
                             )
                         }
@@ -576,7 +582,14 @@ private fun AwardMark(color: Color) {
 }
 
 @Composable
-private fun StimulusImageFrame(imagePipeline: ImagePipeline, imageId: String, dark: Boolean, width: Long, height: Long) {
+private fun StimulusImageFrame(
+    imagePipeline: ImagePipeline,
+    imageId: String,
+    imageScope: ImageScope,
+    dark: Boolean,
+    width: Long,
+    height: Long,
+) {
     val shape = RoundedCornerShape(12.dp)
     Box(
         Modifier.fillMaxWidth()
@@ -588,7 +601,7 @@ private fun StimulusImageFrame(imagePipeline: ImagePipeline, imageId: String, da
                 shape,
             ),
     ) {
-        MediaFullWidthImage(imagePipeline, imageId, ImageScope.TYPE_CQ, width, height)
+        MediaFullWidthImage(imagePipeline, imageId, imageScope, width, height)
     }
 }
 
@@ -618,6 +631,7 @@ private fun QuestionCardSubQuestion(
     question: com.questionbank.app.domain.question.SavedSubQuestion,
     boards: List<BoardItem>,
     imagePipeline: ImagePipeline?,
+    imageScope: ImageScope,
     showQuestionBoards: Boolean,
 ) {
     val dark = LocalDarkTheme.current
@@ -722,7 +736,7 @@ private fun QuestionCardSubQuestion(
                         if (part.partType == "IMAGE") {
                             val id = part.imageId
                             if (id != null && imagePipeline != null) {
-                                MediaThumbnail(imagePipeline, id, ImageScope.TYPE_CQ)
+                                MediaThumbnail(imagePipeline, id, imageScope)
                             } else {
                                 Text("সমাধানের ছবি অনুপলব্ধ", style = MaterialTheme.typography.labelSmall)
                             }

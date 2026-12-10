@@ -17,6 +17,9 @@ object TypeCqDraftAdapter {
         previous: EditorSessionDraft? = null,
         /** Preferred over [existingQuestionIds] when the card has only some of ক খ গ ঘ (list positions would not match labels). */
         questionIdsByLabel: Map<String, String>? = null,
+        scope: EditorScope = EditorScope.TYPE_CQ,
+        parentId: String = ownerId,
+        hierarchyIds: List<String> = listOf(parentId),
     ): EditorSessionDraft {
         val priorByLabel = previous?.questionBlocks?.associateBy { it.label }.orEmpty()
         val blocks = CqLabel.entries.mapIndexed { index, label ->
@@ -34,10 +37,10 @@ object TypeCqDraftAdapter {
                     )
                 }
             } else {
-                preserveImageParts(prior?.solutionParts.orEmpty(), textParts, "type_cq:$ownerId:${label.letter}")
+                preserveImageParts(prior?.solutionParts.orEmpty(), textParts, "${scope.name.lowercase()}:$ownerId:${label.letter}")
             }
             EditorQuestionBlockDraft(
-                blockId = prior?.blockId ?: "type_cq:$ownerId:${label.letter}",
+                blockId = prior?.blockId ?: "${scope.name.lowercase()}:$ownerId:${label.letter}",
                 questionId = (if (questionIdsByLabel != null) questionIdsByLabel[label.letter] else existingQuestionIds.getOrNull(index)) ?: prior?.questionId,
                 label = label.letter,
                 questionText = draft.texts.getOrNull(index).orEmpty(),
@@ -52,10 +55,10 @@ object TypeCqDraftAdapter {
         }
         val previousStimulus = previous?.stimulus ?: EditorStimulusDraft()
         return EditorSessionDraft(
-            scope = EditorScope.TYPE_CQ,
+            scope = scope,
             ownerId = ownerId,
-            parentId = ownerId,
-            hierarchyIds = previous?.hierarchyIds.orEmpty().ifEmpty { listOf(ownerId) },
+            parentId = parentId,
+            hierarchyIds = hierarchyIds,
             existingStimulusId = existingStimulusId ?: previous?.existingStimulusId,
             existingQuestionIds = (questionIdsByLabel?.values?.toList() ?: existingQuestionIds).ifEmpty { previous?.existingQuestionIds.orEmpty() },
             stimulus = previousStimulus.copy(

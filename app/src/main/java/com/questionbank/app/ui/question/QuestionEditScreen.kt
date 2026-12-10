@@ -59,6 +59,7 @@ fun QuestionEditScreen(
     onSaved: () -> Unit,
     onBack: () -> Unit,
     onManageCategories: () -> Unit,
+    imageScope: ImageScope = ImageScope.TYPE_CQ,
 ) {
     var askDiscard by rememberSaveable { mutableStateOf(false) }
     var stimulusPreviewOpen by rememberSaveable { mutableStateOf(false) }
@@ -151,8 +152,12 @@ fun QuestionEditScreen(
                     DraftStatus.NONE -> "পরিবর্তন সংরক্ষণ না করা পর্যন্ত প্রশ্নটি আগের মতোই থাকে। আপনার লেখা স্বয়ংক্রিয়ভাবে ড্রাফটে রাখা হয়; অ্যাপ বন্ধ হলেও হারাবে না।"
                     DraftStatus.WAITING -> "ড্রাফটে সংরক্ষণ হচ্ছে…"
                     DraftStatus.SAVED -> "ড্রাফট সংরক্ষিত ✓ (প্রশ্নটি এখনো আগের মতোই আছে)"
+                    DraftStatus.FAILED -> "ড্রাফট সংরক্ষণ ব্যর্থ হয়েছে। লেখা হারানোর ঝুঁকি আছে।"
                 }
-                Text(status, style = MaterialTheme.typography.bodySmall)
+                Text(status, style = MaterialTheme.typography.bodySmall, color = if (viewModel.draftStatus == DraftStatus.FAILED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                if (viewModel.draftStatus == DraftStatus.FAILED) {
+                    TextButton(onClick = viewModel::retryDraftSave) { Text("ড্রাফট আবার সংরক্ষণ করুন") }
+                }
                 if (viewModel.restoredFromDraft) {
                     Text(
                         "আগের অসমাপ্ত সম্পাদনা ফিরিয়ে আনা হয়েছে।",
@@ -178,7 +183,7 @@ fun QuestionEditScreen(
                 if (viewModel.hasStimulus) {
                     val stimulusTopAdder = rememberStimulusImageAdder(
                         pipeline = imagePipeline,
-                        imageScope = ImageScope.TYPE_CQ,
+                        imageScope = imageScope,
                         images = viewModel.stimulusImages,
                         enabled = !viewModel.saving,
                         onChange = viewModel::changeStimulusImages,
@@ -188,7 +193,7 @@ fun QuestionEditScreen(
                     )
                     val stimulusBottomAdder = rememberStimulusImageAdder(
                         pipeline = imagePipeline,
-                        imageScope = ImageScope.TYPE_CQ,
+                        imageScope = imageScope,
                         images = viewModel.stimulusImages,
                         enabled = !viewModel.saving,
                         onChange = viewModel::changeStimulusImages,
@@ -215,7 +220,7 @@ fun QuestionEditScreen(
                     EdTagChips(viewModel.stimulusBoards, catalog, !viewModel.saving, viewModel::changeStimulusBoards)
                     EdStimulusImages(
                         pipeline = imagePipeline,
-                        imageScope = ImageScope.TYPE_CQ,
+                        imageScope = imageScope,
                         images = viewModel.stimulusImages,
                         enabled = !viewModel.saving && !stimulusTopAdder.importing && !stimulusBottomAdder.importing,
                         adder = stimulusTopAdder,
@@ -236,7 +241,7 @@ fun QuestionEditScreen(
                     )
                     EdStimulusImages(
                         pipeline = imagePipeline,
-                        imageScope = ImageScope.TYPE_CQ,
+                        imageScope = imageScope,
                         images = viewModel.stimulusImages,
                         enabled = !viewModel.saving && !stimulusTopAdder.importing && !stimulusBottomAdder.importing,
                         adder = stimulusBottomAdder,
@@ -283,7 +288,7 @@ fun QuestionEditScreen(
                     var solutionPreviewOpen by rememberSaveable(label.letter) { mutableStateOf(false) }
                     val solutionStartAdder = rememberSolutionImageAdder(
                         pipeline = imagePipeline,
-                        imageScope = ImageScope.TYPE_CQ,
+                        imageScope = imageScope,
                         parts = viewModel.solutionPartsByLabel[i],
                         enabled = !viewModel.saving,
                         onChange = { viewModel.changeSolutionImageParts(label, it) },
@@ -293,7 +298,7 @@ fun QuestionEditScreen(
                     )
                     val solutionEndAdder = rememberSolutionImageAdder(
                         pipeline = imagePipeline,
-                        imageScope = ImageScope.TYPE_CQ,
+                        imageScope = imageScope,
                         parts = viewModel.solutionPartsByLabel[i],
                         enabled = !viewModel.saving,
                         onChange = { viewModel.changeSolutionImageParts(label, it) },
@@ -374,7 +379,7 @@ fun QuestionEditScreen(
                             EdThumbnail(
                                 pipeline = imagePipeline,
                                 imageId = part.imageId,
-                                imageScope = ImageScope.TYPE_CQ,
+                                imageScope = imageScope,
                                 enabled = !viewModel.saving && !solutionImageImporting,
                                 onReplace = { solutionStartAdder.pick(part.partId) },
                                 onRemove = {

@@ -13,8 +13,8 @@ android {
         applicationId = "com.questionbank.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 116
-        versionName = "0.2.111-chapter-cq-source-audit-fixes"
+        versionCode = 127
+        versionName = "0.2.122-chapter-cq-clipboard-fix"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

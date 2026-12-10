@@ -1,0 +1,7 @@
+Chapter CQ v0.2.114 — Verification report
+তারিখ: ১০ ডিসেম্বর ২০২৬
+
+- আগের CI #11 log-এর ২টি androidTest compile error সংশোধিত (static): import যোগ, আর কোনো unresolved chapterCqFtsMatch নেই।
+- Gradle compile / unit / androidTest / instrumented: NOT RUN (এই পরিবেশে Gradle/SDK নেই)।
+- instrumented test নিজে এখনো একবারও চলেনি; এখন runtime failure আসতে পারে।
+- STATUS: NOT RELEASE-READY until instrumented run green.

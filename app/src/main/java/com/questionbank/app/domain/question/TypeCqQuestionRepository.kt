@@ -42,10 +42,10 @@ interface TypeCqQuestionRepository {
         categoryIds: List<String>,
     ): Boolean
 
-    /** Deletes one card atomically; referenced source questions may be restricted by saved paper items. */
+    /** Deletes one card atomically; saved paper items retain their snapshot and their source-question FK becomes null (ON DELETE SET NULL). */
     suspend fun deleteGroup(topicId: String, groupKey: String): Boolean
 
-    /** Deletes selected complete cards in one database transaction; any restricted paper reference rolls back the whole batch. */
+    /** Deletes selected complete cards atomically; paper snapshots remain and source-question FKs become null (ON DELETE SET NULL). */
     suspend fun deleteGroups(topicId: String, groupKeys: List<String>): Boolean
 
     /** Creates a full copy of a card, including tags, categories, ordered solutions and media links. */

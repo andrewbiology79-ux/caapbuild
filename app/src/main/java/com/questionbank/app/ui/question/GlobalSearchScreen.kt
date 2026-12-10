@@ -64,6 +64,7 @@ fun GlobalSearchScreen(
     highlightSearchTerms: Boolean,
     imagePipeline: ImagePipeline,
     onOpenTypeCq: (GlobalQuestionHit) -> Unit,
+    onOpenChapterCq: (GlobalQuestionHit) -> Unit = {},
 ) {
     val vm: GlobalSearchViewModel = viewModel(factory = GlobalSearchViewModel.factory { GlobalSearchViewModel(searchUseCase) })
     val boards by boardsFlow.collectAsState(initial = emptyList())
@@ -73,7 +74,6 @@ fun GlobalSearchScreen(
     val typeSubjects by typeHierarchy.observeSubjects().collectAsState(initial = emptyList())
     val chapterSubjects by chapterRepository.observeSubjects().collectAsState(initial = emptyList())
     val filters = vm.filters
-    var chapterDetailId by remember { mutableStateOf<String?>(null) }
     var yearText by remember { mutableStateOf(filters.year?.toString().orEmpty()) }
     val allCategories = remember(typeCategories, chapterCategories) {
         typeCategories.filter { it.isArchived == 0L }.map { GlobalCategoryOption(it.categoryId, it.name, "TYPE_CQ") } +
@@ -195,15 +195,12 @@ fun GlobalSearchScreen(
                     item { Text("${vm.results.size} টি ফলাফল", style = MaterialTheme.typography.labelLarge) }
                     items(vm.results, key = { it.scope + ":" + it.questionId }) { hit ->
                         GlobalSearchResultCard(hit, filters.query, highlightSearchTerms) {
-                            if (hit.scope == "TYPE_CQ") onOpenTypeCq(hit) else chapterDetailId = hit.questionId
+                            if (hit.scope == "TYPE_CQ") onOpenTypeCq(hit) else onOpenChapterCq(hit)
                         }
                     }
                 }
             }
         }
-    }
-    chapterDetailId?.let { id ->
-        ChapterCqQuestionDetailDialog(id, chapterRepository, imagePipeline) { chapterDetailId = null }
     }
 }
 

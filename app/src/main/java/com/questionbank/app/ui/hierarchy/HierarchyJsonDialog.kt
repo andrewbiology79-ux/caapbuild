@@ -28,6 +28,7 @@ fun HierarchyJsonDialog(
     text: String,
     onTextChange: (String) -> Unit,
     preview: HierarchyJsonPreview,
+    additionalWarnings: List<String> = emptyList(),
     saving: Boolean,
     onPaste: () -> Unit,
     onConfirm: () -> Unit,
@@ -59,7 +60,7 @@ fun HierarchyJsonDialog(
                         HierarchyJsonImport.limited(preview.plan.renameLines()).forEach {
                             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        HierarchyJsonImport.limited(preview.warnings).forEach {
+                        HierarchyJsonImport.prioritizedPreviewWarnings(additionalWarnings, preview.warnings).forEach {
                             Text("⚠ $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }

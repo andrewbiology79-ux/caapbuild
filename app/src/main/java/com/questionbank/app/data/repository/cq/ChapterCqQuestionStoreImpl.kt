@@ -20,10 +20,10 @@ import com.questionbank.app.domain.question.UpdateResult
 import com.questionbank.app.domain.question.RatingsInput
 import com.questionbank.app.domain.question.QuestionSolutionPart
 import com.questionbank.app.domain.question.CqLabel
-import com.questionbank.app.data.local.FtsIdAllocator
 import com.questionbank.app.data.local.entity.*
 import com.questionbank.app.data.local.dao.ChapterCqQuestionWriteBundle
 import com.questionbank.app.domain.question.QuestionGroupKey
+import com.questionbank.app.domain.question.SubQuestionInput
 import com.questionbank.app.domain.question.BoardItem
 import com.questionbank.app.domain.question.BoardRules
 import com.questionbank.app.domain.question.BoardFilter
@@ -207,10 +207,14 @@ class ChapterCqQuestionStoreImpl(
         if (!hasStimulus && (snapshot.stimulusCategoryIds.isNotEmpty() || checked.stimulusBoards.isNotEmpty())) {
             return SaveResult.Failed("উদ্দীপক ছাড়া উদ্দীপকের বোর্ড/ক্যাটাগরি রাখা যাবে না")
         }
-        val availableBoards = sharedDao.observeBoards().first().filter { !it.isArchived }.map { it.code }.toSet()
+        val boardCatalog = sharedDao.observeBoards().first().associateBy { it.code }
+        val preservedArchived = snapshot.allowArchivedBoardCodes
         val allTags = checked.stimulusBoards + checked.boards.values.flatten()
-        val unknown = allTags.firstOrNull { it.boardCode !in availableBoards }
-        if (unknown != null) return SaveResult.Failed("অজানা বা নিষ্ক্রিয় বোর্ড: ${unknown.boardCode}")
+        val invalidBoard = allTags.firstOrNull { tag ->
+            val board = boardCatalog[tag.boardCode]
+            board == null || (board.isArchived != 0L && tag.boardCode !in preservedArchived)
+        }
+        if (invalidBoard != null) return SaveResult.Failed("অজানা বা নিষ্ক্রিয় বোর্ড: ${invalidBoard.boardCode}")
         if (snapshot.stimulusCategoryIds.any { dao.activeChapterCategory(it) != 1 }) return SaveResult.Failed("উদ্দীপকের কোনো ক্যাটাগরি আর সক্রিয় নেই")
         if (checked.categories.values.flatten().any { dao.activeChapterCategory(it) != 1 }) return SaveResult.Failed("প্রশ্নের কোনো ক্যাটাগরি আর সক্রিয় নেই")
         val allImageIds = snapshot.stimulusImages.map { it.imageId } + snapshot.solutionPartsByLabel.values.flatten().filter { it.partType == "IMAGE" }.mapNotNull { it.imageId }
@@ -228,14 +232,15 @@ class ChapterCqQuestionStoreImpl(
                 ChapterCqStimulusImagesEntity(stimulusId!!, row.imageId, index.toLong(), row.placement)
             }
             val stimulusCategoryIds = if (stimulusId == null) emptyList() else snapshot.stimulusCategoryIds.distinct()
-            val allocator = FtsIdAllocator(dao.maxFtsId())
-            val groupSortOrder = dao.nextQuestionSortOrder(containerId)
+            // Row IDs and sort order are assigned by saveChapterGroup inside its transaction.
+            // Reading the next order here would race with another concurrent save.
             val bundles = checked.items.map { item ->
                 val questionId = newId("ccq")
                 val rating = checked.ratings[item.label]?.toLong()
                 val question = ChapterCqQuestionsEntity(
                     questionId = questionId,
-                    ftsId = allocator.next(),
+                    // The DAO allocates FTS ids inside saveChapterGroup's Room transaction.
+                    ftsId = 0L,
                     stimulusId = stimulusId,
                     chapterId = containerId,
                     subquestionLabel = item.label.letter,
@@ -243,7 +248,7 @@ class ChapterCqQuestionStoreImpl(
                     questionText = item.text,
                     shortAnswer = item.shortAnswer,
                     rating = rating,
-                    sortOrder = groupSortOrder,
+                    sortOrder = 0L,
                     createdAt = now,
                     updatedAt = now,
                 )
@@ -264,14 +269,21 @@ class ChapterCqQuestionStoreImpl(
                 }
                 ChapterCqQuestionWriteBundle(question, parts, boardRows, categoryRows)
             }
-            val draftOwnerId = com.questionbank.app.domain.cq.CqScopeSpec.CHAPTER.newDraftOwnerId(containerId)
-            val draftKey = com.questionbank.app.domain.cq.CqScopeSpec.CHAPTER.editorDraftKey(draftOwnerId)
+            val draftKey = snapshot.editorDraftKey
             val (saved, _) = withImageCleanup(
-                collectImageIds = { draftImageIds(sharedDao.metadata(draftKey)).toList() },
-                commitDatabase = {
+                { if (draftKey == null) emptyList() else draftImageIds(sharedDao.metadata(draftKey)).toList() },
+                {
                     beforeWrite()
-                    dao.saveChapterGroup(containerId, stimulusRow, stimulusBoardRows, stimulusImageRows,
-                        stimulusCategoryIds, bundles, draftKey)
+                    dao.saveChapterGroup(
+                        chapterId = containerId,
+                        stimulusRow = stimulusRow,
+                        stimulusBoards = stimulusBoardRows,
+                        stimulusImages = stimulusImageRows,
+                        stimulusCategoryIds = stimulusCategoryIds,
+                        questionRows = bundles,
+                        draftKey = draftKey,
+                        allowArchivedBoardCodes = preservedArchived,
+                    )
                 },
             )
             if (saved) SaveResult.Saved(stimulusId, bundles.map { it.question.questionId })
@@ -383,11 +395,11 @@ class ChapterCqQuestionStoreImpl(
             val singleIds = (parsedGroup as? QuestionGroupKey.Parsed.Single)?.let { listOf(it.id) }.orEmpty()
             val stimulusIds = (parsedGroup as? QuestionGroupKey.Parsed.Stimulus)?.let { listOf(it.id) }.orEmpty()
             val (saved, _) = withImageCleanup(
-                collectImageIds = {
+                {
                     dao.imageIdsForQuestionGroupsInChapter(containerId, singleIds, stimulusIds) +
                         draftImageIds(sharedDao.metadata(actualDraftKey)).toList()
                 },
-                commitDatabase = {
+                {
                     beforeWrite()
                     dao.updateChapterGroup(
                         chapterId = containerId,
@@ -455,6 +467,10 @@ class ChapterCqQuestionStoreImpl(
             stimulusImages = group.stimulusImages,
             solutionPartsByLabel = solutionParts,
             stimulusCategoryIds = group.stimulusCategoryIds,
+            // Copying an existing card may preserve boards that were archived after assignment.
+            // The DAO still verifies that each code exists in the shared catalog.
+            allowArchivedBoardCodes = (group.stimulusBoards + group.subQuestions.flatMap { it.boards })
+                .map { it.boardCode }.toSet(),
         )
         return saveGroup(targetContainerId, input)
     }
@@ -513,11 +529,11 @@ class ChapterCqQuestionStoreImpl(
 
         return try {
             val (deleted, _) = withImageCleanup(
-                collectImageIds = {
+                {
                     dao.imageIdsForQuestionGroupsInChapter(containerId, singleQuestionIds, stimulusIds) +
                         dao.editorDraftJsonForGroups(containerId, singleQuestionIds, stimulusIds).flatMap(::draftImageIds)
                 },
-                commitDatabase = {
+                {
                     beforeWrite()
                     dao.deleteQuestionGroupsInChapter(containerId, singleQuestionIds, stimulusIds)
                 },

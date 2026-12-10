@@ -1,0 +1,9 @@
+Chapter CQ v0.2.115 — instrumented test assertion fixes
+তারিখ: ১০ ডিসেম্বর ২০২৬
+- ZIP: QuestionBank_RenderingPerformance_v0_2_115_ChapterCQ_AndroidTest_Assertion_Fixes.zip
+- Plan: Chapter_CQ_Like_Type_CQ_Plan_v3_16.txt
+- versionName 0.2.115-chapter-cq-androidtest-assertion-fixes · versionCode 120 · Room schema 3
+
+সমস্যা: instrumented run-এ ২৫৯টির মধ্যে ২টি test ব্যর্থ (২৫৭ pass)।
+1. RoomRuntimeTest.installedObjectsMatchInstaller — expected 36, actual 37। Schema v3-এ chapter_cq_stimulus_category_links যোগ হওয়ায় ordinary table ৩৭; test-এর constant পুরোনো। সংশোধন: 37।
+2. ChapterCqQuestionStoreTest.stimulusAndSingleQuestionCategoriesArePersistedInTheirOwnChapterLinks — stimulus category মুছে ফেলার পর filter-এ stimulus group পাওয়ার assertion ভুল। সংশোধন: মোছার আগে found, পরে not found assert।

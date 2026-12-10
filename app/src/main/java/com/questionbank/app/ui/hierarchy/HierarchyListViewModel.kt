@@ -9,6 +9,7 @@ import com.questionbank.app.domain.hierarchy.CascadeDeleteResult
 import com.questionbank.app.domain.hierarchy.DeleteCounts
 import com.questionbank.app.domain.hierarchy.EditResult
 import com.questionbank.app.domain.hierarchy.HierarchyImportResult
+import com.questionbank.app.domain.hierarchy.HierarchyJsonImport
 import com.questionbank.app.domain.hierarchy.HierarchyRow
 import com.questionbank.app.domain.hierarchy.JsonSubject
 import kotlinx.coroutines.flow.Flow
@@ -40,11 +41,15 @@ class HierarchyListViewModel(
     /** Only the Type CQ subject list gives these two (plan v7, step 6: delete the selected subjects with everything inside). */
     private val countContents: (suspend (List<String>) -> DeleteCounts)? = null,
     private val deleteContents: (suspend (List<String>) -> CascadeDeleteResult)? = null,
+    private val previewImportWarnings: (List<JsonSubject>) -> List<String> = { emptyList() },
 ) : ViewModel() {
 
     val canDeleteContents: Boolean get() = countContents != null && deleteContents != null
 
     val canImportJson: Boolean get() = importItems != null
+
+    /** Destination-specific warnings shown before the user confirms a JSON import. */
+    fun importPreviewWarnings(subjects: List<JsonSubject>): List<String> = previewImportWarnings(subjects)
 
     val items: StateFlow<List<HierarchyRow>?> = rowsFlow
         .map<List<HierarchyRow>, List<HierarchyRow>?> { it }
@@ -129,7 +134,7 @@ class HierarchyListViewModel(
         viewModelScope.launch {
             when (val result = save(subjects)) {
                 is HierarchyImportResult.Done -> {
-                    _message.value = listOf(result.plan.doneText(), result.warnings.take(3).joinToString(" "))
+                    _message.value = listOf(result.plan.doneText(), HierarchyJsonImport.limited(result.warnings).joinToString(" "))
                         .filter { it.isNotBlank() }.joinToString(" ")
                     onFinished(true)
                 }

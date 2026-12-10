@@ -67,6 +67,7 @@ import com.questionbank.app.ui.theme.HeaderDark
 import com.questionbank.app.ui.theme.HeaderLight
 import com.questionbank.app.ui.theme.LocalDarkTheme
 import com.questionbank.app.media.ImagePipeline
+import com.questionbank.app.media.ImageScope
 import com.questionbank.app.perf.QbPerf
 
 internal fun marksText(marks: Double): String =
@@ -354,6 +355,8 @@ internal fun CqCardList(
     onCopy: ((SavedGroup) -> Unit)?, selectedKeys: Set<String>, onToggle: (String) -> Unit,
     imagePipeline: ImagePipeline,
     onSetCategories: (SavedGroup, List<String>, (Boolean) -> Unit) -> Unit,
+    imageScope: ImageScope = ImageScope.TYPE_CQ,
+    onDetail: ((SavedGroup) -> Unit)? = null,
 ) {
     val pageSize = 40
     var shown by rememberSaveable { mutableStateOf(pageSize) }
@@ -374,12 +377,14 @@ internal fun CqCardList(
                 boards = boards,
                 categories = categories,
                 imagePipeline = imagePipeline,
+                imageScope = imageScope,
                 onSetStimulusCategories = { ids, result -> onSetCategories(group, ids, result) },
                 selected = key in selectedKeys,
                 onToggleSelected = { onToggle(key) },
                 onEdit = onEdit?.let { action -> { action(group) } },
                 onDelete = onDelete?.let { action -> { action(group) } },
                 onCopy = onCopy?.let { action -> { action(group) } },
+                onDetail = onDetail?.let { action -> { action(group) } },
             )
         }
         if (shown < groups.size) item(key = "load-more", contentType = "load-more") {

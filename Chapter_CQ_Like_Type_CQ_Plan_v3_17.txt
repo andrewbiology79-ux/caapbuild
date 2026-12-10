@@ -1,0 +1,1307 @@
+প্রশ্নব্যাংক: Chapter CQ-কে Type CQ-এর মতো করার পরিকল্পনা v3.17 — CI ও INSTRUMENTED GREEN, ROOM SCHEMA 3.json COMMITTED
+তারিখ: ১০ ডিসেম্বর ২০২৬ (v3.17; v3.13–v3.16 fixes যাচাইকৃত)
+v3.17 সারাংশ: CI run #13 সবুজ (৭৮১ JVM test, signed APK, release OK) এবং instrumented ২৫৯/২৫৯ pass। Room-generated schemas/3.json repo-তে যোগ হয়েছে (v0.2.116)। §০–§২৪ অপরিবর্তিত; নতুন §২৫ এ ফল ও বাকি কাজ।
+বেস ZIP: QuestionBank_RenderingPerformance_v0_2_110_ChapterCQ_Part2_3_Partial.zip। v3.12 baseline ZIP: QuestionBank_RenderingPerformance_v0_2_111_ChapterCQ_Source_Audit_Fixes.zip। এই delivery ZIP: QuestionBank_RenderingPerformance_v0_2_112_ChapterCQ_Audit_Fixes.zip; app/build.gradle.kts versionName 0.2.112-chapter-cq-audit-fixes, versionCode 117; AppSourceInfo.SOURCE_ZIP ও PLAN_TEXT একই delivery-র exact নাম। Room DB version 3।
+এই delivery-তে v0.2.111 baseline-এর Chapter CQ code ও আগের audit findings পুনরায় পরীক্ষা করে image scope, clipboard fail-closed semantics, transactional ID/order allocation, stale cascade selection, JSON topic-loss preview warning এবং paper delete wording ঠিক করা হয়েছে। নতুন concurrency/cascade/JSON warning test source যোগ হয়েছে। SQLite/Room/KSP/Gradle/Android runtime test এখানে চালানো যায়নি; তাই সব নতুন test source-ই NOT RUN। Room-generated schemas/3.json হাতে তৈরি নয়; CI/KSP artifact প্রয়োজন।
+বর্তমান ডেটা সিদ্ধান্ত অপরিবর্তিত: production QuestionBank data seed/auto-load করা হবে না। Synthetic fixtures শুধু test source-এ থাকবে; কোনো test DB বা sample question APK assets-এ যোগ করা হয়নি। E2 backup compatibility real user data আসার আগে বাধ্যতামূলক release gate।
+
+
+===============================================================================
+০. সারকথা: v3 কেন, এবং v1/v2 থেকে কী আলাদা
+===============================================================================
+v1: Type CQ-এর UI ভাগ করে ব্যবহার, কিন্তু ডেটা-স্তরও Type CQ-র কাছাকাছি টানার ঝুঁকি ছিল; কয়েকটি তথ্য ভুল ছিল (paper FK "RESTRICT", ড্রাফট ফেলে দেওয়া)।
+v2: Type CQ-এর UI কপি করে ChapterCq* আলাদা ফাইল। Type CQ নিরাপদ, কিন্তু প্রায় ৪০০০ লাইন UI নকল হয় এবং Type CQ-তে ভবিষ্যৎ প্রতিটি উন্নতি দুই জায়গায় করতে হয়।
+
+কোড পড়ে একটি জিনিস পাওয়া গেছে যা v1 ও v2 কেউ কাজে লাগায়নি, আর সেটাই v3-র ভিত্তি:
+
+  (ক) Type CQ ও Chapter CQ-র ডেটা-কাঠামো প্রায় হুবহু এক। Questions, Stimuli, SolutionParts, StimulusImages, QuestionBoards, StimulusBoards, QuestionCategoryLinks — এই সাতটি entity-র কলাম মিলিয়ে দেখেছি। শুধু দুটি পার্থক্য: (১) Type CQ-র প্রশ্নে question_type_id আছে, Chapter CQ-তে নেই; (২) মালিক-কলাম topic_id বনাম chapter_id।
+  (খ) UI-র domain মডেল (SavedGroup) আগে থেকেই নিরপেক্ষ। SavedGroup-এ topicId বা কোনো Type CQ entity নেই।
+  (গ) SavedSubQuestion.questionTypeId-র ডিফল্ট মান label.typeId। তাই Chapter CQ-তে question_type_id কলাম ছাড়াই "প্রশ্নের ধরন" বাছাই ও ফিল্টার একই কোডে কাজ করবে (label থেকে ধরন)। v1/v2 এটাকে বিশেষ কেস ভেবে আলাদা কাজ ধরেছিল।
+  (ঘ) Type CQ UI-র সাথে আসল জোড়া (coupling) খুব সংকীর্ণ এবং গোনা যায়:
+      - ImageScope.TYPE_CQ: ১৮টি লাইন, ৪টি ফাইলে (QuestionCard ২, QuestionDetailScreen ২, QuestionEditScreen ৭, QuestionEditorScreen ৭)।
+      - TypeCqQuestionCategoriesEntity: ৪টি ফাইলে (QuestionCard, QuestionListScreen, TypeCqFilterSheet, QuestionListViewModel)।
+      - TypeCqQuestionRepository (topicId দিয়ে চালানো): ৩টি ViewModel (List, Editor, Edit)।
+      - ক্লিপবোর্ড: CardClipboard.Entry(topicId, groupKey)।
+      - ড্রাফটের মালিক-ধরন "type_cq" (Chapter CQ আজ "chapter_cq" + draftOwnerId ব্যবহার করে)।
+      - QuestionListViewModel আগে থেকেই categoriesFlow ও questionTypesFlow বাইরে থেকে নেয়।
+
+সিদ্ধান্ত (পথ ৩): "শেয়ার করা UI + একটি port (interface) + আলাদা ডেটা-স্তর"।
+  - UI (card, list, filter, দুই এডিটর, detail) একটাই থাকবে। কপি নয়।
+  - UI শুধু একটি নিরপেক্ষ interface (CqQuestionStore) এর সঙ্গে কথা বলবে। DAO/Entity/Repository-র সঙ্গে নয়।
+  - Type CQ-র জন্য একটি পাতলা adapter (শুধু delegate, কোনো নতুন যুক্তি নেই); Chapter CQ-র জন্য আলাদা ChapterCqQuestionStoreImpl, যা শুধু Chapter DAO/entity/transaction/image-scope ব্যবহার করবে।
+  - ফলে: দেখতে-কাজে হুবহু এক (একই কোড), কিন্তু ডেটা, transaction, FK, media, draft, clipboard আলাদা ও নিরাপদ (v2-র সুবিধা), আর নকল কোড প্রায় নেই (v1-র সুবিধা)।
+
+v3 কেন v2-এর চেয়ে ভালো:
+  ১. প্রায় ৪০০০ লাইন নকল হয় না; Type CQ-তে ভবিষ্যতের যেকোনো UI উন্নতি/বাগ-ফিক্স Chapter CQ-তে নিজে থেকে আসে।
+  ২. "একই contract test, দুই implementation" — এক সেট test দুই store-এর ওপর চলবে। এটা হুবহু সমতার প্রমাণ; v2-তে সমতা শুধু চোখে দেখে যাচাই করতে হতো।
+  ৩. এই পরিবেশে কম্পাইল করা যায় না। নকল করা ৪০০০ লাইনে কম্পাইল-ভুলের সম্ভাবনা বেশি; v3-তে পরিবর্তন ছোট ও যান্ত্রিক।
+  ৪. DB v3 migration UI-এর পরে, কিন্তু editor-এর আগে (নিচে ধাপ E1 ও E2), যাতে প্রথম দৃশ্যমান লাভ আগে আসে এবং saveGroup transaction একবারেই চূড়ান্ত লেখা হয় (দুবার নয়)।
+
+v3 কেন v1-এর চেয়ে ভালো:
+  ১. Chapter CQ-র ডেটা কখনো Type CQ repository/DAO দিয়ে যায় না। Chapter-এর নিজস্ব store।
+  ২. Type CQ-র repository ও DAO একেবারে অপরিবর্তিত থাকবে (adapter বাইরে বসে)।
+  ৩. v1-এর ভুল তথ্য সংশোধিত (নিচে ১ নম্বর অংশ)।
+
+বিকল্প নিরাপত্তা-জাল: কোনো একটি শেয়ার করা ফাইলে Type CQ-র আচরণ বদলে যাচ্ছে বলে test-এ ধরা পড়লে শুধু সেই একটি ফাইল Chapter CQ-র জন্য কপি করে আলাদা করা হবে (v2-র পদ্ধতি, কিন্তু "দরকার হলে, ফাইল ধরে ধরে")। পুরো কপি আগে থেকে ধরে নেওয়া হবে না।
+
+===============================================================================
+১. কোড থেকে যাচাই করা তথ্য (v1/v2-র ভুল-শুদ্ধ)
+===============================================================================
+১. paper_question_items-এর type_cq_question_id ও chapter_cq_question_id দুটি FK-ই ON DELETE SET NULL (Entity, SQL schema v1_1/v1_2, Room schema 1.json ও 2.json সবখানে)। v1-এর "RESTRICT" ভুল ছিল; v2 ঠিক। তাই প্রশ্ন মুছলে paper item ও তার snapshot_json থাকে, source id null হয়।
+   [v3.12 audit snapshot] TypeCqSubjectDao-র comment-এ "paper items get SET NULL" লেখা, কিন্তু repository interface comment-এ তখন RESTRICT বলা ছিল। v0.2.112-এ Type ও Chapter interface comment দুটিই Entity/SQL-এর ON DELETE SET NULL আচরণের সঙ্গে মিলিয়ে সংশোধন করা হয়েছে (§২১.২)।
+২. Chapter CQ-তে chapter→questions ও stimulus→questions FK দুটিই RESTRICT। তাই মুছতে হলে ক্রম মানতে হবে: প্রশ্ন আগে, তারপর খালি stimulus, তারপর chapter/subject। বিদ্যমান chunk-delete (deleteQuestionBatchAndUnusedStimuli) এই ক্রম মানে এবং নতুন cascade-এ পুনর্ব্যবহার হবে।
+৩. Chapter CQ-র আজকের editor-এ EditorSessionDraft (canonical codec) ব্যবহার হয়, মালিক-ধরন "chapter_cq", key = draft:chapter_cq:editor:<ownerId> (ownerId = new:<chapterId>, new:<chapterId>:group:<stimulusId>, edit:<questionId>)। v3.4: বর্তমান ডেটা পরীক্ষামূলক হওয়ায় এই পুরোনো ড্রাফট রূপান্তর করা হবে না; নতুন editor-এর নিজস্ব key বিধি (অংশ ১৩, ন-২) ধরে একবার পরিষ্কার করা হবে। ChapterCqEditorSnapshot ও pre-v2 reader নতুন editor-এ আনা হবে না।
+৪. BackupInspector expected Room identity hash না মিললে backup প্রত্যাখ্যান করে। Room v3 চালু হলে v2 backup restore হবে না। v3.4: বর্তমান ডেটা পরীক্ষামূলক, তাই ধাপ E2 স্থগিত; তবে প্রত্যাখ্যানের বার্তা স্পষ্ট হবে এবং আসল ডেটা ঢোকার আগে E2 বাধ্যতামূলক (নিচে ধাপ E2)।
+৫. [Part 1 historical snapshot] তখন Chapter DAO-তে observeQuestionCards, batch metadata, countDuplicateQuestion, chunk delete, paperUsages ও solutionParts ছিল; FTS, complete group save/update transaction ও stimulus-category links পরে যোগ হয়েছে। v0.2.112-এ group save transaction ও stimulus-category lifecycle source উপস্থিত; runtime/CI test এখনো NOT RUN।
+৬. [Part 1 historical snapshot] পুরোনো legacy workspace save একবারে একটি প্রশ্ন সংরক্ষণ করত। v0.2.111+ shared store-এ saveGroup/updateGroup complete card transaction source যোগ হয়েছে; Chapter full-screen editor route এখনো সম্পূর্ণ wired নয়।
+৭. QuestionListScreen-এ LazyColumn ও ৪০টি করে দেখানো মানেই DB paging নয়; Flow<List<SavedGroup>> পুরো অধ্যায়ের সব গ্রুপ মেমরিতে আনে। বড় অধ্যায়ে এটি মাপতে হবে (ধাপ C ও পারফরম্যান্স অংশ)।
+৮. Type CQ-তে আজ ধূসর/অসম্পূর্ণ (Chapter CQ-তেও ধূসর থাকবে, নতুন করে বানানো হবে না): কার্ড ⋮-এর "কাট", "এর পরে/আগে পেস্ট", হেডারের "JSON পেস্ট করে প্রশ্ন যোগ", "অ্যাপ থেকে ফোল্ডারে সিঙ্ক"। (ধাপ A1-এ ZIP-এর আসল অবস্থা আবার মিলিয়ে নেওয়া হবে; যা এখন চালু তা Chapter-এ চালু।)
+৯. আগের নিশ্চিত সিদ্ধান্ত: নতুন প্রশ্ন সবার শেষে যায়; ছবির namespace আলাদা (ImageScope.CHAPTER_CQ); বোর্ড ক্যাটালগ ভাগ করা; বৈশ্বিক নির্বাচন (SelectedQuestionStore, SCOPE_CHAPTER_CQ) ও প্রশ্নপত্র/PDF Chapter কার্ড আগে থেকেই কাজ করে।
+
+===============================================================================
+২. লক্ষ্য ও সীমা
+===============================================================================
+Chapter CQ-র প্রশ্নের তালিকা, কার্ড, খোঁজা, ফিল্টার, বাছাই, নির্বাচন, মেনু, নতুন/সম্পাদনা/বিস্তারিত, কপি/কাট/পেস্ট/ডুপ্লিকেট, কার্ডের ক্যাটাগরি — সব Type CQ-র মতো (একই কোডে)।
+স্তর আলাদা থাকবে:
+  Type CQ:    বিষয় > অধ্যায় > টপিক > প্রশ্ন
+  Chapter CQ: বিষয় > অধ্যায় > প্রশ্ন
+Chapter CQ-তে টপিক-স্তর, "একাধিক টপিকে প্রশ্ন তৈরি", question_type_id কলাম থাকবে না। breadcrumb: "বিষয় › অধ্যায়"।
+"হুবহু মতো" = layout, control-এর জায়গা, কার্ডের গঠন, interaction, ফিল্টার/বাছাই আচরণ, editor workflow, সফল/ব্যর্থ বার্তা। Type CQ-তে যা ধূসর, Chapter-এও ধূসর।
+
+আওতার বাইরে (পরে, আলাদা অনুমোদনে): ফোল্ডার থেকে প্রশ্ন তৈরি (ধাপ J); Type CQ ↔ Chapter CQ কার্ড পরস্পরে পেস্ট।
+
+===============================================================================
+৩. স্থাপত্য: শেয়ার করা UI + Port + আলাদা ডেটা
+===============================================================================
+৩.১ নিরপেক্ষ CQ model/port (v3.10 current source contract; historical planning text superseded)
+  - CqScopeSpec (data class; বর্তমান code contract): scopeId, imageScope, draftOwnerType, editorScope, screenTitle, showQuestionTypeSelector, hasStimulusCategories, hasMultiTopicImport, enabledMenuActions। Draft helper: newDraftOwnerId(containerId), editDraftOwnerId(groupKey), editorDraftKey(ownerId)। `canonicalScope` নামে property নেই; সঠিক নাম `editorScope`। Type CQ-তে new owner = topicId; Chapter CQ-তে `new:<chapterId>`; উভয় scope-এ edit owner = `edit:<groupKey>`।
+  - CqCategory: id, name, archived, description, color, icon, sortOrder। Type CQ ও Chapter CQ entity থেকে mapper।
+  - CqQuestionTypeOption: id, label, active, code, sortOrder। Chapter CQ-তে এগুলো CqLabel থেকে derive হয়; Type CQ-তে catalog row থেকে।
+  - CqCrumb: id, label, level। Route/path field নেই; navigation host level ও ID ব্যবহার করে। Type: বিষয় › অধ্যায় › টপিক; Chapter: বিষয় › অধ্যায়।
+  - CqQuestionStore হলো minimum core port: observeGroups, observeBoards, observeCategories, observeQuestionTypes, loadGroup, deleteGroup(s), addCustomBoard, addBoardByName। Search, Editor, StimulusCategory, Clipboard ও LegacyDraft আলাদা capability interface-এ: CqQuestionSearchStore, CqQuestionEditorStore, CqStimulusCategoryStore, CqQuestionClipboardStore, CqLegacyDraftStore। Canonical EditorSessionDraft-এর Chapter contract Part 2-তে আলাদা যোগ হবে।
+  - TypeCqQuestionStoreAdapter core port-এর সঙ্গে বর্তমান Type CQ-তে সমর্থিত capability interface-গুলো implement করে; TypeCqQuestionRepository/TypeCqRepository-কে delegate করে।
+  - [v0.2.112 current implementation] ChapterCqQuestionStoreImpl core port-এর পাশাপাশি CqQuestionSearchStore, CqStimulusCategoryStore, CqQuestionEditorStore ও CqQuestionClipboardStore implement করে। CqLegacyDraftStore implement করে না; Chapter canonical EditorSessionDraft UI/owner lifecycle আলাদা completion gate এবং এখনো অসম্পূর্ণ।
+  - ChapterCqGroupMapper: Chapter row + batch metadata → SavedGroup (pure Kotlin, test সহজ)।
+
+৩.২ যে ফাইলগুলোতে "scope/store" parameter যোগ হবে (default = Type CQ-র আজকের মান)
+  [পরিকল্পিত scope injection target; সবগুলো সম্পূর্ণ নয়] QuestionCard/CqCardList imageScope parameter এখন Type-default সহ আছে এবং Chapter list CHAPTER_CQ inject করে। Detail/Editor/Edit screens ও সংশ্লিষ্ট ViewModel, Filter/Header/global search-এর full scope wiring এখনও পৃথক completion gate; §২১.৪ দেখুন।
+  নিয়ম: প্রতিটি নতুন parameter-এর default মান আজকের Type CQ আচরণ। Type CQ-র call-site-এ কোনো বদল ছাড়াই কম্পাইল হওয়া উচিত (যেখানে ViewModel-এর constructor store নেয় সেখানে Type CQ-র ফ্যাক্টরিতে adapter বসে — এটুকুই Type CQ-র দিকে একমাত্র বদল)।
+  নাম নিয়ে: QuestionGroupInput.topicId ও GroupEditInput.topicId এখন বদলানো হবে না (comment-এ "Type CQ-তে টপিক, Chapter CQ-তে অধ্যায়")। কম্পাইলার ছাড়া মাঝারি rename ঝুঁকিপূর্ণ; সব স্থির হলে ঐচ্ছিক যান্ত্রিক ধাপ Z-তে containerId-এ বদল।
+
+৩.৩ কী শেয়ার, কী আলাদা
+  শেয়ার (একই কোড): কার্ড, তালিকা, ফিল্টার/বাছাই UI, দুই এডিটর ও তাদের ViewModel, detail, SavedGroup/QuestionGroupInput/GroupEditInput ও সব domain rules (QuestionRules, QuestionEditRules, QuestionSearchRules, CardSort, QuestionCardRules), ছবির/ক্রপ/ড্র UI, board picker, বোর্ড ক্যাটালগ, EditorSessionDraft codec, SelectedQuestionStore, paper/PDF।
+  আলাদা (কখনো মিশবে না): Entity, DAO, Room relation, repository/store বাস্তবায়ন, transaction, ImageScope ও media namespace, ক্যাটাগরি টেবিল, subject/chapter id, draft মালিক-ধরন ও key, clipboard এর container-id যাচাই, paper FK (SET NULL)।
+  Chapter-এ বিশেষ আচরণ: capability flag দিয়ে। (প্রশ্নের ধরন বাছাই লুকানো, টপিক-সম্পর্কিত মেনু নেই, breadcrumb ছোট।) flag দিয়ে না হলে তবেই ফাইল-কপি (নিরাপত্তা-জাল)।
+
+৩.৪ প্রশ্নের ধরন
+  Chapter-এ question_type_id সংরক্ষিত হবে না। Chapter mapper SavedSubQuestion.questionTypeId = label.typeId বসাবে (ক=জ্ঞানমূলক, খ=অনুধাবনমূলক, গ=প্রয়োগমূলক, ঘ=উচ্চতর দক্ষতা)। CardSort ও QuestionSearchRules-এর "প্রশ্নের ধরন" বাছাই/ফিল্টার তাই বদল ছাড়াই কাজ করবে। Chapter মোডে editor-এ প্রতি label-এ ধরন বদলানোর নিয়ন্ত্রণ লুকানো।
+
+===============================================================================
+৪. ডেটা-সঠিকতার নিয়ম (সব ধাপে প্রযোজ্য)
+===============================================================================
+৪.১ Atomic group save/update (Chapter DAO)
+  - saveChapterGroup(): উদ্দীপক (থাকলে) + সব প্রশ্ন + solution parts + question/stimulus boards + question categories + stimulus images + (ধাপ E1-র পরে) stimulus categories + ড্রাফট মোছা — একটি Room transaction-এ। commit-এর পর read-back: group key, প্রশ্নসংখ্যা, label-ক্রম, ছবি/সমাধানের ক্রম, ক্যাটাগরি id।
+  - updateChapterGroup(): বিদ্যমান question id অক্ষত; নতুন label যোগ; বাদ দেওয়া label পরিষ্কার; stimulus/ছবি/সমাধান/বোর্ড/ক্যাটাগরি replace; FTS সামঞ্জস্য; ড্রাফট মোছা। একটি child ব্যর্থ হলে সব rollback; "অর্ধেক কার্ড" থাকবে না।
+  - ফলাফল ধরন Type CQ-র মতো (Saved, Empty, TooLong, GroupMissing, Failed ইত্যাদি); একই label দুবার থাকলে স্পষ্ট ত্রুটি, অজানা label নীরবে ক/খ/গ/ঘ-তে বদলানো যাবে না।
+৪.২ ড্রাফট
+  - EditorSessionDraft schema v2; একাধিক questionBlocks encode/decode। মালিক-ধরন "chapter_cq"। key নিয়ম CqScopeSpec থেকে (অংশ ১৩, ন-২): নতুন = draft:chapter_cq:editor:new:<chapterId>; সম্পাদনা = draft:chapter_cq:editor:edit:<groupKey>। শেয়ার করা ViewModel আর "type_cq" বা EditorScope.TYPE_CQ hard-code করবে না।
+  - v3.4: ChapterCqEditorSnapshot ও pre-v2 reader নতুন editor-এ আসবে না (সিদ্ধান্ত ১৫)। পুরোনো ফরম্যাটের ড্রাফট ধাপ F-এ app_metadata flag দিয়ে একবার মুছে ফেলা হবে (নিচে)। decode-এ scope/ownerId না মিললে ড্রাফট উপেক্ষা ও discard, কখনো ক্র্যাশ নয়।
+  - সফল সংরক্ষণে ড্রাফট মুছবে, ব্যর্থ হলে থাকবে। rotation, process death, দ্রুত টাইপ, দেরিতে লেখা draft writer race — test।
+৪.৩ Paper
+  - source প্রশ্ন মুছলে paper item থাকে, snapshot_json অপরিবর্তিত, source id null; paper preview/PDF snapshot থেকে ঠিক আঁকে। এটা test দিয়ে নিশ্চিত হবে (১ নম্বর অংশের সতর্কতা)।
+৪.৪ ছবি
+  - প্রতিটি ছবি-লোড/ইমপোর্ট/ডিলিট/প্রিভিউ পথে ImageScope scope থেকে আসবে (hard-code নয়)। ছবির cache key আজ "<ফাইলের absolutePath>|lastModified|length|sample", আর path-এ media/<scope.folder> থাকে, তাই scope key-তে আগে থেকেই অন্তর্ভুক্ত; আলাদা বদল লাগবে না (v3.3-এর "key-তে scope যোগ" বাদ)। stimulus ছবির width/height mapper-এ থাকবে (card-এর উচ্চতা লাফ না দিতে)।
+  - v3.4 সংশোধন: reference দেখা হবে শুধু একই scope-এর (ImageReferenceResolver ও ImagePipeline.deleteImage scope-ভিত্তিক; কোনো কার্ড ছবি ব্যবহার করলে deleteImage মুছতে অস্বীকার করে; OrphanMediaCollector প্রতিটি scope-এর media/<scope.folder>-এ ও সেই scope-এর known path দিয়ে চলে)। "দুই CQ ও paper দেখা" বাদ: paper-এর ছবি আলাদা paper_media-তে, তার collector আলাদা (papers.collectOrphanMedia)। ফাইল মোছা DB commit-এর পর, unreferenced নিশ্চিত হলে।
+৪.৫ ক্লিপবোর্ড
+  - Entry(scope, containerId, groupKey)। Chapter থেকে কপি করলে শুধু Chapter-এ পেস্ট; Type CQ-র টপিকে পেস্ট করা যাবে না এবং উল্টোটাও না।
+৪.৬ Type CQ-র আচরণ বদলাবে না
+  - প্রতিটি ধাপে Type CQ-র বিদ্যমান JVM test সবুজ। সেই সঙ্গে Type CQ-র ফোন-চেকলিস্ট (নিচে) প্রতিটি ধাপে।
+
+===============================================================================
+৫. ধাপে ধাপে বাস্তবায়ন
+===============================================================================
+প্রতিটি ধাপ আলাদা ZIP + হালনাগাদ plan txt + change log + test report। কোনো ধাপ আপনার CI/ফোন-ফল না আসা পর্যন্ত পরের ধাপে যাব না। কম্পাইল/test না চালানো গেলে "চালানো হয়নি" স্পষ্ট লেখা থাকবে।
+
+ধাপ A1 — audit ও নিরপেক্ষ ধরনগুলো (শুধু নতুন ফাইল; পুরোনো কোডে আচরণ-বদল নেই)
+  - audit (ZIP-এর আসল অবস্থা লিখে নেওয়া; v3.3-এ যাচাই করা তথ্য অংশ ১২-তে): ListScreen-এর breadcrumb ৩টি নাম ও topicPath?.topic?.id (পেস্টের লক্ষ্য) কীভাবে CqCrumb/containerId-এ যাবে; ViewModel-এর বাড়তি parameter (duplicateChecker, addCategoryAction, importEdit); ImageScope.TYPE_CQ-র ১৮ লাইন; ক্যাটাগরি/প্রশ্নের-ধরন entity-র ব্যবহার; new-draft ও edit-draft key; clipboard; Type CQ-র ধূসর action-এর তালিকা; duplicate-প্রশ্ন নীতি (Chapter-এ আজ countDuplicateQuestion আছে, Type CQ-তে কী হয় মিলিয়ে একই নীতি); OrphanMediaCollector scope-নিরপেক্ষ কিনা; AppNavHost-এর showBottomBar; Concept window নেই তা নিশ্চিত।
+  - v3.4 audit-এ যোগ: (ক) QuestionEditorViewModel ও QuestionEditViewModel-এর hard-coded "type_cq", EditorScope.TYPE_CQ ও "draft:type_cq:editor:…" string; (খ) TypeCqDraftAdapter-এ scope = TYPE_CQ বাঁধা (লাইন ~৫৫): scope parameter নেবে, নইলে Chapter-এর আলাদা adapter; (গ) legacy DraftText fallback (loadEditDraft/saveEditDraft) Chapter-এ null/no-op; (ঘ) SaveResult/UpdateResult-এর সব when-ব্যবহার (UI-তে প্রায় ৪০টি রেফারেন্স-লাইন): নতুন variant যোগ হবে না, তাই কম্পাইল-ঝুঁকি নেই; (ঙ) AppSourceInfo/versionName/ZIP-নামের মিল (ন-১)।
+  - নতুন ফাইল: CqScopeSpec, CqModels, CqHierarchySource, CqQuestionStore, CqQuestionCapabilities, TypeCqQuestionStoreAdapter, ChapterCqGroupMapper, ChapterCqQuestionStoreImpl। Type adapter-এর direct integration contract test Part 2 A3-এর আগে যোগ হবে; Part 1-এ এটি তৈরি হয়েছে বলে দাবি নয়।
+  - কোনো পুরোনো ফাইল বদলায় না, তাই কম্পাইল-ঝুঁকি খুব কম; CI সবুজ হলে A2।
+
+ধাপ A2 — নিরপেক্ষ ধরনের parameter UI-তে (দৃশ্যমান বদল নেই)
+  - ImageScope-এর ১৮ লাইন scope থেকে (QuestionCard ২, QuestionDetailScreen ২, QuestionEditScreen ৭, QuestionEditorScreen ৭)।
+  - ক্যাটাগরি entity (TypeCqQuestionCategoriesEntity) আছে ৮টি ফাইলে: QuestionListScreen, QuestionListViewModel, QuestionEditorViewModel, QuestionEditViewModel, TypeCqFilterSheet, QuestionFilterBar, QuestionCard, GlobalSearchScreen। প্রশ্নের-ধরন entity (TypeCqQuestionTypesEntity) ৬টি ফাইলে: তিন ViewModel, TypeCqFilterSheet, QuestionFilterBar, GlobalSearchScreen। এই ধাপে composable/screen-গুলো (ListScreen, Card, FilterSheet, FilterBar, GlobalSearchScreen) CqCategory/CqQuestionTypeOption নেবে; তিন ViewModel-এর ধরন ধাপ A3-এ বদলাবে।
+  - CardClipboard.Entry-তে scope। প্রতিটির default = Type CQ-র আজকের মান। Type CQ-র call-site-এ মান-রূপান্তর mapper বসে।
+  - গেট: grep-গেট (এই ছয় composable ফাইলে entity-র অবশিষ্ট ব্যবহার ০; ImageScope.TYPE_CQ hard-code ০), বিদ্যমান JVM, CI, Type CQ ফোন-চেকলিস্ট (ছবি, ক্যাটাগরি, ফিল্টার, global search, clipboard)।
+
+ধাপ A3 — ViewModel-গুলো CqQuestionStore নেবে (Type CQ adapter দিয়ে)
+  - QuestionListViewModel (topicId, TypeCqQuestionRepository, TypeCqHierarchyRepository, categoriesFlow, questionTypesFlow), QuestionEditorViewModel ও QuestionEditViewModel (topicId/groupKey, TypeCqQuestionRepository, categoriesFlow, questionTypesFlow, duplicateChecker, addCategoryAction, importEdit) এখন CqQuestionStore + CqHierarchySource + নিরপেক্ষ flow নেবে। importEdit (ফোল্ডার-ইমপোর্ট সম্পাদনা) Type CQ-তেই থাকবে; Chapter null দেয়।
+  - AppNavHost-এ তিনটি ViewModel factory (প্রশ্ন-তালিকা, নতুন, সম্পাদনা) adapter দিয়ে বসবে। CqImport*/CqMultiImport* এখনো সরাসরি TypeCqQuestionRepository ধরে থাকবে; এগুলো এই কাজের বাইরে।
+  - Type CQ-র repository/DAO অপরিবর্তিত।
+  - গেট: পূর্ণ Type CQ চেকলিস্ট (নতুন প্রশ্ন + অ্যাপ বন্ধ করে খোলা, সম্পাদনা, খোঁজা, ফিল্টার, ক্যাটাগরি, কপি/পেস্ট, ডিলিট, ফোল্ডার ইমপোর্ট, Create/PDF), instrumented। এখানে ব্যর্থ হলে Chapter-এ হাত দেওয়া হবে না।
+  - বিদ্যমান test সবুজ; scope default ও adapter ১:১ delegate test।
+
+ধাপ B — Chapter read model ও store (শুধু পড়ার দিক + মোছা)
+  - ChapterCqGroupMapper: stimulusId অনুযায়ী গ্রুপ; label-ক্রম ক→খ→গ→ঘ; questionTypeId = label.typeId; ছবির মাপসহ; বোর্ড; ক্যাটাগরি; ক্রমিক TEXT/IMAGE সমাধান; paper usage (ক্যাটাগরি id/নাম, linkedAt); গড় রেটিং ও unfilteredFallbackRating Type CQ-র QuestionCardRules-এর সঙ্গে একই নিয়মে।
+  - ChapterCqQuestionStoreImpl (প্রথম অংশ): observeGroups(chapterId) (flowOn Default, invalid/cross-Chapter row বাদ), observeBoards/categories/questionTypes, deleteGroup(s), loadGroup এবং custom-board operation। Metadata scoped batch flows/query দিয়ে; প্রতি কার্ডে N+1 query নয়।
+  - বর্তমান code contract-এ CqQuestionStore হলো minimum core port; Search, Editor, StimulusCategory, Clipboard ও LegacyDraft আলাদা capability interface। তাই ChapterCqQuestionStoreImpl-কে অসম্পূর্ণ capability-র null/no-op/Failed stub দিতে হয় না এবং সে capability advertise-ও করে না। কোনো UI control চালুর আগে সংশ্লিষ্ট store capability cast/DI wiring ও flag একই ধাপে implement করতে হবে।
+  - AppContainer-এ chapterCqQuestions (store) lazy বসবে।
+  - ChapterCqQuestionStoreTest Chapter core integration behavior পরীক্ষা করে। TypeCqQuestionStoreAdapter-এর direct core/capability integration contract test Part 2 A3-এর আগে যোগ করে CI-তে চালাতে হবে; Part 1-এ dual-store contract test সম্পন্ন বলে গণ্য নয়।
+  - Part 1-এ JVM mapper ও Chapter-scoped read/delete integration test source আছে। v0.2.110 ZIP-এ deterministic ১২০০-card Chapter core count/order instrumented test source ইতিমধ্যে আছে (`maps1200ChapterGroupsInStableDatabaseOrder()`); source উপস্থিত, কিন্তু CI-তে NOT RUN। TypeCqQuestionStoreAdapter-এর direct contract test এখনো নেই। ১২০০-card UI performance run আলাদা Part 3 gate (§১৫.৪)।
+  - Acceptance: পুরোনো Chapter কার্ডের সব ডেটা mapper-এ হারানো ছাড়া উপস্থিত।
+
+  কোন ধাপে কোন capability চালু হবে (এটি core method-এর তালিকা নয়):
+    B: CqQuestionStore core read/delete/catalog ও board add।
+    D: CqQuestionSearchStore (Chapter search/FTS)।
+    E1: CqStimulusCategoryStore (Chapter stimulus-category link)।
+    F/G: CqQuestionEditorStore + পৃথক canonical EditorSessionDraft contract (new/edit)।
+    H: CqQuestionClipboardStore (duplicate/copy)।
+    CqLegacyDraftStore কেবল Type CQ-র transitional legacy DraftText bridge; Chapter canonical draft এর অংশ নয়।
+
+  v3.3 সংশোধন: Chapter-এর আজকের ChapterCqCardMetadata-তে আছে শুধু ছয়টি map (প্রশ্নের বোর্ড, সমাধান, paper usage, উদ্দীপকের বোর্ড, উদ্দীপকের ছবি, রেফারেন্স)। কার্ডের জন্য দুটি জিনিস নেই, তাই নতুন DAO query লাগবে:
+    ১. প্রশ্নের ক্যাটাগরি-লিংক (অধ্যায়ের সব প্রশ্ন একসঙ্গে, batch)।
+    ২. paper-ক্যাটাগরি ব্যবহার (paper category id/নাম ও linkedAt, নতুন থেকে পুরোনো): আজকের QuestionPaperUsageDb-তে শুধু paperId, shortName, title আছে; SavedGroup.PaperUsage-এ categoryId, categoryName, linkedAt লাগে। Type CQ-র TypeCqPaperCategoryUsageDb query (ORDER BY linked_at DESC) দেখে একই নিয়মে।
+  এই query-গুলো Room-এ কম্পাইল-সময়ে যাচাই হয়, তাই CI-তে ভুল ধরা পড়বে; change log-এ SQL আলাদা করে লেখা থাকবে।
+
+ধাপ C — Chapter প্রশ্ন-তালিকা শেয়ার করা UI-তে (প্রথম বড় দৃশ্যমান লাভ)
+  - Chapter প্রশ্ন route শেয়ার করা QuestionListScreen খুলবে (scope = CHAPTER_CQ, store = Chapter store)। হেডার "প্রশ্ন", Filter ও খুঁজুন আইকন, ⋮ মেনু, "+QA", breadcrumb "বিষয় › অধ্যায়", "নির্বাচিত: N … মোট: N", LazyColumn + ৪০টি করে, Type CQ-র কার্ড।
+  - Filter ও খুঁজুন ধাপ D পর্যন্ত বন্ধ (ধূসর), ভুয়া সফলতার বার্তা বা dead click নয়। কার্ডের উদ্দীপক-ক্যাটাগরি dropdown ধাপ E1 পর্যন্ত ধূসর।
+  - নতুন editor ধাপ F-এ আসবে। পুরোনো dialog editor ChapterCqWorkspaceScreen-এর ভেতরেই, আলাদা route থেকে সরাসরি খোলা যায় না। তাই ধাপ C-তে "+QA" ও কার্ড ⋮-এর "সম্পাদনা" ধূসর, আর ⋮ মেনুতে সাময়িক একটি আইটেম "পুরোনো উইন্ডো" থাকবে, যা পুরোনো ChapterCqWorkspaceScreen (আলাদা …/legacy route-এ জীবিত) খোলে; সেখানে যোগ/সম্পাদনা আগের মতোই চলে। পুরোনো ফাইলে কোনো বদল লাগে না। ধাপ F-তে "+QA" নতুন পাতা খোলে, ধাপ G-তে সম্পাদনা; ধাপ Z-তে legacy মোছা।
+  - নির্বাচন ও ডিলিট: বৈশ্বিক SelectedQuestionStore-এর Chapter scope ও ৪০০-id chunk মোছা অপরিবর্তিত।
+  - ইচ্ছাকৃত আচরণ-পরিবর্তন (নিশ্চিত করবেন): কার্ডে নম্বর ও সংক্ষিপ্ত উত্তর দেখানো বন্ধ (Type CQ-র মতো), প্রতি-প্রশ্নের আলাদা বিস্তারিত/সম্পাদনা/কপি বোতাম নেই।
+  - পারফরম্যান্স পরিমাপ: ১২০০ ও ৫০০০ কার্ডে প্রথম লোডের সময়/মেমরি। পুরো অধ্যায় মেমরিতে আসা সমস্যা হলে আলাদা "DB paging" ধাপ প্রস্তাব করা হবে; এই plan-এ paging আছে বলে দাবি নয়।
+  - Test: JVM কার্ড-সংখ্যা/লাইন; instrumented তালিকা খোলা, নির্বাচন, ডিলিট, scroll; Create উইন্ডো থেকে প্রশ্নপত্র ও PDF; ছবি দেখা যায় কিনা (scope ঠিক কিনা)।
+  - v3.4 test: legacy route ও নতুন তালিকা একসঙ্গে থাকায় — পুরোনো ChapterCqWorkspaceScreen (legacy route) দিয়ে প্রশ্ন যোগ/সম্পাদনা/মোছার পর নতুন শেয়ার করা তালিকায় ফিরে এলে কার্ড ঠিক রিফ্রেশ হয় কিনা (Room Flow invalidation), এবং নির্বাচিত কার্ড legacy দিয়ে মুছলে selection ও Create উইন্ডোর সংখ্যা কমে কিনা।
+
+  v3.3 সংযোজন (nav-এর আসল গঠন): Type CQ-র তালিকা AppNavHost-এ ViewModel factory + ListScreen callbacks (onAdd, onEdit, onDelete, onCopy, selectedKeys, onToggleSelected, onSelectionChange, onGroupsChanged, clipboard, onCreateFromFolder) দিয়ে জোড়া। Chapter-এর বর্তমান composable (ChapterCqWorkspaceScreen-কে ডাকা) একই ধাঁচে বদলাবে:
+    - নির্বাচন: কার্ড-কী "s-<stimulusId>" / "q-<questionId>" — Type ও Chapter দুটিতেই একই বিন্যাস (SelectedQuestions.groupKey), তাই paper/PDF-এর দিকে কিছু বদলায় না; শুধু scope = SCOPE_CHAPTER_CQ।
+    - clipboard ধাপ H পর্যন্ত null (ListScreen-এ nullable), onCreateFromFolder ধূসর/অনুপস্থিত।
+    - old ChapterCqWorkspaceScreen-এর referenceRepository হিসেবে typeCqData থেকে বোর্ড/ধরনের catalog পড়া হয়; নতুন পথে বোর্ড catalog শেয়ার (observeBoards) থাকবে, ধরন label থেকে।
+
+ধাপ D — খোঁজা, ফিল্টার, বাছাই (Chapter)
+  - FTS audit (v3.3): chapter_cq_question_fts ও type_cq_question_fts দুটিই কেবল question_text ও short_answer index করে (CanonicalDatabaseObjects)। উদ্দীপক Type CQ-তেও FTS-এ নয়: store.search-এ in-memory ভাবে (QuestionSearchRules) মেলানো হয়। তাই FTS schema বদলানো হবে না (বদলালে migration লাগত) — Type CQ-র সঙ্গে হুবহু একই কাঠামো।
+  - chapterCqFtsMatch(chapterId, match): QuestionBankDatabase-এর extension function (Type CQ-র typeCqFtsMatch-এর মতো, কারণ Room FTS query কম্পাইলে যাচাই করে না); "SELECT q.question_id FROM chapter_cq_question_fts f JOIN chapter_cq_questions q ON q.fts_id = f.rowid WHERE f.chapter_cq_question_fts MATCH ? AND q.chapter_id = ?"। Chapter store-এ এই ফাংশন parameter হিসেবে ঢুকবে (Type repository-তে যেভাবে ঢোকে)।
+  - search() Type CQ-র QuestionSearchRules অপরিবর্তিত ব্যবহার করে (শব্দ, prefix, #hashtag, সব শব্দ মিলতে হবে, বোর্ড/সাল)। বাংলা tokenizer (unicode61 tokenchars) একই। আংশিক label মিললে কার্ডের পূর্ণ metadata ও fallback রেটিং হারাবে না।
+  - Filter পাতা: বোর্ড/সাল, Chapter ক্যাটাগরি (প্রশ্ন), রেটিং; বাছাই: ডিফল্ট, রেটিং, মোট নম্বর, প্রশ্নের ধরন (label)। filter পরিষ্কার করলে sort reset হয় না (Type CQ-র মতো); "দৃশ্যমান: N / মোট: N"। উদ্দীপক-ক্যাটাগরি ফিল্টার ধাপ E1-র পর।
+  - GlobalQuestionSearch ইতিমধ্যে chapter_cq_question_fts ধরে (GlobalQuestionSearch.kt) — শুধু regression test।
+  - Search capability-এর আলাদা contract test হবে; core CqQuestionStore contract-এর সঙ্গে search মেশানো যাবে না। hashtag test (Type CQ-তে এই বাগ আগে হয়েছিল) বাধ্যতামূলক।
+
+ধাপ E1 — উদ্দীপকের ক্যাটাগরি: DB v3 ও পুরো ক্যাটাগরি lifecycle
+  - নতুন টেবিল chapter_cq_stimulus_category_links (stimulus_id, category_id, assigned_at; PK(stimulus_id, category_id); stimulus FK ON DELETE CASCADE; category FK ON DELETE RESTRICT; index)। Migration 2→3; Room schema 3.json; SQL reference; canonical contract test আপডেট। পুরোনো ডেটা migrate নেই (আগে সম্পর্ক ছিল না)।
+  - CategoryDataDao-র lifecycle বাড়াতে হবে: ব্যবহার-সংখ্যা = প্রশ্ন-লিংক + উদ্দীপক-লিংক; archive/delete কেবল দুই ধরনের লিংক শূন্য হলে; reassign-এর আগে touchChapterQuestionsOfCategory ও touchChapterStimuliOfCategory দিয়ে parent row observer invalidate, তারপর একই transaction-এ দুই ধরনের link copy/delete/archive; rename/reorder/delete/archived ফিল্টারে উদ্দীপক-লিংক বিবেচনা; ক্যাটাগরি ব্যবস্থাপনা পাতার "ব্যবহৃত" সংখ্যা দুটিই ধরে। Type CQ-র বিদ্যমান touch-before-reassign আচরণ Chapter-এও সমতুল্য হবে।
+  - এই ধাপে কার্ডের dropdown চালু (scope flag hasStimulusCategories) ও filter-এ উদ্দীপক-ক্যাটাগরি।
+  - Chapter store-এর setStimulusCategories চালু।
+  - Test: RoomMigration2To3Test, v1→2→3 chain, RoomSchemaParityTest, CanonicalSqlContractTest, MigrationIndexNameTest, ক্যাটাগরি count/archive/reassign, Type CQ ক্যাটাগরি regression।
+  - v3.4 — Room ফাইল ও test-এর আসল তালিকা (কোডে hard-coded): RoomSchemaParityTest (version == 2, 2.json, QuestionBank_SQLite_Schema_v1_2.sql) এবং CanonicalSqlContractTest (v1_2.sql ৬ জায়গায়, migrations/1_to_2 …sql) — E1-এ বদলাবে: নতুন database/QuestionBank_SQLite_Schema_v1_3.sql, database/migrations/2_to_3_chapter_stimulus_category_links.sql, test-এ version 3, 3.json, v1_3.sql, 2→3 migration test।
+  - v3.4 — 3.json হাতে লেখা যাবে না: Room নিজে identityHash গণনা করে CI build-এ schemas/…/3.json বানায়। তাই E1 দুই ধাপে: (১) ZIP-এ entity, MIGRATION_2_3, SQL ও test-এর বদল; (২) CI build-এর তৈরি 3.json আপনি পাঠাবেন (বা CI artifact), পরের ZIP-এ বসবে। (১)-এর CI-তে RoomSchemaParityTest 3.json না থাকায় লাল হবে — test report-এ আগেই লেখা থাকবে, এটা প্রত্যাশিত।
+  - ড্রাফট পরিষ্কার Room migration-এ নয় (E1-এর পর ও F-এর আগে legacy editor ড্রাফট লিখতে পারে); সেটা ধাপ F-এ।
+  - rollback (সিদ্ধান্ত ১৫): ডেটা পরীক্ষামূলক, তাই migration গোলমাল করলে ফেরার পথ = অ্যাপ ডেটা মুছে/নতুন ইনস্টল। আসল ডেটা ঢোকার পর এই ধাপ আর এভাবে চলবে না — তখন E2 আগে।
+  - ঝুঁকি: মাঝারি (migration)। কারণ আগে ধাপ A–D ফোনে স্থিতিশীল, তাই ভুলের উৎস আলাদা করা সহজ।
+
+ধাপ E2 — Backup/restore: পুরোনো ব্যাকআপ (স্থগিত; আসল ডেটা ঢোকার আগে বাধ্যতামূলক)
+  - v3.4 সিদ্ধান্ত: বর্তমান ডেটা পরীক্ষামূলক, তাই v1/v2 ব্যাকআপ restore-সমর্থন এখন বানানো হচ্ছে না।
+  - তবে এখনই যা হবে (ছোট, E1-এর সঙ্গে): v2 ব্যাকআপ restore করতে গেলে BackupInspector-এর প্রত্যাখ্যান-বার্তা স্পষ্ট বাংলায় বলবে "এই ব্যাকআপ পুরোনো সংস্করণের; এই সংস্করণে restore করা যায় না", কোনো ফাইল না বদলে। (আজ identity hash না মিললে সাধারণ প্রত্যাখ্যান।)
+  - আজকের পথ (কোড থেকে): BackupInspector.inspect(file, expectedHash) identity hash না মিললে প্রত্যাখ্যান; BackupService archive যাচাইয়ে databaseVersion ও identityHash সমান চায়; restore একটি cold-start swap (RestoreSwap, Room খোলার আগে)।
+  - ভবিষ্যতে (আসল ডেটা ঢোকার পর, যেকোনো schema-বদলের আগে): "পুরোনো hash-তালিকা" কাঠামো (v1, v2 — 1.json/2.json-এর identityHash) + ব্যাকআপের অস্থায়ী কপিতে migration চালিয়ে integrity_check, foreign_key_check ও চূড়ান্ত hash যাচাই; মূল ফাইল অপরিবর্তিত। ক্রম-নিয়ম: এই কাঠামো সবসময় নতুন schema-বদলের আগে বা একই ZIP-এ আসবে, পরে নয়; এবং বদলের আগে হাতে-নেওয়া ব্যাকআপ বাধ্যতামূলক।
+  - Test (ভবিষ্যতে): BackupRestore v2→v3 ও v1→v2→v3, ভাঙা/ফাঁকা backup, মূল ফাইল অপরিবর্তিত। এখন: বিদ্যমান BackupRestoreTest সবুজ + নতুন প্রত্যাখ্যান-বার্তার test।
+
+ধাপ F — নতুন প্রশ্ন (full-screen editor) Chapter-এ
+  - route: chapter_cq/subjects/{subjectId}/chapters/{chapterId}/questions/new। শেয়ার করা QuestionEditorScreen/ViewModel (scope = CHAPTER_CQ)। এক উদ্দীপকের ক/খ/গ/ঘ একসঙ্গে; Minimum/Full মোড, undo/redo, রেটিং, বোর্ড, ক্যাটাগরি (প্রশ্ন ও উদ্দীপক), ছবি, ক্রমিক সমাধান।
+  - Chapter store-এ saveGroup (৪.১ অনুযায়ী) ও draft load/save। "+QA" এখন নতুন পাতা খুলবে (legacy সংযোগ এই অংশের জন্য বাদ)।
+  - প্রশ্নের ধরন বাছাই লুকানো।
+  - v3.4 ড্রাফট (legacy adapter বাদ, সিদ্ধান্ত ১৫): Chapter-এর পুরোনো new-question ড্রাফট রূপান্তর হবে না। ধাপ F-এর প্রথম চালুতে একবার: app_metadata-র flag (যেমন chapter_cq_draft_format = 2) না থাকলে chapter_cq draft-এর exact key list বা substr(key, 1, length(:prefix)) = :prefix দিয়ে মুছে flag বসানো; SQL LIKE নয়, কারণ underscore wildcard। এরপর শুধু নতুন key: draft:chapter_cq:editor:new:<chapterId>। "new:<chapterId>:group:<stimulusId>" key আর ব্যবহার হবে না (বিদ্যমান কার্ডে label যোগ হয় ধাপ G-র সম্পাদনায়)।
+  - শেয়ার করা QuestionEditorViewModel-এর hard-coded "type_cq", EditorScope.TYPE_CQ ও "draft:type_cq:editor:…" string (editor-এর লাইন ~১২৪-১৫৮, ৪৪৯) CqScopeSpec থেকে আসবে।
+  - Chapter অধ্যায় মুছলে ড্রাফট পরিষ্কার (আজ ChapterCqDataDao.deleteChapterIfEmpty/deleteSubjectIfEmpty-এ ড্রাফট মোছা নেই; Type CQ-র deleteIfEmpty draft key নেয়): একই transaction-এ draft:chapter_cq:editor:new:<chapterId> ও edit:s-/q- ড্রাফট মুছবে। নইলে অনাথ ড্রাফট জমে। এই ছোট DAO বদল ধাপ F-এ (I1 পর্যন্ত অপেক্ষা নয়)।
+  - Test: ড্রাফট-সহ ফাঁকা অধ্যায় মোছা → ড্রাফট থাকে না।
+  - Test: contract test (save অংশ); instrumented: group তৈরি, rollback, অ্যাপ বন্ধ করে ড্রাফট ফেরা, rotation, বহু label, ছবি/সমাধানের ক্রম, FTS-এ খোঁজা যায়।
+  - Acceptance: নতুন কার্ড এক transaction-এ সম্পূর্ণ সংরক্ষিত; অর্ধেক কার্ড হয় না।
+  - ViewModel-এর বাড়তি parameter: duplicateChecker ← Chapter-এর countDuplicateQuestion (নীতি ধাপ A1-এ Type CQ-র সঙ্গে মেলানো); addCategoryAction ← container.categories.addChapterCategory; importEdit = null।
+
+ধাপ G — সম্পাদনা ও বিস্তারিত পাতা
+  - route: …/questions/edit/{groupKey}। শেয়ার করা QuestionEditScreen/EditViewModel: পুরো কার্ড, label যোগ/মুছা (স্থির question id), stimulus/বোর্ড/ক্যাটাগরি/রেটিং/ছবি/সমাধান বদল; updateChapterGroup transaction।
+  - QuestionDetailScreen Chapter scope-এ।
+  - Edit-draft: key = draft:chapter_cq:editor:edit:<groupKey> (CqScopeSpec.editDraftOwnerId), load/save/discard; সফল সংরক্ষণে মোছা। আগের dialog editor ও তার ড্রাফট coordinator কেবল F ও G যাচাই হওয়ার পর বাদ (ধাপ Z)। ধাপ G-র শুরুতে একবার legacy-ফরম্যাটের edit-ড্রাফট (key edit:<questionId>, s-/q- ছাড়া) মোছা (flag দিয়ে)।
+  - Test: সব label আপডেট/যোগ/মুছা; পুরোনো ড্রাফট restore; ছবি+সমাধান; read-back; process death; delayed draft write; FTS refresh।
+  - Global Search (v3.3, গুরুত্বপূর্ণ): GlobalSearchScreen-এ Chapter ফলাফলে "বিস্তারিত খুলুন" চাপলে আজ পর্দার ভেতরেই ChapterCqQuestionDetailDialog খোলে (chapterDetailId); শুধু Type CQ-র জন্য onOpenTypeCq আছে। তাই ধাপ G-তে onOpenChapterCq callback যোগ হয়ে নতুন Chapter detail route খুলবে। এটি করার আগে ধাপ Z-তে ওই dialog মোছা যাবে না — না হলে Global Search ভেঙে যাবে।
+
+ধাপ H — কপি / কাট / পেস্ট / ডুপ্লিকেট
+  - Chapter→Chapter। copyGroupToContainer পূর্ণ কপি (উদ্দীপক, রেফারেন্স, ছবি+মাপ, বোর্ড, ক্যাটাগরি, রেটিং, নম্বর, label, সমাধান; নতুন id)। কাট: পেস্ট সফল হওয়ার আগে source মোছা নয়; ব্যর্থ হলে source অক্ষত; "অংশ-কপি" বা হারানো নেই।
+  - Type CQ-তে যে action আজ ধূসর, Chapter-এও ধূসর (কাট ইত্যাদি) — Type CQ-তে চালু হলে Chapter-এ নিজে থেকে চালু হবে।
+  - Test: বহু-কার্ড কপি, অন্য অধ্যায়ে পেস্ট, একই অধ্যায়ে ডুপ্লিকেট, ব্যর্থ পেস্ট, media মালিকানা, paper snapshot, clipboard পরিষ্কার।
+  - v3.4 নোট: Chapter-এ trigger আছে — একটি stimulus-এর প্রশ্ন অন্য chapter-এ সরানো যায় না (BEFORE UPDATE OF stimulus_id, chapter_id)। তাই copyGroupToContainer সবসময় নতুন stimulus id বানাবে, পুরোনোটি পুনর্ব্যবহার নয়; সেটির test। এছাড়া (stimulus_id, label)-এ UNIQUE index দুই CQ-তেই নেই, তাই "একই label দুবার" আটকানো শুধু কোডে ও contract test-এ।
+
+ধাপ I1 — বিষয় ও অধ্যায়ের তালিকা: Type CQ-র সঙ্গে মেলানো (কোড থেকে যাচাই: বেশির ভাগই parameter)
+  - দুই CQ-ই একই HierarchyListScreen ও HierarchyListViewModel ব্যবহার করে। Type CQ-র বিষয়-তালিকা পাস করে rootCrumb = null ও showHeaderMenu = true (ফলে "বিষয় তালিকা" crumb সারি নেই, ⋮ মেনুতে "ক্রম পরিবর্তন"); Chapter-এর তালিকা আজ rootCrumb = "বিষয় তালিকা" দেয়। কোনো UI কপি লাগবে না: Chapter composable-এ সেই দুই মান বদলানো।
+  - অধ্যায়ে ক্লিক আগে থেকেই সরাসরি প্রশ্ন-তালিকায় যায়।
+  - মোছা এখনো আজকের নিয়মে (শুধু ফাঁকা হলে)।
+  - Test: বিদ্যমান HierarchyListLogicTest ইত্যাদি সবুজ; ফোন-চেক।
+
+ধাপ I2 — বিষয় মোছা ভেতরের সবসহ (Cascade; সবচেয়ে ঝুঁকিপূর্ণ ডেটা-কাজ; আলাদা ZIP)
+  - v3.3 সংশোধন: HierarchyListViewModel-এর countContents/deleteContents কেবল Type CQ-র বিষয়-তালিকা দেয়; অধ্যায়-তালিকায় নেই (অধ্যায় শুধু ফাঁকা হলে মোছা যায়)। তাই "Type CQ-র মতো" = বিষয়-স্তরের cascade; অধ্যায়-স্তরে cascade যোগ করা হবে না (আগের v1–v3 এটা বাড়তি ধরেছিল)। ঐচ্ছিক বিষয়: অধ্যায়-স্তরেও চাইলে আলাদা সিদ্ধান্ত।
+  - Chapter repository-তে countSubjectContents(ids): DeleteCounts, deleteSubjectsWithContents(ids): CascadeDeleteResult (এই দুই ধরন Type-নামযুক্ত নয়, নিরপেক্ষ: Done(counts, imagesRemoved)/NotFound/Failed)। HierarchyListViewModel-এ lambda হিসেবে বসে।
+  - মোছার ক্রম (FK RESTRICT): প্রশ্ন → খালি stimulus → chapter → subject; ৪০০-id chunk; ড্রাফট (অংশ ১৩-র key তালিকা) ও clipboard/selection reference পরিষ্কার; paper source id SET NULL, snapshot থাকে। ছবির ফাইল DB commit-এর পর, একই scope (CHAPTER_CQ)-এর reference দেখে (ImagePipeline.deleteImage(id, ImageScope.CHAPTER_CQ), যা কোনো কার্ড ব্যবহার করলে মুছতে অস্বীকার করে)। মোছার আগে সংখ্যা দেখিয়ে নিশ্চিতকরণ।
+  - v3.4 AppContainer: আজ cleanupImages শুধু typeCqHierarchy-তে, ImageScope.TYPE_CQ hard-code। Chapter-এর জন্য আলাদা chapter hierarchy/cascade wiring: cleanupImages = { ids -> deleteImage(id, ImageScope.CHAPTER_CQ) } এবং afterContentsDeleted = { selectedQuestions.pruneMissing() }। Type CQ-র lambda ছোঁয়া হবে না। Test: Chapter বিষয় মুছলে Type CQ-র ছবি অক্ষত, Chapter ছবি মোছে, অন্য কার্ডের ছবি থাকে।
+  - Test: TypeCqSubjectCascadeDeleteTest-এর সমতুল্য (প্রশ্ন, ছবি, ক্যাটাগরি-লিংক, FTS, paper), ১২০০ id chunk, rollback, Type CQ অপ্রভাবিত, Create উইন্ডোর নির্বাচিত সংখ্যা।
+
+ধাপ I3 — বিষয়ের JSON ইমপোর্ট (Chapter)
+  - HierarchyListViewModel-এর importItems: (List<JsonSubject>) -> HierarchyImportResult। কিন্তু JsonChapter(name, topics) আছে, Chapter CQ-তে টপিক নেই। সুপারিশ: Chapter ইমপোর্টে topics উপেক্ষা করে preview-তে স্পষ্ট সতর্কতা ("টপিক Chapter CQ-তে নেই, বাদ গেল"); অন্য নকশা: topics থাকলে ব্যর্থ। (সিদ্ধান্ত ১৪)
+  - ডুপ্লিকেট নাম ও ভাঙা ইনপুটের যাচাই Type CQ-র মতো। Chapter repository-তে addFromJson।
+  - Test: HierarchyJsonImportTest/ParserTest-এর সমতুল্য।
+
+ধাপ J — ঐচ্ছিক: ফোল্ডার থেকে প্রশ্ন তৈরি (পরে, আপনার অনুমতিতে)
+  - CqImport*-এর parser/format-স্তর পুনর্ব্যবহার; Chapter-এর আলাদা ফোল্ডার চুক্তি, Sample JSON, AI Instruction, saver; topicId/question_type_id বাদ; label যাচাই বাধ্যতামূলক। A–I সম্পূর্ণ ও অনুমোদন ছাড়া শুরু নয়।
+
+ধাপ Z — গুছানো
+  - নতুন route যাচাই হওয়ার পর ChapterCqWorkspaceScreen-এর legacy অংশ, ChapterCqQuestionGroupCard, ChapterCqQuestionDetailDialog কেবল সত্যিই অব্যবহৃত হলে মোছা (GlobalSearchScreen ধাপ G-তে নতুন detail route-এ সরে যাওয়ার পরই; grep-যাচাই বাধ্যতামূলক); অব্যবহৃত repository মেথড/import পরিষ্কার।
+  - ঐচ্ছিক যান্ত্রিক rename: topicId → containerId (শেয়ার করা input ক্লাসে), একটি আলাদা ZIP-এ।
+  - README, CHANGELOG, AppSourceInfo, test matrix, plan txt হালনাগাদ।
+
+ক্রম: A1 → A2 → A3 → B → C → D → E1 → F → G → H → I1 → I2 → I3 → (J) → Z; E2 স্থগিত (আসল ডেটা ঢোকার আগে, যেকোনো schema-বদলের আগে)। E1 দুই অংশে (ZIP, তারপর CI-র 3.json)। (প্রথম বড় দৃশ্যমান পরিবর্তন ধাপ C-তে। A1–A3 তিন টুকরোয়, যাতে একটি ZIP-এ বেশি পুরোনো ফাইল না ছোঁয়া হয় এবং CI ব্যর্থ হলে কারণ আলাদা করা যায়। DB migration ধাপ E1-এ — UI স্থিতিশীল হওয়ার পর, কিন্তু editor-এর save transaction লেখার আগে।)
+
+ধাপের আকার ও ঝুঁকি (সংক্ষেপে):
+  A1 কম | A2 মাঝারি (পুরোনো ফাইল) | A3 মাঝারি (পুরোনো ViewModel) | B মাঝারি (নতুন ডেটা-পড়া ও দুটি নতুন query) | C মাঝারি (নতুন route, পারফরম্যান্স মাপা) | D মাঝারি (FTS) | E1 মাঝারি (migration) | E2 মাঝারি (backup) | F উচ্চ (transaction + ড্রাফট) | G উচ্চ (updateGroup) | H মাঝারি | I1 কম (parameter) | I2 উচ্চ (বিষয়-cascade) | I3 কম | Z কম
+
+===============================================================================
+৬. পারফরম্যান্স ও স্থিতিশীলতার মাপকাঠি
+===============================================================================
+  - ১২০০ ও ৫০০০ কার্ডের অধ্যায়ে একই device/API/build-এ cold ও warm run আলাদা করে first visible card, full data emission, scroll, search/filter বদল, category toggle, save-return; অন্তত ৫ warm run-এর median ও p95, memory/GC, frame drop/jank ও logcat exception নথিভুক্ত। Chapter CQ-কে একই dataset-size-এ Type CQ-র baseline-এর সঙ্গে তুলনা করতে হবে।
+  - LazyColumn-এর key = groupKey; editor থেকে ফিরলে scroll অবস্থান অক্ষত।
+  - observeGroups পুরো অধ্যায় মেমরিতে আনে কিনা profiling; ৫০০০ কার্ডে full-list Flow-এর কারণে memory/jank বা first-visible latency Type CQ baseline-এর তুলনায় ১০%-এর বেশি খারাপ হলে DB PagingSource এই release-এর বাধ্যতামূলক কাজ হবে—পরে প্রস্তাব হিসেবে ফেলে রাখা যাবে না। Paging না লাগলে profiling report-এ কারণ লিখতে হবে।
+  - metadata query-র সংখ্যা সীমিত (N+1 নয়); ছবি decode main thread-এ নয়।
+  - ৪০০-id chunk সীমা বজায় রেখে নির্বাচন/মোছা।
+
+===============================================================================
+৭. Test-কৌশল: "এক contract, দুই implementation"
+===============================================================================
+  - Contract test দুই স্তরে ভাগ হবে। Core contract: TypeCqQuestionStoreAdapter ও ChapterCqQuestionStoreImpl—observe/read/load/delete/board/catalog behavior; দুই store-তেই প্রযোজ্য। Capability contract: Search (hashtag/prefix/all-words), Editor (save/update), StimulusCategory, Clipboard, Draft ও Paper/Media lifecycle—শুধু যে implementation capability বাস্তবে implement করেছে এবং সংশ্লিষ্ট ধাপে চালু হয়েছে সেখানে পরীক্ষা হবে। Part 1-এ পূর্ণ `CqQuestionStoreContractTest` লেখা বা চালানো হয়েছে বলে দাবি নয়; Chapter-এর বর্তমান core integration test আছে, আর Type adapter direct integration contract test Part 2 A3-এর precondition।
+  - JVM: ChapterCqGroupMapperTest, ChapterCqDraftAdapterTest, scope-default test, clipboard নিয়মের test; বিদ্যমান CardSortAndFilterTest, QuestionSearchRulesTest, QuestionCardRulesTest, QuestionListLogicTest, TypeCqDraftAdapterTest, RoomSchemaParityTest, CanonicalSqlContractTest সবুজ থাকবে। সব fixture test চলাকালে তৈরি হবে; কোনো test DB/seed প্রশ্ন APK বা main assets-এ ঢুকবে না।
+  - Instrumented (Chapter): ChapterCqGroupSaveTransactionTest, ChapterCqGroupEditTransactionTest, ChapterCqSearchFtsTest, ChapterCqCategoryLifecycleTest, ChapterCqPaperSnapshotDeleteTest, ChapterCqImageScopeTest, ChapterCqHierarchyCascadeDeleteTest, ChapterCqLargeListPerformanceTest, ধাপ E1/E2-র migration ও backup test।
+  - প্রতিটি ধাপের Type CQ ফোন-চেকলিস্ট (সংক্ষিপ্ত): তালিকা খোলা; নতুন প্রশ্ন সংরক্ষণ ও অ্যাপ বন্ধ করে খুলে থাকা; সম্পাদনা; খোঁজা (হ্যাশট্যাগসহ); ফিল্টার; ছবি দেখা; ক্যাটাগরি dropdown; কপি/পেস্ট; ডিলিট; Create উইন্ডোয় নিয়ে প্রশ্নপত্র ও PDF।
+  - Release gate: Type CQ-র আচরণ অপরিবর্তিত; Room schema migration, integrity/foreign-key/schema parity test সবুজ (বর্তমান পরীক্ষামূলক row অক্ষত রাখার দাবি acceptance নয়); নতুন ড্রাফট ফেরে; Chapter ও Type CQ-র পাশাপাশি চেহারা/interaction মেলে; কোনো seed/sample/test database APK-তে নেই। GitHub Actions-এ android-build.yml-এর testDebugUnitTest + assembleDebug + compileDebugAndroidTestKotlin + assembleRelease এবং android-instrumented.yml-এর connectedDebugAndroidTest বাধ্যতামূলক। ১২০০/৫০০০ benchmark workflow input দিয়ে চালাতে হবে; workflow-এর default ২০,০০০ stress run আলাদা অতিরিক্ত পরীক্ষা। version identity: build.gradle.kts-এর versionName/versionCode authoritative ও versionCode monotonic; ZIP filename-এর version token build versionName-এর numeric release token-এর সঙ্গে মিলবে; AppSourceInfo.SOURCE_ZIP ও PLAN_TEXT সংশ্লিষ্ট delivered filenames-এর exact string হবে। বর্তমান অসামঞ্জস্য (ZIP v0_2_108, versionName 0.2.107, AppSourceInfo v0_2_106) delivery gate-এ ঠিক করতে হবে। test চালানো না হলে "চালানো হয়নি" — pass/fail বানিয়ে লেখা নয়।
+
+===============================================================================
+৮. ঝুঁকি-তালিকা
+===============================================================================
+  ১. ধাপ A2/A3-এ শেয়ার করা ফাইলে হাত পড়ায় Type CQ-তে অজান্তে আচরণ-বদল। প্রতিরোধ: default মান, adapter-এর ১:১ delegate, grep-গেট, বিদ্যমান test, ফোন-চেকলিস্ট; ব্যর্থ হলে ফাইল-ভিত্তিক কপি (নিরাপত্তা-জাল)।
+  ২. কম্পাইল ছাড়া বড় বদল: ছোট ধাপ, প্রতিটিতে CI; CI ব্যর্থ হলে রিপোর্ট পাঠালে ঠিক করব।
+  ৩. Room v3 migration (ধাপ E1): আলাদা ZIP-এ; test-সহ। 3.json CI থেকে আসে (হাতে লেখা যায় না)। backup-পুরোনো-সংস্করণ সমস্যা স্থগিত (E2), আসল ডেটার আগে বাধ্যতামূলক।
+  ৪. Chapter FK RESTRICT-ক্রমে মোছা ভুল হলে মোছা আটকে যাবে বা অর্ধেক হবে: transaction ও বিদ্যমান chunk-delete পুনর্ব্যবহার।
+  ৫. ড্রাফট অনাথ/ভুল-ফরম্যাট: নতুন key বিধি CqScopeSpec-এ; পুরোনো ড্রাফট একবার পরিষ্কার (flag); অধ্যায় মোছায় ড্রাফট পরিষ্কার; decode না মিললে উপেক্ষা।
+  ৬. বড় অধ্যায়ে মেমরি/ধীর লোড: ধাপ C-তে মাপা।
+  ৭. ছবি scope ভুল হলে "অনুপলব্ধ": scope parameter-এ বাধ্যতামূলক, ImageScope test।
+  ৮. Type CQ-র ধূসর action নিয়ে বিভ্রান্তি: ধাপ A1-এ ZIP-এর আসল অবস্থা তালিকাবদ্ধ।
+
+===============================================================================
+৯. সিদ্ধান্ত যা আপনার কাছ থেকে নিশ্চিত হওয়া দরকার (ডিফল্ট ধরা আছে)
+===============================================================================
+  ১. "Type CQ-এর মতো" = প্রশ্নের উইন্ডো (ধাপ A1–H), আর বিষয়/অধ্যায় তালিকা (ধাপ I1–I3) আলাদা ধাপে। [ডিফল্ট: হ্যাঁ]
+  ২. স্থাপত্য: পথ ৩ (শেয়ার করা UI + port + আলাদা ডেটা), নিরাপত্তা-জাল হিসেবে দরকারে ফাইল-ভিত্তিক কপি। [ডিফল্ট: হ্যাঁ]
+  ৩. (v3.4 সংশোধিত) Chapter-এর আজকের প্রশ্নের ডেটা ও ড্রাফট পরীক্ষামূলক; ড্রাফট রূপান্তর হবে না, প্রশ্নের টেবিল অপরিবর্তিত থাকে (migration শুধু নতুন টেবিল যোগ)। [ডিফল্ট: ড্রাফট মুছে নতুন শুরু]
+  ৪. উদ্দীপক-ক্যাটাগরির জন্য আসল টেবিল (Room v3 migration), ধাপ E1-এ। [ডিফল্ট: আসল টেবিল]
+  ৫. কার্ডে নম্বর/সংক্ষিপ্ত উত্তর দেখানো বন্ধ ও প্রতি-প্রশ্নের আলাদা বোতাম বাদ (Type CQ-র মতো)। [ডিফল্ট: হ্যাঁ]
+  ৬. Chapter-এ প্রশ্নের ধরন বাছাই লুকানো; ধরন label থেকে, নতুন কলাম নয়। [ডিফল্ট: লুকানো]
+  ৭. (v3.4 সংশোধিত) পুরোনো v1/v2 backup restore: এখন নয় (ডেটা পরীক্ষামূলক); শুধু স্পষ্ট প্রত্যাখ্যান-বার্তা। আসল ডেটার আগে E2 বাধ্যতামূলক। [ডিফল্ট: স্থগিত]
+  ৮. ফোল্ডার থেকে প্রশ্ন তৈরি (ধাপ J) এখন নয়। [ডিফল্ট: পরে]
+  ৯. Type CQ ↔ Chapter CQ কার্ড পরস্পরে পেস্ট: নয়। [ডিফল্ট: নয়]
+  ১০. ধাপ Z-তে topicId → containerId rename: ঐচ্ছিক, আলাদা ZIP। [ডিফল্ট: করব, সবশেষে]
+  ১৫. বর্তমান প্রশ্ন-ব্যাংকের ডেটা ও test ডেটা রাখার দরকার নেই। [ডিফল্ট: হ্যাঁ — রাখা হবে না]
+  ১৬. "অনুপলব্ধ" ফলাফল: নতুন variant নয়, বিদ্যমান Failed(reason) + একটি ধ্রুবক reason। [ডিফল্ট: হ্যাঁ]
+  ১৭. ধাপ E1 দুই অংশে (ZIP, তারপর CI-র তৈরি 3.json আপনি পাঠাবেন)। [ডিফল্ট: হ্যাঁ]
+
+===============================================================================
+১০. প্রতিটি ধাপে কী পাবেন
+===============================================================================
+  ১. হালনাগাদ প্রজেক্ট ZIP (শুধু ওই ধাপের কাজ)।
+  ২. হালনাগাদ plan txt: সম্পন্ন/বাকি চিহ্নিত।
+  ৩. change log: নতুন/বদলানো/মোছা ফাইল, আচরণ-বদল, grep-গেটের ফল।
+  ৪. test report: কী চালানো হয়নি/কী আপনি চালাবেন, ফোন-চেকলিস্ট।
+  ৫. AppSourceInfo ও version metadata মিলিয়ে দেখা।
+এই plan নিজে কোনো build বা test ফল নয়। প্রতিটি implementation delivery-তে ZIP, change log ও test report একসঙ্গে দিতে হবে; source-only/static review-কে Build বা test pass হিসেবে গণ্য করা যাবে না।
+
+===============================================================================
+১১. পুনর্যাচাইয়ে পাওয়া ঘাটতি (v3.1-এ যোগ)
+===============================================================================
+v3 লেখার পর ZIP-এর কোড আবার মিলিয়ে নিচের জিনিসগুলো পাওয়া গেছে, যা আগের অংশগুলোতে ছিল না বা ভুল গোনা ছিল।
+
+১. প্রশ্নের-ধরনের entity (সংশোধন)
+   v3 কেবল ক্যাটাগরি entity-র কথা বলেছিল। আসলে TypeCqQuestionTypesEntity ছয়টি UI ফাইলে আছে: QuestionListViewModel, QuestionEditorViewModel, QuestionEditViewModel, TypeCqFilterSheet, QuestionFilterBar, GlobalSearchScreen। Chapter CQ-তে এই টেবিল নেই।
+   সমাধান: নিরপেক্ষ CqQuestionTypeOption(id, label, active, code, sortOrder)। Type CQ-তে আজকের catalog row থেকে mapper; Chapter CQ-তে CqLabel (ক/খ/গ/ঘ → typeId ও label/code/order) থেকে তালিকা। Type CQ-র টেবিল Chapter থেকে পড়া হবে না। কাজটি ধাপ A1–A2-তে।
+
+২. নেভিগেশন ও DI (v3-এ স্পষ্ট ছিল না)
+   - Routes-এ Chapter-এর জন্য নতুন route: new, edit/{groupKey}, detail/{groupKey} (বিদ্যমান CHAPTER_CQ_QUESTIONS-এর অনুরূপ)।
+   - AppNavHost-এ আজ showBottomBar-এ QUESTION_EDITOR, QUESTION_EDIT, QUESTION_IMPORT, QUESTION_IMPORT_EDIT বাদ দেওয়া আছে; Chapter-এর নতুন editor/edit route একই তালিকায় যোগ না করলে নিচের bar editor-এ দেখা যাবে। ধাপ F ও G-তে বাধ্যতামূলক।
+   - AppContainer-এ typeCqQuestions-এর মতো নতুন chapterCqQuestions (store) lazy বসবে; ধাপ B-তে।
+   - editor থেকে ফিরলে তালিকার scroll/search/filter অবস্থা অক্ষত (Type CQ যেভাবে রাখে, একই ViewModel-scope)।
+
+৩. Edit-draft-এর key (v3.4: সংশোধিত — অংশ ১৩, ন-২)
+   Type CQ-র legacy edit draft `draft:type_cq:edit:<groupKey>`; canonical draft `draft:type_cq:editor:edit:<groupKey>` (owner id "edit:<groupKey>")। Chapter: draftOwnerType = "chapter_cq", edit owner id = "edit:<groupKey>", new owner id = "new:<chapterId>" — সবই CqScopeSpec-এ। পুরোনো Chapter key (edit:<questionId>, new:<chapterId>:group:<stimulusId>) রূপান্তর হবে না, একবার মুছবে (সিদ্ধান্ত ১৫)।
+
+৪. OrphanMediaCollector (v3.4: ঝুঁকি বন্ধ, যাচাই করা)
+   যাচাই: OrphanMediaCollector নিজে scope-নিরপেক্ষ, কিন্তু ImagePipeline তাকে ImageScope.entries ধরে প্রতিটি scope-এর জন্য আলাদা managedRoot (media/<scope.folder>) ও সেই scope-এর known path দিয়ে ডাকে। তাই Chapter-এর ছবি ভুলে অনাথ ধরা যায় না। "cross-scope reference" ধারণা ভুল ছিল (অংশ ১৩, ন-৫)। ChapterCqImageScopeTest-এ orphan-collector দৃশ্য regression হিসেবে থাকবে।
+
+৫. Concept window
+   আপনার আগের Type CQ পরিবর্তন-তালিকায় "প্রতি কার্ডে full-screen Concept window" ছিল, কিন্তু এই ZIP-এর কোডে "concept" শব্দই নেই। ধাপ C-র ⋮ মেনুতে Chapter-এ এটি থাকবে না, যতক্ষণ Type CQ-তে না আসে; Type CQ-তে এলে একই শেয়ার করা UI-তে Chapter-এও আসবে (তবে Chapter-এর জন্য ডেটা-সংরক্ষণ আলাদা ভাবতে হবে)। সিদ্ধান্ত ১১ দেখুন।
+
+৬. বিদ্যমান Chapter test ও পুরোনো repository
+   - JVM test-এ ChapterCq কিছু নেই; instrumented-এ একটিই ChapterCqRepositoryTest। নতুন test-এর ভিত্তি তাই প্রায় শূন্য থেকে; ধাপ B-তেই mapper JVM test আসবে।
+   - পুরোনো ChapterCqRepository (hierarchy/legacy editor) নতুন store-এর পাশাপাশি থাকবে; ChapterCqRepositoryTest সবুজ রাখা প্রতিটি ধাপের gate। legacy মেথড মোছা কেবল ধাপ Z-তে, কোনো ব্যবহার না থাকা গ্রেপ-যাচাইয়ের পর।
+
+৭. কার্ড-সংখ্যা ও নির্বাচনের অর্থ
+   বৈশ্বিক নির্বাচনে "কার্ড = একটি নির্বাচন" এবং SelectedQuestionStore-এর existing-id যাচাই (chapterCqQuestionsExisting) আছে। গ্রুপ মোছা/কাট/ধাপ I2-র cascade-এর পর selection থেকে মুছে যাওয়া id পরিষ্কার হবে; এ বিষয়ে একটি test (নির্বাচিত কার্ড মুছলে Create উইন্ডোর সংখ্যা কমে) ধাপ C ও I2-তে।
+
+৮. সিদ্ধান্ত-তালিকায় নতুন
+   ১১. Concept window: Chapter-এ এখন নয় (কোডে নেই), Type CQ-তে আগে এলে পরে। [ডিফল্ট: এখন নয়]
+   ১২. প্রশ্নের ধরনের তালিকা Chapter-এ label থেকে (Type CQ-র টেবিল ছোঁয়া নয়)। [ডিফল্ট: label থেকে]
+   ১৩. অধ্যায়-স্তরে cascade মোছা: Type CQ-তেও নেই, তাই এখন নয়; শুধু বিষয়-স্তর (ধাপ I2)। [ডিফল্ট: শুধু বিষয়-স্তর]
+   ১৪. Chapter JSON ইমপোর্টে topics: উপেক্ষা + সতর্কতা (ধাপ I3)। [ডিফল্ট: উপেক্ষা]
+
+
+===============================================================================
+১২. ধাপ-ধরে কোড-যাচাইয়ের ফল (v3.3)
+===============================================================================
+প্রতিটি ধাপের দাবি ZIP-এর কোডের সঙ্গে মেলানো হয়েছে। ফল:
+
+  A1  ঠিক; যোগ: ListScreen-এর breadcrumb আসলে ৩টি নাম (বিষয, অধ্যায়, টপিক) এবং topicPath?.topic?.id ব্যবহার হয়; তিন ViewModel-এ বাড়তি parameter (duplicateChecker, addCategoryAction, importEdit) আছে।
+  A2  সংশোধন: ক্যাটাগরি entity ৪টি নয়, ৮টি ফাইলে; প্রশ্নের-ধরন entity ৬টি ফাইলে। composable বনাম ViewModel ভাগ করা হয়েছে।
+  A3  সংশোধন: ViewModel-এর পূর্ণ constructor তালিকা ধরা হয়েছে; CqImport* এই কাজের বাইরে।
+  B   সংশোধন: Chapter card metadata-তে প্রশ্নের ক্যাটাগরি ও paper-ক্যাটাগরি/linkedAt নেই → দুটি নতুন DAO query। ছয়টি map-এর বাকি তথ্য আছে।
+  C   যোগ: নির্বাচন-কী বিন্যাস দুই scope-এ একই ("s-…"/"q-…"), তাই paper/PDF অপরিবর্তিত। nav-wiring-এর খুঁটিনাটি।
+  D   সংশোধন: FTS-এ শুধু question_text ও short_answer (দুই CQ-তেই), উদ্দীপক in-memory — FTS schema বদলানো লাগবে না। v3-এর "FTS-এর কলাম audit করে বাড়ানো" বাদ।
+  E1  ঠিক: CategoryDataDao-তে Type-এর উদ্দীপক-লিংক copy/delete আছে (copyTypeStimulusLinks, deleteTypeStimulusLinks); Chapter-এর জন্য সমতুল্য যোগ হবে এবং archiveChapterIfUnused দুই ধরনের লিংক ধরবে।
+  E2  সংশোধন: আসল ফাইল ও শর্ত নির্দিষ্ট (BackupInspector, BackupService, RestoreSwap); Room-এ MIGRATION_2_3 যোগ হলে restore-করা v2 ফাইল প্রথম খোলায় আপগ্রেড হয়।
+  F   যোগ: duplicateChecker ও addCategoryAction সংযোগ।
+  G   নতুন গুরুত্বপূর্ণ ঘাটতি: Global Search-এর Chapter ফলাফল ChapterCqQuestionDetailDialog-এ আটকে আছে; আগের plan Z-তে ওই dialog মুছতে বলেছিল, তাতে Global Search ভাঙত। এখন G-তে নতুন detail route-এ সরানো, তারপর Z।
+  H   ঠিক।
+  I1  সংশোধন: দুই CQ-র তালিকাই একই HierarchyListScreen; পার্থক্য কেবল rootCrumb ও showHeaderMenu parameter। "সারির নকশা কপি" লাগবে না।
+  I2  সংশোধন: Type CQ-তে কেবল বিষয়-স্তরে cascade; অধ্যায়-স্তরে নেই। আগের plan অধ্যায়-স্তরও ধরেছিল (বাড়তি)।
+  I3  যোগ: JSON-এ JsonChapter(name, topics) আছে, Chapter CQ-তে টপিক নেই — উপেক্ষা-ও-সতর্কতা সিদ্ধান্ত।
+  J, Z ঠিক (Z-তে dialog মোছা এখন G-র শর্তে)।
+
+===============================================================================
+১৩. v3.4: বাইরের পুনর্যাচাই ও আমার নতুন যাচাইয়ের ফল (কোড মিলিয়ে)
+===============================================================================
+ক. পেস্ট করা পুনর্যাচাইয়ের সমস্যাগুলো — ZIP-এর কোডের সঙ্গে মিলিয়ে ফল
+
+  ন-১ (ড্রাফট key): সত্য। QuestionEditorViewModel আজ load("type_cq", topicId) ডাকে (লাইন ~১২৪), key draft:type_cq:editor:<topicId>। Chapter-এর আজকের key new:<chapterId> ইত্যাদি। EditorDraftRepositoryImpl আগে থেকেই "chapter_cq" scope বোঝে, তাই বাধাটা শুধু ViewModel-এর hard-code। সমাধান: CqScopeSpec-এ newDraftOwnerId(containerId) ও editDraftOwnerId(groupKey) (অংশ ৩.১)। পুরোনো edit:<questionId> বনাম নতুন edit:<groupKey> রূপান্তর: সিদ্ধান্ত ১৫-এর কারণে mapping লাগছে না; পুরোনো ড্রাফট একবার মোছা (ধাপ F ও G)। আসল ডেটা থাকলে mapping বানাতে হতো (প্রশ্ন→ stimulus → "s-/q-" key)।
+  ন-২ (E1 → E2 rollback): সত্য। E1-এ v3 আসে, backup-restore পরে; hash না মিললে v2 backup প্রত্যাখ্যাত। ডেটা পরীক্ষামূলক হওয়ায় এখন সমস্যা নয়; E2 স্থগিত, নিয়ম লেখা: আসল ডেটার পর E2-কাঠামো সবসময় schema-বদলের আগে/একসঙ্গে, আর আগে হাতে-নেওয়া ব্যাকআপ।
+  ন-৩ ("অনুপলব্ধ" ধরন): সত্য। SaveResult-এর variant: Saved, Empty, MissingQuestionText, TooLong, TopicMissing, Failed; UpdateResult: Updated, NoChange, BlankedQuestion, BlankedStimulus, MissingQuestionText, TooLong, GroupMissing, Failed। Unavailable নেই; deleteGroup(s) Boolean। সমাধান: Failed(reason) + ধ্রুবক reason (ধাপ B)। নতুন variant নয়, তাই UI-র when ভাঙে না।
+  ন-৪ (cross-scope reference): সত্য, v3.3 ভুল ছিল। ImagePipeline ImageScope.entries ধরে প্রতি scope আলাদা collect করে; ImageReferenceResolver scope-ভিত্তিক; deleteImage ব্যবহৃত ছবি মোছে না। §৪.৪ ও I2 সংশোধিত। AppContainer-এ cleanupImages শুধু Type CQ-র (ImageScope.TYPE_CQ hard-code): I2-তে Chapter-এর আলাদা wiring।
+  ন-৫ (ছোট): observeTopicName interface থেকে বাদ; TopicMissing-এর comment; legacy→নতুন তালিকা refresh test (ধাপ C); version নামের সত্য (release gate)। সবই বসানো হয়েছে।
+
+খ. আমার নতুন যাচাইয়ে পাওয়া ঘাটতি (পেস্ট করা তালিকায় ছিল না)
+
+  ন-ক (version তিন নামে): AppSourceInfo.SOURCE_ZIP = v0_2_106, ZIP-নাম v0_2_108, versionName 0.2.107, versionCode 112। সমাধান: release gate-এ সত্য-নিয়ম ও তিনটির মিল।
+  ন-খ (editor hard-code বেশি): শুধু "type_cq" নয়; ViewModel-এ CanonicalEditorScope.TYPE_CQ-র শর্ত (editor ~১২৫, edit ~২৩১) আছে, আর editorDraftKey string "draft:type_cq:editor:…" (editor ~৪৪৯, edit ~৪৪৪) এবং TypeCqDraftAdapter-এ scope = TYPE_CQ (~৫৫)। না বদলালে Chapter ড্রাফট decode-এ নিঃশব্দে বাদ পড়ত। সমাধান: A1 audit ও F/G (scope থেকে নেওয়া)।
+  ন-গ (Room test hard-coded): RoomSchemaParityTest version == 2, 2.json, v1_2.sql; CanonicalSqlContractTest v1_2.sql ৬ জায়গায় ও 1_to_2 migration। E1-এ v1_3.sql, 2_to_3 sql ও test বদল লাগবে — আগের plan-এ "SQL reference" এক লাইনে ছিল। ধাপ E1-এ এখন তালিকাবদ্ধ।
+  ন-ঘ (3.json): Room-এর identityHash CI build তৈরি করে; হাতে লিখলে ভুল হবে। E1 দুই অংশে (সিদ্ধান্ত ১৭)। অংশ-১-এ RoomSchemaParityTest লাল হওয়া প্রত্যাশিত, report-এ আগে থেকে লেখা।
+  ন-ঙ (অধ্যায় মোছায় ড্রাফট): ChapterCqDataDao.deleteChapterIfEmpty/deleteSubjectIfEmpty ড্রাফট মোছে না (Type CQ-র deleteIfEmpty draft key নেয়)। নতুন key দিয়ে অনাথ ড্রাফট জমত। সমাধান: ধাপ F-এ একই transaction-এ মোছা।
+  ন-চ (ড্রাফট ফরম্যাটের সংঘর্ষ): E1-এর পর ও F-এর আগে legacy editor একই key-তে পুরোনো ফরম্যাটের ড্রাফট লিখতে পারে। তাই পরিষ্কার Room migration-এ নয়, ধাপ F-এর flag-ভিত্তিক একবারের পরিষ্কারে; G-তে legacy edit-ড্রাফট পরিষ্কার।
+  ন-ছ (copy ও stimulus trigger): একটি stimulus-এর প্রশ্ন অন্য chapter-এ সরানো trigger দিয়ে আটকানো, তাই copy সবসময় নতুন stimulus id। (stimulus_id, label)-এ UNIQUE নেই, তাই label-সংঘর্ষ শুধু কোডে (ধাপ H)।
+  ন-জ (ছবির cache key): আগের plan "key-তে scope যোগ" লিখেছিল। আসলে key-তে ফাইলের পূর্ণ path আছে, যার মধ্যে scope-folder; আলাদা কাজ নেই।
+
+গ. "বর্তমান ডেটা পরীক্ষামূলক" (সিদ্ধান্ত ১৫)-এর প্রভাব — সারাংশ
+  বাদ: Chapter ড্রাফট legacy adapter (ChapterCqEditorSnapshot/pre-v2), edit:<questionId>→groupKey mapping, v1/v2 backup restore (E2), E1 rollback-সুরক্ষা। থাকছে: প্রশ্নের টেবিল অপরিবর্তিত, Room migration 2→3 সত্যিকার (fallbackToDestructiveMigration নয়, যাতে ভুল ঢাকা না পড়ে), migration test, ড্রাফট একবার পরিষ্কার, স্পষ্ট প্রত্যাখ্যান-বার্তা। শর্ত: আসল ডেটা ঢোকার আগে E2 শেষ করতে হবে।
+
+ঘ. Chapter-এর draft key ও মোছার তালিকা (I2/F-এর জন্য)
+  নতুন: draft:chapter_cq:editor:new:<chapterId>
+  সম্পাদনা: draft:chapter_cq:editor:edit:<groupKey> (groupKey = s-<stimulusId> বা q-<questionId>)
+  অধ্যায়/বিষয় মোছায় মুছবে: ওপরের দুটি (অধ্যায়ের সব stimulus/প্রশ্নের groupKey ধরে, বা prefix-ভিত্তিক) + পুরোনো ফরম্যাটের কোনো অবশিষ্ট থাকলে।
+
+===============================================================================
+১৪. v3.5: চূড়ান্ত পুনর্যাচাইয়ে যোগ করা বাধ্যতামূলক সংশোধন
+===============================================================================
+
+১৪.১ ডেটা ও test-data নীতি (আপনার সর্বশেষ নির্দেশ)
+  - বর্তমান QuestionBank-এর বিষয়, অধ্যায়, টপিক, প্রশ্ন, উদ্দীপক, solution, category, selection, draft বা অন্য পরীক্ষামূলক row নতুন কাজের জন্য সংরক্ষণ/রূপান্তর করার requirement নেই।
+  - নতুন APK প্রথম চালুতে কোনো sample subject/chapter/question বা test database auto-import/seed করবে না। main database-এ কেবল schema/system-required rows (যেমন system category) থাকবে।
+  - কোনো test database, static test question dataset, benchmark database বা generated test records APK assets/main source-এ রাখা যাবে না।
+  - Automated test বাদ দেওয়া হবে না। Unit/instrumented test নিজে isolated temporary Room database তৈরি করবে, synthetic records ঢোকাবে, assertion শেষে database/files পরিষ্কার করবে। Test fixture কেবল test source-set-এ থাকবে; production source-set-এ নয়।
+  - ZIP-এ বর্তমানে main/assets-এ QuestionBank_Sample.json, AI_Instruction_Sample.json এবং QuestionBank_AI_Instruction.txt আছে। এগুলো database seed নয়; import/AI workflow-এর sample/template। কোনোভাবেই auto-load করা যাবে না। I3/J বাস্তবায়নের সময় UI-তে sample/template feature দরকার কি না যাচাই করে তবেই রাখা হবে; এগুলোকে test database বা বর্তমান ব্যবহারকারীর প্রশ্ন-ডেটা হিসেবে গণ্য করা যাবে না।
+  - ডেভেলপমেন্টে একেবারে ফাঁকা ডেটা দরকার হলে developer/test device-এ Clear storage বা uninstall/reinstall করা যাবে। App update path-এ নীরবে সব database মুছে ফেলা বা fallbackToDestructiveMigration যোগ করা যাবে না।
+
+১৪.২ Room migration বনাম data preservation
+  - E1-এর 2→3 migration থাকবে, কারণ Room schema version 2 থেকে 3-এ বৈধ upgrade path দরকার। Migration হবে additive: chapter_cq_stimulus_category_links টেবিল, FK/index ও প্রয়োজনীয় schema object।
+  - বর্তমান পরীক্ষামূলক প্রশ্ন/ব্যাংক row migrate করে অক্ষত রাখার দাবি বা test acceptance থাকবে না; কিন্তু migration চলার সময় schema integrity, foreign_key_check, Room identity hash, indexes ও canonical SQL parity সঠিক হতে হবে।
+  - কোনো migration-এ test data preservation test বাদ দেওয়া যাবে, কিন্তু schema/constraint/rollback test বাদ যাবে না। ভবিষ্যতে real data ঢোকার পর destructive reset নিষিদ্ধ; তখন E2 backup compatibility আগেই শেষ করতে হবে।
+  - E1-এর CI schema export (3.json) Room/KSP build থেকে তৈরি হবে; হাতে identityHash লেখা নিষিদ্ধ। 3.json পাওয়ার আগের CI run-এ schema parity failure প্রত্যাশিত বলে report-এ চিহ্নিত থাকবে, কিন্তু final merge/release gate-এ parity test অবশ্যই সবুজ।
+
+১৪.৩ Category lifecycle-এর observer invalidation ঘাটতি
+  - বর্তমান CategoryDataDao-তে Type CQ reassign-এর আগে সংশ্লিষ্ট question ও stimulus row touch করে observer refresh করায়। Chapter-এর reassignAndArchiveChapter-এ এই সমতুল্য touch এখনো নেই।
+  - E1-এ Chapter-এর জন্য question link এবং নতুন stimulus link—দুই দিকের touchChapterQuestionsOfCategory ও touchChapterStimuliOfCategory query যোগ হবে।
+  - একই Room transaction-এ: source/target category active যাচাই → parent rows touch → দুই ধরনের link copy → দুই ধরনের source link delete → source archive। যেকোনো ধাপে ব্যর্থ হলে rollback।
+  - Test-এ category reassignment-এর পর কার্ড ও উদ্দীপক dropdown দুটোই সঙ্গে সঙ্গে refresh হবে; পুরোনো category id কোনো UI state-এ থেকে যাবে না; Type CQ আচরণ অপরিবর্তিত থাকবে।
+
+১৪.৪ Draft key cleanup নিরাপত্তা
+  - SQL LIKE-এ underscore `_` এক অক্ষরের wildcard। তাই draft:chapter_cq:%-এর মতো prefix delete ভবিষ্যতে অনিচ্ছাকৃত অন্য key-ও ধরতে পারে।
+  - Prefix cleanup-এ substr(key, 1, length(:prefix)) = :prefix বা আগে পড়ে নেওয়া exact key list ব্যবহার করতে হবে; wildcard-ভিত্তিক LIKE নয়।
+  - Subject/chapter delete-এ শুধু সংশ্লিষ্ট Chapter CQ draft key মুছবে। type_cq draft, create:selected_questions, paper metadata বা অন্য app_metadata key কখনো মুছবে না।
+  - F-তে একবারের legacy cleanup flag বসানোর আগে/পরে process death হলে cleanup পুনরায় চালালেও নিরাপদ (idempotent) হতে হবে। Flag ও cleanup একই transaction-এ থাকবে।
+  - Canonical EditorSessionDraft বনাম legacy DraftText fallback আলাদা রাখতে হবে। Chapter-এর canonical draft load/save/discard বাস্তবভাবে কাজ করবে; legacy API-র null/no-op stub-কে draft contract pass বলে গণ্য করা যাবে না।
+
+১৪.৫ Group save ও media file atomicity
+  - Room transaction শুধু database write rollback করে; filesystem image copy/move নিজে থেকে rollback হয় না।
+  - F/G-তে image add/replace/remove-এর জন্য ImagePipeline operation journal/staging ব্যবহার করতে হবে: (১) staging-এ file প্রস্তুত, (২) metadata/link write transaction, (৩) DB commit সফল হলে final path promote/পুরোনো file cleanup, (৪) failure/process death হলে journal recovery/compensation।
+  - DB-তে কোনো image link/metadata commit না হলে final media file orphan হিসেবে থেকে যাবে না; আবার DB reference থাকা অবস্থায় file আগে delete করা যাবে না।
+  - Chapter scope-এর media/<scope.folder> আলাদা থাকবে; image reference, delete, quarantine/orphan collection সব scope-নির্দিষ্ট regression test পাস করতে হবে।
+  - FTS row/trigger ও fts_id allocation group save/update/copy/delete-এর সঙ্গে transactionally consistent; duplicate fts_id, missing FTS row, stale FTS row এবং rollback পরীক্ষা করতে হবে।
+
+১৪.৬ Performance acceptance-কে বাধ্যতামূলক করা
+  - ১২০০ ও ৫০০০ কার্ডের Chapter dataset syntheticভাবে test চলাকালে তৈরি হবে; APK-তে থাকবে না।
+  - একই device/API/build-এ Type CQ বনাম Chapter CQ তুলনা; cold/warm run পৃথক; median ও p95, first visible card, total emission, scroll jank/frame drop, memory/GC ও logcat report।
+  - ৫০০০ কার্ডে full-list Flow-এর কারণে Chapter CQ Type CQ baseline-এর তুলনায় ১০%-এর বেশি খারাপ হলে DB PagingSource এই release-এর blocking কাজ; আলাদা ভবিষ্যৎ পরিকল্পনা বলে ছেড়ে দেওয়া যাবে না।
+  - GitHub Actions workflow-এর instrumented benchmark input দিয়ে ১২০০ ও ৫০০০—দুটি নির্দিষ্ট run করতে হবে। বিদ্যমান workflow-এর ২০,০০০ default stress run অতিরিক্ত; এটি ১২০০/৫০০০ acceptance test-এর বিকল্প নয়।
+
+১৪.৭ CI ও delivery gate
+  - android-build.yml: testDebugUnitTest, assembleDebug, compileDebugAndroidTestKotlin ও assembleRelease—সব blocking।
+  - android-instrumented.yml: connectedDebugAndroidTest emulator run—সব blocking। Test report/logcat/benchmark artifact সংরক্ষণ।
+  - CI-তে generated fixture বা benchmark row কোনো production DB/assets-এ commit হবে না।
+  - Version identity-তে ZIP filename, AppSourceInfo.SOURCE_ZIP, AppSourceInfo.PLAN_TEXT exact delivered filename-এর সঙ্গে মিলবে; versionName-এর numeric token ZIP version token-এর সঙ্গে মিলবে; versionCode আগের চেয়ে বাড়বে। Literal format আলাদা হতে পারে, release identity এক হতে হবে।
+  - কোনো build/test না চালালে status NOT RUN; static code review-কে compile/test pass বলা যাবে না।
+
+১৪.৮ এই চূড়ান্ত পর্যালোচনার ফল
+  - স্থাপত্য: বহাল; shared UI + neutral store port + separate Type/Chapter data implementation।
+  - বর্তমান QuestionBank/test database data: সংরক্ষণ বা seed নয়; কোনো data conversion requirement নয়।
+  - Automated tests: থাকবে; কেবল অস্থায়ী synthetic fixture ব্যবহার করবে।
+  - নতুন blocking plan correction: Chapter category reassign observer touch, safe draft-prefix deletion, filesystem/DB media consistency, measurable performance gate, GitHub CI workflow alignment।
+  - ZIP: এই review-তে অপরিবর্তিত; কেবল এই plan v3.5 তৈরি হয়েছে।
+
+===============================================================================
+১৫. v3.6: দ্বিতীয় গভীর পুনর্যাচাইয়ে যোগ করা বাধ্যতামূলক সংশোধন
+===============================================================================
+
+এই অংশ v3.5-এর অংশ ৩, ৪, ৬, ৭, ৮, ১০, ১২, ১৩ ও ১৪-র সঙ্গে একত্রে পড়তে হবে। কোনো পুরোনো নির্দেশনার সঙ্গে বিরোধ হলে এই অংশের নির্দিষ্ট নির্দেশনা অগ্রাধিকার পাবে। ZIP অপরিবর্তিত থাকবে; এগুলো বাস্তবায়নের জন্য plan-level requirements।
+
+১৫.১ Canonical Draft বনাম legacy Draft API — পরিষ্কার contract
+  - CqQuestionStore-এ canonical EditorSessionDraft API এবং legacy DraftText API-কে একই contract হিসেবে পরীক্ষা করা যাবে না।
+  - নতুন Chapter CQ editor কেবল canonical EditorSessionDraft flow ব্যবহার করবে: loadCanonicalDraft(ownerId), saveCanonicalDraft(ownerId, draft), discardCanonicalDraft(ownerId)। নাম ভিন্ন হলে বিদ্যমান naming convention বজায় রেখে সমতুল্য তিনটি স্পষ্ট method রাখতে হবে।
+  - Canonical draft-এর প্রতিটি operation-এ CqScopeSpec থেকে draftOwnerType ও editorScope নেওয়া হবে; EditorSessionDraft.scope = CqScopeSpec.editorScope হবে। Owner ID CqScopeSpec-এর newDraftOwnerId/editDraftOwnerId helper থেকে এবং key editorDraftKey(ownerId) থেকে আসবে। `canonicalScope` নামে কোনো CqScopeSpec property নেই। ViewModel, Adapter বা Repository-তে "type_cq", EditorScope.TYPE_CQ বা "draft:type_cq:editor:" hard-code থাকবে না।
+  - Chapter-এর ownerId/key:
+      New:  ownerId = "new:<chapterId>"
+            key = "draft:chapter_cq:editor:new:<chapterId>"
+      Edit: ownerId = "edit:<groupKey>"
+            key = "draft:chapter_cq:editor:edit:<groupKey>"
+      groupKey = "s-<stimulusId>" অথবা "q-<questionId>"।
+  - Type CQ-র বর্তমান canonical ownerId/key byte-for-byte অপরিবর্তিত থাকবে। Adapter-কে scope-aware করতে হবে; TypeCqDraftAdapter-এ TYPE_CQ স্থির করে রাখা যাবে না, যদি একই adapter Chapter-এর জন্য ব্যবহার করা হয়। বিকল্প হিসেবে ChapterCqDraftAdapter আলাদা করা যাবে।
+  - Legacy DraftText API শুধু Type CQ fallback হিসেবে থাকবে। Chapter-এর ক্ষেত্রে null/no-op implementation থাকলে UI বা test কখনো সেটিকে Draft feature চালু বা সফল বলে গণ্য করবে না। Chapter-এর canonical API-তে null/no-op রাখা নিষিদ্ধ।
+  - Contract test আলাদা হবে:
+      (ক) Shared question-store contract: observe/load/save/update/delete/search/category behavior;
+      (খ) Canonical draft contract: দুই scope-এর owner/key/codec/load/save/discard/process-death behavior;
+      (গ) Legacy Type CQ fallback regression: কেবল Type CQ-র পুরোনো আচরণ।
+  - Draft test-এ round-trip শুধু codec test নয়: Room/app_metadata persistence, owner mismatch rejection, দ্রুত টাইপের delayed write race, rotation, process death, সফল save-এ discard, ব্যর্থ save-এ draft থাকা—সব পরীক্ষা করতে হবে।
+  - Draft key cleanup prefix test-এ type_cq, chapter_cq, create:selected_questions, paper metadata ও অনুরূপ key পাশাপাশি রেখে নিশ্চিত করতে হবে যে কেবল নির্ধারিত Chapter key মুছে।
+
+১৫.২ Editor Draft-এ থাকা ছবির reference ও cleanup lifecycle
+  - বর্তমান ImageReferenceResolver/OrphanMediaCollector-এর scope-based media reference scan-এর সঙ্গে Draft-এ থাকা image reference-এর সম্পর্ক আলাদাভাবে audit করতে হবে। Database-এর saved question/stimulus/solution reference-ই একমাত্র live reference ধরে নেওয়া যাবে না।
+  - Canonical EditorSessionDraft-এর image payload-এ কী থাকে তা source code দেখে নির্দিষ্ট করতে হবে: (ক) final managed media path, (খ) staging path/operation id, নাকি (গ) শুধু external URI/temporary bitmap reference। প্রতিটি variant-এর lifecycle লিখিতভাবে নির্ধারণ করতে হবে।
+  - যদি Draft কোনো managed media path বা staging operation id ধরে রাখে, তবে Chapter scope-এর DraftReferenceResolver-এ সেই path-ও live reference হিসেবে গণনা হবে। Orphan collector এমন ছবি quarantine/delete করতে পারবে না যা কোনো বৈধ, পুনরুদ্ধারযোগ্য Draft ব্যবহার করছে।
+  - Draft discard, owner replacement, successful save, failed save, stale draft expiry এবং app process death—প্রতিটি ক্ষেত্রে image reference release/promotion-এর নির্দিষ্ট নিয়ম থাকতে হবে।
+  - Draft-এ external content URI থাকলে permission persistable কি না যাচাই করতে হবে। Permission টিকে না থাকলে Draft-এ URI-র ওপর নির্ভর করে image restore সফল বলে দাবি করা যাবে না; managed staging copy বা স্পষ্ট recoverable error প্রয়োজন।
+  - ImagePipeline-এর বিদ্যমান operation journal ও recovery ব্যবহার করতে হবে। Draft image-এর জন্য আলাদা journal বানানো যাবে না, যদি বিদ্যমান journal-কে নিরাপদভাবে বাড়ানো যায়।
+  - Test matrix:
+      ১) image নির্বাচন → Draft save → app process kill → reopen → image preview অক্ষত;
+      ২) Draft save → orphan collection → image অক্ষত;
+      ৩) Draft discard → কোনো DB/Draft reference না থাকলে staging/final image নিরাপদে cleanup;
+      ৪) Draft image দিয়ে question save → DB commit ও file promotion সফল → image দৃশ্যমান;
+      ৫) save ব্যর্থ/process death → recovery শেষে image হয় Draft-এ পুনরুদ্ধারযোগ্য, নয়তো নিরাপদে cleanup; broken DB reference থাকবে না;
+      ৬) Type CQ image/Draft ও Paper media অপরিবর্তিত।
+  - Image cleanup কেবল database commit হয়েছে বলে চালানো যাবে না; Draft reference resolver-সহ সব active reference পরীক্ষা করতে হবে।
+
+১৫.৩ Filesystem + Room transaction-এর নির্দিষ্ট failure protocol
+  - ১৪.৫-এর staging/journal নিয়মকে প্রতিটি image add/replace/remove operation-এর state machine-এ রূপ দিতে হবে। কমপক্ষে state: PREPARED, DB_COMMITTED, PROMOTED, CLEANED/ROLLED_BACK (নাম implementation অনুযায়ী হতে পারে)।
+  - প্রতিটি journal record-এ operation id, scope, old path, staged path, intended final path, owning draft/group এবং commit state থাকতে হবে—শুধু যতটুকু প্রয়োজন, সংবেদনশীল URI/token log করা যাবে না।
+  - Recovery idempotent হবে: একই pending operation একাধিকবার চালালেও duplicate file, missing referenced file বা ভুল scope-এর cleanup হবে না।
+  - Replace operation-এ নতুন file final অবস্থায় নিশ্চিত হওয়ার আগে পুরোনো referenced file মুছবে না। Remove operation-এ DB reference সরানোর commit-এর আগে physical file মুছবে না।
+  - Failure injection test-এ staging copy, Room transaction, file promotion, old-file cleanup এবং process death—প্রতিটি boundary-তে crash simulate করতে হবে।
+  - Room transaction rollback filesystem rollback নয়—এই সীমাবদ্ধতা test এবং implementation notes-এ স্পষ্ট থাকবে।
+
+১৫.৪ Chapter CQ-র বাস্তব UI performance test — শুধু DB benchmark যথেষ্ট নয়
+  - বিদ্যমান ScaleBenchmarkTest বা ২০,০০০-row stress test-কে Chapter UI performance acceptance হিসেবে গণ্য করা যাবে না। DB benchmark এবং end-to-end UI benchmark আলাদা report হবে।
+  - ChapterCqLargeListPerformanceTest-কে বাস্তব Chapter CQ ListScreen, ViewModel, Store/DAO Flow, card composable ও image placeholder/render path দিয়ে চালাতে হবে। শুধু in-memory fake list বা DAO query timing গ্রহণযোগ্য নয়।
+  - Synthetic fixture test runtime-এ তৈরি হবে; অন্তত ১২০০ ও ৫০০০ group/card case থাকবে। Fixture-এর group composition (single question, stimulus + multiple labels, image/solution সহ ও ছাড়া) বাস্তব ব্যবহারের অনুরূপ এবং deterministic হবে।
+  - Type CQ baseline একই device/emulator, Android API, build variant, font scale, theme, viewport, animation setting, dataset composition ও warm/cold procedure-এ নিতে হবে।
+  - প্রতিটি scenario-তে কমপক্ষে ১০টি measured run; warm-up run আলাদা বাদ; median, p95 এবং run-to-run variance report করতে হবে। p95-এর জন্য sample count কম হলে সেটিকে আনুমানিক বলে চিহ্নিত করতে হবে, pass বলে নয়।
+  - বাধ্যতামূলক metric: first meaningful card visible time, list initial composition/first frame, scroll frame time/jank, dropped frames, scroll completion time, memory peak, GC count/time, Room query/emission count, main-thread stalls এবং crash/ANR।
+  - Pass/fail threshold আগে নির্দিষ্ট হবে। Chapter CQ ৫০০০-card ক্ষেত্রে Type CQ baseline-এর median বা p95-এ ১০%-এর বেশি regression করলে release block; absolute frame/jank limit-ও device/API target অনুযায়ী নির্ধারণ করতে হবে। কেবল relative ১০% threshold দিয়ে অস্বাভাবিকভাবে ধীর দুই implementation-কে pass করানো যাবে না।
+  - ১২০০ ও ৫০০০ dataset-এর জন্য GitHub workflow-তে আলাদা explicit input/run matrix থাকতে হবে। ২০,০০০ stress run অতিরিক্ত stress test, এই দুই acceptance run-এর বিকল্প নয়।
+  - Benchmark artifact-এ device/API/build, dataset fingerprint, warm-up ও measured run count, median/p95, raw per-run data এবং test log থাকবে। কোনো metric সংগ্রহ ব্যর্থ হলে report-এ NOT MEASURED; অনুমান করে সংখ্যা লেখা যাবে না।
+
+১৫.৫ UI parity ও interaction acceptance
+  - একই shared Composable ব্যবহার করা UI-র কাঠামোগত মিলের শক্ত প্রমাণ, কিন্তু screenshot/layout/interaction parity-র সম্পূর্ণ প্রমাণ নয়।
+  - Type CQ ও Chapter CQ একই test device/emulator-এ একই density, API, font scale, theme, orientation, window size ও scroll position-এ চালাতে হবে।
+  - Screenshot comparison-এর বাধ্যতামূলক screen/state:
+      (ক) Question List/header/empty state;
+      (খ) single-question card;
+      (গ) stimulus + multi-label card;
+      (ঘ) expanded solution/rating/menu state;
+      (ঙ) Filter sheet ও active-filter state;
+      (চ) New Editor-এর initial, filled ও validation-error state;
+      (ছ) Edit Editor-এর populated ও unsaved-draft state;
+      (জ) Question Detail;
+      (ঝ) category selector ও category management flow;
+      (ঞ) loading, empty, failure এবং long-text/large-image state।
+  - Screenshot-এর পাশাপাশি interaction test: tap target, menu item enabled/disabled, filter apply/clear, sort persistence, search hashtag/prefix, category assignment, save/update/failure, rotation/process restore, image preview, selection ও paper/PDF handoff।
+  - Chapter CQ-র ইচ্ছাকৃত পার্থক্য—টপিক breadcrumb নেই, multi-topic option নেই, Chapter category ও question type selector-এর নিয়ম আলাদা—এগুলোকে mismatch হিসেবে fail করা যাবে না; expected screenshot/state spec-এ স্পষ্টভাবে বাদ/পরিবর্তন চিহ্নিত থাকবে।
+  - Screenshot diff-এ dynamic timestamp, cursor/blink, system bar বা animation noise mask করা যাবে; কিন্তু card/header/control অঞ্চল mask করে পার্থক্য লুকানো যাবে না।
+  - Shared UI refactor-এর পর Type CQ screenshot ও interaction baseline অপরিবর্তিত থাকা বাধ্যতামূলক regression gate।
+
+১৫.৬ CI ও release gate-এর অতিরিক্ত স্পষ্টতা
+  - Unit, compile, instrumented, migration, Draft lifecycle, media failure injection, visual parity এবং performance report—প্রতিটি আলাদা status-এ দেখাতে হবে: PASS / FAIL / NOT RUN / NOT MEASURED।
+  - কোনো test suite skip হলে সংশ্লিষ্ট release gate PASS নয়। Emulator unavailable হলে instrumented test NOT RUN; অন্য suite pass হলেও সম্পূর্ণ release readiness ঘোষণা করা যাবে না।
+  - CI workflow-তে screenshot artifact, benchmark raw data, logcat, migration/schema report ও test XML সংরক্ষণ করতে হবে।
+  - Synthetic fixture কেবল test source-set বা CI runtime-এ তৈরি হবে; production APK, main assets, release database বা user data-তে ঢুকবে না।
+  - Build green হলেই visual parity, data correctness বা performance pass ধরে নেওয়া যাবে না; এগুলোর নিজস্ব acceptance evidence থাকতে হবে।
+
+১৫.৭ v3.6-এর সিদ্ধান্ত ও বাস্তবায়ন-ক্রমে প্রভাব
+  - Architecture decision অপরিবর্তিত: shared UI + neutral CqQuestionStore port + separate Type CQ/Chapter CQ data implementation।
+  - বর্তমান QuestionBank-এর পরীক্ষামূলক data migrate/seed করার requirement নেই; কিন্তু Room schema migration, integrity, FK, index ও canonical SQL parity test বাধ্যতামূলক।
+  - Draft-এর জন্য canonical API আলাদা; legacy Type CQ fallback আলাদা; null/no-op Chapter Draft implementation গ্রহণযোগ্য নয়।
+  - Draft image reference-কে live media reference হিসেবে গণ্য করার প্রয়োজন source audit-এ নিশ্চিত হলে resolver/journal-এ যুক্ত করতে হবে; audit evidence ছাড়া image cleanup implementation সম্পূর্ণ বলা যাবে না।
+  - Media operation failure protocol, Chapter end-to-end UI performance এবং screenshot/interaction parity এখন release-blocking।
+  - ১৪.৮-এর v3.5 review result ঐতিহাসিক record; v3.6-এর নতুন blocking item-গুলো তার সঙ্গে যোগ হবে, আগের সিদ্ধান্ত বাতিল নয়।
+  - বাস্তবায়ন শুরু করার আগে A1 audit-এ Draft codec payload, ImageReferenceResolver, OrphanMediaCollector, ImagePipeline journal state এবং actual benchmark workflow input schema-র exact source locations লিখে নিতে হবে। source code-এ কোনো behavior ভিন্ন পাওয়া গেলে অনুমান না করে plan-এর সংশ্লিষ্ট requirement সংশোধন করে review করতে হবে।
+  - ZIP এই v3.6 update-এ অপরিবর্তিত। এই plan review compile/build/test run নয়; বাস্তব implementation-এর প্রতিটি acceptance gate-এর প্রমাণ আলাদাভাবে দিতে হবে।
+
+
+===============================================================================
+১৬. v3.10: তিন ভাগে বাস্তবায়ন — Part 1 source fixes যোগ হয়েছে; Part 2/3 pending
+===============================================================================
+
+এই §১৬ মূল v3.10-এর phase design ও তখনকার status record। v0.2.110-এর বর্তমান partial implementation status §১৯ এবং v0.2.111-এর correction/status §২০-তে supersede হয়েছে। Part 1/2/3-এর scope বোঝাতে §১৬ থাকবে, কিন্তু বর্তমান done/not-done সিদ্ধান্তে §২০ authoritative। Part 1-এর অর্থ code source যোগ করা; test/build সবুজ হয়েছে—এমন অর্থ নয়।
+
+১৬.১ তিন ভাগের সারসংক্ষেপ
+
+  Part 1 — FOUNDATION / READ MODEL (এই ZIP-এ code যোগ হয়েছে)
+    অন্তর্ভুক্ত: A1-এর CQ-neutral domain boundary + B-এর Chapter read/delete core।
+    ফল: Type CQ thin adapter এবং Chapter CQ scope-specific read model একই neutral contract-এ ব্যবহারযোগ্য; Chapter route/UI এখনো পুরোনো।
+    অবস্থা: CODE + AUDIT FIXES ADDED; static source checks PASS; Gradle/JVM/Android test NOT RUN (Gradle distribution download DNS failure)। বিস্তারিত §১৭।
+
+  Part 2 — SHARED LIST + SEARCH + EDITOR + CATEGORY SCHEMA (v3.10-এ NOT STARTED; current partial status §১৯/§২০)
+    অন্তর্ভুক্ত: A2, A3, C, D, E1, F, G; canonical EditorSessionDraft ownership ও Draft-media reference lifecycle এই ভাগে।
+    ফল: Chapter CQ shared list/editor/edit/detail flow-তে আসবে; DB v3 stimulus-category link চালু হবে।
+    অবস্থা: NOT STARTED.
+
+  Part 3 — CLIPBOARD + HIERARCHY + IMPORT + HARDENING + RELEASE ACCEPTANCE (v3.10-এ NOT STARTED; current partial status §১৯/§২০)
+    অন্তর্ভুক্ত: E2 (real data ঢোকার আগে বাধ্যতামূলক gate), H, I1, I2, I3, Z; §১৫-এর filesystem recovery, performance, visual parity ও CI/release gates।
+    ফল: Chapter CQ Type CQ-সদৃশ পূর্ণ workflow, cascade safety, import, performance ও release evidence।
+    অবস্থা: NOT STARTED.
+
+  J — folder import — optional; আপনার পৃথক অনুমতি ছাড়া তিন ভাগের বাধ্যতামূলক scope-এ ঢুকবে না।
+
+১৬.২ Part 1-এ যোগ করা source files ও কাজ
+
+  নতুন domain files:
+    - domain/cq/CqScopeSpec.kt — Type/Chapter scope, editor/image scope এবং owner/key rule।
+    - domain/cq/CqModels.kt — CqCategory, CqQuestionTypeOption, CqCrumb; category description/color/icon/order এবং type code/order-সহ।
+    - domain/cq/CqHierarchySource.kt — Type/Chapter breadcrumb-এর neutral source।
+    - domain/cq/CqQuestionStore.kt — read/delete ও board/catalog-এর minimum core port।
+    - domain/cq/CqQuestionCapabilities.kt — search, create/edit, stimulus-category write, clipboard ও legacy Draft আলাদা capability contract।
+
+  নতুন data/repository files:
+    - data/repository/cq/TypeCqQuestionStoreAdapter.kt — TypeCqQuestionRepository/TypeCqRepository-কে ১:১ neutral adapter করে; পুরোনো Type CQ repository বদলায় না।
+    - data/repository/cq/ChapterCqGroupMapper.kt — Chapter DAO row ও batch metadata থেকে SavedGroup তৈরি করে।
+    - data/repository/cq/ChapterCqQuestionStoreImpl.kt — Chapter-only observe/read/delete ও board-catalog operation বাস্তবায়ন।
+
+  সংশোধিত existing source:
+    - data/local/dao/ChapterCqDataDao.kt — Chapter-scoped batch query, missing insertStimulusBoard, whole-group delete transaction ও stimulus ownership/reference validation।
+    - domain/question/QuestionGroupKey.kt — empty/whitespace-only suffix-সহ malformed key reject।
+    - AppContainer.kt — Chapter store constructor named beforeWrite argument দিয়ে wire; existing route/ViewModel পরিবর্তিত নয়।
+    - AppSourceInfo.kt, app/build.gradle.kts, README.md, CHANGELOG.md — v0.2.109 / v3.10 delivery identity ও audit fix note।
+
+  Mapper/metadata contract:
+    - stimulusId অনুযায়ী group; ক/খ/গ/ঘ label order; questionTypeId label থেকে; unknown label-কে অন্য label-এ নীরবে বদলানো নয়।
+    - question/stimulus board, question category IDs, ordered TEXT/IMAGE solution parts, stimulus reference, image intrinsic width/height ও latest paper-category usage (categoryId/name/linkedAt) বজায় থাকবে।
+    - category model-এ description/color/icon/sortOrder এবং question-type model-এ code/sortOrder থাকবে; mapping-এ এগুলো বাদ যাবে না।
+    - observeGroups Chapter-scoped Flow + batch query ব্যবহার করবে; প্রতি card-এ DAO query/N+1 নিষিদ্ধ। loadGroup single/group-scoped query ও metadata batch ব্যবহার করবে; পুরো Chapter observeGroups().first() এনে একটি card খোঁজা নিষিদ্ধ।
+    - group load-এ chapterId validate; stimulus parent selected Chapter-এর এবং ওই stimulus-কে reference করা সব question একই Chapter-এর হতে হবে।
+    - deleteGroup(s)-এ শুধু group key parse করে IDs DAO-তে পাঠানো হবে; read-then-delete split flow নয়। DAO-র একক @Transaction-এ single question ও stimulus group-সহ পুরো selection পুনরায় validate করে atomic delete হবে; কোনো ID/membership/parent mismatch হলে কোনো row delete হবে না; stimulus কেবল আর কোনো question ব্যবহার না করলে মুছবে।
+    - স্বাভাবিক insert/update-এ CanonicalDatabaseObjects-এর chapter-match triggers ইতিমধ্যেই cross-Chapter stimulus reference আটকায়। DAO validation হলো corrupt/legacy/trigger-bypassed data-এর defense-in-depth; এটি trigger-এর বিকল্প নয়।
+    - custom board validation/duplicate handling BoardRules ও Type CQ-র নিয়মের সঙ্গে মিলবে; DB insert-এর পর read-back ছাড়া Added ফেরত দেওয়া যাবে না।
+
+১৬.৩ Capability boundary — Part 1 থেকে বাধ্যতামূলক সিদ্ধান্ত
+
+  - CqQuestionStore হলো Chapter-এর core capability: observeGroups, observeBoards, observeCategories, observeQuestionTypes, loadGroup, deleteGroup(s), addCustomBoard/addBoardByName। v0.2.112-এ Chapter implementation আরও Search, StimulusCategory, Editor ও Clipboard sub-interface implement করে।
+  - Search, Editor, StimulusCategory, Clipboard ও LegacyDraft API আলাদা sub-interface। বর্তমানে প্রথম চারটি Chapter store-এ আছে; LegacyDraft নেই। Chapter canonical draft-এর complete UI/writer lifecycle এখনও open।
+  - যে capability বাস্তবে implement করা হয়নি, সেটিকে Failed/false/null/no-op stub দিয়ে advertise করা নিষিদ্ধ। বর্তমান Chapter store Search, StimulusCategory, Editor ও Clipboard capability implement করে; কিন্তু full editor/draft route এবং clipboard action lifecycle সম্পূর্ণ নয়।
+  - CqLegacyDraftStore শুধু Type CQ-র বিদ্যমান legacy DraftText bridge। Chapter canonical draft এই API দিয়ে হবে না; canonical EditorSessionDraft read/write/discard ও owner mapping Part 2-তে আলাদা contract পাবে।
+  - TypeCqQuestionStoreAdapter সব বর্তমান Type CQ capability implement করে; বিদ্যমান Type CQ UI/ViewModel এখনো migrate হয়নি। Type CQ behavior regression না ঘটানো বাধ্যতামূলক।
+  - [v3.12 historical snapshot; v0.2.112-এ superseded] Part 1-এর সময় CqScopeSpec.CHAPTER.hasStimulusCategories=false ছিল। E1 source implementation-এ capability true হয়েছে; বর্তমান authoritative মান true (দেখুন §২১.২ ও shipped CqScopeSpecTest)।
+
+১৬.৪ Part 1 tests ও verification evidence
+
+  JVM test source:
+    - test/.../domain/cq/CqScopeSpecTest.kt — Type/Chapter draft owner/key convention এবং malformed, empty ও whitespace-only edit group key rejection।
+    - test/.../data/repository/cq/ChapterCqGroupMapperTest.kt — multi-label grouping/order, single question, category IDs, boards, image dimensions, ordered solution, latest paper usage, fallback rating ও unknown label।
+
+  Android integration test source:
+    - androidTest/.../ChapterCqQuestionStoreTest.kt — Chapter-scoped Flow; batch metadata; stimulus-board insert; valid delete; normal database trigger cross-Chapter rejection; isolated test-only trigger bypass করে corrupt cross-Chapter row-এর defensive load/delete rejection; invalid selection all-or-nothing; custom-board validation/duplicate/read-back।
+
+  Part 1-এর বাকি test gap — OPEN, এই delivery-তে যোগ/চালানো হয়নি:
+    - TypeCqQuestionStoreAdapter-এর direct core + capability delegation integration contract test নেই; Part 2 A3-এর আগে যোগ ও CI-তে PASS করতে হবে।
+    - ১২০০-card Chapter core count/order deterministic instrumented test source বর্তমান v0.2.110-এ আছে; এটি CI-তে চালানো ও PASS করা বাকি। এটি §১৫.৪-এর Part 3 end-to-end UI performance benchmark-এর বিকল্প নয়।
+
+  Static evidence:
+    - নতুন/সংশোধিত source file ও required symbol checks PASS।
+    - Room database version 2; Part 1-এ কোনো @Entity/schema/migration change নেই। নতুন DAO @Insert একটি আগে থেকেই registered ChapterCqStimulusBoardsEntity ব্যবহার করে; schema identity বদলায় না।
+    - app/src/main/assets-এ নতুন .db/.sqlite seed database নেই।
+    - production database wipe, test-fixture seed বা existing user data manipulation হয়নি।
+
+  Build/test evidence (সৎ status):
+    - `./gradlew testDebugUnitTest compileDebugAndroidTestKotlin --no-daemon` চালানোর চেষ্টা হয়েছে; Gradle wrapper 8.14.3 পেতে `services.gradle.org` DNS resolve না হওয়ায় Gradle start হয়নি। তাই JVM tests, Android test compile, assembleDebug/Release ও emulator test NOT RUN; PASS দাবি করা যাবে না।
+    - GitHub Actions-এ commands চালিয়ে সফল log, test XML, APK artifact ও emulator results না পাওয়া পর্যন্ত Part 1 verification CLOSED নয়। কোনো test fail হলে আগে Part 1 fix, তারপর Part 2।
+
+১৬.৫ Part 2-এর নির্দিষ্ট কাজের ক্রম
+
+  ১) A2: shared Composable/screen-এ ImageScope, CqCategory, CqQuestionTypeOption ও clipboard scope inject; Type CQ default অপরিবর্তিত।
+  ২) A3: QuestionListViewModel, QuestionEditorViewModel, QuestionEditViewModel-কে capability-specific store + CqHierarchySource + neutral models ব্যবহার করানো; AppNavHost factory wire; Type CQ regression gate। A3 শুরুর precondition: TypeCqQuestionStoreAdapterContractTest যোগ করে CI-তে PASS করতে হবে এবং বিদ্যমান deterministic ১২০০-card Chapter core test CI-তে PASS করতে হবে।
+  ৩) C: Chapter route shared QuestionListScreen-এ নেয়া; header, breadcrumb, selection, card, menu, lazy list, empty/error/loading state পরীক্ষা।
+  ৪) D: Chapter search/FTS, hashtag/prefix, board/year, category/rating filter, sort ও clear behavior; Type CQ search rules regression বজায়।
+  ৫) E1: Room DB 2→3 additive migration; chapter_cq_stimulus_category_links entity/index/FK/DAO/SQL reference/schema 3.json/KSP identity hash/contract test; CategoryDataDao lifecycle count/archive/reassign/rename/reorder/delete/restore দুই link type ধরবে। fallbackToDestructiveMigration নিষিদ্ধ।
+  ৬) F/G: full new/edit/detail editor; canonical EditorSessionDraft ownerId/parentId/hierarchyIds/existing IDs mapping; New owner new:<chapterId>, Edit owner edit:<groupKey>; draft mismatch safe discard; successful save-এ draft remove, failed save-এ retained; process-death/rotation/race tests। Type Legacy Draft fallback আলাদা।
+  ৭) Draft-এর EditorImageRef ও EditorSolutionPart.imageId-এর media ownership নির্দিষ্ট করে DraftReferenceResolver; Draft-only image live reference; discard/save/expiry/process death cleanup/promotion; ImagePipeline-এর বিদ্যমান journal/recovery-র সঙ্গে এক state machine। এই কাজ পাস না করলে image-enabled editor release নয়।
+
+১৬.৬ Part 3-এর নির্দিষ্ট কাজের ক্রম
+
+  ১) H: duplicate/copy/cut/paste; per-scope image copy/ID rewrite ও paper snapshot semantics; same/different container atomicity।
+  ২) I1: shared hierarchy list; subject/chapter row, breadcrumb ও navigation; Type CQ unchanged।
+  ৩) I2: cascade deletion; FK-safe order, 400-ID chunk, draft/selection/clipboard prune, paper snapshot retain, scope-aware media cleanup; failure rollback test।
+  ৪) I3: JSON import; JsonChapter.topics Chapter CQ-তে নেই—preview-তে স্পষ্ট warning ও no-silent-loss; duplicate/invalid input test।
+  ৫) E2: v2 backup restore test; migration chain, BackupInspector/BackupService/RestoreSwap; বাস্তব user data যোগ করার আগে বাধ্যতামূলক। পুরোনো experimental data preserve-এর জন্য এখনই release blocker নয়।
+  ৬) Z: পুরোনো ChapterCqWorkspaceScreen/dialog/dead path মুছতে হলে Global Search detail route ও Create/PDF/backup route নতুন পথে কাজ করছে—তার regression evidence আগে চাই।
+  ৭) §১৫.৩ filesystem + Room failure injection; §১৫.৪ Chapter UI end-to-end ১২০০/৫০০০ benchmark; §১৫.৫ screenshot + interaction parity; §১৫.৬ CI artifact/release gate। এগুলো Part 3 release blockers।
+  ৮) J folder import কেবল পৃথক অনুমতিতে।
+
+১৬.৭ Final acceptance matrix — suite বাদ পড়লে সম্পূর্ণ PASS নয়
+
+  - Compile: assembleDebug, assembleRelease, compileDebugAndroidTestKotlin — PASS required.
+  - JVM: সম্পূর্ণ testDebugUnitTest — PASS required.
+  - Room: schema parity, 2→3 migration, FTS/index/FK/integrity, category lifecycle — PASS required (Part 2+)।
+  - Instrumented: read/delete/editor/draft/media/clipboard/hierarchy/paper/global search — সংশ্লিষ্ট ভাগ অনুযায়ী PASS required.
+  - Type CQ regression: list/card/search/filter/category/editor/edit/detail/clipboard/import/Create/PDF unchanged — PASS required.
+  - Visual parity: §১৫.৫-এর নির্ধারিত state, same device/settings/viewport — screenshot evidence required.
+  - Performance: §১৫.৪ raw data, median/p95, ১২০০ ও ৫০০০ Chapter UI runs; NOT MEASURED মানে PASS নয়।
+  - Media safety: Draft-only reference, replace/delete crash boundary, orphan collector, Paper image snapshot — failure injection PASS required.
+  - Delivery identity: build.gradle.kts versionName/versionCode, AppSourceInfo, actual ZIP/Plan names মিলতে হবে।
+  - Report-এ PASS/FAIL/NOT RUN/NOT MEASURED আলাদা থাকবে। Test চালানো না হলে “চালানো হয়নি” লিখতে হবে; source file থাকা execution evidence নয়।
+
+১৬.৮ Part 1-এর নিষেধ/সীমা
+
+  - Chapter CQ-র নতুন route, shared screen, editor, Room v3 migration, canonical Draft, clipboard, hierarchy UI, import এই ZIP-এ চালু হয়নি।
+  - Type CQ-র বর্তমান repository/DAO ও UI implementation refactor হয়নি; adapter কেবল foundation।
+  - Room schema version 2 এবং existing data unchanged; destructive migration বা app auto-wipe নেই।
+  - Sample import/template assets অপরিবর্তিত; এগুলো database seed নয়। নতুন sample/test database APK-তে যোগ হয়নি। Test fixture test source code-এ থাকে।
+  - কোনো test source থাকা মাত্র PASS নয়। Part 1 code আছে, build/test verification external Gradle/CI-তে বাকি।
+
+১৬.৯ v3.10 delivery identity
+
+  ZIP: QuestionBank_RenderingPerformance_v0_2_109_ChapterCQ_Part1_Fixes.zip
+  Plan: Chapter_CQ_Like_Type_CQ_Plan_v3_10.txt
+  versionName: 0.2.109-chapter-cq-part1-fixes
+  versionCode: 114
+  AppSourceInfo.SOURCE_ZIP / PLAN_TEXT actual ZIP ও Plan file name-এর সঙ্গে হুবহু মিলবে।
+
+===============================================================================
+১৭. v3.10 — সম্পূর্ণ Part 1 source audit, external research ও fix record
+===============================================================================
+
+এই অংশ v3.7 Part 1-এর ওপর দ্বিতীয় source audit-এর authoritative ফল। আগের কোনো বক্তব্যের সঙ্গে বিরোধ হলে Part 1-এর বর্তমান code/status নির্ধারণে §১৭ প্রাধান্য পাবে। Part 2/3-এর কাজ এই revision-এ শুরু হয়নি।
+
+১৭.১ Audit scope ও সীমা
+  - বর্তমান Part 1 ZIP-এর complete archive inventory ও base ZIP-এর সঙ্গে file-level comparison করা হয়েছে। সব নতুন/পরিবর্তিত Chapter CQ/domain/repository/DAO/test/configuration/documentation ফাইল এবং তাদের call করা মূল Entity, DAO, Room database, canonical trigger, repository, domain model, AppContainer, Gradle configuration, dependency freeze ও GitHub workflow/script cross-check করা হয়েছে। অপরিবর্তিত unrelated feature code-কে Part 1 change হিসেবে গণ্য করা হয়নি।
+  - বিশেষভাবে Kotlin constructor argument order, suspend function type, Room DAO method availability, entity type/table membership, SavedGroup/SavedSubQuestion mapping, group key parsing, Chapter scope isolation, Room transaction boundary, FTS ID uniqueness ও trigger contract পরীক্ষা করা হয়েছে।
+  - ZIP structure ও CRC/integrity check করা হয়েছে; base ZIP থেকে কোনো file delete হয়েছে কি না এবং .github workflow/script/.gitignore অপরিবর্তিত কি না তুলনা করা হয়েছে। .git repository metadata base ZIP-এও ছিল না; .github workflow ও script আছে।
+  - Gradle/Kotlin compiler/Android SDK execution সম্ভব হয়নি। তাই compile/test pass বলা যাবে না। নিচের fixes source review-এ নিশ্চিত; CI-ই compilation/runtime-এর চূড়ান্ত প্রমাণ।
+
+১৭.২ নিশ্চিত ত্রুটি ১ — AppContainer trailing lambda binding (fixed)
+  - পুরোনো: ChapterCqQuestionStoreImpl(database.chapterCqDataDao(), database.sharedDataDao()) { database.forceFullSync() }.
+  - Constructor-এর তৃতীয় parameter beforeWrite: suspend () -> Unit, কিন্তু শেষ parameter clock: () -> Long। Kotlin trailing lambda সবসময় শেষ function-type parameter-এ bind হয়; ফলে suspend Unit-returning forceFullSync clock: () -> Long হিসেবে ভুলভাবে ব্যবহৃত হচ্ছিল।
+  - Fix: dao=..., sharedDao=..., beforeWrite={ database.forceFullSync() } named arguments ব্যবহার করা হয়েছে। clock default-এ থাকে।
+  - Status: source fix applied; Gradle compile NOT RUN.
+
+১৭.৩ নিশ্চিত ত্রুটি ২ — ChapterCqDataDao.insertStimulusBoard অনুপস্থিত (fixed)
+  - Android test ChapterCqStimulusBoardsEntity insert করতে চেয়েছিল, কিন্তু ChapterCqDataDao-তে insertStimulusBoard ছিল না। Type CQ DAO-র method Chapter entity-কে গ্রহণ করতে পারে না।
+  - Fix: ChapterCqDataDao-তে @Insert(onConflict = OnConflictStrategy.ABORT) abstract suspend fun insertStimulusBoard(row: ChapterCqStimulusBoardsEntity) যোগ। Entity ইতিমধ্যে QuestionBankDatabase-এর @Database entity list-এ ছিল।
+  - এটি DAO API surface change মাত্র; নতুন entity/table/column/index/FK নয়। Room version 2 এবং exported schema identity বদলানোর কথা নয়। CI Room schema parity test-এ তা নিশ্চিত করতে হবে।
+
+১৭.৪ অতিরিক্ত correctness fix — সম্পূর্ণ group membership-এর atomic delete
+  - আগের store group key আগে question IDs পড়ে, পরে আলাদা DAO transaction-এ delete করত। পড়া ও delete-এর মাঝখানে membership বদলালে complete-group invariant নিশ্চিত ছিল না।
+  - Fix: Store এখন group key parse করে singleQuestionIds ও stimulusIds দেয়; ChapterCqDataDao.deleteQuestionGroupsInChapter এক @Transaction-এ parent ownership, সব stimulus member, single question scope/no-stimulus rule, unique IDs ও selected row count যাচাই করে; সব validation pass না হলে কোনো delete নয়। সফল হলে selected প্রশ্ন delete, তারপর শুধু আর কোনো question reference না করা stimulus cleanup; failure/read-back mismatch exception দিলে পুরো transaction rollback। ৪০০-ID chunk helper বজায় থাকবে।
+  - loadGroup-ও stimulus parent ও ওই stimulus-এর সব question একই Chapter-এর কি না পরীক্ষা করে; mismatch হলে null ফেরত দেয়। observeQuestionCards/questionCardForChapter/questionCardsForStimulusInChapter query-ও invalid parent বা cross-Chapter member থাকা stimulus group list/detail read-এ দেখায় না।
+  - Normal write path-এর জন্য CanonicalDatabaseObjects-এ trg_chapter_question_chapter_match_insert/update এবং trg_chapter_stimulus_chapter_parent_update আগে থেকেই আছে; এগুলো cross-Chapter insert, question move ও parent stimulus move আটকায়। নতুন store guard হলো corrupted/legacy/trigger-bypassed DB-এর defense-in-depth। Trigger সরানো বা schema পরিবর্তন করা হয়নি।
+  - Test: insert, question update ও parent stimulus update—তিনটি স্বাভাবিক trigger reject করে; আলাদা test DB-তে শুধু insert trigger drop করে corrupt relation তৈরি করা হয়, তারপর store observe/load/delete প্রত্যাখ্যান ও সব row অক্ষত থাকা যাচাই করে। Test শেষে পুরো DB ফাইল মুছে যায়; production trigger পরিবর্তিত হয় না। Valid group delete-এর পর orphan stimulus row-ও মুছে যায়—এটি assert করা হয়।
+
+১৭.৫ অতিরিক্ত correctness fix — malformed group key
+  - পুরোনো CqScopeSpec.editDraftOwnerId শুধু s-/q- prefix দেখত; "s- " বা "q-  "-এর মতো whitespace-only ID গৃহীত হতো।
+  - Fix: QuestionGroupKey.parse suffix isBlank হলে null দেয়; CqScopeSpec.editDraftOwnerId parsed non-null key বাধ্যতামূলক করে।
+  - Test: missing prefix, empty suffix ও whitespace-only suffix reject; valid s-<id>/q-<id> owner/key convention অপরিবর্তিত।
+
+১৭.৬ Code review-তে যাচাই করা সম্পর্কিত invariants
+  - ChapterCqQuestionsEntity-র chapter_id ও stimulus_id আলাদা FK; composite FK নয়। তাই শুধু FK-র ওপর chapter-parent match নির্ভর করা যাবে না। বর্তমান canonical insert/update trigger normal path-এ chapter match enforce করে; store transaction অতিরিক্ত defensive check করে। SQLite composite foreign key ভবিষ্যতে schema redesign-এর বিকল্প হতে পারে, কিন্তু এই fix release-এ migration বা entity পরিবর্তন করা হয়নি।
+  - Stimulus delete query-তে NOT EXISTS all-question reference ব্যবহার করে; অন্য Chapter-এর প্রশ্ন থাকলে stimulus মুছে না। নতুন group delete তার আগেই mismatch detect করে operation reject করে।
+  - FTS trigger ও fts_id unique index অক্ষত; corrupt-row test unique ftsId ব্যবহার করে, FTS insert trigger চালু রাখে।
+  - questionRowsForIds, questionRowsForStimulusIds ও stimulusIdsInChapter batch query ৪০০-ID chunk ব্যবহার করে; SQLite bind variable সীমা অতিক্রম না করার নকশা বজায়।
+  - TypeCqQuestionStoreAdapter, Type CQ repository/DAO, existing UI route ও ViewModel এই fix-এ বদলানো হয়নি।
+
+১৭.৭ External documentation ও forum cross-check
+  - Kotlin Functions / trailing lambda docs: https://kotlinlang.org/docs/functions.html এবং https://kotlinlang.org/docs/lambdas.html — trailing lambda last function parameter-এর argument; beforeWrite-এর মতো আগে থাকা function parameter বাদ দিতে named argument ব্যবহার প্রয়োজন। Kotlin language spec: https://kotlinlang.org/spec/overload-resolution.html একই নিয়ম আনুষ্ঠানিকভাবে দেখায়।
+  - Android Room DAO docs: https://developer.android.com/training/data-storage/room/accessing-data — @Dao abstract class/interface, Room generated implementation, @Insert parameter-এ @Entity instance এবং suspend DAO insert syntax সমর্থিত। নতুন insertStimulusBoard ওই contract মেনে চলে।
+  - Room @Transaction API: https://developer.android.com/reference/androidx/room/Transaction — abstract DAO class-এর non-abstract method-এ @Transaction দিলে Room generated implementation super body transaction-এ চালায়; নতুন group delete method সেই pattern ব্যবহার করে।
+  - Room SQLiteDriver API: https://developer.android.com/training/data-storage/room/migration-2-to-3 এবং https://developer.android.com/reference/kotlin/androidx/room/RoomDatabase — `.setDriver(BundledSQLiteDriver())` দিলে SupportSQLite compatibility APIs নিষ্ক্রিয় হয়; `roomDatabase.openHelper.writableDatabase` ব্যবহার করলে exception হয়। Room 2.8-এ `useWriterConnection`/`useReaderConnection` driver API ব্যবহার করতে হয়। TestDb ইতিমধ্যে BundledSQLiteDriver ব্যবহার করে; তাই নতুন corrupt-row test-এর trigger drop `db.useWriterConnection { connection -> connection.exec(...) }` দিয়ে করা হয়েছে, SupportSQLite `openHelper` দিয়ে নয়।
+  - Forum cross-check-এর অতিরিক্ত সূত্র: https://stackoverflow.com/questions/79758081/why-does-my-roomdatabase-instance-not-have-all-the-public-methods — SQLiteDriver-configured Room-এ SupportSQLite methods unavailable এবং writer-connection path-এর অভিজ্ঞতা official Room migration guide-এর সঙ্গে মেলে।
+  - SQLite Foreign Key docs: https://www.sqlite.org/foreignkeys.html — composite foreign key parent ও child column pair একই relation enforce করতে পারে। বর্তমান schema-তে এমন composite FK নেই, কিন্তু canonical trigger same-chapter invariant enforce করে; এই delivery-তে schema change না করে application/transaction-level defense যোগ করা হয়েছে।
+  - Forum cross-check: Stack Overflow-এর Room coroutine DAO পুরোনো thread https://stackoverflow.com/questions/48694449/error-with-room-dao-class-when-using-kotlin-coroutines-এ Room 2.1 alpha03 থেকে suspend @Insert support-এর কথা আছে; thread-এর প্রাথমিক ২০১৮ উত্তরে suspend unsupported বলা পুরোনো তথ্য, তাই সেটিকে বর্তমান Room 2.8.5-এর সিদ্ধান্তের ভিত্তি করা হয়নি। বর্তমান official Android Room docs-ই অগ্রাধিকার পেয়েছে। Kotlin trailing-lambda parameter ordering নিয়ে forum example: https://stackoverflow.com/questions/56733865/kotlin-default-parameter-ordering — official Kotlin spec-এর সঙ্গে একই ফল।
+  - Dependency freeze (Kotlin Gradle Plugin 2.4.21, AGP 8.13.2, Gradle 8.14.3, KSP 2.3.12, Room 2.8.5) official Kotlin/KSP compatibility band দিয়ে যাচাই করা হয়েছে। ১০ ডিসেম্বর ২০২৬-এ KSP 2.3.15 release পাওয়া গেছে; Compose UI 1.13.1 ও Material 3 1.5.0-ও stable release list-এ আছে। Project KSP 2.3.12, Compose UI 1.11.4 ও Material 3 1.4.0-তেই রাখা হয়েছে: KSP bump এবং Compose coordinated toolchain/compileSdk upgrade সফল CI build ছাড়া এই Part 1 fix-এর মধ্যে করা হয়নি। Dependency freeze documentation অপরিবর্তিত নয়—`docs/Dependency_Version_Freeze.md`-এর release-status, compatibility rationale ও source links ১০ ডিসেম্বর ২০২৬ অনুযায়ী হালনাগাদ; actual dependency pins বদলায়নি।
+
+১৭.৮ File/version change list
+  - Modified source/test/build identity: AppContainer.kt; ChapterCqDataDao.kt; ChapterCqQuestionStoreImpl.kt; CqScopeSpec.kt; QuestionGroupKey.kt; ChapterCqQuestionStoreTest.kt; CqScopeSpecTest.kt; app/build.gradle.kts; AppSourceInfo.kt. Modified delivery/audit documentation: README.md; CHANGELOG.md; docs/Dependency_Version_Freeze.md; plan file.
+  - Added new DB entity/schema/migration/seed file: none.
+  - .github/workflows/android-build.yml, .github/workflows/android-instrumented.yml, .github/scripts/run-instrumented.sh, .gitignore: unchanged from Part 1 ZIP.
+  - ZIP entries compare: original source files retained; changes limited to the listed fixes/metadata/plan. Final archive CRC check PASS.
+  - Delivery identity: QuestionBank_RenderingPerformance_v0_2_109_ChapterCQ_Part1_Fixes.zip; Chapter_CQ_Like_Type_CQ_Plan_v3_10.txt; versionName 0.2.109-chapter-cq-part1-fixes; versionCode 114; Room DB version 2.
+
+১৭.৯ Verification status ও release gate
+  - Source inspection/static checks: PASS for the listed corrected contracts and internal call references.
+  - `./gradlew testDebugUnitTest compileDebugAndroidTestKotlin assembleDebug assembleRelease --no-daemon`: NOT RUN; Gradle wrapper distribution fetch failed because services.gradle.org DNS could not resolve in this environment. No compiler result has been claimed.
+  - `connectedDebugAndroidTest`: NOT RUN; requires CI Android emulator.
+  - Part 1 remains CODE FIXED / CI VERIFICATION PENDING. Do not start Part 2 until GitHub Actions runs and all required build/test/instrumented checks are green; if any fail, fix Part 1 first.
+  - Release acceptance matrix in §১৬.৭ remains authoritative; no test source presence counts as test execution.
+
+১৭.১০ দ্বিতীয় source/runtime-test audit — Room SQLiteDriver compatibility (fixed)
+  - TestDb.open() `.setDriver(BundledSQLiteDriver())` ব্যবহার করে। নতুন corruption test-এ `db.openHelper.writableDatabase.execSQL(...)` যোগ করা হয়েছিল; SQLiteDriver mode-এ Room SupportSQLite compatibility বন্ধ করে, তাই `openHelper` access runtime exception দিত। এটি compile error নয়—Android integration test runtime failure।
+  - Fix: `androidx.room.useWriterConnection` import করে `db.useWriterConnection { connection -> connection.exec("DROP TRIGGER IF EXISTS ...") }` ব্যবহার। একই package-এর TestDb.kt extension `PooledConnection.exec` ব্যবহার করে; Room-এর `Transactor` হলো `PooledConnection` subtype।
+  - Trigger rejection assertion-এ exception ও cause chain-এর message inspect করা হয়, যাতে BundledSQLiteDriver-এর wrapper exception থাকলেও trigger RAISE message যাচাই হয়; যেকোনো exception-কে সফল test ধরা হয় না।
+  - অতিরিক্ত coverage: canonical insert trigger, question chapter update trigger, stimulus parent chapter update trigger, invalid/corrupt group list visibility, successful deletion-এর পরে orphan stimulus cleanup।
+  - Official Room guidance: `.setDriver()` SupportSQLite APIs নিষ্ক্রিয় করে; driver-based connection API ব্যবহার করতে হবে। Room `useWriterConnection` API 2.7.0 থেকে রয়েছে; project Room 2.8.5-এ এটি উপলব্ধ। Room DAO `@Transaction` abstract class-এর non-abstract method সমর্থন করে; group delete transaction pattern documented।
+  - Status: source correction applied; Room compiler/Android runtime test এখনো NOT RUN, CI-তে প্রমাণ আবশ্যক।
+
+১৭.১১ Plan/code contract consistency audit — v3.10
+  - পুরোনো §৩.১ ও §৫-এর v1/v2-era prose-এ `canonicalScope`, `CqQuestionTypeOption(id,name)`, `CqCrumb(label,route)`, একক বড় CqQuestionStore এবং Chapter null/no-op stub-এর বর্ণনা বর্তমান Part 1 source-এর সঙ্গে আর মেলে না। এগুলো এই revision-এ সরাসরি সংশোধন করা হয়েছে; implementation-এ section ১৬.২/১৬.৩-এর summary-র ওপর নির্ভর করে পুরোনো ভিন্ন API অনুসরণ করা যাবে না।
+  - Current authoritative model names/fields: CqScopeSpec.editorScope; CqCategory(id,name,archived,description,color,icon,sortOrder); CqQuestionTypeOption(id,label,active,code,sortOrder); CqCrumb(id,label,level)।
+  - Core CqQuestionStore এবং পাঁচ capability interface-এর boundary §৩.১, §৫ Part B, §৭, §১৬.২–১৬.৪ একই অর্থে মিলিয়ে লেখা হয়েছে। Chapter core implementation unsupported capability stub করে না।
+  - Part 1-এ Type adapter-এর প্রত্যেক delegate source declaration-এর সঙ্গে মিলিয়ে দেখা হয়েছে, কিন্তু আলাদা direct integration contract test নেই। এটিকে সম্পন্ন test বলে গণ্য করা হবে না; Part 2-এর A3 শুরু করার আগে TypeCqQuestionStoreAdapterContractTest যোগ ও CI-তে চালানো বাধ্যতামূলক।
+  - Plan revision v3.10 কেবল specification consistency পরিষ্কার করে; app source behavior/version 0.2.109/versionCode 114 বা Room schema version 2 বদলায় না।
+  - §১৫.১-এর Draft scope wording-ও নির্দিষ্ট করা হয়েছে: actual CqScopeSpec property `editorScope`; canonical EditorSessionDraft-এর `scope` field ওই enum থেকে map হবে। `canonicalScope` কোনো source property নয়।
+
+===============================================================================
+১৮. v3.10 quick checklist before Part 2
+===============================================================================
+  [ ] Check AppContainer named beforeWrite constructor call in compileDebugKotlin.
+  [ ] Check new ChapterCqDataDao.insertStimulusBoard Room codegen by compileDebugAndroidTestKotlin.
+  [ ] Run testDebugUnitTest including malformed group-key tests.
+  [ ] Run ChapterCqQuestionStoreTest with BundledSQLiteDriver: writer trigger manipulation uses useWriterConnection; normal insert/question-update/stimulus-parent-update triggers reject invalid changes; corrupt mixed/wrong-parent group is hidden and cannot be loaded/deleted.
+  [ ] Add and run deterministic 1,200-card Chapter core count/order instrumented test; current Part 1 ZIP does not contain it, so this is still OPEN.
+  [ ] Add and run TypeCqQuestionStoreAdapterContractTest (core + capability delegation); current Part 1 ZIP has source-level adapter review but no direct adapter integration test.
+  [ ] Confirm valid group deletion removes the now-unused stimulus, while cross-Chapter stimulus/other Chapter rows remain untouched.
+  [ ] Run all existing ChapterCqRepositoryTest and Type CQ regression tests.
+  [ ] Run assembleDebug and assembleRelease.
+  [ ] Save GitHub Actions logs, test XML, APK artifacts and emulator report.
+  [ ] Only after all required checks PASS, mark Part 1 verified and begin Part 2.
+
+১৭.১২ External dependency/toolchain release recheck — documentation refreshed, pins unchanged
+  - Build files were read directly. Actual project pins remain: AGP 8.13.2; Kotlin Gradle Plugin 2.4.21; Kotlin Compose compiler plugin 2.4.21; Gradle wrapper 8.14.3; KSP 2.3.12; JDK 17; compileSdk/targetSdk 36; Compose UI/Foundation/tooling/UI test 1.11.4; Material 3 1.4.0; Room runtime/KTX/compiler 2.8.5; Bundled SQLite 2.7.1. This section records available releases and compatibility constraints; it does not change these pins.
+  - KSP 2.3.15 was released on 3 December 2026 and is the latest KSP release found in this review. Its published minimum requirements (KGP 2.2.10+, AGP 8.13.0+, Gradle 8.13+, JDK 17+) are within the project's currently pinned KGP 2.4.21 / AGP 8.13.2 / Gradle 8.14.3 / JDK 17 range. This is a published compatibility-range comparison, not a claim that KSP 2.3.15 has been run successfully in this project. Keep KSP 2.3.12 until a separate dependency-update PR/ZIP can run Room KSP codegen, all JVM/androidTest compilation, assembleDebug/release and emulator CI successfully.
+  - AndroidX Compose UI 1.13.1 and Material 3 1.5.0 are listed as stable releases as of 10 December 2026. Compose 1.12+ requires compileSdk 37 and AGP 9+; Compose UI 1.13 release notes specify AGP 9.2.0 minimum. Current project is compileSdk 36 / AGP 8.13.2, so updating only Compose artifacts would break the coordinated toolchain contract. Keep Compose UI 1.11.4 and Material 3 1.4.0 in this fix. A future Compose upgrade must coordinate compileSdk, AGP, Gradle, Kotlin/KGP, KSP, Compose compiler/plugin and all AndroidX test artifacts together, then complete CI and device verification.
+  - Room 2.8.5 is the project's current pinned stable Room line; no newer Room version was introduced in this Part 1 source fix. Bundled SQLite remains 2.7.1. No schema/entity/migration or Room version change.
+  - `docs/Dependency_Version_Freeze.md` was updated to record the date, current upstream release status, minimum compatibility requirements and official source links. README and CHANGELOG Part 1 delivery notes now mention this review and explicitly state that pins were not upgraded. These are documentation updates only.
+  - External references rechecked: Kotlin Gradle Plugin compatibility table; KSP overview and official KSP releases; AndroidX Compose UI release notes and Compose setup/compatibility guide; AndroidX Room release notes. Source URLs are listed in `docs/Dependency_Version_Freeze.md`.
+  - Status: dependency release research/documentation PASS; no dependency bump; no Gradle verification. The wrapper download still failed because `services.gradle.org` could not resolve by DNS. CI must establish actual compilation and generated-code compatibility; compatibility tables alone cannot establish that.
+
+
+
+===============================================================================
+১৯. v3.11 — সর্বশেষ source audit ও প্রকৃত implementation status (AUTHORITATIVE)
+===============================================================================
+
+এই §১৯ v3.10-এর পুরোনো Part 2/3 status-কে বর্তমান delivered partial snapshot-এর জন্য supersede করে।
+এটি final release নয়। ZIP filename ও versionName-এ PARTIAL চিহ্ন ইচ্ছাকৃত। কোনো অসম্পূর্ণ কাজকে
+সম্পন্ন বলা যাবে না। Optional J (folder import) এখনও scope-এর বাইরে।
+
+১৯.১ Delivery identity
+  ZIP: QuestionBank_RenderingPerformance_v0_2_110_ChapterCQ_Part2_3_Partial.zip
+  Plan: Chapter_CQ_Like_Type_CQ_Plan_v3_11.txt
+  versionName: 0.2.110-chapter-cq-part2-3-partial
+  versionCode: 115
+  Room version: 3 (source migration added; generated schema 3.json and CI verification still required)
+  এই ZIP একটি partial source snapshot; Play/release distribution বা user-data migration-এর জন্য প্রস্তুত নয়।
+
+১৯.২ বর্তমান source-এ বাস্তবে যুক্ত/পরিবর্তিত অংশ
+  A2/C partial:
+    - QuestionCard/ListScreen-এর category model Type entity থেকে neutral CqCategory-তে নেওয়া হয়েছে।
+    - shared CqCardList তৈরি/উন্মুক্ত; Chapter-specific QuestionList screen একই card list ব্যবহার করে।
+    - Chapter route নতুন ChapterCqQuestionListScreen/ViewModel-এ যায়; পুরোনো ChapterCqWorkspaceScreen /legacy route-এ রাখা হয়েছে।
+    - Search/FTS, board/question-category/rating filters এবং sort-এর প্রাথমিক পথ যুক্ত।
+    - stable group key ও contentType আছে; shown-count rememberSaveable করা হয়েছে।
+    - তবে এটি এখনও সম্পূর্ণ shared QuestionListScreen নয়; Chapter-এ +QA disabled এবং onEdit null।
+
+  D partial:
+    - Chapter FTS5 query Chapter ID দিয়ে scope করে।
+    - SearchRules reuse হয়; FTS SQL-এর table-qualified MATCH syntax রাখা হয়েছে।
+    - Stimulus-category filter UI ও QuestionSearchRules filter path source-এ আছে; v0.2.111-এ Chapter integration test source যোগ হয়েছে। CI execution ও UI end-to-end evidence বাকি; Global Search Chapter detail route এখনো legacy dialog-এ আছে।
+
+  E1 source added, not verified:
+    - Room version 2→3 additive migration; Chapter stimulus-category link entity, index/FK, migration SQL ও v1_3 SQL reference যোগ হয়েছে।
+    - CategoryDataDao-তে question এবং stimulus link count, touch-before-reassign, copy/delete/archive flow যোগ হয়েছে।
+    - RoomMigration1To3Test যোগ হয়েছে; আগের RoomMigration1To2Test পুনরুদ্ধার করে রাখা হয়েছে।
+    - 3.json Room/KSP থেকে generate হতে হবে; repository-তে হাতে identityHash লেখা হয়নি।
+    - Migration tests, KSP Room validation, schema parity, integrity/FK runtime execution NOT RUN।
+
+  F/G backend partial:
+    - Chapter store-এ transaction-ভিত্তিক saveGroup/updateGroup mapping এবং image-reference collection/journal hookup source-এ আছে।
+    - Chapter canonical EditorSessionDraft-এর full EditorSessionDraft owner/context mapping এবং race-safe writer integration UI/ViewModel-এ সম্পন্ন নয়।
+    - shared QuestionEditorViewModel/QuestionEditViewModel এখনও Type CQ repository, TYPE_CQ scope ও type_cq draft string hard-code করে।
+    - Chapter +QA disabled; full group new/edit/detail route নেই; কার্ড edit handler null; GlobalSearchScreen এখনও ChapterCqQuestionDetailDialog খোলে।
+    - অতএব full-screen New/Edit/Detail, draft lifecycle, process death/rotation/delayed-write tests NOT DONE।
+
+  H partial:
+    - Chapter-only duplicate/copy/cut/paste menu এবং same-scope store copy operation source-এ আছে।
+    - Cross-chapter cut destination copy-র পরে source delete করে; multi-group partial failure, clipboard retention/clear semantics এবং media shared-ID behavior-এর integration test নেই।
+    - Same-chapter cut/paste skipped; exact Type CQ interaction parity established নয়।
+    - Clipboard source reference prune after cascade এখনও wired নয়।
+
+  I1 source largely present:
+    - Chapter subject list shared HierarchyListScreen ব্যবহার করে rootCrumb=null/showHeaderMenu=true।
+    - Chapter list navigation remains subject→chapter→question.
+    - Phone/UI regression evidence NOT RUN।
+
+  I2 source present, not accepted:
+    - Subject-level cascade transaction question→stimulus→chapter→subject order-এ করা হয়েছে; draft keys remove, selection prune callback ও image cleanup journal wiring আছে।
+    - Type CQ-র মতো Chapter/Subject semantics source-level-এ যুক্ত; 100-ID DB chunks এবং DAO-level transactions আছে।
+    - Cascade, paper snapshot, FK, media failure-injection, selection, clipboard cleanup integration tests নেই/চালানো হয়নি।
+
+  I3 source partial:
+    - Chapter JSON import topics-কে নিঃশব্দে বাদ না দিয়ে warning text দেয় এবং subject/chapter data import করে।
+    - Parser/duplicate/invalid JSON/rollback test ও UI confirmation test নেই/চালানো হয়নি।
+
+  Media lifecycle partial:
+    - Draft JSON image IDs ImageReferenceResolver-এ count হয়; prefix search-এ substr exact-prefix semantics ব্যবহৃত।
+    - ImagePipeline IMAGE_DELETE_AFTER_REFERENCES journal এবং startup recovery branch আছে; save/update/delete/cascade wrapper সংযুক্ত।
+    - Editor ViewModel-এর Chapter canonical draft save/discard/expiry flow না থাকায় Draft reference lifecycle end-to-end সম্পূর্ণ নয়।
+    - Crash injection, shared-reference, orphan quarantine, concurrent editor/delete tests NOT RUN।
+
+১৯.৩ এই audit-এ পাওয়া ও source-এ সংশোধিত ত্রুটি
+  ১) ChapterCqQuestionListViewModel.visibleGroups-এর mapLatest call-এ ExperimentalCoroutinesApi opt-in অনুপস্থিত ছিল।
+     এখন property-তে @OptIn(ExperimentalCoroutinesApi::class) যোগ। Official kotlinx.coroutines API-তে mapLatest experimental।
+  ২) ChapterCqDataDao-এর editorDraftJsonInSubjects/editorDraftJsonForGroups query-তে SELECT value FROM app_metadata ছিল,
+     কিন্তু AppMetadataEntity/SQL schema-তে কলাম value_json। দুই query SELECT value_json করা হয়েছে। এটি Room query validation/build-এ গুরুত্বপূর্ণ।
+  ৩) RoomMigration1To3Test যোগ করতে গিয়ে মূল RoomMigration1To2Test working snapshot থেকে অনুপস্থিত ছিল।
+     মূল ZIP থেকে ফাইলটি পুনরুদ্ধার করা হয়েছে; এখন chain test ও standalone migration regression test দুইটিই থাকবে।
+  ৪) RoomMigration1To3Test-এ PRAGMA integrity_check='ok' ও pragma_foreign_key_check count=0 assertion যোগ।
+  ৫) Gradle wrapper-এর executable bit preserved করা হয়েছে; GitHub workflow `sh ./gradlew` ব্যবহার করে, direct local `./gradlew`-ও executable থাকা উচিত।
+
+১৯.৪ এখনো বাধ্যতামূলক বাকি কাজ (Part 2)
+  [ ] TypeCqQuestionStoreAdapterContractTest + CI PASS।
+  [ ] deterministic 1,200-card core count/order Android test + CI PASS।
+  [ ] A2/A3 neutral port-এ shared List/ViewModel architecture পূর্ণ করা; Type CQ no-regression।
+  [ ] Chapter category/stimulus-category filter এবং complete Filter/Sort/Search parity।
+  [ ] DB-backed group-aware PagingSource; এখন CqCardList পুরো Flow<List<SavedGroup>> নিয়ে client-side 40-item window দেয়।
+      `PagingSource`/`room-paging` integration source-এ নেই; বড় chapter-এ N group memory/latency benchmark না হওয়া পর্যন্ত performance acceptance নয়।
+  [ ] Room/KSP-generated app/schemas/.../3.json; RoomSchemaParityTest ও CanonicalSqlContractTest PASS।
+  [ ] RoomMigration1To2Test এবং RoomMigration1To3Test PASS, integrity_check ও foreign_key_check সহ।
+  [ ] Full shared New/Edit/Detail screens and ViewModels; Chapter Scope/ownerId/parentId/hierarchyIds/existing IDs exact mapping।
+  [ ] Canonical Chapter EditorSessionDraft save/load/discard, delayed writer cancellation/join, rotation/process-death, draft-only image tests।
+  [ ] Global Search Chapter result new Chapter detail route-এ যাবে; legacy dialog only after verified replacement।
+  [ ] stimulus-category dropdown + filter end-to-end and observer invalidation tests।
+
+১৯.৫ এখনো বাধ্যতামূলক বাকি কাজ (Part 3)
+  [ ] Clipboard contract, all-or-nothing cut behavior, partial paste retry semantics, same/different chapter tests।
+  [ ] Cascade delete-এ clipboard source entries prune; selection prune/Create count, paper snapshot, 400-ID/chunk edge tests।
+  [ ] Chapter hierarchy UI phone regression; I1 acceptance।
+  [ ] JSON import duplicate, malformed input, transaction rollback, topics warning UI tests।
+  [ ] Media journal crash injection at every DB/file boundary; shared references, draft-only references, orphan quarantine, startup recovery tests।
+  [ ] Type CQ↔Chapter CQ isolation and Type CQ regression full suite।
+  [ ] 1,200 ও 5,000 card Chapter UI end-to-end benchmark; cold/warm, median/p95, memory/GC, frame/jank, search/filter/save-return।
+  [ ] DB Paging বাধ্যতামূলক হবে যদি 5,000-card full-list approach same-device Type CQ baseline-এর তুলনায় latency/jank/memory gate ভাঙে।
+  [ ] Screenshot/interaction parity same device/API/font/theme/viewport; evidence archive।
+  [ ] Z cleanup: legacy Chapter workspace/dialog/repository usage grep করে; GlobalSearch নতুন detail route না হওয়া পর্যন্ত dialog delete নিষিদ্ধ।
+  [ ] E2 v1/v2 backup restore support — user data production-এ ঢোকানোর আগে, পরবর্তী schema change-এর পূর্বে বাধ্যতামূলক।
+
+১৯.৬ Not run / not measured
+  - Gradle wrapper download: services.gradle.org DNS resolve না হওয়ায় build/test execution unavailable।
+  - ANDROID_HOME/ANDROID_SDK_ROOT unset; local Android SDK/emulator unavailable।
+  - testDebugUnitTest: NOT RUN।
+  - compileDebugAndroidTestKotlin: NOT RUN।
+  - assembleDebug / assembleRelease: NOT RUN।
+  - connectedDebugAndroidTest: NOT RUN।
+  - Room KSP code generation / generated 3.json: NOT RUN / NOT GENERATED।
+  - 1,200 / 5,000 UI benchmark: NOT MEASURED।
+  - Screenshot/UI parity: NOT MEASURED।
+  Static source/ZIP/SQL checks কখনো compiler/Android/CI PASS-এর বিকল্প নয়।
+
+১৯.৭ Release decision
+  STATUS = PARTIAL IMPLEMENTATION / NOT RELEASE-READY / CI VERIFICATION PENDING.
+  এই snapshot GitHub Actions-এ diagnostic compile চালানোর জন্য ব্যবহারযোগ্য হতে পারে, কিন্তু production install বা Part 1/2/3 complete claim-এর জন্য নয়।
+  Part 2 বন্ধ/সম্পন্ন বলা যাবে না যতক্ষণ full Editor/Draft, generated schema 3.json, tests ও Type CQ regression PASS না হয়।
+  Part 3 বন্ধ/সম্পন্ন বলা যাবে না যতক্ষণ clipboard, cascade/media, JSON import, performance ও visual evidence PASS না হয়।
+  E2 backup compatibility real-user data ঢোকার আগেই সম্পন্ন করতে হবে।
+
+===============================================================================
+২০. v3.12 — দ্বিতীয় পূর্ণ source audit, external research ও source fixes (v0.2.111 historical snapshot; superseded by §২১)
+===============================================================================
+
+§২০ হলো v0.2.111 delivery-র বর্তমান status ও correction record। §১৬-এর original phase design এবং §১৯-এর v0.2.110 snapshot-এর সঙ্গে বিরোধ হলে current source/status-এর জন্য §২০-কে মানতে হবে। এই revision source-level fix delivery; full Chapter CQ feature completion বা release approval নয়।
+
+২০.১ Delivery identity ও ZIP integrity
+  ZIP: QuestionBank_RenderingPerformance_v0_2_111_ChapterCQ_Source_Audit_Fixes.zip
+  Plan: Chapter_CQ_Like_Type_CQ_Plan_v3_12.txt
+  versionName: 0.2.111-chapter-cq-source-audit-fixes
+  versionCode: 116 (v0.2.110-এর 115 থেকে monotonic increment)
+  Room database version: 3; v2→v3 additive migration source-এ আছে। schemas/3.json KSP-generated artifact; এই environment-এ KSP চালানো যায়নি, তাই ZIP-এ নতুন identityHash হাতে বানিয়ে যোগ করা হয়নি।
+  Input v0.2.110 ZIP integrity: Python zipfile.testzip() = None। নতুন delivery-তেও ZIP integrity test পুনরায় করা হয়েছে (Test Report)। `.git/` মূল ZIP-এ ছিল না; `.gitignore`, Gradle wrapper, GitHub Actions workflows ও scripts রাখা হয়েছে।
+
+২০.২ v0.2.110 source re-audit থেকে confirmed correction
+  ১) Chapter editor-draft delete/read query: `ChapterCqQuestionStoreImpl` single-question group delete-এ legacy workspace key `draft:chapter_cq:editor:edit:<questionId>` আগে collect/remove করছিল না। `editorDraftJsonForGroups` ও `deleteEditorDraftsForGroups` উভয় query-তে standalone question branch যোগ করা হয়েছে। একই test-এ draft metadata মুছে যায় ও question row delete হয়—এমন instrumented test source যোগ করা হয়েছে। এটি source fix; Android test execution NOT RUN।
+  ২) Chapter scope capability: `CqScopeSpec.CHAPTER.hasStimulusCategories` সত্য; কিন্তু `CqScopeSpecTest` false প্রত্যাশা করছিল। expectation true করা হয়েছে। Chapter-এ `enabledMenuActions` এখনো কেবল `select` ও `delete`; unsupported copy/cut/paste/duplicate action সক্রিয় নয়।
+  ৩) Chapter question-list menu: screen-level copy/cut/paste menu state এখন `CqScopeSpec.CHAPTER.enabledMenuActions` অনুসরণ করে; duplicate callback-ও capability না থাকলে null। এতে scope spec এবং user-visible action state-এর mismatch দূর হয়েছে। Copy/cut/paste feature সম্পন্ন নয়; এখনো disabled।
+  ৪) Paper semantics: Chapter question paper-item FK হলো `ON DELETE SET NULL`। প্রশ্ন মুছলে saved paper item/snapshot মুছে যায় না; source question ID null হয়। Delete confirmation ও failure text এখন ভুলভাবে “paper use deletion block করে” বলছে না।
+  ৫) Migration test wiring: `RoomMigration1To2Test` নামটি ঐতিহাসিক, কিন্তু DB version 3 হওয়ায় test এখন `MIGRATION_1_2 + MIGRATION_2_3` chain চালায়, final `user_version=3` ও Chapter table উপস্থিতি পরীক্ষা করে। Dedicated `RoomMigration1To3Test` আলাদা থাকে। দুটিই source; runtime Room validation এখনো NOT RUN।
+  ৬) Category lifecycle: Chapter question-category ও stimulus-category উভয় link count, source/target category archive guard, reassign transaction-এ question/stimulus parent `updated_at` touch, দুই link table-এ copy/delete—এসব যাচাইয়ের instrumented test source যোগ করা হয়েছে।
+  ৭) Filter integration: Chapter stimulus-category filter UI ও `QuestionSearchRules.filterByBoards` path আগেই source-এ ছিল; সেগুলোকে missing বলা ভুল। v0.2.111 test source-এ একই filter stimulus group ও standalone-question card দুটিতেই কাজ করে কি না assertion যোগ হয়েছে। Runtime/CI execution pending।
+  ৮) ১২০০-card core test: `ChapterCqQuestionStoreTest.maps1200ChapterGroupsInStableDatabaseOrder()` v0.2.110 ZIP-এ আগেই ছিল। এটি missing নয়; source presence confirmed, কিন্তু CI-তে NOT RUN। `TypeCqQuestionStoreAdapterContractTest` আলাদা করে এখনও অনুপস্থিত।
+  ৯) Canonical SQL comment-এ পুরোনো v1.2 reference বদলে v1.3 করা হয়েছে; SQL schema/migration content নিজে এই revision-এ বদলানো হয়নি।
+
+২০.৩ FTS5/SQLite forum যাচাই
+  - বর্তমান Chapter FTS query-তে `WHERE f.chapter_cq_question_fts MATCH ?` ব্যবহার করা হয়েছে। এটি `WHERE f MATCH ?`-এর সমান নয়। SQLite forum-এ ২০২৪-০৫-২৪ তারিখের রিপোর্টে alias-টিকে সরাসরি MATCH operand বানালে সমস্যা দেখানো হয়েছে; মূল table name দিয়ে MATCH অথবা column-qualified form কাজ করে।
+  - বর্তমান exact query Python-এর local SQLite 3.46.1-এ একটি seeded temporary in-memory FTS5 database-এ চালিয়ে search result ও chapter-scope join যাচাই হয়েছে। ফল PASS। এই isolated SQL simulation Room DAO runtime বা Android bundled SQLite device test-এর বিকল্প নয়।
+  - Reference: https://sqlite.org/forum/forumpost/5b303ab003f91660?t=c ; https://www2.sqlite.org/fts5.html
+
+২০.৪ Room migration/schema research ও test status
+  - Room v2→v3 migration additive: `chapter_cq_stimulus_category_links`-এ `stimulus_id` FK `ON DELETE CASCADE`, `category_id` FK `ON DELETE RESTRICT`, composite PK এবং reverse lookup index।
+  - Exact migration SQL local SQLite-এ execute করে `integrity_check=ok`, `foreign_key_check` 0, category delete while linked rejected, stimulus delete cascades link—এসব PASS।
+  - Android Developers Room migration guide অনুসারে schema JSON Room/KSP compile time-এ export হয়; `MigrationTestHelper`/real database migration validation old schema থেকে target schema পর্যন্ত পরীক্ষা করে। Current Room 2.8.5 app `schemas/3.json` KSP output এখানে তৈরি হয়নি। CI build artifact/next return ZIP-এ নিতে হবে; identity hash হাতে লিখে নয়।
+  - References: https://developer.android.com/training/data-storage/room/migrating-db-versions ; https://developer.android.com/reference/kotlin/androidx/room/testing/MigrationTestHelper
+
+২০.৫ Compose list ও performance audit
+  - `CqCardList` stable group key/contentType ও `rememberSaveable` expanded count ব্যবহার করে; scroll state behavior ফোনে editor-return flow দিয়ে যাচাই করা বাকি।
+  - সম্পূর্ণ database paging নেই: `ChapterCqQuestionListViewModel` এখনও full `Flow<List<SavedGroup>>` observe করে; UI 40 করে visible window/expand করে। Dependency-তে `paging-compose` থাকলেই Room query paged হয় না। `room-paging`/DAO `PagingSource`/`Pager`/`PagingData` integration যোগ হয়নি।
+  - একই stimulus group-এর সব প্রশ্নকে একটি card হিসেবে অখণ্ড রেখে group-aware paging query/mapper design করতে হবে; question row pagination করে card split করা যাবে না।
+  - ১২০০ এবং ৫০০০ Chapter UI cold/warm benchmark, Type CQ same-device baseline, p50/p95, memory/GC/frame jank, search/filter/save-return এখনও NOT MEASURED।
+  - Compose community/forum review: a reported Paging + navigation failure pattern is a temporary empty `Flow` emission on returning to a screen, after which the previously saved LazyList index may be applied while the list is still empty and the scroll anchor is lost. This is not proof the current Chapter screen has that bug; it defines a required regression case: navigate away and back while the list refreshes, retaining the visible `groupKey` + offset, then test a changed/reordered list. Reference: https://stackoverflow.com/questions/77967829/compose-lazycolumn-with-paging3-scrolls-up-when-item-updated
+  - References: https://developer.android.com/jetpack/androidx/releases/room ; https://developer.android.com/topic/libraries/architecture/paging/v3-network-db ; https://developer.android.com/codelabs/jetpack-compose-state ; https://stackoverflow.com/questions/68467896/jetpack-compose-restore-lazycolumn-scroll-state
+
+২০.৬ বর্তমান completion matrix
+  Part 1 foundation/read model: SOURCE PRESENT; CI tests NOT RUN; adapter direct contract test MISSING.
+  Part 2:
+    - A2/C list + card + basic Chapter route: PARTIAL SOURCE.
+    - D Chapter search/FTS + basic filters/sort: PARTIAL SOURCE; test source broadened; execution pending.
+    - E1 DB 2→3 migration/category links: SOURCE PRESENT; local SQL simulation PASS; KSP 3.json/Room migration tests NOT RUN.
+    - F/G full shared New/Edit/Detail Editor, canonical Draft and Draft-media lifecycle: NOT COMPLETE; Chapter +QA disabled, card edit callback null, Global Search still opens legacy detail dialog.
+  Part 3:
+    - H Clipboard operations: PARTIAL; copy/cut/paste intentionally disabled in Chapter UI because transaction and retry semantics are not accepted.
+    - I1 shared hierarchy: source largely present; phone regression NOT RUN.
+    - I2 subject cascade: backend source present; Chapter-specific cascade/media/selection/clipboard tests missing or not run. Repository pre-collects images in 100-subject-ID chunks, and DAO transaction chunks by 100 (bounded SQL parameters); plan's old 400-ID target is not source truth. A 1,200-ID runtime rollback/selection test remains necessary.
+    - I3 JSON import: Chapter ignores topic payload only with warning; malformed/duplicate/rollback/UI preview tests pending.
+    - E2 backup compatibility: deferred; mandatory before any real user data and before the next schema change.
+    - Z legacy cleanup: not done; keep GlobalSearch dialog/workspace until replacement routes are tested.
+  Optional J folder import: not authorized / out of scope.
+
+২০.৭ Tests/code not executed in this environment
+  - Kotlin/Gradle compile: NOT RUN.
+  - `testDebugUnitTest`: NOT RUN.
+  - `compileDebugAndroidTestKotlin`: NOT RUN.
+  - `assembleDebug` / `assembleRelease`: NOT RUN.
+  - `connectedDebugAndroidTest`: NOT RUN.
+  - Room KSP / generated `schemas/3.json`: NOT RUN / NOT GENERATED.
+  - Instrumented new Draft/category test source: NOT RUN.
+  - 1,200 core instrumented test: source present, NOT RUN.
+  - Chapter UI 1,200/5,000 benchmark and visual parity: NOT MEASURED.
+  - Reason: Gradle wrapper 8.14.3 download hit `UnknownHostException` resolving `services.gradle.org`; `ANDROID_HOME`/`ANDROID_SDK_ROOT` not configured and no emulator available.
+  - Local checks that did run: ZIP integrity, source/metadata checks, exact DAO Draft SELECT/DELETE SQL in SQLite, v2→v3 migration SQL/foreign-key/integrity simulation, exact Chapter FTS query in SQLite. These must never be reported as Android build/test PASS.
+
+২০.৮ Release decision
+  STATUS = SOURCE AUDIT FIXES DELIVERED / PARTIAL IMPLEMENTATION / NOT RELEASE-READY.
+  Part 2 closes only after complete shared Editor/Draft/detail route, `schemas/3.json`, Room/KSP migration and Type CQ regression CI all PASS. Part 3 closes only after clipboard atomicity, cascade/media/paper/JSON tests, UI parity, group-aware paging if performance gate requires it, 1,200/5,000 device measurements and CI artifact evidence. E2 remains pre-real-data gate.
+
+
+===============================================================================
+২১. v3.13 — COMPLETE SOURCE RECHECK, FORUM REVIEW ও v0.2.112 FIXES (AUTHORITATIVE)
+===============================================================================
+
+§২১ হলো v0.2.112 delivery-র authoritative status। আগের §১৭–§২০-এর historical observation-এর সঙ্গে বিরোধ হলে এই section এবং shipped source-কে মানতে হবে। Source fix মানে Android compile/runtime test PASS নয়।
+
+২১.১ Delivery identity
+  ZIP: QuestionBank_RenderingPerformance_v0_2_112_ChapterCQ_Audit_Fixes.zip
+  Plan: Chapter_CQ_Like_Type_CQ_Plan_v3_13.txt
+  versionName: 0.2.112-chapter-cq-audit-fixes
+  versionCode: 117 (v0.2.111-এর 116 থেকে monotonic increment)
+  Room database version: 3; কোনো নতুন schema migration এই delivery-তে যোগ হয়নি। KSP-generated schemas/3.json এখনো CI artifact হিসেবে দরকার।
+
+২১.২ এই audit-এ সংশোধিত code-level finding
+  ১) Shared card image scope — FIXED IN SOURCE:
+     - QuestionCard-এ imageScope parameter (default ImageScope.TYPE_CQ) যোগ। StimulusImageFrame ও solution-image MediaThumbnail—দুটিই parameter ব্যবহার করে; QuestionCardSubQuestion-এ একই scope pass হয়।
+     - CqCardList-এ imageScope parameter যোগ; default Type CQ-র পুরোনো আচরণ। Chapter list-এর normal ও search result—দুই call-site-এ CqScopeSpec.CHAPTER.imageScope পাঠানো হয়েছে।
+     - Type CQ ও folder-import preview-এর direct QuestionCard call default scope ব্যবহার করে; signature-এর নতুন parameter defaulted, তাই existing call-sites behavior-preserving থাকার উদ্দেশ্যে।
+     - CqScopeSpecTest-এ Type/Chapter image-scope mapping assert। Chapter card stimulus+solution rendering-এর Compose/instrumented test এখনো যোগ/চালানো বাকি; তাই source fix confirmed, device rendering NOT VERIFIED।
+
+  ২) Delete confirmation paper semantics — FIXED IN SOURCE:
+     - Shared QuestionCard আর “paper use deletion block করতে পারে” বলে না। Paper item/snapshot থাকে; question source FK ON DELETE SET NULL হয়। Type CQ/Chapter CQ দুই FK-এর entity/schema contract অনুযায়ী wording করা হয়েছে।
+     - `TypeCqQuestionRepository`-এর stale contradictory doc comment-ও SET NULL/snapshot retention অনুযায়ী সংশোধিত।
+
+  ৩) Chapter clipboard cut/copy safety — FAIL-CLOSED FIX:
+     - Chapter UI-তে enabledMenuActions এখনো শুধু select/delete; copy/cut/paste/duplicate disabled।
+     - ChapterCqQuestionListViewModel.pasteCards() cut input পেলে কোনো copy/delete না করে ফিরিয়ে দেয় এবং clipboard entries অক্ষত রাখে। Atomic move implementation না হওয়া পর্যন্ত future accidental wiring-ও cut-কে duplicate-এ পরিণত করতে পারবে না।
+     - Copy mode reusable clipboard semantics রাখে: partial failure হলেও original entries অক্ষত থাকে। Message স্পষ্ট করে জানায় retry করলে already successful copies-ও আরেকবার তৈরি হবে। এটিকে ideal per-entry retry বলা হচ্ছে না; complete clipboard UX/semantics acceptance এখনও OPEN।
+     - Chapter list refresh/load হলে current Chapter-এর আর অস্তিত্বহীন card key clipboard থেকে prune হয়; অন্য Chapter-এর entries অক্ষত থাকে। Source list থেকে delete হওয়ার সঙ্গে সঙ্গে clipboard cross-screen prune/atomic move integration test এখনো বাকি।
+
+  ৪) Concurrent Chapter group save — transactional allocation FIX:
+     - v0.2.111 source-এ `saveGroup()` Room transaction শুরু হওয়ার আগে `maxFtsId()` ও `nextQuestionSortOrder()` পড়ত। দুটি concurrent save একই পুরোনো max/order পড়ে duplicate FTS ID বা duplicate group sort order পেতে পারত।
+     - Pre-transaction allocation সরানো হয়েছে। FTS ID allocator ও next group sort order এখন `@Transaction saveChapterGroup()`-এর ভেতরে তৈরি হয় এবং একই transaction-এ সব label-এ প্রয়োগ হয়। DAO existing FTS allocator-ই ব্যবহার করে।
+     - `ChapterCqQuestionStoreTest.concurrentGroupSavesAllocateDistinctFtsIdsAndSortOrdersInsideTransaction()` যোগ। Test source present, Android run NOT RUN।
+
+  ৫) Subject cascade stale selection — atomicity FIX:
+     - আগের `deleteSubjectsWithContents()` loop কোনো 100-ID chunk-এ subject count 0 হলে `continue` করত; mixed valid+missing selection হলে valid chunk delete হয়ে request-এর কিছু ID নীরবে বাদ পড়তে পারত।
+     - এখন transaction-এর শুরুতে সব distinct requested ID-র existence count validate হয়। সব অনুপস্থিত হলে NotFound path বজায় থাকে; selection-এর কিছু মাত্র অনুপস্থিত হলে exception/rollback দিয়ে কোনো chunk delete হয় না। প্রতিটি chunk delete-এর আগে count আবার validate হয়।
+     - `cascadeDeleteRejectsPartiallyStaleSubjectSelectionWithoutDeletingAnySubject()` test source যোগ। Android run NOT RUN।
+     - Image cleanup-এর shared MediaSnapshotCoordinator lock এবং delete-এর আগে পুনরায় reference check source-এ আছে; audit-এ race নিশ্চিত হয়নি। Crash/failure-injection ও concurrent reference test এখনো দরকার।
+
+  ৬) Chapter JSON import — pre-confirmation warning FIX:
+     - Chapter hierarchy-তে topic level নেই। আগের UI topic বাদ যাওয়ার warning শুধু import শেষে দেখাত। এখন parsed preview থেকেই মোট topic count দেখিয়ে নিশ্চিত করা হয় যে Chapter CQ-তে ওই topic-গুলো import হবে না।
+     - Warning কেবল Chapter root ViewModel-এ inject; Type CQ-র topic import behavior অপরিবর্তিত। Preview-তে destination-specific data-loss warning parser warning-এর আগে অগ্রাধিকার পায়; list সীমিত হলেও গুরুত্বপূর্ণ সতর্কতা আড়াল হয় না। Result snackbar warning truncation-এ `take(3)` বদলে `HierarchyJsonImport.limited()` ব্যবহৃত হয়েছে, যাতে বাদ পড়া warning-এর count দেখা যায়।
+     - `HierarchyJsonImportTest.chapterTopicLossCanBeWarnedBeforeImportConfirmation()` এবং `destinationTopicLossWarningIsNotHiddenByManyParserWarnings()` যোগ। Test source present, JVM run NOT RUN। Duplicate/malformed/rollback/import execution tests এখনো বাকি।
+
+  ৭) FTS5 query — finding REJECTED, code unchanged:
+     - SQLite User Forum-এর ২০২৪-০৫-২৪ alias MATCH report-এ `WHERE foo_fts MATCH ?`-এর মতো alias-কে সরাসরি MATCH operand করার সমস্যা। Chapter query সেটি করে না; `WHERE f.chapter_cq_question_fts MATCH ?` hidden table-name column-কে reference করে।
+     - Exact Chapter query local SQLite FTS5 simulation-এ আগেই PASS; official FTS5 syntax-এর সঙ্গে সঙ্গতিপূর্ণ। এ কারণে এই query-তে অনুমানভিত্তিক পরিবর্তন করা হয়নি। Room/Android instrumented execution এখনও প্রয়োজন।
+
+  ৮) Chapter ImageScope-এর অন্যান্য hard-code:
+     - QuestionDetailScreen, QuestionEditorScreen ও QuestionEditScreen-এর TYPE_CQ hard-code shared Type CQ routes-এর জন্য এখনো default। Chapter-এর full shared detail/editor/edit route এখনো wired নয় এবং legacy Chapter screen নিজস্ব CHAPTER_CQ scope ব্যবহার করে। F/G route migration সম্পন্ন না হওয়া পর্যন্ত এগুলোকে live Chapter bug বলা ঠিক নয়; route wiring-সহ scope injection বাধ্যতামূলক open task।
+
+২১.৩ Internet/forum technical review — finding-কে code evidence থেকে আলাদা রাখা
+  - SQLite FTS5: official docs MATCH operator/table-name semantics বর্ণনা করে; SQLite User Forum 2024-05-24 alias MATCH issue-টি বর্তমান query-র সঙ্গে হুবহু একই নয়। Exact current query SQLite simulation PASS।
+    https://www.sqlite.org/fts5.html
+    https://sqlite.org/forum/forumpost/5b303ab003f91660?t=c
+  - Room transaction: Android API docs বলে withTransaction block exception বা coroutine cancellation-এ rollback হয় এবং Room এক সময়ে একটি transaction চালায়; এই নীতি অনুযায়ী FTS ID/order allocation transaction-এর ভেতরে সরানো হয়েছে।
+    https://developer.android.com/reference/androidx/room/RoomDatabaseKt
+  - Room migration: exported JSON compile time-এ তৈরি হয়, version control-এ রাখা উচিত; MigrationTestHelper schema ও path validation-এ সহায়তা করে। SQL simulation Room validation-এর বিকল্প নয়।
+    https://developer.android.com/training/data-storage/room/migrating-db-versions
+    https://developer.android.com/reference/kotlin/androidx/room/testing/MigrationTestHelper
+  - Paging: Room/DB pagination-এর জন্য DAO PagingSource + Pager/PagingData pipeline দরকার; UI `take(40)`/LazyColumn windowing পুরো Flow<List<SavedGroup>>-কে database paging করে না।
+    https://developer.android.com/topic/libraries/architecture/paging/v3-network-db
+  - এই links প্রযুক্তিগত নীতির প্রমাণ; কোনো forum post একা বর্তমান project-এ bug আছে প্রমাণ করে না।
+
+২১.৪ আগের audit finding-এর বর্তমান নিষ্পত্তি
+  FIXED IN SOURCE:
+    - A1 shared card stimulus/solution image scope (এ delivery-তে fix) — device rendering test pending.
+    - paper delete confirmation-এর ভুল warning এবং Type/Chapter repository interface-এ SET NULL-এর বিপরীত RESTRICT comment.
+    - clipboard same-chapter cut-entry হারানো/copy-success retention bug-কে fail-closed + preserve semantics দিয়ে নিরাপদ করা; actual clipboard feature এখনও disabled.
+    - cascade mixed valid/missing subject IDs নীরবে partial-delete হওয়ার পথ বন্ধ.
+    - Chapter JSON topic loss pre-confirmation warning.
+    - saveGroup FTS ID/sort order pre-transaction race.
+  VERIFIED / NOT A BUG BASED ON CURRENT SOURCE:
+    - Chapter FTS alias-qualified MATCH query; exact local SQLite simulation PASS.
+    - cascade image cleanup race: shared mutation lock + post-commit reference recheck আছে; failure-injection proof এখনও বাকি.
+    - Room schema 3.json absent থাকলেই runtime migration failure—এমন নয়; KSP/CI generation ও parity check pending.
+    - Chapter নতুন editor সম্পূর্ণ অনুপস্থিত নয়: legacy workspace আছে; shared list-এ +QA/Edit route এখনো disabled/unfinished.
+    - 100-ID cascade chunk source/SQLite parameter-bound strategy; পুরোনো 400-ID mention historical plan text, বর্তমান code 100. Partial missing ID behavior এখন fixed.
+  STILL OPEN / NOT SOLVED:
+    - Complete shared Chapter full-screen New/Edit/Detail route, EditorSessionDraft owner/context mapping, cancel/join writer race, draft/media lifecycle; +QA disabled, card onEdit null, Global Search still legacy dialog.
+    - TypeCqQuestionStoreAdapter direct contract test এবং Type CQ full regression CI.
+    - Room/KSP-generated schemas/3.json, RoomMigration1To2Test/1To3Test validation, schema parity, canonical SQL test execution.
+    - Database PagingSource/group-aware PagingSource; currently entire Chapter list Flow<List<SavedGroup>> memory-তে আসে। ১২০০/৫০০০ card performance NOT MEASURED.
+    - Chapter clipboard full copy/cut/move atomicity, per-entry retry policy, media ID/ref semantics; actions remain disabled.
+    - Cascade clipboard/selection cross-screen prune tests, 1,200-ID rollback/failure injection, media journal crash recovery and Paper snapshot tests.
+    - JSON duplicate/malformed/rollback tests and full UI confirmation integration.
+    - Type CQ↔Chapter isolation, visual parity screenshot, phone navigation/scroll restoration test.
+    - Backup E2: v1/v2 backup compatibility before real user data or any next schema change.
+
+২১.৫ Test / build result — স্পষ্ট সীমা
+  PASS (source/static/local check only):
+    - This delivery session: ২৪টি targeted source/metadata/SQLite smoke checks PASS; this is not a substitute for compiler or device tests.
+    - Changed call-sites reviewed: QuestionCard direct usages keep default scope; CqCardList Chapter normal/search call-sites both pass Chapter scope.
+    - Room transaction source allocates FTS ID and group order after transaction begins.
+    - DAO cascade selection validates all subject IDs before deletion.
+    - Chapter import screen computes additional topic-loss preview warning only for Chapter and prioritizes it above generic parser warnings.
+    - New test declarations and AppSourceInfo/Gradle version alignment checked statically.
+    - ZIP `testzip` PASS; baseline v0.2.111-এর সব ৪২৫টি file রাখা হয়েছে, সঙ্গে v3.13 plan, changelog ও test report যোগ হয়েছে (মোট ৪২৮টি file).
+    - Existing local SQLite simulations from v0.2.111 remain valid for the unchanged migration and FTS SQL.
+  TEST SOURCE ADDED, NOT RUN:
+    - ChapterCqQuestionStoreTest.concurrentGroupSavesAllocateDistinctFtsIdsAndSortOrdersInsideTransaction()
+    - ChapterCqQuestionStoreTest.cascadeDeleteRejectsPartiallyStaleSubjectSelectionWithoutDeletingAnySubject()
+    - HierarchyJsonImportTest.chapterTopicLossCanBeWarnedBeforeImportConfirmation()
+    - HierarchyJsonImportTest.destinationTopicLossWarningIsNotHiddenByManyParserWarnings()
+    - CqScopeSpecTest existing mapping assertion now also pins Type/Chapter ImageScope.
+  NOT RUN:
+    - `./gradlew testDebugUnitTest`, `compileDebugAndroidTestKotlin`, `assembleDebug`, `assembleRelease`, `connectedDebugAndroidTest`.
+    - Room KSP generation and `schemas/3.json`; Room migration/schema parity runtime.
+    - Chapter card image rendering/visual UI test; device screenshot parity; phone smoke test.
+  Environment limitation: Gradle wrapper 8.14.3 distribution DNS (`services.gradle.org`) unavailable in this session, and ANDROID_HOME/ANDROID_SDK_ROOT/adb/emulator unavailable. Therefore no compile/test pass is claimed for this delivery.
+
+২১.৬ Release status
+  STATUS = SOURCE AUDIT FIXES ADDED / PARTIAL IMPLEMENTATION / NOT RELEASE-READY.
+  Buildable APK or production-ready ZIP claim করা হচ্ছে না। Part 2/3 এবং E2 gate §২১.৪ অনুযায়ী খোলা থাকবে।
+
+
+===============================================================================
+২২. v3.14 — CI ও INSTRUMENTED BUILD FAILURE: সমস্যা ও সমাধান (v0.2.113) (AUTHORITATIVE)
+===============================================================================
+
+২২.১ Delivery identity
+  ZIP: QuestionBank_RenderingPerformance_v0_2_113_ChapterCQ_Compile_Fixes.zip
+  Plan: Chapter_CQ_Like_Type_CQ_Plan_v3_14.txt
+  app versionName: 0.2.113-chapter-cq-compile-fixes · versionCode 118 · Room schema version 3 (অপরিবর্তিত)
+  Baseline: v0.2.112 ZIP (সব file রাখা হয়েছে; শুধু নিচের source/metadata পরিবর্তিত)।
+
+২২.২ সমস্যা কী ছিল
+  - GitHub Actions "Android Test and APK Build" run #10 (commit 70dba890, branch main): build step failure, Gradle exit code 1।
+  - Instrumented workflow-ও একই কারণে ব্যর্থ: gradle-exit-code = 1, `BUILD FAILED in 4m 3s`; connectedDebugAndroidTest-এ পৌঁছানোর আগেই :app:compileDebugKotlin FAILED, তাই কোনো instrumented test চলেনি।
+  - CI-তে apksigner verify ব্যর্থ হয়েছিল কারণ app/build/outputs/apk/debug/app-debug.apk তৈরিই হয়নি (এটি মূল কারণ নয়, compile ব্যর্থতার পরিণাম)।
+  - মূল কারণ: v0.2.112 ছিল source-only delivery; v3.13 §২১.৫-এ লেখা ছিল Gradle/Kotlin compile NOT RUN। প্রথমবার CI-তে compile হতেই ৪২টি error ধরা পড়ে (সব :app:compileDebugKotlin, সবই main source-এ; androidTest compile পর্যন্ত পৌঁছায়নি)।
+
+২২.৩ Error-গুলোর শ্রেণিবিভাগ ও সংশোধন
+  (১) ChapterCqDataDao.kt:938 — "No 'get' operator method providing array access"।
+      কারণ: setOf("ক" to 1, "খ" to 2, "গ" to 3, "ঘ" to 4)[label] — Set-এ index operator নেই।
+      সংশোধন: setOf → mapOf (label → order ম্যাপ; অজানা label হলে `?: 9` আগের মতোই)।
+  (২) ChapterCqQuestionStoreImpl.kt:209 — "Unresolved reference 'not' for operator '!' on receiver of type 'Long'"।
+      কারণ: BoardCatalogEntity.isArchived হলো Long (0/1), Boolean নয়; `!it.isArchived` অবৈধ।
+      সংশোধন: `.filter { it.isArchived == 0L }` (একই মডিউলের অন্যান্য ব্যবহারের মতো)।
+  (৩) ChapterCqQuestionStoreImpl.kt:421/423 — "Unresolved reference 'SubQuestionInput'" ও "Cannot infer type for type parameter 'R'"।
+      কারণ: import ছিল না; দ্বিতীয় error প্রথমটির পরিণাম।
+      সংশোধন: `import com.questionbank.app.domain.question.SubQuestionInput` যোগ।
+  (৪) ChapterCqQuestionStoreImpl.kt (লাইন ~269, ~385, ~515) ও ChapterCqRepositoryImpl.kt (লাইন ~185) — "Named arguments are prohibited for function types", "No parameter with name 'collectImageIds'/'commitDatabase'", "No value passed for parameter 'p1'/'p2'", এবং তার ফলে "Suspension functions can only be called within coroutine body"।
+      কারণ: withImageCleanup ও withCascadeMediaJournal constructor property, যার type `suspend (suspend () -> List<String>, suspend () -> T) -> Pair<T, Int>`। Function type-এ named argument চলে না (named আছে শুধু ImagePipeline.runMutationWithImageCleanup-এর আসল function-এ)। Lambda parameter-ও suspend context হিসেবে ধরা পড়ছিল না, তাই suspend call-গুলোতে follow-on error।
+      সংশোধন: call-গুলোতে `collectImageIds =` ও `commitDatabase =` লেবেল সরিয়ে দুটি lambda positional দেওয়া (১ম = collect, ২য় = commit)। মোট ৪টি call-site। AppContainer.kt-এর wiring আগে থেকেই ঠিক ছিল, অপরিবর্তিত।
+  মোট ৪২টি error: তিনটি log-এ (ci gradle-build, androidtest-compile, instrumented) একই ৪২টি; সবগুলো উপরের (১)–(৪)-এর অন্তর্ভুক্ত।
+
+২২.৪ কী পরিবর্তন করা হয়নি
+  - কোনো runtime behavior, DAO SQL, Room entity/schema (v3), UI, test source পরিবর্তন হয়নি; এগুলো শুধু compile-সংশোধন।
+  - v3.13-এর §২১.২–২১.৪ finding ও খোলা gate (Part 2/3, E2) অপরিবর্তিত।
+
+২২.৫ Metadata পরিবর্তন
+  build.gradle.kts (versionCode 118, versionName), AppSourceInfo (ZIP/plan নাম), README, CHANGELOG, Chapter_CQ_v0_2_113_ChangeLog.txt, Chapter_CQ_v0_2_113_Test_Report.txt, এই plan।
+
+২২.৬ যাচাই-এর অবস্থা
+  DONE (static): log-এর প্রতিটি error line source-এ মিলিয়ে দেখা ও ঠিক করা; named-argument বাকি নেই (grep), SubQuestionInput import আছে।
+  NOT RUN: Gradle compile/JVM/androidTest/assemble/instrumented — এই পরিবেশে Gradle distribution/Android SDK নেই।
+  সতর্কতা: Kotlin একটি phase-এর error আটকালে পরের phase-এর error (যেমন androidTest compile, KSP/Room) এখনো অদেখা। নতুন error আসতে পারে।
+  schemas/3.json: Room/KSP build-এ তৈরি হয় (CI artifact-এ আছে); প্রথম সফল build-এর পর repo-তে commit করতে হবে — source ZIP-এ না থাকা এখন ত্রুটি নয়।
+
+২২.৭ পরবর্তী ধাপ
+  1. v0.2.113 push করে "Android Test and APK Build" ও instrumented workflow আবার চালানো।
+  2. নতুন error এলে log পাঠিয়ে v3.15-এ সংশোধন লেখা।
+  3. CI green হলে schemas/3.json commit; তারপর §২১.৪ খোলা gate (Part 2/3, E2) এগোনো।
+
+২২.৮ Release status
+  STATUS = COMPILE FIXES APPLIED / CI RE-RUN PENDING / NOT RELEASE-READY।
+
+
+===============================================================================
+২৩. v3.15 — INSTRUMENTED BUILD FAILURE (androidTest compile): সমস্যা ও সমাধান (v0.2.114) (AUTHORITATIVE)
+===============================================================================
+
+২৩.১ Delivery identity
+  ZIP: QuestionBank_RenderingPerformance_v0_2_114_ChapterCQ_AndroidTest_Compile_Fix.zip
+  Plan: Chapter_CQ_Like_Type_CQ_Plan_v3_15.txt
+  versionName 0.2.114-chapter-cq-androidtest-compile-fix · versionCode 119 · Room schema 3 (অপরিবর্তিত)
+
+২৩.২ v0.2.113 (§২২)-এর ফল — যাচাই হয়েছে
+  - CI run #11 (commit a3deb8ed): Build step success, Gradle exit code 0, BUILD SUCCESSFUL (~3m); main source-এর ৪২টি error আর নেই; signed debug APK (CN=Android Debug) তৈরি হয়েছে; release-assemble.log-এ error নেই।
+  - অর্থাৎ §২২.৩-এর চারটি সংশোধন (mapOf, isArchived == 0L, SubQuestionInput import, positional lambda) কাজ করেছে।
+
+২৩.৩ নতুন সমস্যা কী ছিল
+  - একই run-এ androidtest-compile.log ও instrumented workflow ব্যর্থ: `> Task :app:compileDebugAndroidTestKotlin FAILED`, instrumented gradle exit code 1; কোনো instrumented test চলেনি।
+  - ২টি error, একই ফাইল ও একই কারণ:
+      ChapterCqQuestionStoreTest.kt:61:49 এবং :243:49 — Unresolved reference 'chapterCqFtsMatch' on receiver of type 'QuestionBankDatabase'।
+  - কারণ: chapterCqFtsMatch হলো top-level extension function (data/local/ChapterCqFtsSearch.kt: `suspend fun QuestionBankDatabase.chapterCqFtsMatch(...)`)। Extension function ব্যবহার করতে আলাদা import লাগে; test file শুধু QuestionBankDatabase import করেছিল। AppContainer.kt-এ import আছে, তাই main compile-এ ধরা পড়েনি। v0.2.112-এ যোগ হওয়া ChapterCqQuestionStoreTest কখনো compile হয়নি, কারণ আগে main compile-ই ব্যর্থ ছিল (§২২)।
+
+২৩.৪ সংশোধন
+  ChapterCqQuestionStoreTest.kt-এ যোগ: `import com.questionbank.app.data.local.chapterCqFtsMatch`।
+  Test-source only; production code, DAO, schema, behavior পরিবর্তন নেই। Type CQ test-গুলো typeCqFtsMatch আগে থেকেই ঠিকভাবে ব্যবহার করছে (অন্য androidTest file-এ chapterCqFtsMatch ব্যবহার নেই, grep করা)।
+
+২৩.৫ Metadata
+  build.gradle.kts, AppSourceInfo, README, CHANGELOG, Chapter_CQ_v0_2_114_ChangeLog.txt, Chapter_CQ_v0_2_114_Test_Report.txt, এই plan।
+
+২৩.৬ যাচাই-এর অবস্থা
+  DONE (static): log-এর ২টি error সংশোধিত।
+  NOT RUN: Gradle/androidTest compile ও instrumented test (এই পরিবেশে Gradle/SDK/emulator নেই)।
+  সতর্কতা: instrumented test এই প্রথম compile হবে ও চলবে; Room migration, concurrency, FTS, cascade ইত্যাদি test runtime-এ ব্যর্থ হতে পারে। তা ঘটলে test report/logcat পাঠান → v3.16।
+  schemas/3.json: CI artifact থেকে নিয়ে repo-তে commit করতে হবে।
+
+২৩.৭ Release status
+  STATUS = MAIN BUILD GREEN / ANDROIDTEST COMPILE FIX APPLIED / INSTRUMENTED RESULTS PENDING / NOT RELEASE-READY।
+
+
+===============================================================================
+২৪. v3.16 — INSTRUMENTED TEST FAILURE (২টি assertion): সমস্যা ও সমাধান (v0.2.115) (AUTHORITATIVE)
+===============================================================================
+
+২৪.১ Delivery identity
+  ZIP: QuestionBank_RenderingPerformance_v0_2_115_ChapterCQ_AndroidTest_Assertion_Fixes.zip
+  Plan: Chapter_CQ_Like_Type_CQ_Plan_v3_16.txt
+  versionName 0.2.115-chapter-cq-androidtest-assertion-fixes · versionCode 120 · Room schema 3 (অপরিবর্তিত)
+
+২৪.২ v0.2.114 (§২৩)-এর ফল — যাচাই হয়েছে
+  - CI: clean/green। androidTest compile সফল (chapterCqFtsMatch import কাজ করেছে)।
+  - Instrumented run (emulator-5554, Android 14) প্রথমবার সত্যিকার test চালিয়েছে: ২৫৯ test, ২৫৭ PASS, ২ FAIL; Gradle exit code 1 (:app:connectedDebugAndroidTest FAILED)।
+  - নতুন v0.2.112 test-গুলোর মধ্যে concurrentGroupSavesAllocateDistinctFtsIdsAndSortOrdersInsideTransaction ও cascadeDeleteRejectsPartiallyStaleSubjectSelectionWithoutDeletingAnySubject PASS করেছে — অর্থাৎ §২১-এর transaction-ভিত্তিক FTS/sort-order allocation ও cascade validation runtime-এও কাজ করছে।
+
+২৪.৩ ব্যর্থ test ১: RoomRuntimeTest.installedObjectsMatchInstaller
+  - ব্যর্থতা: RoomRuntimeTest.kt:88 — `expected:<36> but was:<37>`।
+  - কারণ: test-এ ordinary table সংখ্যা hard-coded 36 ছিল। Schema v1 = ৩৫, v2 = +type_cq_stimulus_category_links = ৩৬, v3 = +chapter_cq_stimulus_category_links = ৩৭ (exported 1.json/2.json/3.json-এর entity গুনে যাচাই)। v3 migration যোগ হওয়ার সময় এই constant হালনাগাদ হয়নি।
+  - এটি production bug নয়; database ঠিক ৩৭টি table তৈরি করছে, যা আমাদের schema-র সাথে মেলে।
+  - সংশোধন: constant 37 + ব্যাখ্যামূলক comment।
+
+২৪.৪ ব্যর্থ test ২: ChapterCqQuestionStoreTest.stimulusAndSingleQuestionCategoriesArePersistedInTheirOwnChapterLinks
+  - ব্যর্থতা: ChapterCqQuestionStoreTest.kt:307 `assertTrue(filteredGroups.any { it.stimulusId == "stim-category" })` false।
+  - কারণ: test নিজেই আগে stimulus-এর category সব মুছে দেয় (setStimulusCategories(..., emptyList())), তারপর stimulusCategoryId = "cat1" দিয়ে filter করে stimulus group আশা করে। QuestionSearchRules (ReviewFix10 comment) অনুযায়ী stimulus-যুক্ত group শুধু stimulus-এর category link দিয়ে match করে; link মুছে গেলে match না করাই সঠিক। Single question (stimulus ছাড়া) নিজের category দিয়ে match করে — এই অংশ সঠিক ছিল।
+  - এটিও production bug নয়; test-এর assertion-এর ক্রম ভুল ছিল।
+  - সংশোধন: মোছার আগে filter করে stimulus group ও single question দুটোই পাওয়া assert; মোছার পর filter করে stimulus group পাওয়া যায় না (assertFalse) কিন্তু single question পাওয়া যায় assert।
+
+২৪.৫ কী পরিবর্তন করা হয়নি
+  Production code, DAO, schema, UI অপরিবর্তিত। শুধু দুটি androidTest source + version/doc metadata।
+
+২৪.৬ Metadata
+  build.gradle.kts (versionCode 120), AppSourceInfo, README, CHANGELOG, Chapter_CQ_v0_2_115_ChangeLog.txt, Chapter_CQ_v0_2_115_Test_Report.txt, এই plan।
+
+২৪.৭ যাচাই-এর অবস্থা
+  DONE (static): দুটি failure log থেকে কারণ চিহ্নিত; schema table সংখ্যা JSON থেকে মিলিয়ে দেখা; filter semantics source (QuestionSearchRules) থেকে নিশ্চিত।
+  NOT RUN: Gradle/instrumented re-run (এই পরিবেশে নেই)।
+  পরবর্তী ধাপ: push করে CI ও instrumented আবার চালানো। সব green হলে schemas/3.json commit করা এবং §২১.৪-এর খোলা gate (Part 2/3, E2) এগোনো। নতুন failure এলে log পাঠিয়ে v3.17।
+
+২৪.৮ Release status
+  STATUS = CI GREEN / INSTRUMENTED ২৫৭ OF ২৫৯ PASS / ২ TEST-EXPECTATION FIX APPLIED / RE-RUN PENDING / NOT RELEASE-READY।
+
+
+===============================================================================
+২৫. v3.17 — CI ও INSTRUMENTED GREEN, schemas/3.json COMMITTED (v0.2.116) (AUTHORITATIVE)
+===============================================================================
+
+২৫.১ Delivery identity
+  ZIP: QuestionBank_RenderingPerformance_v0_2_116_ChapterCQ_CI_Green_Schema3.zip
+  Plan: Chapter_CQ_Like_Type_CQ_Plan_v3_17.txt
+  versionName 0.2.116-chapter-cq-ci-green-schema3 · versionCode 121 · Room schema 3
+
+২৫.২ বিল্ড ও test ফল (প্রমাণিত, CI artifact থেকে)
+  CI — GitHub Actions run #13, commit 8cfa8217:
+    - Gradle exit 0, BUILD SUCCESSFUL (~2m36s)
+    - JVM unit test: ৭৮১ test, ০ failure, ০ error, ০ skipped (CqScopeSpecTest, ChapterCqGroupMapperTest, RoomSchemaParityTest, CanonicalSqlContractTest সহ)
+    - compileDebugAndroidTestKotlin: ০ error
+    - Debug APK তৈরি ও signed (CN=Android Debug); assembleRelease সফল
+  Instrumented — emulator-5554, Android 14 (SDK 34):
+    - connectedDebugAndroidTest: ২৫৯/২৫৯ pass, ০ failed, ০ skipped; Gradle exit 0
+    - Chapter CQ: ChapterCqQuestionStoreTest ও ChapterCqRepositoryTest সব pass — concurrent FTS ID/sort-order allocation, stale subject cascade rollback, category link/reassign, chapter-scoped FTS search, ১২০০ card ordering।
+    - Room: RoomRuntimeTest (table সংখ্যা ৩৭ সহ), RoomMigration1To2Test, RoomMigration1To3Test pass।
+    - Type CQ regression test-গুলোও (TypeCqQuestionRepositoryTest, TypeCqHierarchyRepositoryTest, TypeCqSubjectCascadeDeleteTest) pass।
+    - Benchmark ২০,০০০ row: import গড় ~৮,৮৬৪ row/s; FTS search ০.১–৫.০ ms; topic-join search ২.৬ ms; deep offset paging ৪.৩ ms; edit ০.০৬ ms/row; delete ০.০৮ ms/row; consistency questions ১৯,৮০০ = fts rows ১৯,৮০০।
+
+২৫.৩ সমস্যার ইতিহাস — সারাংশ (বিস্তারিত §২২–§২৪)
+  v0.2.112 (source-only) → ৪২ main compile error (§২২) → v0.2.113 → androidTest compile error ২টি (§২৩) → v0.2.114 → instrumented ২৫৭/২৫৯, ২টি test-expectation ভুল (§২৪) → v0.2.115 → এখন সব green (v0.2.116)।
+  শিক্ষা: source-only delivery-তে compile না চালানোর ঝুঁকি বাস্তব ছিল; প্রতিটি ধাপ CI log থেকে মূল কারণ ধরে ঠিক করা হয়েছে।
+
+২৫.৪ Schema JSON (§২১.৪-এর খোলা gate বন্ধ)
+  - Room/KSP-generated app/schemas/com.questionbank.app.data.local.QuestionBankDatabase/3.json CI artifact থেকে নিয়ে ZIP-এ যোগ করা হয়েছে: version 3, ৩৭ entity (v1: ৩৫, v2: +type_cq_stimulus_category_links, v3: +chapter_cq_stimulus_category_links)।
+  - 1.json ও 2.json CI-তে generate হওয়া ফাইলের সাথে byte-identical।
+  - আগের "Room KSP generation ও schemas/3.json NOT RUN" অবস্থা এখন সম্পন্ন; migration 1→2, 1→3 runtime-এ validate হয়েছে।
+
+২৫.৫ এই delivery-তে কোড পরিবর্তন
+  কোনো production বা test source পরিবর্তন নেই (v0.2.115 থেকে)। শুধু schemas/3.json, version metadata (build.gradle.kts, AppSourceInfo), README, CHANGELOG, Chapter_CQ_v0_2_116_ChangeLog.txt, Chapter_CQ_v0_2_116_Test_Report.txt ও এই plan।
+
+২৫.৬ এখনো খোলা (release-ready নয়)
+  এই test-গুলো যা কভার করে না এবং §২১.৪-এ খোলা ছিল:
+    1. Chapter shared full-screen editor/detail route।
+    2. Chapter database paging (UI স্তরে)।
+    3. সম্পূর্ণ atomic clipboard move/paste (এখন disabled, cut fail-closed)।
+    4. Chapter card image rendering/visual UI test; device screenshot parity ও performance (QB_PERF log-এ Type CQ event আছে; Chapter নেই)।
+    5. Phone-এ Type CQ manual regression।
+    6. v1/v2 backup compatibility আসল ফাইল দিয়ে।
+  পরবর্তী ধাপ: এই সবুজ baseline-এর উপর Part 2/3 ও E2 gate (§২১.৪) এগোনো; প্রতিটি ধাপের পর CI + instrumented চালানো।
+
+২৫.৭ Release status
+  STATUS = BUILD/TEST GREEN (CI ৭৮১ + instrumented ২৫৯) / schemas/3.json COMMITTED / NOT RELEASE-READY (§২৫.৬ খোলা)।

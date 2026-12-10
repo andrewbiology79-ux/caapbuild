@@ -136,7 +136,14 @@ class AppContainer(private val appContext: Context) {
             withCascadeMediaJournal = { collect, commit ->
                 imagePipeline.runMutationWithImageCleanup(ImageScope.CHAPTER_CQ, collect, commit)
             },
-            afterContentsDeleted = { selectedQuestions.pruneMissing() },
+            afterContentsDeleted = { deletedChapterIds ->
+                try {
+                    selectedQuestions.pruneMissing()
+                } finally {
+                    // Clipboard cleanup is synchronous and must still run if selection pruning fails/cancels.
+                    cardClipboard.removeContainers(com.questionbank.app.domain.cq.CqScopeSpec.CHAPTER_CQ, deletedChapterIds.toSet())
+                }
+            },
         )
     }
     /** Copy / cut clipboard of the Create list (step C). Lives here so it survives a tab change; it is lost when the app process ends. */

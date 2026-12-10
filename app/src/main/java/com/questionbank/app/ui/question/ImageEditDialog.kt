@@ -63,6 +63,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.questionbank.app.media.ImagePipeline
 import com.questionbank.app.media.ImageScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -301,9 +302,15 @@ internal fun ImageEditDialog(
         saving = true
         error = ""
         scope.launch {
-            runCatching { pipeline.importBitmap(edited, imageScope) }
-                .onSuccess { newId -> onSaved(newId) }
-                .onFailure { error = it.message ?: "সম্পাদিত ছবি সংরক্ষণ করা যায়নি।"; saving = false }
+            try {
+                val newId = pipeline.importBitmap(edited, imageScope)
+                onSaved(newId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                error = failure.message ?: "সম্পাদিত ছবি সংরক্ষণ করা যায়নি।"
+                saving = false
+            }
         }
     }
     val canSave = !saving && previewState.value != null && previewKey == currentPreviewKey

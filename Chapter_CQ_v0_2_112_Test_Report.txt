@@ -1,0 +1,51 @@
+Chapter CQ v0.2.112 — Verification report
+তারিখ: ১০ ডিসেম্বর ২০২৬
+
+1. ফলাফলের সারাংশ
+- Static/source checks: PASS (২৪/২৪ targeted checks; নিচে দেখুন)
+- Exact Chapter FTS5 SQL local SQLite smoke simulation: PASS
+- ZIP integrity: package তৈরির পর `ZipFile.testzip()` PASS; v0.2.111 ZIP-এর ৪২৫টি file-এর সবগুলো নতুন ZIP-এ আছে, সঙ্গে নতুন plan/changelog/test report — মোট ৪২৮টি file; কোনো baseline file বাদ পড়েনি।
+- Gradle/Kotlin compile: NOT RUN
+- JVM testDebugUnitTest: NOT RUN
+- compileDebugAndroidTestKotlin: NOT RUN
+- assembleDebug / assembleRelease: NOT RUN
+- connectedDebugAndroidTest: NOT RUN
+- Room KSP schema generation / schemas/3.json: NOT RUN
+- RoomMigration1To2Test / RoomMigration1To3Test / RoomSchemaParityTest: NOT RUN
+- Phone/emulator image, UI, performance test: NOT RUN / NOT MEASURED
+
+2. Static checks চালানো হয়েছে
+মোট ২৪টি targeted check PASS; source text ও build metadata-র ওপর নিম্নলিখিত বৈশিষ্ট্যগুলো যাচাই করা হয়েছে:
+- versionCode 117 ও versionName 0.2.112 match
+- AppSourceInfo ZIP ও Plan filename match
+- v3.13 authoritative status section ও historical capability notes check
+- QuestionCard image scope Type-default; stimulus ও solution render path-এ parameter passed
+- Chapter normal/search CqCardList call-site উভয়েই CHAPTER_CQ scope passed
+- Store থেকে pre-transaction sort-order/FTS allocator removed; DAO transaction-এ allocator ও sort order assigned
+- Cascade DAO full ID selection validate করে delete loop শুরুর আগে
+- Chapter JSON topic-loss warning preview helper, warning priority, regression test declaration
+- Type/Chapter paper repository interface-এ ভুল RESTRICT comment removed
+- exact FTS5 query SQLite FTS5 virtual table-এ sample match ফিরিয়েছে
+
+Static checks source-এর নির্দিষ্ট বৈশিষ্ট্য যাচাই করে; compiler, Room annotation processor, Android runtime বা device rendering যাচাই করে না।
+
+3. Internet/forum review-এ প্রাসঙ্গিক সিদ্ধান্ত
+- Room transaction API-র নথি অনুযায়ী transaction block-এ exception বা coroutine cancellation হলে transaction সফল হিসেবে mark হয় না; Room একই সময়ে একটি write transaction চালায় এবং অতিরিক্ত transaction queue করে। তাই FTS ID ও group order calculation transaction-এর ভিতরে রাখা হয়েছে।
+- Android Paging documentation-এ Room DAO-র PagingSource, Pager এবং PagingData flow ব্যবহারের পদ্ধতি দেখানো হয়েছে। UI-তে ৪০টি row দেখানো পুরো Flow<List<SavedGroup>>-কে database paging করে না; বর্তমান implementation-এর বড় Chapter memory/performance gate খোলা।
+- SQLite Forum-এর alias/MATCH report-এ alias-কে সরাসরি MATCH operand করার সমস্যা বর্ণিত; বর্তমান Chapter query টেবিলের FTS column `f.chapter_cq_question_fts`-কে qualify করে। exact query local SQLite FTS5 smoke simulation-এ চলে। তাই ওই forum report current query bug প্রমাণ করে না।
+- Room migration guide schema evolution ও migration testing গুরুত্বপূর্ণ বলে; ZIP-এ Room-generated schemas/3.json হাতে বানিয়ে রাখা হয়নি। KSP/CI generation এবং Room migration tests এখনও প্রয়োজন।
+
+4. Build চালানো যায়নি কেন
+`./gradlew --version` Gradle wrapper-এর `gradle-8.14.3-bin.zip` download শুরু করে, কিন্তু `services.gradle.org` resolve করতে `java.net.UnknownHostException` পায়। ANDROID_HOME ও ANDROID_SDK_ROOT সেট করা নেই; adb/emulator-ও পাওয়া যায়নি। তাই Gradle compile, unit tests, Room/KSP ও instrumented tests চালানো সম্ভব হয়নি।
+
+5. বাকি বাধ্যতামূলক gate
+- Full shared Chapter New/Edit/Detail routes ও canonical EditorSessionDraft lifecycle
+- TypeCqQuestionStoreAdapter direct contract test এবং Type CQ full regression
+- Room/KSP-generated schemas/3.json, migration chain, schema parity/foreign-key validation
+- DB-backed group-aware paging সিদ্ধান্ত ও 1,200/5,000-card device benchmark
+- Atomic clipboard cut/move, partial retry ও media ownership tests (feature disabled থাকবে)
+- Cascade/media/paper snapshot failure-injection tests ও global clipboard prune
+- JSON duplicate/malformed/rollback integration tests
+- Screenshot/phone regression ও E2 v1/v2 backup compatibility
+
+STATUS: SOURCE AUDIT FIXES ADDED / PARTIAL IMPLEMENTATION / NOT RELEASE-READY.

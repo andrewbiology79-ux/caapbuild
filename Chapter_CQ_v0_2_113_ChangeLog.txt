@@ -1,0 +1,19 @@
+Chapter CQ v0.2.113 — Compile fixes
+তারিখ: ১০ ডিসেম্বর ২০২৬
+
+Delivery identity
+- ZIP: QuestionBank_RenderingPerformance_v0_2_113_ChapterCQ_Compile_Fixes.zip
+- Plan: Chapter_CQ_Like_Type_CQ_Plan_v3_14.txt
+- app versionName: 0.2.113-chapter-cq-compile-fixes
+- app versionCode: 118
+- Room schema version: 3 (no schema change)
+
+সমস্যা
+- GitHub Actions run #10 (commit 70dba89) এবং instrumented run দুটিই :app:compileDebugKotlin-এ ব্যর্থ (৪২টি Kotlin error, Gradle exit code 1)।
+- CI-তে app-debug.apk তৈরি হয়নি; instrumented-এ কোনো test চলেনি।
+
+সংশোধন
+1. ChapterCqDataDao.kt:938 — setOf(pair...)[label] → mapOf(pair...)[label]।
+2. ChapterCqQuestionStoreImpl.kt:209 — !it.isArchived (Long) → it.isArchived == 0L।
+3. ChapterCqQuestionStoreImpl.kt — SubQuestionInput import যোগ।
+4. ChapterCqQuestionStoreImpl.kt (৩টি call) ও ChapterCqRepositoryImpl.kt (১টি call) — function-type property-তে named argument নিষিদ্ধ; positional lambda ব্যবহার।

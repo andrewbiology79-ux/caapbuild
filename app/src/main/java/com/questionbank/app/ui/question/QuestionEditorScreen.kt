@@ -57,12 +57,12 @@ import com.questionbank.app.media.ImagePipeline
 import com.questionbank.app.media.ImageScope
 import com.questionbank.app.ui.format.toBengali
 
-private fun resultText(result: SaveResult?): String? = when (result) {
+private fun resultText(result: SaveResult?, containerLabel: String): String? = when (result) {
     null, is SaveResult.Saved -> null
     SaveResult.Empty -> "কমপক্ষে একটি প্রশ্নের লেখা দিন।"
     is SaveResult.MissingQuestionText -> "${result.label.letter}) এর উত্তর লেখা আছে, কিন্তু প্রশ্ন খালি। প্রশ্ন লিখুন বা উত্তরটি মুছুন।"
     is SaveResult.TooLong -> "${result.field} অনেক বড় (সর্বোচ্চ ${QuestionRules.MAX_TEXT_LENGTH} অক্ষর)।"
-    SaveResult.TopicMissing -> "টপিকটি আর নেই। আপনার লেখা ড্রাফটে আছে; ফিরে গিয়ে আবার চেষ্টা করুন।"
+    SaveResult.TopicMissing -> "${containerLabel}টি আর নেই। আপনার লেখা ড্রাফটে আছে; ফিরে গিয়ে আবার চেষ্টা করুন।"
     is SaveResult.Failed -> com.questionbank.app.domain.question.SaveFailureText.message(result.reason, "কিছুই হারায়নি, আপনার লেখা ড্রাফটে আছে")
 }
 
@@ -98,6 +98,9 @@ fun QuestionEditorScreen(
     topicName: String? = null,
     /** Only the import editor ("ফোল্ডার থেকে প্রশ্ন"): hides the title and shows these AI notes behind a red "i". Null = the normal editor, unchanged. */
     importAiNotes: List<String>? = null,
+    imageScope: ImageScope = ImageScope.TYPE_CQ,
+    containerLabel: String = "টপিক",
+    containerLocative: String = "টপিকে",
 ) {
     val draft = viewModel.draft
     val cs = MaterialTheme.colorScheme
@@ -126,7 +129,7 @@ fun QuestionEditorScreen(
         AlertDialog(
             onDismissRequest = { showDuplicateConfirm = false },
             title = { Text("একই লেখা আগে থেকেই আছে") },
-            text = { Text("এই টপিকে হুবহু একই প্রশ্নের লেখা পাওয়া গেছে। তবুও কি নতুন প্রশ্নটি সংরক্ষণ করবেন?") },
+            text = { Text("এই $containerLocative হুবহু একই প্রশ্নের লেখা পাওয়া গেছে। তবুও কি নতুন প্রশ্নটি সংরক্ষণ করবেন?") },
             confirmButton = { TextButton(onClick = { showDuplicateConfirm = false; saveNow() }, enabled = !imageImportTracker.isBusy) { Text("তবু সংরক্ষণ করো") } },
             dismissButton = { TextButton(onClick = { showDuplicateConfirm = false }) { Text("ফিরে যাও") } },
         )
@@ -167,7 +170,7 @@ fun QuestionEditorScreen(
 
         val stimulusTopAdder = rememberStimulusImageAdder(
             pipeline = imagePipeline,
-            imageScope = ImageScope.TYPE_CQ,
+            imageScope = imageScope,
             images = draft.stimulusImages.orEmpty(),
             enabled = !busy,
             onChange = viewModel::setStimulusImages,
@@ -177,7 +180,7 @@ fun QuestionEditorScreen(
         )
         val stimulusBottomAdder = rememberStimulusImageAdder(
             pipeline = imagePipeline,
-            imageScope = ImageScope.TYPE_CQ,
+            imageScope = imageScope,
             images = draft.stimulusImages.orEmpty(),
             enabled = !busy,
             onChange = viewModel::setStimulusImages,
@@ -203,10 +206,14 @@ fun QuestionEditorScreen(
                     DraftStatus.NONE -> "লেখা স্বয়ংক্রিয়ভাবে ড্রাফটে সংরক্ষিত হয়। অ্যাপ বন্ধ হলেও হারাবে না।"
                     DraftStatus.WAITING -> "ড্রাফটে সংরক্ষণ হচ্ছে…"
                     DraftStatus.SAVED -> "ড্রাফট সংরক্ষিত ✓ (এখনো প্রশ্ন হিসেবে সংরক্ষিত হয়নি)"
+                    DraftStatus.FAILED -> "ড্রাফট সংরক্ষণ ব্যর্থ হয়েছে। ইন্টারনাল স্টোরেজ পরীক্ষা করে আবার লিখুন।"
                 }
-                Text(status, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                Text(status, style = MaterialTheme.typography.bodySmall, color = if (viewModel.draftStatus == DraftStatus.FAILED) cs.error else cs.onSurfaceVariant)
+                if (viewModel.draftStatus == DraftStatus.FAILED) {
+                    TextButton(onClick = viewModel::retryDraftSave) { Text("ড্রাফট আবার সংরক্ষণ করুন") }
+                }
                 if (invalidMarkFields.isNotEmpty()) Text("নম্বরের ঘরে শূন্যের বেশি বৈধ সংখ্যা দিন।", color = cs.error)
-                if (viewModel.duplicateWarning) Text("এই টপিকে হুবহু একই প্রশ্নের লেখা পাওয়া গেছে। সংরক্ষণের আগে যাচাই করুন।", color = cs.error)
+                if (viewModel.duplicateWarning) Text("এই $containerLocative হুবহু একই প্রশ্নের লেখা পাওয়া গেছে। সংরক্ষণের আগে যাচাই করুন।", color = cs.error)
                 if (viewModel.restoredFromDraft) Text("আগের অসমাপ্ত লেখা ফিরিয়ে আনা হয়েছে।", style = MaterialTheme.typography.bodyMedium, color = cs.primary)
 
                 // --- topic (Full Editor): the subject/chapter/topic of this editor session, read only ---
@@ -218,12 +225,12 @@ fun QuestionEditorScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             EdIconGlyph(EdIcon.LAYERS, cs.primary, Modifier.size(26.dp))
-                            Text("টপিক", color = cs.primary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            Text(containerLabel, color = cs.primary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                             EdIconGlyph(EdIcon.CHEVRON, cs.primary, Modifier.size(22.dp).rotate(if (topicOpen) 180f else 0f))
                         }
                         if (topicOpen) {
                             Text(topicName, style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
-                            Text("নতুন প্রশ্ন এই টপিকেই সংরক্ষিত হবে।", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                            Text("নতুন প্রশ্ন এই $containerLocative সংরক্ষিত হবে।", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                         }
                     }
                 }
@@ -253,7 +260,7 @@ fun QuestionEditorScreen(
                         }
                     }
                     EdTagChips(draft.stimulusBoards, boards, !busy, viewModel::changeStimulusBoards)
-                    EdStimulusImages(imagePipeline, ImageScope.TYPE_CQ, draft.stimulusImages.orEmpty(), !busy && !stimulusTopAdder.importing && !stimulusBottomAdder.importing, stimulusTopAdder, viewModel::setStimulusImages, fullFeatures = full, placementFilter = "TOP")
+                    EdStimulusImages(imagePipeline, imageScope, draft.stimulusImages.orEmpty(), !busy && !stimulusTopAdder.importing && !stimulusBottomAdder.importing, stimulusTopAdder, viewModel::setStimulusImages, fullFeatures = full, placementFilter = "TOP")
                     EdTextArea(
                         value = draft.stimulus,
                         onValueChange = viewModel::setStimulus,
@@ -265,7 +272,7 @@ fun QuestionEditorScreen(
                         externalPreviewOpen = stimulusPreviewOpen,
                         showPreviewToggle = false,
                     )
-                    EdStimulusImages(imagePipeline, ImageScope.TYPE_CQ, draft.stimulusImages.orEmpty(), !busy && !stimulusTopAdder.importing && !stimulusBottomAdder.importing, stimulusBottomAdder, viewModel::setStimulusImages, fullFeatures = full, placementFilter = "BOTTOM")
+                    EdStimulusImages(imagePipeline, imageScope, draft.stimulusImages.orEmpty(), !busy && !stimulusTopAdder.importing && !stimulusBottomAdder.importing, stimulusBottomAdder, viewModel::setStimulusImages, fullFeatures = full, placementFilter = "BOTTOM")
                     if ((draft.stimulusRating != null || draft.stimulusBoards.isNotEmpty()) && draft.stimulus.isBlank() && draft.referenceText.isBlank()) {
                         EdHint("উদ্দীপকের লেখা না থাকলে এর রেটিং ও বোর্ড সংরক্ষণ হয় না।")
                     }
@@ -310,6 +317,7 @@ fun QuestionEditorScreen(
                             categories = categories.map { EdCategoryOption(it.categoryId, it.name, it.isArchived != 0L) },
                             onAddCategory = viewModel::addCategory,
                             pipeline = imagePipeline,
+                            imageScope = imageScope,
                             imageImportTracker = imageImportTracker,
                             canDelete = visible.size > 1,
                             labelOptions = if (full) freeSlots.map { it to CqLabel.entries[it].letter } else emptyList(),
@@ -328,7 +336,7 @@ fun QuestionEditorScreen(
 
 
 
-                resultText(viewModel.result)?.let { Text(it, color = cs.error, style = MaterialTheme.typography.bodyMedium) }
+                resultText(viewModel.result, containerLabel)?.let { Text(it, color = cs.error, style = MaterialTheme.typography.bodyMedium) }
                 TextButton(onClick = viewModel::clearAll, enabled = !busy && !draft.isBlank) { Text("সব লেখা মুছে ফেলুন") }
             }
         }
@@ -345,6 +353,7 @@ private fun QuestionBlockCard(
     categories: List<EdCategoryOption>,
     onAddCategory: suspend (String) -> Boolean,
     pipeline: ImagePipeline,
+    imageScope: ImageScope,
     imageImportTracker: ImageImportTracker,
     canDelete: Boolean,
     labelOptions: List<Pair<Int, String>>,
@@ -360,14 +369,14 @@ private fun QuestionBlockCard(
         QuestionSolutionPart("type_cq:new:${label.letter}:text:$partIndex", "TEXT", partIndex.toLong(), textContent = text)
     }).sortedBy { it.position }
     val solutionStartAdder = rememberSolutionImageAdder(
-        pipeline, ImageScope.TYPE_CQ, parts, !busy,
+        pipeline, imageScope, parts, !busy,
         onChange = { viewModel.setSolutionImageParts(index, it) },
         tracker = imageImportTracker,
         trackerKey = "type-cq-solution-${label.letter}-start",
         insertAtStart = true,
     )
     val solutionEndAdder = rememberSolutionImageAdder(
-        pipeline, ImageScope.TYPE_CQ, parts, !busy,
+        pipeline, imageScope, parts, !busy,
         onChange = { viewModel.setSolutionImageParts(index, it) },
         tracker = imageImportTracker,
         trackerKey = "type-cq-solution-${label.letter}-end",
@@ -444,7 +453,7 @@ private fun QuestionBlockCard(
                         EdThumbnail(
                             pipeline = pipeline,
                             imageId = imageId,
-                            imageScope = ImageScope.TYPE_CQ,
+                            imageScope = imageScope,
                             enabled = !busy && !solutionImageImporting,
                             onReplace = { solutionAdder.pick(part.partId) },
                             onRemove = { viewModel.setSolutionImageParts(index, parts.filterNot { it.partId == part.partId }.mapIndexed { i, row -> row.copy(position = i.toLong()) }) },

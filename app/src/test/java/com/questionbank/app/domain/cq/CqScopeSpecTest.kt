@@ -12,6 +12,8 @@ class CqScopeSpecTest {
         assertEquals(false, CqScopeSpec.CHAPTER.showQuestionTypeSelector)
         assertEquals(true, CqScopeSpec.TYPE.hasStimulusCategories)
         assertEquals(true, CqScopeSpec.CHAPTER.hasStimulusCategories)
+        assertEquals(com.questionbank.app.media.ImageScope.TYPE_CQ, CqScopeSpec.TYPE.imageScope)
+        assertEquals(com.questionbank.app.media.ImageScope.CHAPTER_CQ, CqScopeSpec.CHAPTER.imageScope)
         assertEquals(setOf("select", "delete"), CqScopeSpec.CHAPTER.enabledMenuActions)
         assertEquals(false, "copy" in CqScopeSpec.CHAPTER.enabledMenuActions)
         assertEquals(false, "cut" in CqScopeSpec.CHAPTER.enabledMenuActions)

@@ -1,0 +1,16 @@
+Chapter CQ v0.2.117 — Editor & Backup Partial Source Patch
+
+Baseline: v0.2.116 (CI run #13 historical baseline: 781 JVM + 259/259 instrumented PASS).
+Version: 0.2.117-chapter-cq-editor-backup-partial (versionCode 122), Room schema 3 unchanged.
+
+Added/changed:
+- Added shared Chapter full-screen New, Edit and Detail navigation routes using Chapter store adapter.
+- Added ChapterCqQuestionRepositoryAdapter to bridge shared UI repository contract to Chapter-specific store capabilities.
+- Added Chapter-scoped canonical EditorSessionDraft owner/key wiring to shared editor ViewModels; legacy DraftText bridge is disabled for Chapter.
+- Passed CHAPTER_CQ ImageScope through Chapter New/Edit/Detail screens.
+- Added Chapter Detail action to the shared card menu and routed Global Search Chapter hits to the new detail route.
+- Added source path to migrate v1/v2 backup database candidate copies through Room migrations 1→2→3, leaving the selected source backup unchanged.
+- Added a JVM test for Chapter canonical draft ownership/hierarchy and an Android test source for legacy backup database-copy migration.
+- Updated AppSourceInfo, Gradle version metadata and plan.
+
+Not included/completed: UI-level Room Paging, atomic multi-card clipboard, device visual/performance parity, manual phone regression, full archive/media backup restore acceptance.

@@ -2,6 +2,10 @@ package com.questionbank.app.data.backup
 
 import android.content.Context
 import android.net.Uri
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.useReaderConnection
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.questionbank.app.data.local.QuestionBankDatabase
 import com.questionbank.app.media.MediaSnapshotCoordinator
 import java.io.File
@@ -225,17 +229,32 @@ class BackupService(
                 candidateMediaCount = 0
             }
 
-            val liveHash = DatabaseSnapshot.liveIdentityHash(database())
-            val check = BackupInspector.inspect(file, expectedHash = liveHash)
-            val counts = check.counts
-            if (!check.ok || counts == null) {
+            // First inspect the unmodified backup. Archive metadata describes the ORIGINAL file,
+            // so compare it before any schema migration is applied to our private candidate copy.
+            val sourceCheck = BackupInspector.inspect(file)
+            if (!sourceCheck.ok || sourceCheck.counts == null) {
                 discardCandidate()
-                return@withContext PrepareResult.Rejected(check.problem ?: "ব্যাকআপ ফাইলটি ঠিক নয়।")
+                return@withContext PrepareResult.Rejected(sourceCheck.problem ?: "ব্যাকআপ ফাইলটি ঠিক নয়।")
             }
             archiveMetadata?.let { metadata ->
-                require(metadata.databaseVersion == check.databaseVersion && metadata.identityHash == check.identityHash) {
-                    "Manifest-এর database version বা schema hash আসল ডাটাবেসের সঙ্গে মেলেনি"
+                require(metadata.databaseVersion == sourceCheck.databaseVersion && metadata.identityHash == sourceCheck.identityHash) {
+                    "Manifest-এর database version বা schema hash আসল ব্যাকআপ ডাটাবেসের সঙ্গে মেলেনি"
                 }
+            }
+
+            val liveHash = DatabaseSnapshot.liveIdentityHash(database())
+                ?: error("বর্তমান ডাটাবেসের Room পরিচয় যাচাই করা যায়নি।")
+            val sourceVersion = sourceCheck.databaseVersion ?: 0
+            when {
+                sourceVersion == 3 -> Unit // Current schema: the identity hash must match below.
+                sourceVersion in 1..2 -> migrateLegacyDatabaseCopy(context, file)
+                else -> error("এই ব্যাকআপের ডাটাবেস সংস্করণ $sourceVersion সমর্থিত নয়।")
+            }
+            val check = BackupInspector.inspect(file, expectedHash = liveHash)
+            val counts = check.counts
+            if (!check.ok || counts == null || check.databaseVersion != 3) {
+                discardCandidate()
+                return@withContext PrepareResult.Rejected(check.problem ?: "ব্যাকআপটি বর্তমান ডাটাবেস কাঠামোতে আপগ্রেড করা যায়নি।")
             }
             PrepareResult.Ready(
                 RestorePreview(
@@ -321,5 +340,66 @@ class BackupService(
 
     companion object {
         const val DB_NAME = "QuestionBank.db"
+        private const val MIGRATION_COPY_DB_NAME = "restore-migration-candidate.db"
+
+        /**
+         * Migrate a private backup COPY through Room's real migrations. The selected URI/archive
+         * is never opened by Room or modified. A separate app-private database name is used because
+         * Room's databaseBuilder expects a database name, not an arbitrary cache-file path.
+         */
+        internal suspend fun migrateLegacyDatabaseCopy(context: Context, candidateFile: File) =
+            withContext(Dispatchers.IO) {
+                require(candidateFile.isFile) { "Backup candidate is missing" }
+                val source = BackupInspector.inspect(candidateFile)
+                require(source.ok && source.databaseVersion != null && source.databaseVersion in 1..2) {
+                    "Only valid Question Bank schema v1/v2 backups can be migrated"
+                }
+                val migrationFile = context.getDatabasePath(MIGRATION_COPY_DB_NAME)
+                context.deleteDatabase(MIGRATION_COPY_DB_NAME)
+                BackupInspector.deleteSidecars(migrationFile)
+                migrationFile.parentFile?.mkdirs()
+                candidateFile.copyTo(migrationFile, overwrite = true)
+                BackupInspector.deleteSidecars(migrationFile)
+
+                try {
+                    val migrationDb = Room.databaseBuilder(
+                        context.applicationContext,
+                        QuestionBankDatabase::class.java,
+                        MIGRATION_COPY_DB_NAME,
+                    )
+                        .setDriver(BundledSQLiteDriver())
+                        .setJournalMode(RoomDatabase.JournalMode.TRUNCATE)
+                        .addMigrations(QuestionBankDatabase.MIGRATION_1_2, QuestionBankDatabase.MIGRATION_2_3)
+                        .addCallback(QuestionBankDatabase.CANONICAL_OBJECTS_CALLBACK)
+                        .build()
+                    try {
+                        // First connection triggers Room migration + schema validation. The Room callback
+                        // reinstalls canonical FTS/triggers on the migrated backup copy.
+                        migrationDb.useReaderConnection { connection ->
+                            connection.usePrepared("PRAGMA journal_mode") { statement ->
+                                check(statement.step()) { "Could not read migration journal mode" }
+                                val actualMode = statement.getText(0)
+                                check(actualMode.equals("truncate", ignoreCase = true)) {
+                                    "Expected TRUNCATE journal mode for backup migration copy; got $actualMode"
+                                }
+                            }
+                            connection.usePrepared("SELECT 1") { statement -> check(statement.step()) }
+                        }
+                    } finally {
+                        migrationDb.close()
+                    }
+                    BackupInspector.deleteSidecars(migrationFile)
+                    val migrated = BackupInspector.inspect(migrationFile)
+                    require(migrated.ok && migrated.databaseVersion == 3) {
+                        migrated.problem ?: "Legacy backup migration did not produce schema v3"
+                    }
+                    migrationFile.copyTo(candidateFile, overwrite = true)
+                    BackupInspector.deleteSidecars(candidateFile)
+                    migrated
+                } finally {
+                    BackupInspector.deleteSidecars(migrationFile)
+                    context.deleteDatabase(MIGRATION_COPY_DB_NAME)
+                }
+            }
     }
 }

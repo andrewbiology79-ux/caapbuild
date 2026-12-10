@@ -1,0 +1,6 @@
+Chapter CQ v0.2.118 — Verification report
+তারিখ: ১০ ডিসেম্বর ২০২৬
+- CI run #14 log-এর ৬টি compile error সংশোধিত (static, source-এ মিলিয়ে)।
+- Gradle compile / unit / androidTest / instrumented: NOT RUN (এই পরিবেশে Gradle/SDK নেই)।
+- সতর্কতা: v0.2.117-এ যোগ হওয়া অন্যান্য কোড (Chapter route, adapter, BackupLegacyMigrationTest, ChapterCq draft test) আগে কখনো compile হয়নি; Kotlin প্রথম ব্যর্থ phase-এর পরের error দেখায় না, তাই নতুন error আসতে পারে।
+- STATUS: NOT RELEASE-READY until CI + instrumented green.

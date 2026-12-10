@@ -561,9 +561,15 @@ fun ChapterCqWorkspaceScreen(
             }
         } else if (stimulusId != null) {
             // New question in an existing stimulus group: keep the group's stimulus and images intact.
-            val s = runCatching { repository.loadStimulus(stimulusId!!) }.getOrNull()
+            val s = try {
+                repository.loadStimulus(stimulusId!!)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
             if (s == null) {
-                editorLoadError = "উদ্দীপক গ্রুপটি আর পাওয়া যাচ্ছে না। তালিকা রিফ্রেশ করে আবার চেষ্টা করুন।"
+                editorLoadError = "উদ্দীপক গ্রুপটি লোড করা যায়নি বা আর নেই। তালিকা রিফ্রেশ করে আবার চেষ্টা করুন।"
                 editorLoading = false
                 return@LaunchedEffect
             }
@@ -574,7 +580,15 @@ fun ChapterCqWorkspaceScreen(
                 QuestionStimulusImage(it.imageId, it.placement, it.position)
             }
         }
-        val rawDraft = runCatching { draftRepository.load("chapter_cq", draftOwnerId) }.getOrNull()
+        val rawDraft = try {
+            draftRepository.load("chapter_cq", draftOwnerId)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            editorLoadError = "আগের ড্রাফট লোড করা যায়নি। আবার চেষ্টা করুন; নতুন করে সংরক্ষণ করলে পুরোনো লেখা হারাতে পারে।"
+            editorLoading = false
+            return@LaunchedEffect
+        }
         rawDraft?.let {
             canonicalDraftTemplate = EditorSessionDraftCodec.decode(it)
             chapterCqSnapshotFromJson(it)?.let { restored ->
@@ -601,7 +615,7 @@ fun ChapterCqWorkspaceScreen(
         solutionTexts = listOf(""); boardCode = ""; boardYear = ""; selectedBoardTags = emptyList()
         selectedCategories.clear(); previousBoards = emptyList(); previousParts = emptyList(); stimulusImages = emptyList(); solutionPartsDraft = emptyList(); saveError = ""; editorLoadError = ""
         editorMode = defaultEditorMode
-        draftOwnerId = if (forStimulusId == null) "new:$chapterId" else "new:$chapterId:group:$forStimulusId"
+        draftOwnerId = if (forStimulusId == null) "legacy:new:$chapterId" else "legacy:new:$chapterId:group:$forStimulusId"
         canonicalDraftTemplate = null
         draftSaved = false
         editorLoading = true
@@ -1216,7 +1230,7 @@ fun ChapterCqWorkspaceScreen(
                     boards = boardItems,
                     imagePipeline = imagePipeline,
                     onSelectionChange = { checked -> groupKeyOf(group).takeIf { it.isNotEmpty() }?.let { onSelectionChange(listOf(it), checked) } },
-                    onEdit = { id -> editingId = id; draftOwnerId = "edit:$id"; draftSaved = false; editorLoading = true; saveError = ""; editorLoadError = ""; editorOpen = true },
+                    onEdit = { id -> editingId = id; draftOwnerId = "legacy:edit:$id"; draftSaved = false; editorLoading = true; saveError = ""; editorLoadError = ""; editorOpen = true },
                     onView = { id -> detailQuestionId = id },
                     onCopy = { id -> scope.launch { deleteError = if (repository.duplicateQuestion(id, chapterId)) "প্রশ্নের সম্পূর্ণ কপি তৈরি হয়েছে।" else "কপি তৈরি করা যায়নি; archived reference বা data restriction থাকতে পারে।" } },
                     onAddToGroup = { stimulusIdToReuse -> openNewQuestion(stimulusIdToReuse) },

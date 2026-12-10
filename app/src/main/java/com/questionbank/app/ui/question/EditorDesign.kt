@@ -1257,10 +1257,16 @@ fun EdThumbnail(
                     if (!exporting) {
                         exporting = true
                         actionScope.launch {
-                            runCatching { pipeline.exportImage(imageId, imageScope) }
-                                .onSuccess { Toast.makeText(context, "Pictures/QuestionBank ফোল্ডারে ছবি সংরক্ষিত হয়েছে", Toast.LENGTH_SHORT).show() }
-                                .onFailure { Toast.makeText(context, it.message ?: "ছবি এক্সপোর্ট করা যায়নি", Toast.LENGTH_LONG).show() }
-                            exporting = false
+                            try {
+                                pipeline.exportImage(imageId, imageScope)
+                                Toast.makeText(context, "Pictures/QuestionBank ফোল্ডারে ছবি সংরক্ষিত হয়েছে", Toast.LENGTH_SHORT).show()
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (error: Exception) {
+                                Toast.makeText(context, error.message ?: "ছবি এক্সপোর্ট করা যায়নি", Toast.LENGTH_LONG).show()
+                            } finally {
+                                exporting = false
+                            }
                         }
                     }
                 },
@@ -1485,7 +1491,13 @@ fun EdCategoryDropdown(
                     onClick = {
                         adding = true
                         scope.launch {
-                            val ok = runCatching { onAddCategory(newName.trim()) }.getOrDefault(false)
+                            val ok = try {
+                                onAddCategory(newName.trim())
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                false
+                            }
                             adding = false
                             if (ok) addDialog = false else addError = "ক্যাটাগরি যোগ করা যায়নি। নামটি আগে থেকেই আছে কি না দেখুন।"
                         }

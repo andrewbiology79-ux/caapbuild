@@ -1,0 +1,56 @@
+Chapter CQ v0.2.121 — Second re-check test / build report
+তারিখ: ১০ ডিসেম্বর ২০২৬
+
+Delivery identity
+  ZIP: QuestionBank_RenderingPerformance_v0_2_121_ChapterCQ_Recheck_Fixes.zip
+  Plan: Chapter_CQ_Like_Type_CQ_Plan_v3_22.txt
+  versionName: 0.2.121-chapter-cq-recheck-fixes
+  versionCode: 126
+  Room DB version: 3 (unchanged; no schema/entity/migration edit in this re-check)
+
+Build attempt (after v0.2.121 source edits)
+  Command:
+    ./gradlew :app:testDebugUnitTest :app:compileDebugKotlin :app:compileDebugAndroidTestKotlin --no-daemon
+  Observed:
+    Gradle wrapper tried to download Gradle 8.14.3 from https://services.gradle.org/distributions/gradle-8.14.3-bin.zip.
+    Download failed before Gradle project configuration with java.net.UnknownHostException: services.gradle.org.
+  Therefore:
+    :app:compileDebugKotlin                 NOT RUN
+    :app:testDebugUnitTest                  NOT RUN
+    :app:compileDebugAndroidTestKotlin      NOT RUN
+    connectedDebugAndroidTest               NOT RUN
+    assembleDebug / assembleRelease / APK   NOT BUILT
+    All new test source                    NOT RUN
+  No Kotlin compiler, Room/KSP, emulator or runtime PASS is claimed.
+
+Checks actually performed
+  1. SQLite isolated fixture (Python sqlite3; not Room): PASSED. Inserted canonical/legacy new draft keys for `cc1` and `cc10`, including group keys. The v0.2.121 SELECT for `cc1` returned only cc1 keys; DELETE for `cc1` removed only cc1 keys; all cc10 keys remained.
+  2. Source inspection: checked changed SQL predicates, single-Chapter delete callback, clipboard scope guard, cancellation rethrow ordering in changed suspend editor/image call sites, and live journal-mode assertion. Static inspection is not compilation.
+  3. Metadata consistency: build.gradle.kts versionName/versionCode, AppSourceInfo.SOURCE_ZIP/PLAN_TEXT and delivery filenames agree.
+  4. Room schema: version 3 unchanged; no generated schema JSON was edited or regenerated.
+
+New regression-test sources added/updated (all NOT RUN)
+  - ChapterCqRepositoryTest.deletingOneChapterUsesDelimiterSafeDraftKeysAndPrunesOnlyItsClipboardEntries
+      * cc1 vs cc10 metadata isolation
+      * canonical, legacy-base and legacy-group cleanup
+      * clipboard removes only cc1 Chapter entry; cc10 and Type CQ entries stay
+  - CardClipboardTest.contentScopeValidationRequiresOneNonEmptyScope
+      * Type-only, Chapter-only, mixed and empty clipboard cases
+  - BackupLegacyMigrationTest existing migration test remains; production code now checks live `PRAGMA journal_mode` on its migration-copy connection. Instrumented test remains NOT RUN.
+
+External documentation/forum review
+  - AndroidX Room withTransaction API states a transaction is unsuccessful if its suspending block throws or the coroutine is cancelled: https://developer.android.com/reference/kotlin/androidx/room/RoomDatabase#withTransaction(kotlin.coroutines.SuspendFunction0)
+  - Kotlin coroutine exception handling docs describe CancellationException and cancellation propagation: https://kotlinlang.org/docs/exception-handling.html
+  - Kotlin Coroutines GitHub issue #1814 discusses standard runCatching capturing CancellationException: https://github.com/Kotlin/kotlinx.coroutines/issues/1814
+  - SQLite PRAGMA journal_mode documentation says the pragma queries/sets the current connection's journal mode and TRUNCATE truncates the rollback journal: https://www.sqlite.org/pragma.html
+  - SQLite WAL documentation distinguishes persistent WAL mode from rollback journal modes and describes checkpoint/sidecar behavior: https://www.sqlite.org/wal.html
+  These references support implementation reasoning only; they do not constitute tests of this application.
+
+Still open / not proven
+  - Full Chapter copy/cut/multi-card paste transaction + rollback; actions remain disabled.
+  - Full .qbbak manifest + media prepare/confirm + cold restart + broken archive and failure recovery, before real data.
+  - Draft write/read failure injection, draft discard UX failure, rotation/process death, and pending draft writer racing with Chapter deletion.
+  - Chapter cascade rollback/media/paper snapshot/1200-ID tests; Type CQ phone regression; Chapter UI screenshot/interaction parity.
+  - A3/C shared-list/store refactor, one-time legacy draft cleanup, legacy route retirement, PagingSource and 1200/5000-card performance/memory measurement.
+
+STATUS: SOURCE PATCHED + ISOLATED SQL FIXTURE PASSED + TEST SOURCES ADDED / BUILD AND ANDROID RUNTIME NOT RUN / NOT RELEASE-READY.

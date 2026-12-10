@@ -85,7 +85,8 @@ class RoomRuntimeTest {
                     "AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '%_fts_%' AND name <> 'room_master_table'"
             )
         }
-        assertEquals(36L, ordinary)
+        // Schema v3: 35 (v1) + type_cq_stimulus_category_links (v2) + chapter_cq_stimulus_category_links (v3) = 37 ordinary tables.
+        assertEquals(37L, ordinary)
     }
 
     @Test

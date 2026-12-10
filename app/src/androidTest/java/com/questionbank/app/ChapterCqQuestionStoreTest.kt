@@ -6,6 +6,7 @@ import androidx.room.useWriterConnection
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.questionbank.app.data.local.QuestionBankDatabase
+import com.questionbank.app.data.local.chapterCqFtsMatch
 import com.questionbank.app.data.local.entity.AppMetadataEntity
 import com.questionbank.app.data.local.entity.BoardCatalogEntity
 import com.questionbank.app.data.local.entity.ChapterCqChaptersEntity
@@ -23,6 +24,17 @@ import com.questionbank.app.data.local.entity.ChapterCqSubjectsEntity
 import com.questionbank.app.data.repository.ChapterCqRepositoryImpl
 import com.questionbank.app.data.repository.cq.ChapterCqQuestionStoreImpl
 import com.questionbank.app.domain.question.AddBoardResult
+import com.questionbank.app.domain.question.CqLabel
+import com.questionbank.app.domain.question.BoardTag
+import com.questionbank.app.domain.question.BoardsInput
+import com.questionbank.app.domain.question.GroupEditInput
+import com.questionbank.app.domain.question.QuestionGroupInput
+import com.questionbank.app.domain.question.SubQuestionInput
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -32,6 +44,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(AndroidJUnit4::class)
 class ChapterCqQuestionStoreTest {
@@ -123,6 +136,77 @@ class ChapterCqQuestionStoreTest {
     }
 
 
+    @Test fun cascadeDeleteRejectsPartiallyStaleSubjectSelectionWithoutDeletingAnySubject() = runBlocking {
+        val result = repository.deleteSubjectsWithContents(listOf("cs1", "missing-subject"))
+        assertTrue(result is com.questionbank.app.domain.hierarchy.CascadeDeleteResult.Failed)
+        assertEquals(1L, db.useReaderConnection {
+            it.scalarLong("SELECT COUNT(*) FROM chapter_cq_subjects WHERE subject_id='cs1'")
+        })
+        assertEquals(1L, db.useReaderConnection {
+            it.scalarLong("SELECT COUNT(*) FROM chapter_cq_chapters WHERE chapter_id='cc1'")
+        })
+    }
+
+    @Test fun duplicatingChapterCardDoesNotDeleteUnrelatedNewEditorDraft() = runBlocking {
+        assertTrue(repository.saveQuestion(question("q-copy-source", "cc1", null, "ক", 1)))
+        val draftKey = "draft:chapter_cq:editor:new:cc1"
+        val draftJson = "{\"draft\":\"unfinished-editor-text\"}"
+        db.sharedDataDao().putMetadata(AppMetadataEntity(draftKey, draftJson, 12L))
+
+        val result = store.duplicateGroup("cc1", "q-q-copy-source")
+
+        assertTrue("Expected duplicate to save, got $result", result is com.questionbank.app.domain.question.SaveResult.Saved)
+        assertEquals(draftJson, db.sharedDataDao().metadata(draftKey))
+        assertEquals(2L, db.useReaderConnection {
+            it.scalarLong("SELECT COUNT(*) FROM chapter_cq_questions WHERE chapter_id='cc1'")
+        })
+    }
+
+    @Test fun copyingCardPreservesBoardThatWasArchivedAfterAssignment() = runBlocking {
+        db.sharedDataDao().insertBoard(BoardCatalogEntity("board-archive", "ARCHIVE01", "আর্কাইভ বোর্ড", "CUSTOM", 0, 0, 1, 1))
+        assertTrue(repository.saveQuestion(question("q-archived-board", "cc1", null, "ক", 1)))
+        db.chapterCqDataDao().insertQuestionBoard(ChapterCqQuestionBoardsEntity("qb-archived", "q-archived-board", "ARCHIVE01", 2024, 0))
+        assertEquals(1, db.sharedDataDao().setBoardArchived("board-archive", 1, 2))
+
+        val copied = store.copyGroupToContainer("cc1", "q-q-archived-board", "cc2")
+
+        assertTrue("Expected archived board link to be preserved on copy, got $copied", copied is com.questionbank.app.domain.question.SaveResult.Saved)
+        val copiedGroup = store.observeGroups("cc2").first().single()
+        assertEquals("ARCHIVE01", copiedGroup.subQuestions.single().boards.single().boardCode)
+    }
+
+    @Test fun editingCardCanKeepPreviouslyAssignedArchivedBoard() = runBlocking {
+        db.sharedDataDao().insertBoard(BoardCatalogEntity("board-edit-archive", "ARCHIVE02", "আর্কাইভ বোর্ড ২", "CUSTOM", 0, 0, 1, 1))
+        assertTrue(repository.saveQuestion(question("q-edit-archived", "cc1", null, "ক", 1)))
+        db.chapterCqDataDao().insertQuestionBoard(ChapterCqQuestionBoardsEntity("qb-edit-archived", "q-edit-archived", "ARCHIVE02", 2024, 0))
+        assertEquals(1, db.sharedDataDao().setBoardArchived("board-edit-archive", 1, 2))
+
+        val result = store.updateGroup(
+            "cc1",
+            GroupEditInput(
+                topicId = "cc1",
+                groupKey = "q-q-edit-archived",
+                stimulusText = "",
+                subQuestions = listOf(SubQuestionInput(CqLabel.KA, "পরিবর্তিত প্রশ্ন", "উত্তর")),
+                boards = BoardsInput(byLabel = mapOf(CqLabel.KA to listOf(BoardTag("ARCHIVE02", 2024)))),
+            ),
+        )
+
+        assertEquals(com.questionbank.app.domain.question.UpdateResult.Updated, result)
+        assertEquals("পরিবর্তিত প্রশ্ন", store.loadGroup("cc1", "q-q-edit-archived")!!.subQuestions.single().text)
+        assertEquals("ARCHIVE02", store.loadGroup("cc1", "q-q-edit-archived")!!.subQuestions.single().boards.single().boardCode)
+    }
+
+    @Test fun deletingSingleQuestionGroupRemovesIsolatedLegacyEditDraft() = runBlocking {
+        assertTrue(repository.saveQuestion(question("q-isolated-legacy", "cc1", null, "ক", 1)))
+        val draftKey = "draft:chapter_cq:editor:legacy:edit:q-isolated-legacy"
+        db.sharedDataDao().putMetadata(AppMetadataEntity(draftKey, "{\"draft\":true}", 12L))
+
+        assertTrue(store.deleteGroup("cc1", "q-q-isolated-legacy"))
+
+        assertEquals(null, db.sharedDataDao().metadata(draftKey))
+    }
+
     @Test fun deletingSingleQuestionGroupRemovesLegacyWorkspaceEditDraft() = runBlocking {
         assertTrue(repository.saveQuestion(question("q-single-draft", "cc1", null, "ক", 1)))
         val draftKey = "draft:chapter_cq:editor:edit:q-single-draft"
@@ -213,6 +297,40 @@ class ChapterCqQuestionStoreTest {
         assertEquals("large-1199", groups.last().subQuestions.single().id)
     }
 
+    @Test fun concurrentGroupSavesAllocateDistinctFtsIdsAndSortOrdersInsideTransaction() = runBlocking {
+        val dao = db.chapterCqDataDao()
+        val readyCount = AtomicInteger(0)
+        val bothReady = CompletableDeferred<Unit>()
+        val racingStore = ChapterCqQuestionStoreImpl(
+            dao = dao,
+            sharedDao = db.sharedDataDao(),
+            ftsMatch = { chapterId, match -> db.chapterCqFtsMatch(chapterId, match) },
+            beforeWrite = {
+                if (readyCount.incrementAndGet() == 2) bothReady.complete(Unit)
+                bothReady.await()
+            },
+        )
+        fun input(text: String) = QuestionGroupInput(
+            topicId = "cc1",
+            stimulusText = "",
+            subQuestions = listOf(SubQuestionInput(CqLabel.KA, text, "উত্তর")),
+        )
+
+        val results = coroutineScope {
+            listOf(
+                async(Dispatchers.IO) { racingStore.saveGroup("cc1", input("প্রথম concurrent প্রশ্ন")) },
+                async(Dispatchers.IO) { racingStore.saveGroup("cc1", input("দ্বিতীয় concurrent প্রশ্ন")) },
+            ).awaitAll()
+        }
+        assertTrue(results.all { it is com.questionbank.app.domain.question.SaveResult.Saved })
+        assertEquals(2L, db.useReaderConnection {
+            it.scalarLong("SELECT COUNT(DISTINCT sort_order) FROM chapter_cq_questions WHERE chapter_id='cc1'")
+        })
+        assertEquals(2L, db.useReaderConnection {
+            it.scalarLong("SELECT COUNT(DISTINCT fts_id) FROM chapter_cq_questions WHERE chapter_id='cc1'")
+        })
+    }
+
     @Test fun chapterSearchUsesFtsAndCannotReturnAnotherChapter() = runBlocking {
         val dao = db.chapterCqDataDao()
         dao.insertQuestion(question("q-search-cc1", "cc1", null, "ক", 1, ftsId = 30_001))
@@ -241,15 +359,24 @@ class ChapterCqQuestionStoreTest {
         val single = store.observeGroups("cc1").first().single { it.subQuestions.single().id == "q-category-single" }
         assertEquals(listOf("cat1"), single.subQuestions.single().categoryIds)
 
+        // Filter while the links exist: the stimulus group matches by its stimulus categories, the single question by its own.
+        val linkedGroups = store.observeGroups("cc1").first()
+        val linkedOutcome = store.search("cc1", "", com.questionbank.app.domain.question.BoardFilter(stimulusCategoryId = "cat1"), linkedGroups)
+        assertTrue(linkedOutcome is com.questionbank.app.domain.question.SearchOutcome.Found)
+        val linkedFound = (linkedOutcome as com.questionbank.app.domain.question.SearchOutcome.Found).groups
+        assertTrue(linkedFound.any { it.stimulusId == "stim-category" })
+        assertTrue(linkedFound.any { it.subQuestions.singleOrNull()?.id == "q-category-single" })
+
         assertTrue(store.setStimulusCategories("cc1", "stim-category", null, emptyList()))
         val cleared = store.observeGroups("cc1").first().single { it.stimulusId == "stim-category" }
         assertTrue(cleared.stimulusCategoryIds.isEmpty())
 
+        // After clearing the stimulus links, the stimulus group must no longer match; the single question keeps matching.
         val allGroups = store.observeGroups("cc1").first()
         val filtered = store.search("cc1", "", com.questionbank.app.domain.question.BoardFilter(stimulusCategoryId = "cat1"), allGroups)
         assertTrue(filtered is com.questionbank.app.domain.question.SearchOutcome.Found)
         val filteredGroups = (filtered as com.questionbank.app.domain.question.SearchOutcome.Found).groups
-        assertTrue(filteredGroups.any { it.stimulusId == "stim-category" })
+        assertFalse(filteredGroups.any { it.stimulusId == "stim-category" })
         assertTrue(filteredGroups.any { it.subQuestions.singleOrNull()?.id == "q-category-single" })
     }
 

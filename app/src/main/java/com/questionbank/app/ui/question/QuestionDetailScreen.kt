@@ -27,6 +27,7 @@ import com.questionbank.app.domain.question.TypeCqQuestionRepository
 import com.questionbank.app.media.ImagePipeline
 import com.questionbank.app.media.ImageScope
 import com.questionbank.app.ui.components.AppHeader
+import kotlinx.coroutines.CancellationException
 
 @Composable
 fun QuestionDetailScreen(
@@ -36,13 +37,25 @@ fun QuestionDetailScreen(
     imagePipeline: ImagePipeline,
     onEdit: () -> Unit,
     onBack: () -> Unit,
+    imageScope: ImageScope = ImageScope.TYPE_CQ,
 ) {
     var group by remember(topicId, groupKey) { mutableStateOf<SavedGroup?>(null) }
     var loading by remember(topicId, groupKey) { mutableStateOf(true) }
-    LaunchedEffect(topicId, groupKey) {
+    var loadFailed by remember(topicId, groupKey) { mutableStateOf(false) }
+    var retryToken by remember(topicId, groupKey) { mutableStateOf(0) }
+    LaunchedEffect(topicId, groupKey, retryToken) {
         loading = true
-        group = repository.loadGroup(topicId, groupKey)
-        loading = false
+        loadFailed = false
+        try {
+            group = repository.loadGroup(topicId, groupKey)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            group = null
+            loadFailed = true
+        } finally {
+            loading = false
+        }
     }
     Scaffold(topBar = { AppHeader(title = "প্রশ্নের বিস্তারিত", onBack = onBack) }) { padding ->
         Column(
@@ -51,6 +64,10 @@ fun QuestionDetailScreen(
         ) {
             when {
                 loading -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
+                loadFailed -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("প্রশ্নের বিস্তারিত লোড করা যায়নি।", color = MaterialTheme.colorScheme.error)
+                    TextButton(onClick = { retryToken++ }) { Text("আবার চেষ্টা করুন") }
+                }
                 group == null -> Text("প্রশ্নটি আর পাওয়া যাচ্ছে না।", color = MaterialTheme.colorScheme.error)
                 else -> {
                     val data = group!!
@@ -64,7 +81,7 @@ fun QuestionDetailScreen(
                     }
                     data.stimulusImages.sortedBy { it.position }.forEach { image ->
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            MediaThumbnail(imagePipeline, image.imageId, ImageScope.TYPE_CQ)
+                            MediaThumbnail(imagePipeline, image.imageId, imageScope)
                             Column {
                                 Text("উদ্দীপক ছবি · ${image.placement}")
                                 Text("ক্রম ${image.position + 1}", style = MaterialTheme.typography.labelSmall)
@@ -80,7 +97,7 @@ fun QuestionDetailScreen(
                             Text("সমাধান", style = MaterialTheme.typography.labelLarge)
                             parts.forEach { part ->
                                 if (part.partType == "TEXT") RichLatexText(part.textContent.orEmpty(), Modifier.fillMaxWidth())
-                                else part.imageId?.let { MediaThumbnail(imagePipeline, it, ImageScope.TYPE_CQ) }
+                                else part.imageId?.let { MediaThumbnail(imagePipeline, it, imageScope) }
                             }
                         }
                         if (question.boards.isNotEmpty()) Text("বোর্ড/সাল: " + question.boards.joinToString { "${it.boardCode} ${it.year}" }, style = MaterialTheme.typography.labelSmall)

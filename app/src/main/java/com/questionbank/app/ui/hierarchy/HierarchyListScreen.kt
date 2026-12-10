@@ -354,10 +354,14 @@ fun HierarchyListScreen(
     if (showJson) {
         val existing = remember(listState) { listState?.map { it.name }.orEmpty().toSet() }
         val preview = remember(jsonText, existing) { HierarchyJsonImport.preview(jsonText, existing) }
+        val additionalWarnings = remember(preview) {
+            (preview as? HierarchyJsonPreview.Ready)?.let { viewModel.importPreviewWarnings(it.subjects) }.orEmpty()
+        }
         HierarchyJsonDialog(
             text = jsonText,
             onTextChange = { jsonText = it },
             preview = preview,
+            additionalWarnings = additionalWarnings,
             saving = jsonSaving,
             onPaste = {
                 val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager

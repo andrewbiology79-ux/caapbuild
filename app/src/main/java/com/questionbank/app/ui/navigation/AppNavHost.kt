@@ -27,6 +27,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -87,6 +88,10 @@ import com.questionbank.app.ui.question.ChapterCqWorkspaceScreen
 import com.questionbank.app.ui.question.ChapterCqQuestionListScreen
 import com.questionbank.app.ui.question.ChapterCqQuestionListViewModel
 import com.questionbank.app.domain.cq.ChapterCqHierarchySource
+import com.questionbank.app.data.repository.cq.ChapterCqQuestionRepositoryAdapter
+import com.questionbank.app.domain.cq.CqScopeSpec
+import com.questionbank.app.data.local.entity.TypeCqQuestionCategoriesEntity
+import com.questionbank.app.data.local.entity.TypeCqQuestionTypesEntity
 import com.questionbank.app.ui.question.QuestionEditViewModel
 import com.questionbank.app.ui.question.CqImportPreviewScreen
 import com.questionbank.app.ui.question.CqImportViewModel
@@ -108,6 +113,7 @@ import com.questionbank.app.ui.question.GlobalSearchScreen
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 /** Route names. Add one constant per destination; keep them stable (they appear in saved state). */
 object Routes {
@@ -128,6 +134,9 @@ object Routes {
     const val CHAPTER_CQ_CHAPTERS = "chapter_cq/subjects/{subjectId}/chapters"
     const val CHAPTER_CQ_QUESTIONS = "chapter_cq/subjects/{subjectId}/chapters/{chapterId}/questions"
     const val CHAPTER_CQ_LEGACY_QUESTIONS = "chapter_cq/subjects/{subjectId}/chapters/{chapterId}/legacy"
+    const val CHAPTER_CQ_EDITOR = "chapter_cq/subjects/{subjectId}/chapters/{chapterId}/questions/new"
+    const val CHAPTER_CQ_EDIT = "chapter_cq/subjects/{subjectId}/chapters/{chapterId}/questions/edit/{groupKey}"
+    const val CHAPTER_CQ_DETAIL = "chapter_cq/subjects/{subjectId}/chapters/{chapterId}/questions/detail/{groupKey}"
     const val FILTER_HOME = "filter/home"
     /** The current working global search, reached from the ⋮ menu of the design-only Filter window. */
     const val FILTER_CURRENT = "filter/current"
@@ -172,6 +181,9 @@ object Routes {
     fun chapterCqChapters(subjectId: String) = "chapter_cq/subjects/$subjectId/chapters"
     fun chapterCqQuestions(subjectId: String, chapterId: String) = "chapter_cq/subjects/$subjectId/chapters/$chapterId/questions"
     fun chapterCqLegacyQuestions(subjectId: String, chapterId: String) = "chapter_cq/subjects/$subjectId/chapters/$chapterId/legacy"
+    fun chapterCqEditor(subjectId: String, chapterId: String) = "chapter_cq/subjects/$subjectId/chapters/$chapterId/questions/new"
+    fun chapterCqEdit(subjectId: String, chapterId: String, groupKey: String) = "chapter_cq/subjects/$subjectId/chapters/$chapterId/questions/edit/$groupKey"
+    fun chapterCqDetail(subjectId: String, chapterId: String, groupKey: String) = "chapter_cq/subjects/$subjectId/chapters/$chapterId/questions/detail/$groupKey"
 }
 
 private val SUBJECT_LABELS = HierarchyLabels(
@@ -202,6 +214,7 @@ private val TABS = listOf(
 @Composable
 fun AppNavHost() {
     val navController = rememberNavController()
+    val navScope = rememberCoroutineScope()
     // Diagnostic: every screen change (and its arguments) goes to the activity log.
     DisposableEffect(navController) {
         val listener = object : androidx.navigation.NavController.OnDestinationChangedListener {
@@ -227,7 +240,7 @@ fun AppNavHost() {
     val currentDestination = backStackEntry?.destination
     val currentRoute = currentDestination?.route
     // The editor is full screen: more room for typing, and no tab switch in the middle of a question.
-    val showBottomBar = currentRoute != Routes.QUESTION_EDITOR && currentRoute != Routes.QUESTION_EDIT && currentRoute != Routes.QUESTION_IMPORT && currentRoute != Routes.QUESTION_IMPORT_EDIT
+    val showBottomBar = currentRoute != Routes.QUESTION_EDITOR && currentRoute != Routes.QUESTION_EDIT && currentRoute != Routes.QUESTION_IMPORT && currentRoute != Routes.QUESTION_IMPORT_EDIT && currentRoute != Routes.CHAPTER_CQ_EDITOR && currentRoute != Routes.CHAPTER_CQ_EDIT && currentRoute != Routes.CHAPTER_CQ_DETAIL
 
     // Back at the very first screen asks before leaving (design 39.3).
     var showExitDialog by rememberSaveable { mutableStateOf(false) }
@@ -792,6 +805,9 @@ fun AppNavHost() {
                                 deleteItem = chapterRepo::deleteSubjectItem,
                                 reorderItems = chapterRepo::reorderSubjectItems,
                                 importItems = chapterRepo::importSubjectsFromJson,
+                                previewImportWarnings = { subjects ->
+                                    listOfNotNull(com.questionbank.app.domain.hierarchy.HierarchyJsonImport.topicsDiscardedWarning(subjects, "Chapter CQ"))
+                                },
                                 countContents = chapterRepo::countSubjectContents,
                                 deleteContents = chapterRepo::deleteSubjectsWithContents,
                             )
@@ -852,6 +868,7 @@ fun AppNavHost() {
                                 categoryStore = container.chapterCqQuestionStore,
                                 clipboardStore = container.chapterCqQuestionStore,
                                 hierarchySource = ChapterCqHierarchySource(container.chapterCq, subjectId, chapterId),
+                                sharedClipboard = container.cardClipboard,
                             )
                         },
                     )
@@ -873,10 +890,169 @@ fun AppNavHost() {
                         },
                         onGroupsChanged = { container.selectedQuestions.requestPrune() },
                         onOpenLegacyWorkspace = { navController.navigate(Routes.chapterCqLegacyQuestions(subjectId, chapterId)) },
+                        onAddQuestion = { navController.navigate(Routes.chapterCqEditor(subjectId, chapterId)) },
+                        onEditQuestion = { group -> QuestionGroupKey.of(group)?.let { navController.navigate(Routes.chapterCqEdit(subjectId, chapterId, it)) } },
+                        onOpenDetail = { group -> QuestionGroupKey.of(group)?.let { navController.navigate(Routes.chapterCqDetail(subjectId, chapterId, it)) } },
                         onBack = { navController.popBackStack() },
                         onCrumbClick = { index ->
                             if (index == 0) navController.popBackStack(Routes.CHAPTER_CQ_CHAPTERS, false)
                         },
+                    )
+                }
+                composable(
+                    route = Routes.CHAPTER_CQ_EDITOR,
+                    arguments = listOf(
+                        navArgument("subjectId") { type = NavType.StringType },
+                        navArgument("chapterId") { type = NavType.StringType },
+                    ),
+                ) { entry ->
+                    val subjectId = entry.arguments?.getString("subjectId").orEmpty()
+                    val chapterId = entry.arguments?.getString("chapterId").orEmpty()
+                    val hierarchy = remember(subjectId, chapterId) { ChapterCqHierarchySource(container.chapterCq, subjectId, chapterId) }
+                    val repository = remember(chapterId) {
+                        ChapterCqQuestionRepositoryAdapter(
+                            store = container.chapterCqQuestionStore,
+                            searchStore = container.chapterCqQuestionStore,
+                            clipboardStore = container.chapterCqQuestionStore,
+                            categoryStore = container.chapterCqQuestionStore,
+                            hierarchy = hierarchy,
+                        )
+                    }
+                    val questionTypesFlow = remember(chapterId) {
+                        container.chapterCqQuestionStore.observeQuestionTypes().map { rows -> rows.map {
+                            TypeCqQuestionTypesEntity(it.id, it.code, it.label, it.sortOrder, if (it.active) 1L else 0L)
+                        } }
+                    }
+                    val categoriesFlow = remember(chapterId) {
+                        container.chapterCqQuestionStore.observeCategories().map { rows -> rows.map {
+                            TypeCqQuestionCategoriesEntity(it.id, it.name, it.description, it.color, it.icon, it.sortOrder, if (it.archived) 1L else 0L, 0L, 0L)
+                        } }
+                    }
+                    val vm: QuestionEditorViewModel = viewModel(
+                        key = "chapter-cq-editor-$chapterId",
+                        factory = QuestionEditorViewModel.factory {
+                            QuestionEditorViewModel(
+                                topicId = chapterId,
+                                repository = repository,
+                                draftScope = container.appScope,
+                                questionTypesFlow = questionTypesFlow,
+                                categoriesFlow = categoriesFlow,
+                                duplicateChecker = { text -> container.chapterCq.isDuplicate(chapterId, text) },
+                                editorDraftRepository = container.editorDrafts,
+                                defaultEditorMode = container.appSettings.defaultEditorMode,
+                                addCategoryAction = { name -> container.categories.addChapterCategory(name) },
+                                scopeSpec = CqScopeSpec.CHAPTER,
+                                editorHierarchyIds = listOf(subjectId, chapterId),
+                            )
+                        },
+                    )
+                    val chapterNameFlow = remember(subjectId, chapterId) {
+                        container.chapterCq.observeChapters(subjectId).map { rows ->
+                            rows.firstOrNull { it.chapterId == chapterId }?.name
+                        }
+                    }
+                    val chapterName by chapterNameFlow.collectAsState(initial = null)
+                    QuestionEditorScreen(
+                        viewModel = vm,
+                        imagePipeline = container.imagePipeline,
+                        topicName = chapterName,
+                        onSaved = { navController.popBackStack() },
+                        onBack = { navController.popBackStack() },
+                        imageScope = CqScopeSpec.CHAPTER.imageScope,
+                        containerLabel = "অধ্যায়",
+                        containerLocative = "অধ্যায়ে",
+                    )
+                }
+                composable(
+                    route = Routes.CHAPTER_CQ_EDIT,
+                    arguments = listOf(
+                        navArgument("subjectId") { type = NavType.StringType },
+                        navArgument("chapterId") { type = NavType.StringType },
+                        navArgument("groupKey") { type = NavType.StringType },
+                    ),
+                ) { entry ->
+                    val subjectId = entry.arguments?.getString("subjectId").orEmpty()
+                    val chapterId = entry.arguments?.getString("chapterId").orEmpty()
+                    val groupKey = entry.arguments?.getString("groupKey").orEmpty()
+                    val hierarchy = remember(subjectId, chapterId) { ChapterCqHierarchySource(container.chapterCq, subjectId, chapterId) }
+                    val repository = remember(chapterId) {
+                        ChapterCqQuestionRepositoryAdapter(
+                            store = container.chapterCqQuestionStore,
+                            searchStore = container.chapterCqQuestionStore,
+                            clipboardStore = container.chapterCqQuestionStore,
+                            categoryStore = container.chapterCqQuestionStore,
+                            hierarchy = hierarchy,
+                        )
+                    }
+                    val questionTypesFlow = remember(chapterId) {
+                        container.chapterCqQuestionStore.observeQuestionTypes().map { rows -> rows.map {
+                            TypeCqQuestionTypesEntity(it.id, it.code, it.label, it.sortOrder, if (it.active) 1L else 0L)
+                        } }
+                    }
+                    val categoriesFlow = remember(chapterId) {
+                        container.chapterCqQuestionStore.observeCategories().map { rows -> rows.map {
+                            TypeCqQuestionCategoriesEntity(it.id, it.name, it.description, it.color, it.icon, it.sortOrder, if (it.archived) 1L else 0L, 0L, 0L)
+                        } }
+                    }
+                    val vm: QuestionEditViewModel = viewModel(
+                        key = "chapter-cq-edit-$chapterId-$groupKey",
+                        factory = QuestionEditViewModel.factory {
+                            QuestionEditViewModel(
+                                topicId = chapterId,
+                                groupKey = groupKey,
+                                repository = repository,
+                                draftScope = container.appScope,
+                                questionTypesFlow = questionTypesFlow,
+                                editorDraftRepository = container.editorDrafts,
+                                categoriesFlow = categoriesFlow,
+                                defaultEditorMode = container.appSettings.defaultEditorMode,
+                                addCategoryAction = { name -> container.categories.addChapterCategory(name) },
+                                scopeSpec = CqScopeSpec.CHAPTER,
+                                editorHierarchyIds = listOf(subjectId, chapterId),
+                            )
+                        },
+                    )
+                    QuestionEditScreen(
+                        viewModel = vm,
+                        imagePipeline = container.imagePipeline,
+                        onManageCategories = { navController.navigate(Routes.CHAPTER_CATEGORIES) },
+                        onSaved = {
+                            navController.previousBackStackEntry?.savedStateHandle?.set(Routes.EDITED_KEY, true)
+                            navController.popBackStack()
+                        },
+                        onBack = { navController.popBackStack() },
+                        imageScope = CqScopeSpec.CHAPTER.imageScope,
+                    )
+                }
+                composable(
+                    route = Routes.CHAPTER_CQ_DETAIL,
+                    arguments = listOf(
+                        navArgument("subjectId") { type = NavType.StringType },
+                        navArgument("chapterId") { type = NavType.StringType },
+                        navArgument("groupKey") { type = NavType.StringType },
+                    ),
+                ) { entry ->
+                    val subjectId = entry.arguments?.getString("subjectId").orEmpty()
+                    val chapterId = entry.arguments?.getString("chapterId").orEmpty()
+                    val groupKey = entry.arguments?.getString("groupKey").orEmpty()
+                    val hierarchy = remember(subjectId, chapterId) { ChapterCqHierarchySource(container.chapterCq, subjectId, chapterId) }
+                    val repository = remember(chapterId) {
+                        ChapterCqQuestionRepositoryAdapter(
+                            store = container.chapterCqQuestionStore,
+                            searchStore = container.chapterCqQuestionStore,
+                            clipboardStore = container.chapterCqQuestionStore,
+                            categoryStore = container.chapterCqQuestionStore,
+                            hierarchy = hierarchy,
+                        )
+                    }
+                    QuestionDetailScreen(
+                        topicId = chapterId,
+                        groupKey = groupKey,
+                        repository = repository,
+                        imagePipeline = container.imagePipeline,
+                        onEdit = { navController.navigate(Routes.chapterCqEdit(subjectId, chapterId, groupKey)) },
+                        onBack = { navController.popBackStack() },
+                        imageScope = CqScopeSpec.CHAPTER.imageScope,
                     )
                 }
                 composable(
@@ -931,6 +1107,15 @@ fun AppNavHost() {
                         onOpenTypeCq = { hit ->
                             val groupKey = hit.stimulusId?.let { "s-$it" } ?: "q-${hit.questionId}"
                             navController.navigate(Routes.questionDetail(hit.containerId, groupKey))
+                        },
+                        onOpenChapterCq = { hit ->
+                            navScope.launch {
+                                val subjectId = container.chapterCq.subjectIdForChapter(hit.containerId)
+                                val groupKey = hit.stimulusId?.let { "s-$it" } ?: "q-${hit.questionId}"
+                                if (!subjectId.isNullOrBlank()) {
+                                    navController.navigate(Routes.chapterCqDetail(subjectId, hit.containerId, groupKey))
+                                }
+                            }
                         },
                     )
                 }

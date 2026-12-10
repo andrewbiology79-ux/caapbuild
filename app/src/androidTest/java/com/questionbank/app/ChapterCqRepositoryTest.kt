@@ -8,6 +8,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.questionbank.app.data.local.QuestionBankDatabase
 import com.questionbank.app.data.local.entity.ChapterCqChaptersEntity
+import com.questionbank.app.data.local.entity.AppMetadataEntity
 import com.questionbank.app.data.local.entity.ChapterCqImagesEntity
 import com.questionbank.app.data.local.entity.ChapterCqQuestionsEntity
 import com.questionbank.app.data.local.entity.ChapterCqSolutionPartsEntity
@@ -15,11 +16,17 @@ import com.questionbank.app.data.local.entity.ChapterCqStimuliEntity
 import com.questionbank.app.data.local.entity.ChapterCqStimulusImagesEntity
 import com.questionbank.app.data.local.entity.ChapterCqSubjectsEntity
 import com.questionbank.app.data.repository.ChapterCqRepositoryImpl
+import com.questionbank.app.data.repository.CardClipboard
+import com.questionbank.app.domain.hierarchy.JsonChapter
+import com.questionbank.app.domain.hierarchy.JsonSubject
+import com.questionbank.app.domain.hierarchy.HierarchyImportResult
+import com.questionbank.app.domain.hierarchy.EditResult
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNotNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -42,6 +49,137 @@ class ChapterCqRepositoryTest {
     @After fun tearDown() {
         db.close()
         context.deleteDatabase(dbName)
+    }
+
+    @Test fun deletingEmptyChapterRemovesItsCanonicalNewEditorDraft() = runBlocking {
+        val key = "draft:chapter_cq:editor:new:cc1"
+        db.sharedDataDao().putMetadata(AppMetadataEntity(key, "{\"unfinished\":true}", 2L))
+
+        assertEquals(EditResult.Done, repository.deleteChapterItem("cc1"))
+
+        assertEquals(null, db.sharedDataDao().metadata(key))
+        assertEquals(0L, db.useReaderConnection {
+            it.scalarLong("SELECT COUNT(*) FROM chapter_cq_chapters WHERE chapter_id='cc1'")
+        })
+    }
+
+    @Test fun deletingOneChapterUsesDelimiterSafeDraftKeysAndPrunesOnlyItsClipboardEntries() = runBlocking {
+        val dao = db.chapterCqDataDao()
+        dao.insertChapter(ChapterCqChaptersEntity("cc10", "cs1", "Chapter Ten", 1, 1, 1))
+
+        val canonicalKey = "draft:chapter_cq:editor:new:cc1"
+        val legacyKey = "draft:chapter_cq:editor:legacy:new:cc1"
+        val legacyGroupKey = "draft:chapter_cq:editor:legacy:new:cc1:group:stimulus-one"
+        val adjacentLegacyKey = "draft:chapter_cq:editor:legacy:new:cc10"
+        db.sharedDataDao().putMetadata(AppMetadataEntity(canonicalKey, "canonical", 2L))
+        db.sharedDataDao().putMetadata(AppMetadataEntity(legacyKey, "legacy", 2L))
+        db.sharedDataDao().putMetadata(AppMetadataEntity(legacyGroupKey, "legacy-group", 2L))
+        db.sharedDataDao().putMetadata(AppMetadataEntity(adjacentLegacyKey, "other-chapter", 2L))
+
+        val clipboard = CardClipboard().also {
+            it.put(
+                listOf(
+                    CardClipboard.Entry("chapter_cq", "cc1", "q-one"),
+                    CardClipboard.Entry("chapter_cq", "cc10", "q-ten"),
+                    CardClipboard.Entry("type_cq", "topic-one", "q-type"),
+                ),
+                cut = false,
+            )
+        }
+        val deletingRepository = ChapterCqRepositoryImpl(
+            dao = dao,
+            afterContentsDeleted = { ids -> clipboard.removeContainers("chapter_cq", ids.toSet()) },
+        )
+
+        val beforeDeleteDrafts = dao.editorDraftJsonForChapter("cc1").toSet()
+        assertEquals(setOf("canonical", "legacy", "legacy-group"), beforeDeleteDrafts)
+        assertEquals(EditResult.Done, deletingRepository.deleteChapterItem("cc1"))
+
+        assertEquals(null, db.sharedDataDao().metadata(canonicalKey))
+        assertEquals(null, db.sharedDataDao().metadata(legacyKey))
+        assertEquals(null, db.sharedDataDao().metadata(legacyGroupKey))
+        assertNotNull(db.sharedDataDao().metadata(adjacentLegacyKey))
+        assertEquals(
+            listOf("cc10" to "q-ten", "topic-one" to "q-type"),
+            clipboard.content.value?.entries?.map { it.containerId to it.groupKey },
+        )
+    }
+
+    @Test fun chapterJsonImportDropsTopicsWithWarningAndNumbersDuplicateSubjectNames() = runBlocking {
+        val result = repository.importSubjectsFromJson(
+            listOf(
+                JsonSubject("Chapter Subject", listOf(JsonChapter("Unit One", listOf("Topic A", "Topic B")))),
+            ),
+        )
+
+        assertTrue(result is HierarchyImportResult.Done)
+        val done = result as HierarchyImportResult.Done
+        assertEquals(0, done.plan.topicCount)
+        assertTrue(done.warnings.single().contains("টপিক Chapter CQ-তে নেই"))
+        assertEquals(1L, db.useReaderConnection {
+            it.scalarLong("SELECT COUNT(*) FROM chapter_cq_chapters WHERE name='Unit One'")
+        })
+        assertEquals(0L, db.useReaderConnection { it.scalarLong("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='chapter_cq_topics'") })
+    }
+
+    @Test fun failedChapterJsonImportRollsBackEveryInsertedRow() = runBlocking {
+        db.useWriterConnection { tx ->
+            tx.exec(
+                "CREATE TRIGGER fail_second_imported_chapter BEFORE INSERT ON chapter_cq_chapters " +
+                    "WHEN NEW.name='Unit Two' BEGIN SELECT RAISE(ABORT, 'injected import failure'); END",
+            )
+        }
+        val result = repository.importSubjectsFromJson(
+            listOf(JsonSubject("Temporary Subject", listOf(JsonChapter("Unit One", emptyList()), JsonChapter("Unit Two", emptyList())))),
+        )
+
+        assertTrue(result is HierarchyImportResult.Failed)
+        assertEquals(0L, db.useReaderConnection {
+            it.scalarLong("SELECT COUNT(*) FROM chapter_cq_subjects WHERE name='Temporary Subject'")
+        })
+        assertEquals(0L, db.useReaderConnection {
+            it.scalarLong("SELECT COUNT(*) FROM chapter_cq_chapters WHERE name IN ('Unit One','Unit Two')")
+        })
+    }
+
+    @Test fun subjectCascadeRemovesChapterClipboardEntriesAndLegacyDraftMetadata() = runBlocking {
+        val clipboard = CardClipboard().also { it.put(
+            listOf(
+                CardClipboard.Entry("chapter_cq", "cc1", "q-question"),
+                CardClipboard.Entry("type_cq", "topic-1", "q-type"),
+            ), cut = false,
+        ) }
+        val canonicalKey = "draft:chapter_cq:editor:new:cc1"
+        val legacyKey = "draft:chapter_cq:editor:legacy:new:cc1"
+        db.sharedDataDao().putMetadata(AppMetadataEntity(canonicalKey, "{}", 2L))
+        db.sharedDataDao().putMetadata(AppMetadataEntity(legacyKey, "{}", 2L))
+        var deletedChapters: List<String> = emptyList()
+        val cascadingRepository = ChapterCqRepositoryImpl(
+            dao = db.chapterCqDataDao(),
+            afterContentsDeleted = { ids ->
+                deletedChapters = ids
+                clipboard.removeContainers("chapter_cq", ids.toSet())
+            },
+        )
+
+        val result = cascadingRepository.deleteSubjectsWithContents(listOf("cs1"))
+
+        assertTrue(result is com.questionbank.app.domain.hierarchy.CascadeDeleteResult.Done)
+        assertEquals(setOf("cc1"), deletedChapters.toSet())
+        assertEquals(null, db.sharedDataDao().metadata(canonicalKey))
+        assertEquals(null, db.sharedDataDao().metadata(legacyKey))
+        assertEquals(listOf("topic-1"), clipboard.content.value?.entries?.map { it.containerId })
+    }
+
+    @Test fun chapterJsonImportDuplicateNamesAreNumberedAndNoTopicRowsAreCreated() = runBlocking {
+        val result = repository.importSubjectsFromJson(
+            listOf(JsonSubject("Chapter Subject", listOf(JsonChapter("Unit One", listOf("ignored"))))),
+        )
+        assertTrue(result is HierarchyImportResult.Done)
+        assertEquals("Chapter Subject (২)", (result as HierarchyImportResult.Done).plan.subjects.single().name)
+        assertEquals(2L, db.useReaderConnection {
+            it.scalarLong("SELECT COUNT(*) FROM chapter_cq_subjects WHERE name LIKE 'Chapter Subject%'")
+        })
     }
 
     @Test fun chapterSaveAllocatesItsOwnFtsIdAndDoesNotWriteTypeCq() = runBlocking {

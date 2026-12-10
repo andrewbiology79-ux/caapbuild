@@ -1,0 +1,33 @@
+Chapter CQ v0.2.112 — Source audit fixes
+তারিখ: ১০ ডিসেম্বর ২০২৬
+
+Delivery identity
+- ZIP: QuestionBank_RenderingPerformance_v0_2_112_ChapterCQ_Audit_Fixes.zip
+- Plan: Chapter_CQ_Like_Type_CQ_Plan_v3_13.txt
+- app versionName: 0.2.112-chapter-cq-audit-fixes
+- app versionCode: 117
+- Room schema version: 3 (no schema change in this patch)
+
+সংশোধিত finding
+1. Shared QuestionCard-এর stimulus image ও solution image-এ TYPE_CQ hard-code সরিয়ে imageScope parameter করা হয়েছে। CqCardList Type CQ-র behavior বজায় রাখতে TYPE_CQ default রাখে; Chapter list-এর normal ও search result উভয়ই CHAPTER_CQ পাঠায়।
+2. Shared card delete confirmation ও Type CQ/Chapter CQ repository contract comment paper FK-এর বাস্তব ON DELETE SET NULL semantics-এর সঙ্গে সামঞ্জস্যপূর্ণ করা হয়েছে: paper snapshot থাকে, source-question FK null হয়।
+3. Chapter clipboard cut এখন fail-closed; unsupported cut/paste operation কোনো copy-then-delete চালায় না। Copy-mode partial failure-এ clipboard entry অক্ষত থাকে এবং retry করলে successful copy duplicate হতে পারে—এ কথা জানানো হয়। Chapter list refresh-এ currently-open chapter-এর deleted source entry prune হয়। Clipboard feature এখনো disabled।
+4. Chapter group save-এ FTS ID ও group sort-order আগে transaction-এর বাইরে পড়ার ঝুঁকি সরিয়ে DAO @Transaction-এর মধ্যে allocation করা হয়েছে। Multi-label group-এর সব প্রশ্ন একই group sort order পায়।
+5. Subject cascade delete-এ সব requested distinct ID আগে validate হয়। Mixed valid/missing selection partial delete না করে rollback/failure দেয়।
+6. Chapter JSON import preview-তে topic স্তর বাদ পড়বে এবং কতটি topic বাদ যাবে তা confirmation-এর আগেই দেখানো হয়। Data-loss warning generic parser warnings-এর আগে priority পায়, যাতে warning limit-এ চাপা না পড়ে। Post-import warning limit-ও count দেখায়।
+
+নতুন/সম্প্রসারিত test source
+- ChapterCqQuestionStoreTest.concurrentGroupSavesAllocateDistinctFtsIdsAndSortOrdersInsideTransaction()
+- ChapterCqQuestionStoreTest.cascadeDeleteRejectsPartiallyStaleSubjectSelectionWithoutDeletingAnySubject()
+- HierarchyJsonImportTest.chapterTopicLossCanBeWarnedBeforeImportConfirmation()
+- HierarchyJsonImportTest.destinationTopicLossWarningIsNotHiddenByManyParserWarnings()
+- CqScopeSpecTest-এ Type/Chapter image scope mapping assertion
+
+যে বিষয়গুলো ইচ্ছাকৃতভাবে চালু করা হয়নি
+- Chapter clipboard action; atomic move/cut না হওয়া পর্যন্ত নিষ্ক্রিয়।
+- Chapter shared full-screen New/Edit/Detail route; legacy workspace রয়ে গেছে।
+- Global Search-এর Chapter result এখনো legacy detail dialog ব্যবহার করে।
+- Full database PagingSource/pager implementation।
+- E2 v1/v2 backup compatibility।
+
+এই ZIP source-level audit update; buildable APK বা release-ready delivery নয়। Test result-এর বিস্তারিত Test Report ও Plan v3.13 §21-এ আছে।

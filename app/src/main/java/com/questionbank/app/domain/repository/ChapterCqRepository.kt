@@ -37,6 +37,7 @@ interface ChapterCqRepository {
     fun observeSubjects(): Flow<List<ChapterCqSubjectsEntity>>
     fun observeSubjectRows(): Flow<List<HierarchyRow>>
     fun observeChapters(subjectId: String): Flow<List<ChapterCqChaptersEntity>>
+    suspend fun subjectIdForChapter(chapterId: String): String?
     fun observeChapterRows(subjectId: String): Flow<List<HierarchyRow>>
     fun observeStimuli(chapterId: String): Flow<List<ChapterCqStimuliEntity>>
     fun observeCategories(): Flow<List<ChapterCqQuestionCategoriesEntity>>
@@ -45,7 +46,7 @@ interface ChapterCqRepository {
     suspend fun loadChapterCardMetadata(chapterId: String): ChapterCqCardMetadata
     suspend fun loadQuestion(questionId: String): ChapterCqQuestionsEntity?
     suspend fun deleteQuestion(questionId: String, chapterId: String): Boolean
-    /** Atomically deletes a selected set in one chapter; restricted paper references roll the whole batch back. */
+    /** Atomically deletes a selected set in one chapter; saved paper snapshots remain and source-question FKs become null (ON DELETE SET NULL). */
     suspend fun deleteQuestions(questionIds: List<String>, chapterId: String): Boolean
     /** Copies one Chapter_CQ question, its stimulus images, solution blocks, tags and categories. */
     suspend fun duplicateQuestion(questionId: String, chapterId: String): Boolean

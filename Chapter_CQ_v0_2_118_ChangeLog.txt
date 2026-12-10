@@ -1,0 +1,11 @@
+Chapter CQ v0.2.118 — Editor/Backup compile fixes
+তারিখ: ১০ ডিসেম্বর ২০২৬
+- ZIP: QuestionBank_RenderingPerformance_v0_2_118_ChapterCQ_Editor_Backup_Compile_Fixes.zip
+- Plan: Chapter_CQ_Like_Type_CQ_Plan_v3_19.txt
+- versionName 0.2.118-chapter-cq-editor-backup-compile-fixes · versionCode 123 · Room schema 3
+
+সমস্যা: CI run #14 (commit 333cb6a = v0.2.117 source) ও instrumented — :app:compileDebugKotlin-এ ৬টি error।
+সংশোধন:
+1. QuestionEditorScreen.kt:65 — "$containerLabelটি" → "${containerLabel}টি"।
+2. QuestionEditorScreen.kt — QuestionBlockCard-এ imageScope: ImageScope parameter যোগ ও call site-এ পাস।
+3. BackupService.kt — Transactor.prepare → connection.usePrepared("SELECT 1") { it.step() }।

@@ -70,6 +70,9 @@ fun ChapterCqQuestionListScreen(
     onSelectionChange: (List<String>, Boolean) -> Unit,
     onGroupsChanged: () -> Unit,
     onOpenLegacyWorkspace: () -> Unit,
+    onAddQuestion: () -> Unit = {},
+    onEditQuestion: (SavedGroup) -> Unit = {},
+    onOpenDetail: (SavedGroup) -> Unit = {},
     onBack: () -> Unit,
     onCrumbClick: (Int) -> Unit,
 ) {
@@ -94,6 +97,17 @@ fun ChapterCqQuestionListScreen(
 
     BackHandler(enabled = searchOpen) { viewModel.closeSearch() }
     LaunchedEffect(groups) { if (groups != null) onGroupsChanged() }
+    LaunchedEffect(groups, clipboardContent) {
+        val loadedGroups = groups ?: return@LaunchedEffect
+        val content = clipboardContent ?: return@LaunchedEffect
+        val liveKeys = loadedGroups.mapNotNull(QuestionGroupKey::of).toSet()
+        val retained = content.entries.filter { entry ->
+            entry.scope != CqScopeSpec.CHAPTER_CQ || entry.containerId != viewModel.chapterId || entry.groupKey in liveKeys
+        }
+        if (retained.size != content.entries.size) {
+            if (retained.isEmpty()) clipboard.clear() else clipboard.put(retained, cut = content.cut)
+        }
+    }
     LaunchedEffect(viewModel.message) {
         if (viewModel.message.isNotBlank()) {
             snackbar.showSnackbar(viewModel.message)
@@ -187,10 +201,6 @@ fun ChapterCqQuestionListScreen(
                                     enabled = selectedHereKeys.isNotEmpty(),
                                     onClick = { headerMenuOpen = false; confirmDeleteSelected = true },
                                 )
-                                DropdownMenuItem(
-                                    text = { Text("পুরোনো উইন্ডো খুলুন") },
-                                    onClick = { headerMenuOpen = false; onOpenLegacyWorkspace() },
-                                )
                             }
                         }
                     },
@@ -199,8 +209,7 @@ fun ChapterCqQuestionListScreen(
         },
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
-            // Step F supplies the full-screen shared editor. Until then, explicitly keep this action disabled.
-            Button(onClick = {}, enabled = false) { Text("+QA") }
+            Button(onClick = onAddQuestion) { Text("+QA") }
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
@@ -210,7 +219,11 @@ fun ChapterCqQuestionListScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text("নির্বাচিত: ${selectedTotal.toBengali()}", style = MaterialTheme.typography.labelMedium)
-                Text("মোট: ${(groups?.size ?: 0).toBengali()}", style = MaterialTheme.typography.labelMedium)
+                val totalText = "মোট: ${(groups?.size ?: 0).toBengali()}"
+                Text(
+                    if (showSearch) "${foundLine(visibleGroups)} / $totalText" else totalText,
+                    style = MaterialTheme.typography.labelMedium,
+                )
             }
             if (searchOpen && (query.isNotBlank() || !filter.isEmpty)) {
                 BoardFilterBar(filter, boards, viewModel::changeFilter, showClear = false)
@@ -224,21 +237,25 @@ fun ChapterCqQuestionListScreen(
                     is SearchUiState.Results -> if (visibleGroups.isEmpty()) EmptyMessage("কোনো প্রশ্ন পাওয়া যায়নি।") else
                         CqCardList(
                             groups = visibleGroups, boards = boards, categories = categories,
-                            onEdit = null, onDelete = viewModel::deleteGroup,
+                            onEdit = onEditQuestion, onDelete = viewModel::deleteGroup,
                             onCopy = if ("duplicate" in enabledMenuActions) viewModel::duplicateGroup else null,
                             selectedKeys = selectedKeys, onToggle = onToggleSelected,
                             imagePipeline = imagePipeline,
                             onSetCategories = viewModel::setStimulusCategories,
+                            imageScope = CqScopeSpec.CHAPTER.imageScope,
+                            onDetail = onOpenDetail,
                         )
                 }
                 visibleGroups.isEmpty() -> EmptyMessage("এই অধ্যায়ে এখনো কোনো প্রশ্ন নেই।")
                 else -> CqCardList(
                     groups = visibleGroups, boards = boards, categories = categories,
-                    onEdit = null, onDelete = viewModel::deleteGroup,
+                    onEdit = onEditQuestion, onDelete = viewModel::deleteGroup,
                     onCopy = if ("duplicate" in enabledMenuActions) viewModel::duplicateGroup else null,
                     selectedKeys = selectedKeys, onToggle = onToggleSelected,
                     imagePipeline = imagePipeline,
                     onSetCategories = viewModel::setStimulusCategories,
+                    imageScope = CqScopeSpec.CHAPTER.imageScope,
+                    onDetail = onOpenDetail,
                 )
             }
         }

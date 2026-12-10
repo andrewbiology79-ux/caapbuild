@@ -1,0 +1,17 @@
+Chapter CQ v0.2.116 — Verification report
+তারিখ: ১০ ডিসেম্বর ২০২৬
+
+CI (GitHub Actions run #13, commit 8cfa821, Linux, Java 17): PASS
+- Gradle exit code 0; BUILD SUCCESSFUL
+- testDebugUnitTest: 781 tests, 0 failures, 0 errors, 0 skipped
+- compileDebugAndroidTestKotlin: 0 errors
+- assembleDebug: APK তৈরি, signer CN=Android Debug
+- assembleRelease: BUILD SUCCESSFUL
+Instrumented (emulator-5554, Android 14 / SDK 34): PASS
+- connectedDebugAndroidTest: 259/259 pass, 0 failed, 0 skipped; Gradle exit 0
+- Chapter CQ: ChapterCqQuestionStoreTest, ChapterCqRepositoryTest সব pass (concurrency, stale cascade, category link, FTS scope)
+- Room: RoomRuntimeTest, RoomMigration1To2Test, RoomMigration1To3Test pass
+- Benchmark (20,000 rows): import ~8.9k rows/s; FTS search 0.1–5.0 ms; deep offset 4.3 ms; consistency 19,800 = 19,800
+Static: schemas/3.json (version 3, 37 entities) যোগ; 1.json/2.json CI copy-র সাথে identical।
+NOT COVERED: Chapter full-screen editor/detail, DB paging, atomic clipboard, device screenshot/perf parity, Type CQ regression on phone, v1/v2 backup compatibility।
+STATUS: build/test GREEN; NOT RELEASE-READY (open items §২১.৪)।

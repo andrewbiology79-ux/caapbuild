@@ -1,0 +1,9 @@
+Chapter CQ v0.2.113 — Verification report
+তারিখ: ১০ ডিসেম্বর ২০২৬
+
+1. ফলাফল
+- আগের CI/instrumented log-এর ৪২টি compile error-এর প্রতিটি source-এ চিহ্নিত ও সংশোধিত (static review)।
+- Gradle compile, testDebugUnitTest, compileDebugAndroidTestKotlin, assembleDebug/Release, connectedDebugAndroidTest: NOT RUN (এই পরিবেশে Gradle/Android SDK নেই)।
+- CI ও instrumented workflow আবার চালিয়ে যাচাই করতে হবে।
+- নতুন compile error আসতে পারে: Kotlin প্রথম ব্যর্থ phase-এর পরের error দেখায় না।
+2. Release status: NOT RELEASE-READY until CI green.
