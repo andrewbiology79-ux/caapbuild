@@ -54,7 +54,8 @@ import com.questionbank.app.domain.question.BoardItem
 import com.questionbank.app.domain.question.CardSortRules
 import com.questionbank.app.domain.question.SavedGroup
 import com.questionbank.app.domain.question.QuestionGroupKey
-import com.questionbank.app.data.local.entity.TypeCqQuestionCategoriesEntity
+import com.questionbank.app.domain.cq.CqCategory
+import com.questionbank.app.domain.cq.CqQuestionTypeOption
 import com.questionbank.app.ui.components.AppHeader
 import com.questionbank.app.ui.components.Breadcrumb
 import com.questionbank.app.ui.components.CloseGlyph
@@ -117,6 +118,12 @@ fun QuestionListScreen(
     val boardCatalog by viewModel.boardCatalog.collectAsStateWithLifecycle()
     val categoryCatalog by viewModel.categoryCatalog.collectAsStateWithLifecycle()
     val questionTypeCatalog by viewModel.questionTypeCatalog.collectAsStateWithLifecycle()
+    val neutralCategories = remember(categoryCatalog) {
+        categoryCatalog.map { CqCategory(it.categoryId, it.name, it.isArchived != 0L, it.description, it.color, it.icon, it.sortOrder) }
+    }
+    val neutralQuestionTypes = remember(questionTypeCatalog) {
+        questionTypeCatalog.map { CqQuestionTypeOption(it.questionTypeId, it.label, it.isActive != 0L, it.code, it.sortOrder) }
+    }
     val snackbar = remember { SnackbarHostState() }
     val deleteMessage = viewModel.deleteMessage
 
@@ -157,7 +164,7 @@ fun QuestionListScreen(
         }
     }
 
-    val typeOrder = questionTypeCatalog.map { it.questionTypeId }
+    val typeOrder = neutralQuestionTypes.map { it.id }
     // Sort only the list actually being displayed. The former normal-list and visible-list paths sorted the same cards twice.
     val visibleGroups = remember(showSearch, searchState, groups, sort, typeOrder) {
         CardSortRules.sort(if (showSearch) (searchState as? SearchUiState.Results)?.groups.orEmpty() else groups.orEmpty(), sort, typeOrder)
@@ -263,10 +270,10 @@ fun QuestionListScreen(
                     viewModel.setStimulusCategories(group, ids, result)
                 }
                 if (showSearch) SearchBody(
-                    searchState, boardCatalog, categoryCatalog, onEdit, onDelete, onCopy,
+                    searchState, boardCatalog, neutralCategories, onEdit, onDelete, onCopy,
                     selectedKeys, toggleSelection, visibleGroups, imagePipeline, saveCategories,
                 ) else ListBody(
-                    sortedGroups, boardCatalog, categoryCatalog, onEdit, onDelete, onCopy,
+                    sortedGroups, boardCatalog, neutralCategories, onEdit, onDelete, onCopy,
                     selectedKeys, toggleSelection, imagePipeline, saveCategories,
                 )
             }
@@ -296,8 +303,8 @@ fun QuestionListScreen(
             filter = filter,
             sort = sort,
             boards = boardCatalog,
-            categories = categoryCatalog,
-            types = questionTypeCatalog,
+            categories = neutralCategories,
+            types = neutralQuestionTypes,
             onFilterChange = viewModel::changeFilter,
             onSortChange = viewModel::changeSort,
             onClearFilter = viewModel::clearFilter,
@@ -308,9 +315,9 @@ fun QuestionListScreen(
 
 @Composable
 private fun ListBody(
-    current: List<SavedGroup>?, boards: List<BoardItem>, categories: List<TypeCqQuestionCategoriesEntity>,
-    onEdit: (SavedGroup) -> Unit, onDelete: (SavedGroup) -> Unit,
-    onCopy: (SavedGroup) -> Unit, selectedKeys: Set<String>, onToggle: (String) -> Unit,
+    current: List<SavedGroup>?, boards: List<BoardItem>, categories: List<CqCategory>,
+    onEdit: ((SavedGroup) -> Unit)?, onDelete: ((SavedGroup) -> Unit)?,
+    onCopy: ((SavedGroup) -> Unit)?, selectedKeys: Set<String>, onToggle: (String) -> Unit,
     imagePipeline: ImagePipeline,
     onSetCategories: (SavedGroup, List<String>, (Boolean) -> Unit) -> Unit,
 ) {
@@ -319,13 +326,13 @@ private fun ListBody(
         current.isEmpty() -> Box(Modifier.fillMaxSize()) {
             Text("এই টপিকে এখনো কোনো প্রশ্ন নেই।", modifier = Modifier.align(Alignment.Center).padding(24.dp), style = MaterialTheme.typography.bodyLarge)
         }
-        else -> CardList(current, boards, categories, onEdit, onDelete, onCopy, selectedKeys, onToggle, imagePipeline, onSetCategories)
+        else -> CqCardList(current, boards, categories, onEdit, onDelete, onCopy, selectedKeys, onToggle, imagePipeline, onSetCategories)
     }
 }
 
 @Composable
 private fun SearchBody(
-    state: SearchUiState, boards: List<BoardItem>, categories: List<TypeCqQuestionCategoriesEntity>,
+    state: SearchUiState, boards: List<BoardItem>, categories: List<CqCategory>,
     onEdit: (SavedGroup) -> Unit, onDelete: (SavedGroup) -> Unit,
     onCopy: (SavedGroup) -> Unit, selectedKeys: Set<String>, onToggle: (String) -> Unit, visibleResults: List<SavedGroup>,
     imagePipeline: ImagePipeline,
@@ -336,20 +343,20 @@ private fun SearchBody(
         SearchUiState.NoTerms -> Message("খোঁজার জন্য অক্ষর বা সংখ্যা লিখুন।")
         is SearchUiState.Failed -> Message("খোঁজা যায়নি। আবার চেষ্টা করুন।", isError = true)
         is SearchUiState.Results -> if (visibleResults.isEmpty()) Message("কোনো প্রশ্ন পাওয়া যায়নি.") else
-            CardList(visibleResults, boards, categories, onEdit, onDelete, onCopy, selectedKeys, onToggle, imagePipeline, onSetCategories)
+            CqCardList(visibleResults, boards, categories, onEdit, onDelete, onCopy, selectedKeys, onToggle, imagePipeline, onSetCategories)
     }
 }
 
 @Composable
-private fun CardList(
-    groups: List<SavedGroup>, boards: List<BoardItem>, categories: List<TypeCqQuestionCategoriesEntity>,
-    onEdit: (SavedGroup) -> Unit, onDelete: (SavedGroup) -> Unit,
-    onCopy: (SavedGroup) -> Unit, selectedKeys: Set<String>, onToggle: (String) -> Unit,
+internal fun CqCardList(
+    groups: List<SavedGroup>, boards: List<BoardItem>, categories: List<CqCategory>,
+    onEdit: ((SavedGroup) -> Unit)?, onDelete: ((SavedGroup) -> Unit)?,
+    onCopy: ((SavedGroup) -> Unit)?, selectedKeys: Set<String>, onToggle: (String) -> Unit,
     imagePipeline: ImagePipeline,
     onSetCategories: (SavedGroup, List<String>, (Boolean) -> Unit) -> Unit,
 ) {
     val pageSize = 40
-    var shown by remember(groups) { mutableStateOf(pageSize) }
+    var shown by rememberSaveable { mutableStateOf(pageSize) }
     val page = groups.take(shown)
     LazyColumn(
         modifier = Modifier.fillMaxSize().testTag("question_list"), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 96.dp),
@@ -370,9 +377,9 @@ private fun CardList(
                 onSetStimulusCategories = { ids, result -> onSetCategories(group, ids, result) },
                 selected = key in selectedKeys,
                 onToggleSelected = { onToggle(key) },
-                onEdit = { onEdit(group) },
-                onDelete = { onDelete(group) },
-                onCopy = { onCopy(group) },
+                onEdit = onEdit?.let { action -> { action(group) } },
+                onDelete = onDelete?.let { action -> { action(group) } },
+                onCopy = onCopy?.let { action -> { action(group) } },
             )
         }
         if (shown < groups.size) item(key = "load-more", contentType = "load-more") {

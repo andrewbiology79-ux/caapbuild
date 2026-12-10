@@ -6,6 +6,7 @@ import androidx.room.useWriterConnection
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.questionbank.app.data.local.QuestionBankDatabase
+import com.questionbank.app.data.local.entity.AppMetadataEntity
 import com.questionbank.app.data.local.entity.BoardCatalogEntity
 import com.questionbank.app.data.local.entity.ChapterCqChaptersEntity
 import com.questionbank.app.data.local.entity.ChapterCqImagesEntity
@@ -16,6 +17,7 @@ import com.questionbank.app.data.local.entity.ChapterCqQuestionsEntity
 import com.questionbank.app.data.local.entity.ChapterCqSolutionPartsEntity
 import com.questionbank.app.data.local.entity.ChapterCqStimuliEntity
 import com.questionbank.app.data.local.entity.ChapterCqStimulusBoardsEntity
+import com.questionbank.app.data.local.entity.ChapterCqStimulusCategoryLinksEntity
 import com.questionbank.app.data.local.entity.ChapterCqStimulusImagesEntity
 import com.questionbank.app.data.local.entity.ChapterCqSubjectsEntity
 import com.questionbank.app.data.repository.ChapterCqRepositoryImpl
@@ -44,7 +46,11 @@ class ChapterCqQuestionStoreTest {
         db = TestDb.open(context, dbName)
         val dao = db.chapterCqDataDao()
         repository = ChapterCqRepositoryImpl(dao)
-        store = ChapterCqQuestionStoreImpl(dao, db.sharedDataDao())
+        store = ChapterCqQuestionStoreImpl(
+            dao = dao,
+            sharedDao = db.sharedDataDao(),
+            ftsMatch = { chapterId, match -> db.chapterCqFtsMatch(chapterId, match) },
+        )
         dao.insertSubject(ChapterCqSubjectsEntity("cs1", "Subject", 0, 1, 1))
         dao.insertChapter(ChapterCqChaptersEntity("cc1", "cs1", "Chapter 1", 0, 1, 1))
         dao.insertChapter(ChapterCqChaptersEntity("cc2", "cs1", "Chapter 2", 1, 1, 1))
@@ -116,6 +122,21 @@ class ChapterCqQuestionStoreTest {
         assertEquals(1L, db.useReaderConnection { it.scalarLong("SELECT COUNT(*) FROM chapter_cq_stimuli WHERE stimulus_id='stim2'") })
     }
 
+
+    @Test fun deletingSingleQuestionGroupRemovesLegacyWorkspaceEditDraft() = runBlocking {
+        assertTrue(repository.saveQuestion(question("q-single-draft", "cc1", null, "ক", 1)))
+        val draftKey = "draft:chapter_cq:editor:edit:q-single-draft"
+        db.sharedDataDao().putMetadata(AppMetadataEntity(draftKey, "{\"testDraft\":true}", 12L))
+        assertEquals("{\"testDraft\":true}", db.sharedDataDao().metadata(draftKey))
+
+        assertTrue(store.deleteGroup("cc1", "q-q-single-draft"))
+
+        assertEquals(null, db.sharedDataDao().metadata(draftKey))
+        assertEquals(0L, db.useReaderConnection {
+            it.scalarLong("SELECT COUNT(*) FROM chapter_cq_questions WHERE question_id='q-single-draft'")
+        })
+    }
+
     @Test fun canonicalTriggersRejectCrossChapterInsertAndUpdates() = runBlocking {
         val dao = db.chapterCqDataDao()
         dao.insertStimulus(ChapterCqStimuliEntity("stim-parent-cc1", "cc1", "উদ্দীপক", null, "", 1, 1))
@@ -178,6 +199,81 @@ class ChapterCqQuestionStoreTest {
         assertEquals(3L, db.useReaderConnection { it.scalarLong("SELECT COUNT(*) FROM chapter_cq_questions WHERE question_id IN ('q-shared-1','q-shared-2','q-wrong-parent')") })
         assertEquals(1L, db.useReaderConnection { it.scalarLong("SELECT COUNT(*) FROM chapter_cq_stimuli WHERE stimulus_id='stim-shared'") })
         assertEquals(1L, db.useReaderConnection { it.scalarLong("SELECT COUNT(*) FROM chapter_cq_stimuli WHERE stimulus_id='stim-wrong-parent'") })
+    }
+
+    @Test fun maps1200ChapterGroupsInStableDatabaseOrder() = runBlocking {
+        val dao = db.chapterCqDataDao()
+        repeat(1_200) { index ->
+            val id = "large-${index.toString().padStart(4, '0')}"
+            dao.insertQuestion(question(id, "cc1", null, "ক", index.toLong(), ftsId = 20_000L + index))
+        }
+        val groups = store.observeGroups("cc1").first()
+        assertEquals(1_200, groups.size)
+        assertEquals("large-0000", groups.first().subQuestions.single().id)
+        assertEquals("large-1199", groups.last().subQuestions.single().id)
+    }
+
+    @Test fun chapterSearchUsesFtsAndCannotReturnAnotherChapter() = runBlocking {
+        val dao = db.chapterCqDataDao()
+        dao.insertQuestion(question("q-search-cc1", "cc1", null, "ক", 1, ftsId = 30_001))
+        dao.insertQuestion(question("q-search-cc2", "cc2", null, "ক", 1, ftsId = 30_002))
+        // Both rows contain the same text; FTS match must still be constrained by the selected Chapter.
+        val result = store.search("cc1", "প্রশ্ন")
+        assertTrue(result is com.questionbank.app.domain.question.SearchOutcome.Found)
+        val found = (result as com.questionbank.app.domain.question.SearchOutcome.Found).groups
+        assertTrue(found.any { it.subQuestions.any { sub -> sub.id == "q-search-cc1" } })
+        assertFalse(found.any { it.subQuestions.any { sub -> sub.id == "q-search-cc2" } })
+    }
+
+    @Test fun stimulusAndSingleQuestionCategoriesArePersistedInTheirOwnChapterLinks() = runBlocking {
+        val dao = db.chapterCqDataDao()
+        db.categoryDataDao().insertChapterCategory(
+            ChapterCqQuestionCategoriesEntity("cat1", "প্রশ্ন ক্যাটাগরি", "", "", "", 0, 0, 1, 1),
+        )
+        dao.insertStimulus(ChapterCqStimuliEntity("stim-category", "cc1", "উদ্দীপক", null, "", 1, 1))
+        assertTrue(repository.saveQuestion(question("q-category-stim", "cc1", "stim-category", "ক", 1)))
+        assertTrue(store.setStimulusCategories("cc1", "stim-category", null, listOf("cat1")))
+        val stimulusGroup = store.observeGroups("cc1").first().single()
+        assertEquals(listOf("cat1"), stimulusGroup.stimulusCategoryIds)
+
+        assertTrue(repository.saveQuestion(question("q-category-single", "cc1", null, "ক", 2)))
+        assertTrue(store.setStimulusCategories("cc1", null, "q-category-single", listOf("cat1")))
+        val single = store.observeGroups("cc1").first().single { it.subQuestions.single().id == "q-category-single" }
+        assertEquals(listOf("cat1"), single.subQuestions.single().categoryIds)
+
+        assertTrue(store.setStimulusCategories("cc1", "stim-category", null, emptyList()))
+        val cleared = store.observeGroups("cc1").first().single { it.stimulusId == "stim-category" }
+        assertTrue(cleared.stimulusCategoryIds.isEmpty())
+
+        val allGroups = store.observeGroups("cc1").first()
+        val filtered = store.search("cc1", "", com.questionbank.app.domain.question.BoardFilter(stimulusCategoryId = "cat1"), allGroups)
+        assertTrue(filtered is com.questionbank.app.domain.question.SearchOutcome.Found)
+        val filteredGroups = (filtered as com.questionbank.app.domain.question.SearchOutcome.Found).groups
+        assertTrue(filteredGroups.any { it.stimulusId == "stim-category" })
+        assertTrue(filteredGroups.any { it.subQuestions.singleOrNull()?.id == "q-category-single" })
+    }
+
+    @Test fun chapterCategoryReassignCountsAndMovesQuestionAndStimulusLinksAtomically() = runBlocking {
+        val dao = db.chapterCqDataDao()
+        val categoryDao = db.categoryDataDao()
+        categoryDao.insertChapterCategory(ChapterCqQuestionCategoriesEntity("cat-source", "পুরোনো", "", "", "", 0, 0, 1, 1))
+        categoryDao.insertChapterCategory(ChapterCqQuestionCategoriesEntity("cat-target", "নতুন", "", "", "", 1, 0, 1, 1))
+        dao.insertStimulus(ChapterCqStimuliEntity("stim-reassign", "cc1", "উদ্দীপক", null, "", 1, 1))
+        assertTrue(repository.saveQuestion(question("q-reassign", "cc1", "stim-reassign", "ক", 1)))
+        dao.insertCategoryLink(ChapterCqQuestionCategoryLinksEntity("q-reassign", "cat-source", 2))
+        dao.insertStimulusCategory(ChapterCqStimulusCategoryLinksEntity("stim-reassign", "cat-source", 2))
+
+        assertEquals(2, categoryDao.chapterCategoryLinkCount("cat-source"))
+        assertFalse(categoryDao.archiveChapterIfUnused("cat-source", 10))
+        assertTrue(categoryDao.reassignAndArchiveChapter("cat-source", "cat-target", 30))
+
+        assertEquals(0, categoryDao.chapterCategoryLinkCount("cat-source"))
+        assertEquals(2, categoryDao.chapterCategoryLinkCount("cat-target"))
+        assertEquals(1L, db.useReaderConnection { it.scalarLong("SELECT is_archived FROM chapter_cq_question_categories WHERE category_id='cat-source'") })
+        assertEquals(30L, db.useReaderConnection { it.scalarLong("SELECT updated_at FROM chapter_cq_questions WHERE question_id='q-reassign'") })
+        assertEquals(30L, db.useReaderConnection { it.scalarLong("SELECT updated_at FROM chapter_cq_stimuli WHERE stimulus_id='stim-reassign'") })
+        assertEquals("cat-target", dao.questionCategories("q-reassign").single().categoryId)
+        assertEquals("cat-target", dao.stimulusCategoryIds("stim-reassign").single())
     }
 
     @Test fun boardAdditionReportsValidationAndDuplicateResults() = runBlocking {

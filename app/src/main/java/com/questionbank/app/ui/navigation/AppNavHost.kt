@@ -84,6 +84,9 @@ import com.questionbank.app.domain.question.QuestionGroupKey
 import com.questionbank.app.ui.question.FilterDesignScreen
 import com.questionbank.app.ui.question.QuestionEditScreen
 import com.questionbank.app.ui.question.ChapterCqWorkspaceScreen
+import com.questionbank.app.ui.question.ChapterCqQuestionListScreen
+import com.questionbank.app.ui.question.ChapterCqQuestionListViewModel
+import com.questionbank.app.domain.cq.ChapterCqHierarchySource
 import com.questionbank.app.ui.question.QuestionEditViewModel
 import com.questionbank.app.ui.question.CqImportPreviewScreen
 import com.questionbank.app.ui.question.CqImportViewModel
@@ -124,6 +127,7 @@ object Routes {
     const val CHAPTER_CQ_SUBJECTS = "chapter_cq/subjects"
     const val CHAPTER_CQ_CHAPTERS = "chapter_cq/subjects/{subjectId}/chapters"
     const val CHAPTER_CQ_QUESTIONS = "chapter_cq/subjects/{subjectId}/chapters/{chapterId}/questions"
+    const val CHAPTER_CQ_LEGACY_QUESTIONS = "chapter_cq/subjects/{subjectId}/chapters/{chapterId}/legacy"
     const val FILTER_HOME = "filter/home"
     /** The current working global search, reached from the ⋮ menu of the design-only Filter window. */
     const val FILTER_CURRENT = "filter/current"
@@ -167,6 +171,7 @@ object Routes {
     fun questionDetail(topicId: String, groupKey: String) = "type_cq/topics/$topicId/questions/detail/$groupKey"
     fun chapterCqChapters(subjectId: String) = "chapter_cq/subjects/$subjectId/chapters"
     fun chapterCqQuestions(subjectId: String, chapterId: String) = "chapter_cq/subjects/$subjectId/chapters/$chapterId/questions"
+    fun chapterCqLegacyQuestions(subjectId: String, chapterId: String) = "chapter_cq/subjects/$subjectId/chapters/$chapterId/legacy"
 }
 
 private val SUBJECT_LABELS = HierarchyLabels(
@@ -786,6 +791,9 @@ fun AppNavHost() {
                                 renameItem = chapterRepo::renameSubjectItem,
                                 deleteItem = chapterRepo::deleteSubjectItem,
                                 reorderItems = chapterRepo::reorderSubjectItems,
+                                importItems = chapterRepo::importSubjectsFromJson,
+                                countContents = chapterRepo::countSubjectContents,
+                                deleteContents = chapterRepo::deleteSubjectsWithContents,
                             )
                         }
                     )
@@ -794,7 +802,9 @@ fun AppNavHost() {
                         labels = SUBJECT_LABELS,
                         onItemClick = { navController.navigate(Routes.chapterCqChapters(it.id)) },
                         onBack = null,
-                        rootCrumb = "বিষয় তালিকা",
+                        // Match the Type_CQ subject root: no redundant root crumb; reorder/import/delete actions live in the header menu.
+                        rootCrumb = null,
+                        showHeaderMenu = true,
                     )
                 }
                 composable(
@@ -833,8 +843,55 @@ fun AppNavHost() {
                 ) { entry ->
                     val subjectId = entry.arguments?.getString("subjectId").orEmpty()
                     val chapterId = entry.arguments?.getString("chapterId").orEmpty()
+                    val vm: ChapterCqQuestionListViewModel = viewModel(
+                        key = "chapter-cq-list-$chapterId",
+                        factory = ChapterCqQuestionListViewModel.factory {
+                            ChapterCqQuestionListViewModel(
+                                chapterId = chapterId,
+                                store = container.chapterCqQuestionStore,
+                                categoryStore = container.chapterCqQuestionStore,
+                                clipboardStore = container.chapterCqQuestionStore,
+                                hierarchySource = ChapterCqHierarchySource(container.chapterCq, subjectId, chapterId),
+                            )
+                        },
+                    )
                     val pickedQuestions by container.selectedQuestions.items.collectAsState()
-                    val pickedChapterKeys = remember(pickedQuestions) { SelectedQuestions.keysOf(pickedQuestions, SelectedQuestions.SCOPE_CHAPTER_CQ) }
+                    val pickedChapterKeys = remember(pickedQuestions) {
+                        SelectedQuestions.keysOf(pickedQuestions, SelectedQuestions.SCOPE_CHAPTER_CQ)
+                    }
+                    ChapterCqQuestionListScreen(
+                        viewModel = vm,
+                        imagePipeline = container.imagePipeline,
+                        clipboard = container.cardClipboard,
+                        selectedKeys = pickedChapterKeys,
+                        selectedTotal = pickedQuestions.count { it.scope == SelectedQuestions.SCOPE_CHAPTER_CQ },
+                        onToggleSelected = { key ->
+                            container.selectedQuestions.toggle(SelectedQuestionRef(SelectedQuestions.SCOPE_CHAPTER_CQ, key))
+                        },
+                        onSelectionChange = { keys, on ->
+                            container.selectedQuestions.setAll(keys.map { SelectedQuestionRef(SelectedQuestions.SCOPE_CHAPTER_CQ, it) }, on)
+                        },
+                        onGroupsChanged = { container.selectedQuestions.requestPrune() },
+                        onOpenLegacyWorkspace = { navController.navigate(Routes.chapterCqLegacyQuestions(subjectId, chapterId)) },
+                        onBack = { navController.popBackStack() },
+                        onCrumbClick = { index ->
+                            if (index == 0) navController.popBackStack(Routes.CHAPTER_CQ_CHAPTERS, false)
+                        },
+                    )
+                }
+                composable(
+                    route = Routes.CHAPTER_CQ_LEGACY_QUESTIONS,
+                    arguments = listOf(
+                        navArgument("subjectId") { type = NavType.StringType },
+                        navArgument("chapterId") { type = NavType.StringType },
+                    ),
+                ) { entry ->
+                    val subjectId = entry.arguments?.getString("subjectId").orEmpty()
+                    val chapterId = entry.arguments?.getString("chapterId").orEmpty()
+                    val pickedQuestions by container.selectedQuestions.items.collectAsState()
+                    val pickedChapterKeys = remember(pickedQuestions) {
+                        SelectedQuestions.keysOf(pickedQuestions, SelectedQuestions.SCOPE_CHAPTER_CQ)
+                    }
                     ChapterCqWorkspaceScreen(
                         repository = container.chapterCq,
                         referenceRepository = container.typeCqData,
@@ -847,7 +904,7 @@ fun AppNavHost() {
                         fixedChapterId = chapterId,
                         onBack = { navController.popBackStack() },
                         selectedKeys = pickedChapterKeys,
-                        selectedTotal = pickedQuestions.size,
+                        selectedTotal = pickedChapterKeys.size,
                         onSelectionChange = { keys, on ->
                             container.selectedQuestions.setAll(keys.map { SelectedQuestionRef(SelectedQuestions.SCOPE_CHAPTER_CQ, it) }, on)
                         },

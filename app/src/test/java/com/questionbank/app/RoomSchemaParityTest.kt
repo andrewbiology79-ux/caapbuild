@@ -11,7 +11,7 @@ import java.sql.DriverManager
 import java.sql.ResultSet
 
 /**
- * Compares the Room schema export (2.json) with the canonical SQL schema.
+ * Compares the Room schema export (3.json) with the canonical SQL schema.
  *
  * Compared per table: columns (name, SQLite affinity, NOT NULL), primary key, foreign keys
  * (columns, referenced columns, parent table, ON DELETE) and indexes (columns, uniqueness).
@@ -26,14 +26,14 @@ class RoomSchemaParityTest {
     @Test
     fun roomSchemaJsonBaselineIsExpected() {
         val database = loadSchema()
-        assertEquals(2, database.get("version").asInt)
-        assertEquals(36, database.array("entities").size)
+        assertEquals(3, database.get("version").asInt)
+        assertEquals(37, database.array("entities").size)
     }
 
     @Test
     fun roomSchemaJsonMatchesCanonicalSqlStructure() {
         val entities = loadSchema().array("entities").associateBy { it.get("tableName").asString }
-        val sql = javaClass.classLoader!!.getResource("QuestionBank_SQLite_Schema_v1_2.sql")!!.readText()
+        val sql = javaClass.classLoader!!.getResource("QuestionBank_SQLite_Schema_v1_3.sql")!!.readText()
         val problems = mutableListOf<String>()
 
         DriverManager.getConnection("jdbc:sqlite::memory:").use { connection ->
@@ -108,7 +108,7 @@ class RoomSchemaParityTest {
             }
         }
 
-        assertTrue("Room schema (2.json) differs from canonical SQL:\n" + problems.joinToString("\n"), problems.isEmpty())
+        assertTrue("Room schema (3.json) differs from canonical SQL:\n" + problems.joinToString("\n"), problems.isEmpty())
     }
 
     private data class ColumnInfo(val name: String, val type: String?, val notNull: Boolean, val pk: Int)
@@ -133,7 +133,7 @@ class RoomSchemaParityTest {
     }
 
     private fun loadSchema(): JsonObject {
-        val relative = "schemas/com.questionbank.app.data.local.QuestionBankDatabase/2.json"
+        val relative = "schemas/com.questionbank.app.data.local.QuestionBankDatabase/3.json"
         val file = listOf(File(relative), File("app/$relative")).firstOrNull { it.isFile }
             ?: error("Room schema export not found: $relative (working dir ${File(".").absoluteFile})")
         return JsonParser.parseString(file.readText()).asJsonObject.getAsJsonObject("database")

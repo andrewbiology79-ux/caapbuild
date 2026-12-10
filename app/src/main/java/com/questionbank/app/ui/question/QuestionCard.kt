@@ -58,7 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.questionbank.app.data.local.entity.TypeCqQuestionCategoriesEntity
+import com.questionbank.app.domain.cq.CqCategory
 import com.questionbank.app.domain.question.BoardItem
 import com.questionbank.app.domain.question.QuestionCardRules
 import com.questionbank.app.domain.question.SavedGroup
@@ -81,7 +81,7 @@ fun QuestionCard(
     onEdit: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
     onCopy: (() -> Unit)? = null,
-    categories: List<TypeCqQuestionCategoriesEntity> = emptyList(),
+    categories: List<CqCategory> = emptyList(),
     onSetStimulusCategories: ((List<String>, (Boolean) -> Unit) -> Unit)? = null,
 ) {
     val dark = LocalDarkTheme.current
@@ -340,7 +340,7 @@ fun QuestionCard(
 
 @Composable
 private fun StimulusCategoryDropdown(
-    categories: List<TypeCqQuestionCategoriesEntity>,
+    categories: List<CqCategory>,
     selectedIds: List<String>,
     enabled: Boolean,
     placeholder: String,
@@ -349,9 +349,9 @@ private fun StimulusCategoryDropdown(
 ) {
     val scrollState = rememberScrollState()
     var expanded by remember { mutableStateOf(false) }
-    val names = selectedIds.mapNotNull { id -> categories.firstOrNull { it.categoryId == id }?.name }
+    val names = selectedIds.mapNotNull { id -> categories.firstOrNull { it.id == id }?.name }
     val label = names.joinToString(", ")
-    val visibleOptions = categories.filter { it.isArchived == 0L || it.categoryId in selectedIds }
+    val visibleOptions = categories.filter { !it.archived || it.id in selectedIds }
 
     Box(modifier.height(32.dp)) {
         Row(
@@ -381,9 +381,9 @@ private fun StimulusCategoryDropdown(
                 )
             }
             visibleOptions.forEach { category ->
-                val checked = category.categoryId in selectedIds
+                val checked = category.id in selectedIds
                 // An archived category cannot be newly selected, but an existing link may be removed.
-                val itemEnabled = enabled && (category.isArchived == 0L || checked)
+                val itemEnabled = enabled && (!category.archived || checked)
                 DropdownMenuItem(
                     text = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -393,12 +393,12 @@ private fun StimulusCategoryDropdown(
                                 onCheckedChange = null,
                             )
                             Text(
-                                if (category.isArchived != 0L) "${category.name} (আর্কাইভড)" else category.name,
+                                if (category.archived) "${category.name} (আর্কাইভড)" else category.name,
                                 color = if (itemEnabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     },
-                    onClick = { if (itemEnabled) onToggle(category.categoryId) },
+                    onClick = { if (itemEnabled) onToggle(category.id) },
                     enabled = itemEnabled,
                 )
             }

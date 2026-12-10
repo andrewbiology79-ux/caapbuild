@@ -16,6 +16,7 @@ object ChapterCqGroupMapper {
         stimulusBoards: Map<String, List<ChapterCqStimulusBoardsEntity>> = emptyMap(),
         stimulusImages: Map<String, List<QuestionStimulusImage>> = emptyMap(),
         stimulusReferences: Map<String, String> = emptyMap(),
+        stimulusCategories: Map<String, List<String>> = emptyMap(),
     ): List<SavedGroup> {
         if (rows.isEmpty()) return emptyList()
 
@@ -93,6 +94,7 @@ object ChapterCqGroupMapper {
                 unfilteredFallbackRating = fallbackRatings.takeIf { it.isNotEmpty() }
                     ?.let { kotlin.math.round(it.average()).toInt() },
                 paperUsages = paperCategoryUsages,
+                stimulusCategoryIds = stimulusId?.let { stimulusCategories[it] }.orEmpty(),
             )
         }
     }

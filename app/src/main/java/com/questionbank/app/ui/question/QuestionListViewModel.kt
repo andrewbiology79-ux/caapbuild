@@ -219,7 +219,9 @@ class QuestionListViewModel(
      */
     fun pasteCards(content: CardClipboard.Content, onDone: (Boolean) -> Unit) {
         viewModelScope.launch {
-            val entries = if (content.cut) content.entries.filter { it.topicId != topicId } else content.entries
+            val entries = content.entries.filter { it.scope == "type_cq" }.let { scoped ->
+                if (content.cut) scoped.filter { it.containerId != topicId } else scoped
+            }
             if (entries.isEmpty()) {
                 deleteMessage = "কাট করা কার্ড এই টপিকেই আছে, তাই সরানোর কিছু নেই।"
                 onDone(content.cut)
@@ -228,7 +230,7 @@ class QuestionListViewModel(
             var copied = 0
             val done = ArrayList<CardClipboard.Entry>()
             for (entry in entries) {
-                val result = repository.copyGroupToTopic(entry.topicId, entry.groupKey, topicId)
+                val result = repository.copyGroupToTopic(entry.containerId, entry.groupKey, topicId)
                 if (result is SaveResult.Saved) { copied++; done += entry }
             }
             val failed = entries.size - copied
@@ -239,7 +241,7 @@ class QuestionListViewModel(
                 return@launch
             }
             var removed = true
-            for ((sourceTopic, list) in done.groupBy { it.topicId }) {
+            for ((sourceTopic, list) in done.groupBy { it.containerId }) {
                 if (!repository.deleteGroups(sourceTopic, list.map { it.groupKey })) removed = false
             }
             deleteMessage = when {

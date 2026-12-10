@@ -18,8 +18,8 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.questionbank.app.data.local.entity.TypeCqQuestionCategoriesEntity
-import com.questionbank.app.data.local.entity.TypeCqQuestionTypesEntity
+import com.questionbank.app.domain.cq.CqCategory
+import com.questionbank.app.domain.cq.CqQuestionTypeOption
 import com.questionbank.app.domain.question.BoardFilter
 import com.questionbank.app.domain.question.BoardItem
 import com.questionbank.app.domain.question.CardSort
@@ -43,12 +43,13 @@ fun TypeCqFilterSheet(
     filter: BoardFilter,
     sort: CardSort,
     boards: List<BoardItem>,
-    categories: List<TypeCqQuestionCategoriesEntity>,
-    types: List<TypeCqQuestionTypesEntity>,
+    categories: List<CqCategory>,
+    types: List<CqQuestionTypeOption>,
     onFilterChange: (BoardFilter) -> Unit,
     onSortChange: (CardSort) -> Unit,
     onClearFilter: () -> Unit,
     onDismiss: () -> Unit,
+    showQuestionTypeSelector: Boolean = true,
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -72,7 +73,7 @@ fun TypeCqFilterSheet(
             SheetLabel("বোর্ড ও সাল")
             BoardFilterBar(filter = filter, boards = boards, onChange = onFilterChange, showClear = false)
             SheetLabel("ক্যাটাগরি, রেটিং ও ধরন")
-            QuestionFilterBar(filter = filter, categories = categories, types = types, onChange = onFilterChange)
+            QuestionFilterBar(filter = filter, categories = categories, types = types, onChange = onFilterChange, showQuestionTypeSelector = showQuestionTypeSelector)
             Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onClearFilter, enabled = !filter.isEmpty) { Text("সব ফিল্টার মুছুন") }
             }

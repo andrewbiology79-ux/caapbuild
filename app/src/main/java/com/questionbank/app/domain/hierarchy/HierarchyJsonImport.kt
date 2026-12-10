@@ -4,7 +4,7 @@ import com.questionbank.app.ui.format.toBengali
 
 /** Result of the save of a pasted JSON (plan v3, step 3). [Done.plan] holds the names as they were really written. */
 sealed interface HierarchyImportResult {
-    data class Done(val plan: HierarchyPlan) : HierarchyImportResult
+    data class Done(val plan: HierarchyPlan, val warnings: List<String> = emptyList()) : HierarchyImportResult
 
     /** Nothing was written (the whole save is one transaction). */
     data class Failed(val reason: String) : HierarchyImportResult

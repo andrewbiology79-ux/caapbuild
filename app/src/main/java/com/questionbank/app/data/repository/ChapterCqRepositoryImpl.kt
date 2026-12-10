@@ -10,6 +10,12 @@ import com.questionbank.app.domain.hierarchy.AddResult
 import com.questionbank.app.domain.hierarchy.EditResult
 import com.questionbank.app.domain.hierarchy.HierarchyName
 import com.questionbank.app.domain.hierarchy.HierarchyRow
+import com.questionbank.app.domain.hierarchy.DeleteCounts
+import com.questionbank.app.domain.hierarchy.CascadeDeleteResult
+import com.questionbank.app.domain.hierarchy.HierarchyImportResult
+import com.questionbank.app.domain.hierarchy.JsonSubject
+import com.questionbank.app.domain.hierarchy.JsonChapter
+import com.questionbank.app.domain.hierarchy.HierarchyPlan
 import com.questionbank.app.data.local.dao.DeleteOutcome
 import com.questionbank.app.data.local.dao.HierarchyRowDb
 import kotlinx.coroutines.CancellationException
@@ -19,6 +25,8 @@ import kotlinx.coroutines.flow.map
 class ChapterCqRepositoryImpl(
     private val dao: ChapterCqDataDao,
     private val beforeWrite: suspend () -> Unit = {},
+    private val withCascadeMediaJournal: suspend (suspend () -> List<String>, suspend () -> com.questionbank.app.data.local.dao.ChapterCqCascadeDeleted) -> Pair<com.questionbank.app.data.local.dao.ChapterCqCascadeDeleted, Int> = { _, commit -> commit() to 0 },
+    private val afterContentsDeleted: suspend () -> Unit = {},
 ) : ChapterCqRepository {
     override fun observeSubjects(): Flow<List<ChapterCqSubjectsEntity>> = dao.observeSubjects()
     override fun observeSubjectRows(): Flow<List<HierarchyRow>> = dao.observeSubjectRows().map { it.toHierarchyRows() }
@@ -72,11 +80,13 @@ class ChapterCqRepositoryImpl(
         val parts = dao.solutionParts(questionId).map { it.copy(partId = "ccsp_${java.util.UUID.randomUUID()}", questionId = newQuestionId, createdAt = now) }
         val boards = dao.questionBoards(questionId).map { it.copy(id = "ccqb_${java.util.UUID.randomUUID()}", questionId = newQuestionId) }
         val categories = dao.questionCategories(questionId).map { it.copy(questionId = newQuestionId, assignedAt = now) }
-        beforeWrite()
-        dao.saveQuestionWithStimulusBundle(
-            question = questionCopy, stimulusRow = clonedStimulus, parts = parts, boards = boards, categories = categories,
-            mustUpdateExisting = false, draftKey = "draft:chapter_cq:duplicate:$newQuestionId", stimulusImageRows = imageRows,
-        )
+        com.questionbank.app.media.MediaSnapshotCoordinator.withMutation {
+            beforeWrite()
+            dao.saveQuestionWithStimulusBundle(
+                question = questionCopy, stimulusRow = clonedStimulus, parts = parts, boards = boards, categories = categories,
+                mustUpdateExisting = false, draftKey = "draft:chapter_cq:duplicate:$newQuestionId", stimulusImageRows = imageRows,
+            )
+        }
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (_: Exception) {
@@ -146,6 +156,66 @@ class ChapterCqRepositoryImpl(
     override suspend fun reorderSubjectItems(orderedIds: List<String>): EditResult = guardedReorder { dao.reorderSubjects(orderedIds, System.currentTimeMillis()) }
     override suspend fun reorderChapterItems(subjectId: String, orderedIds: List<String>): EditResult = guardedReorder { dao.reorderChapters(subjectId, orderedIds, System.currentTimeMillis()) }
 
+    override suspend fun importSubjectsFromJson(items: List<JsonSubject>): HierarchyImportResult {
+        if (items.isEmpty()) return HierarchyImportResult.Failed("যোগ করার মতো বিষয় নেই।")
+        val omittedTopics = items.sumOf { subject -> subject.chapters.sumOf { it.topics.size } }
+        val chapterOnly = items.map { subject -> JsonSubject(subject.name, subject.chapters.map { chapter -> JsonChapter(chapter.name, emptyList()) }) }
+        return try {
+            beforeWrite()
+            val plan = dao.importSubjects(chapterOnly, System.currentTimeMillis())
+            val warnings = if (omittedTopics == 0) emptyList() else listOf(
+                "টপিক Chapter CQ-তে নেই; JSON থেকে ${omittedTopics}টি টপিক বাদ দিয়ে শুধু বিষয় ও অধ্যায় যোগ করা হয়েছে।",
+            )
+            HierarchyImportResult.Done(plan, warnings)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            HierarchyImportResult.Failed(error.message ?: error.javaClass.simpleName)
+        }
+    }
+
+    override suspend fun countSubjectContents(subjectIds: List<String>): DeleteCounts =
+        if (subjectIds.isEmpty()) DeleteCounts(0, 0, 0, 0) else dao.countSubjectContents(subjectIds)
+
+    override suspend fun deleteSubjectsWithContents(subjectIds: List<String>): CascadeDeleteResult {
+        val ids = subjectIds.distinct()
+        if (ids.isEmpty() || ids.any(String::isBlank)) return CascadeDeleteResult.NotFound
+        val (deleted, removed) = try {
+            beforeWrite()
+            withCascadeMediaJournal(
+                collectImageIds = {
+                    ids.chunked(100).flatMap { chunk ->
+                        dao.imageIdsInSubjects(chunk) + dao.editorDraftJsonInSubjects(chunk).flatMap(::draftImageIds)
+                    }.distinct()
+                },
+                commitDatabase = { dao.deleteSubjectsWithContents(ids) },
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            return CascadeDeleteResult.Failed(error.message ?: error.javaClass.simpleName)
+        }
+        if (deleted.counts.subjects == 0) return CascadeDeleteResult.NotFound
+        try { afterContentsDeleted() }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { /* selection is pruned again when the list resumes */ }
+        return CascadeDeleteResult.Done(deleted.counts, removed)
+    }
+
+    private fun draftImageIds(raw: String): List<String> {
+        val draft = runCatching {
+            com.questionbank.app.domain.editor.EditorSessionDraftCodec.decode(raw)
+        }.getOrNull()?.takeIf {
+            it.scope == com.questionbank.app.domain.editor.EditorScope.CHAPTER_CQ
+        } ?: return emptyList()
+        return buildList {
+            draft.stimulus.images.forEach { image -> image.imageId.takeIf(String::isNotBlank)?.let(::add) }
+            draft.questionBlocks.flatMap { it.solutionParts }.forEach { part ->
+                part.imageId?.takeIf(String::isNotBlank)?.let(::add)
+            }
+        }
+    }
+
     private fun List<HierarchyRowDb>.toHierarchyRows(): List<HierarchyRow> = map {
         HierarchyRow(it.id, it.name, it.childCount, it.questionCount)
     }
@@ -197,13 +267,15 @@ class ChapterCqRepositoryImpl(
             val command = com.questionbank.app.domain.editor.EditorSaveCommand.chapterCqBundle(
                 question, stimulus, solutionParts, boards, categories, stimulusImages, mustUpdateExisting, draftOwnerId,
             )
-            beforeWrite()
-            dao.saveQuestionWithStimulusBundle(
-                command.question, command.stimulus, command.solutionParts, command.boards, command.categories,
-                mustUpdateExisting = command.mustUpdateExisting,
-                draftKey = "draft:chapter_cq:editor:${command.draftOwnerId}",
-                stimulusImageRows = command.stimulusImages,
-            )
+            com.questionbank.app.media.MediaSnapshotCoordinator.withMutation {
+                beforeWrite()
+                dao.saveQuestionWithStimulusBundle(
+                    command.question, command.stimulus, command.solutionParts, command.boards, command.categories,
+                    mustUpdateExisting = command.mustUpdateExisting,
+                    draftKey = "draft:chapter_cq:editor:${command.draftOwnerId}",
+                    stimulusImageRows = command.stimulusImages,
+                )
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -216,13 +288,23 @@ class ChapterCqRepositoryImpl(
         boards: List<ChapterCqQuestionBoardsEntity>,
         categories: List<ChapterCqQuestionCategoryLinksEntity>,
     ): Boolean {
-        beforeWrite()
-        return dao.saveQuestionBundle(question, solutionParts, boards, categories)
+        return com.questionbank.app.media.MediaSnapshotCoordinator.withMutation {
+            beforeWrite()
+            dao.saveQuestionBundle(question, solutionParts, boards, categories)
+        }
     }
     override suspend fun isDuplicate(chapterId: String, questionText: String, excludeQuestionId: String?): Boolean =
         if (excludeQuestionId == null) dao.countDuplicateQuestion(chapterId, questionText.trim()) > 0
         else dao.countDuplicateQuestionExcept(chapterId, questionText.trim(), excludeQuestionId) > 0
     override suspend fun replaceBoards(questionId: String, rows: List<ChapterCqQuestionBoardsEntity>) { beforeWrite(); dao.replaceQuestionBoards(questionId, rows) }
     override suspend fun replaceCategories(questionId: String, rows: List<ChapterCqQuestionCategoryLinksEntity>) { beforeWrite(); dao.replaceQuestionCategories(questionId, rows) }
-    override suspend fun replaceSolutionParts(questionId: String, rows: List<ChapterCqSolutionPartsEntity>) { beforeWrite(); dao.replaceSolutionParts(questionId, rows) }
+    override suspend fun replaceSolutionParts(questionId: String, rows: List<ChapterCqSolutionPartsEntity>) {
+        // Replacing IMAGE solution blocks changes the set of persisted image references.
+        // Serialize with ImagePipeline delete/import/draft operations so a concurrent cleanup
+        // cannot remove an image between the reference update and metadata verification.
+        com.questionbank.app.media.MediaSnapshotCoordinator.withMutation {
+            beforeWrite()
+            dao.replaceSolutionParts(questionId, rows)
+        }
+    }
 }

@@ -10,8 +10,8 @@ import java.sql.DriverManager
 class CanonicalSqlContractTest {
     @Test
     fun canonicalInventoryMatchesReviewedBaseline() {
-        val sql = javaClass.classLoader!!.getResource("QuestionBank_SQLite_Schema_v1_2.sql")!!.readText()
-        assertEquals(36, Regex("CREATE TABLE IF NOT EXISTS", RegexOption.IGNORE_CASE).findAll(sql).count())
+        val sql = javaClass.classLoader!!.getResource("QuestionBank_SQLite_Schema_v1_3.sql")!!.readText()
+        assertEquals(37, Regex("CREATE TABLE IF NOT EXISTS", RegexOption.IGNORE_CASE).findAll(sql).count())
         assertEquals(2, Regex("CREATE VIRTUAL TABLE", RegexOption.IGNORE_CASE).findAll(sql).count())
         assertEquals(17, Regex("CREATE TRIGGER", RegexOption.IGNORE_CASE).findAll(sql).count())
         assertEquals(48, Regex("\\bCHECK\\s*\\(", RegexOption.IGNORE_CASE).findAll(sql).count())
@@ -82,8 +82,38 @@ class CanonicalSqlContractTest {
     }
 
     @Test
+    fun v2ToV3MigrationAddsChapterStimulusCategoryLinksWithCascadeAndRestrictForeignKeys() {
+        val migration = javaClass.classLoader!!.getResource("migrations/2_to_3_chapter_stimulus_category_links.sql")!!.readText()
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { connection ->
+            connection.createStatement().use { it.execute("PRAGMA foreign_keys = ON") }
+            // Construct only the two existing parents and the Chapter category table needed by this additive migration.
+            connection.createStatement().use { st ->
+                st.execute("CREATE TABLE chapter_cq_subjects(subject_id TEXT PRIMARY KEY NOT NULL)")
+                st.execute("CREATE TABLE chapter_cq_chapters(chapter_id TEXT PRIMARY KEY NOT NULL, subject_id TEXT NOT NULL)")
+                st.execute("CREATE TABLE chapter_cq_stimuli(stimulus_id TEXT PRIMARY KEY NOT NULL, chapter_id TEXT NOT NULL, stimulus_text TEXT NOT NULL DEFAULT '', rating INTEGER, reference_text TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, FOREIGN KEY(chapter_id) REFERENCES chapter_cq_chapters(chapter_id) ON UPDATE CASCADE ON DELETE RESTRICT)")
+                st.execute("CREATE TABLE chapter_cq_question_categories(category_id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', color TEXT NOT NULL DEFAULT '', icon TEXT NOT NULL DEFAULT '', sort_order INTEGER NOT NULL DEFAULT 0, is_archived INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)")
+                st.execute("INSERT INTO chapter_cq_subjects VALUES('sub')")
+                st.execute("INSERT INTO chapter_cq_chapters VALUES('ch','sub')")
+                st.execute("INSERT INTO chapter_cq_stimuli VALUES('stim','ch','উদ্দীপক',NULL,'',1,1)")
+                st.execute("INSERT INTO chapter_cq_question_categories(category_id,name,created_at,updated_at) VALUES('cat','বিজ্ঞান',1,1)")
+            }
+            splitSql(migration).forEach { statement -> connection.createStatement().use { it.execute(statement) } }
+            connection.createStatement().use { st ->
+                st.execute("INSERT INTO chapter_cq_stimulus_category_links VALUES('stim','cat',7)")
+                st.executeQuery("PRAGMA foreign_key_list('chapter_cq_stimulus_category_links')").use { rs ->
+                    val parents = mutableSetOf<String>()
+                    while (rs.next()) parents += rs.getString("table")
+                    assertEquals(setOf("chapter_cq_stimuli", "chapter_cq_question_categories"), parents)
+                }
+                st.execute("DELETE FROM chapter_cq_stimuli WHERE stimulus_id='stim'")
+                st.executeQuery("SELECT COUNT(*) FROM chapter_cq_stimulus_category_links").use { rs -> assertTrue(rs.next()); assertEquals(0, rs.getInt(1)) }
+            }
+        }
+    }
+
+    @Test
     fun runtimeInstallerCreatesAllCanonicalNonEntityObjects() {
-        val sql = javaClass.classLoader!!.getResource("QuestionBank_SQLite_Schema_v1_2.sql")!!.readText()
+        val sql = javaClass.classLoader!!.getResource("QuestionBank_SQLite_Schema_v1_3.sql")!!.readText()
         DriverManager.getConnection("jdbc:sqlite::memory:").use { connection ->
             connection.createStatement().use { it.execute("PRAGMA foreign_keys = ON") }
             splitSql(sql)
@@ -185,7 +215,7 @@ class CanonicalSqlContractTest {
 
     @Test
     fun canonicalSqlExecutesAndPassesIntegrityAndFtsChecks() {
-        val sql = javaClass.classLoader!!.getResource("QuestionBank_SQLite_Schema_v1_2.sql")!!.readText()
+        val sql = javaClass.classLoader!!.getResource("QuestionBank_SQLite_Schema_v1_3.sql")!!.readText()
         DriverManager.getConnection("jdbc:sqlite::memory:").use { connection ->
             connection.createStatement().use { it.execute("PRAGMA foreign_keys = ON") }
             splitSql(sql).forEach { statement ->
@@ -201,7 +231,7 @@ class CanonicalSqlContractTest {
                 }
                 st.executeQuery("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").use { rs ->
                     assertTrue(rs.next())
-                    assertEquals(48, rs.getInt(1))
+                    assertEquals(49, rs.getInt(1))
                 }
             }
             // Exercise a valid Type_CQ insert and verify its FTS trigger.
@@ -223,7 +253,7 @@ class CanonicalSqlContractTest {
     fun checkEmulationTriggersReplaceDroppedCheckConstraints() {
         // Room creates tables WITHOUT CHECK clauses, so strip them from the canonical SQL and
         // verify the emulation triggers still reject invalid rows and accept valid ones.
-        val sql = javaClass.classLoader!!.getResource("QuestionBank_SQLite_Schema_v1_2.sql")!!.readText()
+        val sql = javaClass.classLoader!!.getResource("QuestionBank_SQLite_Schema_v1_3.sql")!!.readText()
         DriverManager.getConnection("jdbc:sqlite::memory:").use { connection ->
             splitSql(stripChecks(sql))
                 .filterNot { it.startsWith("CREATE VIRTUAL TABLE", ignoreCase = true) ||
@@ -253,7 +283,7 @@ class CanonicalSqlContractTest {
 
     @Test
     fun banglaFtsKeepsVowelSignsInsideWords() {
-        val sql = javaClass.classLoader!!.getResource("QuestionBank_SQLite_Schema_v1_2.sql")!!.readText()
+        val sql = javaClass.classLoader!!.getResource("QuestionBank_SQLite_Schema_v1_3.sql")!!.readText()
         DriverManager.getConnection("jdbc:sqlite::memory:").use { connection ->
             connection.createStatement().use { st ->
                 val ftsDdl = Regex("CREATE VIRTUAL TABLE IF NOT EXISTS type_cq_question_fts[^;]*").find(sql)!!.value

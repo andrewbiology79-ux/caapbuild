@@ -1,0 +1,58 @@
+QuestionBank — Chapter CQ
+Delivery: v0.2.111-chapter-cq-source-audit-fixes
+ZIP: QuestionBank_RenderingPerformance_v0_2_111_ChapterCQ_Source_Audit_Fixes.zip
+Plan: Chapter_CQ_Like_Type_CQ_Plan_v3_12.txt
+Date: 10 December 2026
+
+SCOPE
+Second source audit of the v0.2.110 partial Chapter CQ package, with bounded corrections. This is not a full implementation or release-ready package.
+
+MODIFIED FILES
+1. app/src/androidTest/java/com/questionbank/app/ChapterCqQuestionStoreTest.kt
+   - Added deletion regression for the standalone-question legacy editor-draft key.
+   - Added stimulus-category filter integration assertions for a stimulus group and a standalone-question card.
+   - Added Chapter category reassign/archive test for both question-category and stimulus-category link tables, including parent updated_at observer invalidation.
+2. app/src/androidTest/java/com/questionbank/app/RoomMigration1To2Test.kt
+   - Updated the legacy v1→v2-named regression to execute both migrations and validate the current v3 Room schema/version.
+3. app/src/main/java/com/questionbank/app/data/local/dao/ChapterCqDataDao.kt
+   - Includes standalone-question `draft:chapter_cq:editor:edit:<questionId>` key when reading image references for group deletion and when deleting the associated draft.
+4. app/src/main/java/com/questionbank/app/ui/question/ChapterCqQuestionListScreen.kt
+   - Chapter menu actions now respect CqScopeSpec.CHAPTER.enabledMenuActions; copy/cut/paste/duplicate stay disabled until their contract is accepted.
+   - Paper delete confirmation explains SET NULL behavior: saved paper snapshot remains, source-question link is cleared.
+5. app/src/main/java/com/questionbank/app/ui/question/ChapterCqQuestionListViewModel.kt
+   - Removed misleading paper-reference-blocks-delete wording from generic delete failure messages.
+6. app/src/test/java/com/questionbank/app/domain/cq/CqScopeSpecTest.kt
+   - Corrected the Chapter stimulus-category capability expectation to true and asserted current disabled clipboard actions.
+7. app/src/main/java/com/questionbank/app/data/local/CanonicalDatabaseObjects.kt
+   - Updated stale canonical SQLite schema reference from v1.2 to v1.3.
+8. app/build.gradle.kts
+   - versionCode 116; versionName 0.2.111-chapter-cq-source-audit-fixes.
+9. app/src/main/java/com/questionbank/app/AppSourceInfo.kt
+   - Updated the exact delivered ZIP and plan filenames.
+10. CHANGELOG.md and README.md
+   - Documented audit scope, corrected findings, and remaining release blockers.
+
+ADDED DELIVERY DOCUMENTS
+- Chapter_CQ_Like_Type_CQ_Plan_v3_12.txt
+- Chapter_CQ_v0_2_111_ChangeLog.txt
+- Chapter_CQ_v0_2_111_Test_Report.txt
+
+IMPORTANT CORRECTED AUDIT FACTS
+- The 1,200-card Chapter core instrumented test already existed in v0.2.110. Its source is present; it has not been executed.
+- Stimulus-category filter UI/domain filtering logic already existed. v0.2.111 adds broader Chapter integration-test source; execution remains pending.
+- A direct TypeCqQuestionStoreAdapter contract test is still missing.
+- The full shared Chapter New/Edit/Detail Editor and canonical Draft lifecycle are not implemented/wired; Chapter +QA and Edit remain unavailable, and Global Search still uses the legacy Chapter detail dialog.
+- Room-backed PagingSource integration is absent; showing 40 items at a time from a full Flow<List<SavedGroup>> is not database paging.
+- Chapter clipboard actions remain disabled; cross-container cut/paste is not accepted as atomic/retry-safe.
+
+EXTERNAL RESEARCH
+- SQLite User Forum (FTS5 alias MATCH issue): https://sqlite.org/forum/forumpost/5b303ab003f91660?t=c
+- SQLite FTS5 docs: https://www2.sqlite.org/fts5.html
+- Android Room migration guide: https://developer.android.com/training/data-storage/room/migrating-db-versions
+- Room 2.x release notes / Room-Paging: https://developer.android.com/jetpack/androidx/releases/room
+- Paging database source guide: https://developer.android.com/topic/libraries/architecture/paging/v3-network-db
+- Compose list state guide: https://developer.android.com/codelabs/jetpack-compose-state
+- Stack Overflow — LazyColumn/Paging scroll reset when Flow data returns after navigation: https://stackoverflow.com/questions/77967829/compose-lazycolumn-with-paging3-scrolls-up-when-item-updated
+
+NO DATA SEED CHANGE
+No new production seed database, sample question data, or automatic user-data migration was introduced. Synthetic rows in test-only sources are disposable fixtures. Existing user-facing templates remain unchanged.

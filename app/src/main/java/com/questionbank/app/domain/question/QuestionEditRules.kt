@@ -31,6 +31,7 @@ object QuestionEditRules {
             val deletes: List<String> = emptyList(),
             val categoryUpdates: List<QuestionCategoryUpdate> = emptyList(),
             val addCategories: Map<CqLabel, List<String>> = emptyMap(),
+            val stimulusCategoryIds: List<String>? = null,
         ) : Checked
         data object NoChange : Checked
         data class BlankedQuestion(val label: CqLabel) : Checked
@@ -50,10 +51,13 @@ object QuestionEditRules {
         if (wantedBoards != null && !BoardRules.allValid(wantedBoards)) return Checked.BadBoard
         val wantedCategories = input.categoriesByLabel
         if (wantedCategories != null && wantedCategories.any { (_, ids) -> ids.any(String::isBlank) || ids.distinct().size != ids.size }) return Checked.BadCategories
+        val hasStimulus = original.stimulusId != null
+        val wantedStimulusCategories = input.stimulusCategoryIds
+        if (wantedStimulusCategories != null && (!hasStimulus || wantedStimulusCategories.any(String::isBlank) || wantedStimulusCategories.distinct().size != wantedStimulusCategories.size)) return Checked.BadCategories
+        val stimulusCategoryIds = wantedStimulusCategories?.takeIf { it.toSet() != original.stimulusCategoryIds.toSet() }?.toList()
         val deleteIds = input.deletedQuestionIds.toList()
         val existingIds = original.subQuestions.map { it.id }.toSet()
         if (deleteIds.any { it.isBlank() || it !in existingIds } || (deleteIds.isNotEmpty() && original.stimulusId == null)) return Checked.BadDeletion
-        val hasStimulus = original.stimulusId != null
         var newStimulus: String? = null
         var newReference: String? = null
         if (hasStimulus && input.referenceText != null) {
@@ -149,8 +153,8 @@ object QuestionEditRules {
         } == true
         if (newStimulus == null && newReference == null && updates.isEmpty() && adds.isEmpty() && stimulusRating == null && ratingUpdates.isEmpty() &&
             stimulusBoards == null && boardUpdates.isEmpty() && metadataUpdates.isEmpty() && solutionUpdates.isEmpty() &&
-            deleteIds.isEmpty() && categoryUpdates.isEmpty() && !stimulusImagesChanged && !mixedSolutionsChanged
+            deleteIds.isEmpty() && categoryUpdates.isEmpty() && stimulusCategoryIds == null && !stimulusImagesChanged && !mixedSolutionsChanged
         ) return Checked.NoChange
-        return Checked.Ok(newStimulus, updates, adds, stimulusRating, ratingUpdates, addRatings, stimulusBoards, boardUpdates, addBoards, newReference, metadataUpdates, solutionUpdates, deleteIds, categoryUpdates, addCategories)
+        return Checked.Ok(newStimulus, updates, adds, stimulusRating, ratingUpdates, addRatings, stimulusBoards, boardUpdates, addBoards, newReference, metadataUpdates, solutionUpdates, deleteIds, categoryUpdates, addCategories, stimulusCategoryIds)
     }
 }

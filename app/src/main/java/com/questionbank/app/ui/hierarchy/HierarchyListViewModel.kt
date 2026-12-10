@@ -129,7 +129,8 @@ class HierarchyListViewModel(
         viewModelScope.launch {
             when (val result = save(subjects)) {
                 is HierarchyImportResult.Done -> {
-                    _message.value = result.plan.doneText()
+                    _message.value = listOf(result.plan.doneText(), result.warnings.take(3).joinToString(" "))
+                        .filter { it.isNotBlank() }.joinToString(" ")
                     onFinished(true)
                 }
                 is HierarchyImportResult.Failed -> {

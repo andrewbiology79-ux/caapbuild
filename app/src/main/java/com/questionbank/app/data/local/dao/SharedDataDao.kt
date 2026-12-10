@@ -79,6 +79,10 @@ abstract class SharedDataDao {
     @Query("SELECT value_json FROM app_metadata WHERE `key` = :key LIMIT 1")
     abstract suspend fun metadata(key: String): String?
 
+    /** Draft payloads are read by the media safety resolver; exact prefix matching avoids LIKE '_' wildcard semantics. */
+    @Query("SELECT value_json FROM app_metadata WHERE substr(`key`, 1, length(:prefix)) = :prefix")
+    abstract suspend fun editorDraftJsonByPrefix(prefix: String): List<String>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun putMetadata(row: AppMetadataEntity)
 

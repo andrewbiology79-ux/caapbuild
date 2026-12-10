@@ -62,7 +62,7 @@ data class CqScopeSpec(
             editorScope = EditorScope.CHAPTER_CQ,
             screenTitle = "প্রশ্ন",
             showQuestionTypeSelector = false,
-            hasStimulusCategories = false,
+            hasStimulusCategories = true,
             hasMultiTopicImport = false,
             enabledMenuActions = setOf("select", "delete"),
         )

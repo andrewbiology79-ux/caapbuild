@@ -4,13 +4,31 @@ import com.questionbank.app.data.local.dao.ChapterCqDataDao
 import com.questionbank.app.data.local.dao.SharedDataDao
 import com.questionbank.app.data.local.entity.BoardCatalogEntity
 import com.questionbank.app.domain.cq.CqCategory
-import com.questionbank.app.domain.cq.CqQuestionStore
+import com.questionbank.app.domain.cq.CqQuestionSearchStore
+import com.questionbank.app.domain.cq.CqQuestionEditorStore
+import com.questionbank.app.domain.cq.CqStimulusCategoryStore
+import com.questionbank.app.domain.cq.CqQuestionClipboardStore
 import com.questionbank.app.domain.cq.CqQuestionTypeOption
 import com.questionbank.app.domain.question.AddBoardResult
+import com.questionbank.app.domain.question.BoardsInput
+import com.questionbank.app.domain.question.GroupEditInput
+import com.questionbank.app.domain.question.QuestionGroupInput
+import com.questionbank.app.domain.question.QuestionRules
+import com.questionbank.app.domain.question.QuestionEditRules
+import com.questionbank.app.domain.question.SaveResult
+import com.questionbank.app.domain.question.UpdateResult
+import com.questionbank.app.domain.question.RatingsInput
+import com.questionbank.app.domain.question.QuestionSolutionPart
+import com.questionbank.app.domain.question.CqLabel
+import com.questionbank.app.data.local.FtsIdAllocator
+import com.questionbank.app.data.local.entity.*
+import com.questionbank.app.data.local.dao.ChapterCqQuestionWriteBundle
+import com.questionbank.app.domain.question.QuestionGroupKey
 import com.questionbank.app.domain.question.BoardItem
 import com.questionbank.app.domain.question.BoardRules
-import com.questionbank.app.domain.question.CqLabel
-import com.questionbank.app.domain.question.QuestionGroupKey
+import com.questionbank.app.domain.question.BoardFilter
+import com.questionbank.app.domain.question.QuestionSearchRules
+import com.questionbank.app.domain.question.SearchOutcome
 import com.questionbank.app.domain.question.QuestionStimulusImage
 import com.questionbank.app.domain.question.SavedGroup
 import kotlinx.coroutines.CancellationException
@@ -26,9 +44,11 @@ import java.util.UUID
 class ChapterCqQuestionStoreImpl(
     private val dao: ChapterCqDataDao,
     private val sharedDao: SharedDataDao,
+    private val ftsMatch: suspend (chapterId: String, match: String) -> List<String>,
     private val beforeWrite: suspend () -> Unit = {},
     private val clock: () -> Long = System::currentTimeMillis,
-) : CqQuestionStore {
+    private val withImageCleanup: suspend (suspend () -> List<String>, suspend () -> Boolean) -> Pair<Boolean, Int> = { collect, commit -> collect(); commit() to 0 },
+) : CqQuestionSearchStore, CqStimulusCategoryStore, CqQuestionEditorStore, CqQuestionClipboardStore {
 
     override fun observeGroups(containerId: String): Flow<List<SavedGroup>> {
         require(containerId.isNotBlank())
@@ -55,10 +75,12 @@ class ChapterCqQuestionStoreImpl(
         val stimulusMeta = combine(
             dao.observeStimulusBoardsForChapter(containerId),
             dao.observeStimuli(containerId),
-        ) { boards, stimuli ->
+            dao.observeStimulusCategoriesForChapter(containerId),
+        ) { boards, stimuli, categories ->
             StimulusMeta(
                 boards = boards.groupBy { it.stimulusId },
                 references = stimuli.associate { it.stimulusId to it.referenceText },
+                categories = categories.groupBy({ it.stimulusId }, { it.categoryId }),
             )
         }
         return combine(content, questionMeta, stimulusMeta) { rows, question, stimulus ->
@@ -71,6 +93,7 @@ class ChapterCqQuestionStoreImpl(
                 stimulusBoards = stimulus.boards,
                 stimulusImages = rows.stimulusImages,
                 stimulusReferences = stimulus.references,
+                stimulusCategories = stimulus.categories,
             )
         }.flowOn(Dispatchers.Default)
     }
@@ -115,6 +138,8 @@ class ChapterCqQuestionStoreImpl(
             { QuestionStimulusImage(it.imageId, it.placement, it.position, it.width, it.height) },
         )
         val stimulusReferences = stimulusRows.associate { it.stimulusId to it.referenceText }
+        val stimulusCategories = if (stimulusIds.isEmpty()) emptyMap() else
+            dao.stimulusCategoryLinksForIds(stimulusIds).groupBy({ it.stimulusId }, { it.categoryId })
         return ChapterCqGroupMapper.map(
             rows = rows,
             questionBoards = questionBoards,
@@ -124,7 +149,346 @@ class ChapterCqQuestionStoreImpl(
             stimulusBoards = stimulusBoards,
             stimulusImages = stimulusImages,
             stimulusReferences = stimulusReferences,
+            stimulusCategories = stimulusCategories,
         ).firstOrNull()
+    }
+
+    override suspend fun search(
+        containerId: String,
+        rawQuery: String,
+        filter: BoardFilter?,
+        sourceGroups: List<SavedGroup>?,
+    ): SearchOutcome {
+        if (containerId.isBlank()) return SearchOutcome.Failed("Chapter ID is required")
+        val activeFilter = filter?.takeIf { !it.isEmpty }
+        val tokens = QuestionSearchRules.tokens(rawQuery)
+        if (tokens.isEmpty() && (rawQuery.isNotBlank() || activeFilter == null)) return SearchOutcome.NoTerms
+        return try {
+            val groups = sourceGroups ?: observeGroups(containerId).first()
+            val found = if (tokens.isEmpty()) {
+                QuestionSearchRules.filterByBoards(groups, null, emptySet(), activeFilter!!)
+            } else {
+                val match = QuestionSearchRules.ftsQuery(tokens)
+                val ftsIds = match?.let { ftsMatch(containerId, it).toSet() }
+                val matchedQuestions = groups.asSequence()
+                    .flatMap { it.subQuestions.asSequence() }
+                    .filter { (ftsIds == null || it.id in ftsIds) && QuestionSearchRules.hashWordsMatch(it.text, it.shortAnswer, tokens) }
+                    .map { it.id }
+                    .toSet()
+                val matchedStimuli = groups.asSequence()
+                    .filter { it.stimulusId != null && QuestionSearchRules.containsAll(it.stimulusText, tokens) }
+                    .mapNotNull { it.stimulusId }
+                    .toSet()
+                if (activeFilter == null) QuestionSearchRules.filter(groups, matchedQuestions, matchedStimuli)
+                else QuestionSearchRules.filterByBoards(groups, matchedQuestions, matchedStimuli, activeFilter)
+            }
+            SearchOutcome.Found(found)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            SearchOutcome.Failed(error.message ?: error.javaClass.simpleName)
+        }
+    }
+
+    override suspend fun saveGroup(containerId: String, input: QuestionGroupInput): SaveResult {
+        if (containerId.isBlank() || dao.chapterExists(containerId) != 1) return SaveResult.TopicMissing
+        val snapshot = input.copy(topicId = containerId)
+        val checked = when (val value = QuestionRules.check(snapshot)) {
+            QuestionRules.Checked.Empty -> return SaveResult.Empty
+            is QuestionRules.Checked.MissingText -> return SaveResult.MissingQuestionText(value.label)
+            is QuestionRules.Checked.TooLong -> return SaveResult.TooLong(value.field)
+            QuestionRules.Checked.BadRating -> return SaveResult.Failed("রেটিং ১ থেকে ৫-এর মধ্যে হতে হবে")
+            QuestionRules.Checked.BadBoard -> return SaveResult.Failed("বোর্ড বা সাল ঠিক নেই")
+            QuestionRules.Checked.BadCategories -> return SaveResult.Failed("ক্যাটাগরি আইডি সঠিক নয়")
+            is QuestionRules.Checked.Ok -> value
+        }
+        if (checked.items.map { it.label }.distinct().size != checked.items.size) return SaveResult.Failed("একই label একাধিকবার দেওয়া হয়েছে")
+        val hasStimulus = checked.stimulusText.isNotBlank() || checked.referenceText.isNotBlank() || snapshot.stimulusImages.isNotEmpty()
+        if (!hasStimulus && (snapshot.stimulusCategoryIds.isNotEmpty() || checked.stimulusBoards.isNotEmpty())) {
+            return SaveResult.Failed("উদ্দীপক ছাড়া উদ্দীপকের বোর্ড/ক্যাটাগরি রাখা যাবে না")
+        }
+        val availableBoards = sharedDao.observeBoards().first().filter { !it.isArchived }.map { it.code }.toSet()
+        val allTags = checked.stimulusBoards + checked.boards.values.flatten()
+        val unknown = allTags.firstOrNull { it.boardCode !in availableBoards }
+        if (unknown != null) return SaveResult.Failed("অজানা বা নিষ্ক্রিয় বোর্ড: ${unknown.boardCode}")
+        if (snapshot.stimulusCategoryIds.any { dao.activeChapterCategory(it) != 1 }) return SaveResult.Failed("উদ্দীপকের কোনো ক্যাটাগরি আর সক্রিয় নেই")
+        if (checked.categories.values.flatten().any { dao.activeChapterCategory(it) != 1 }) return SaveResult.Failed("প্রশ্নের কোনো ক্যাটাগরি আর সক্রিয় নেই")
+        val allImageIds = snapshot.stimulusImages.map { it.imageId } + snapshot.solutionPartsByLabel.values.flatten().filter { it.partType == "IMAGE" }.mapNotNull { it.imageId }
+        if (allImageIds.any { it.isBlank() || dao.imageExists(it) != 1 }) return SaveResult.Failed("ছবির তথ্য পাওয়া যায়নি; ছবিটি আবার যোগ করুন")
+        return try {
+            val now = clock()
+            val stimulusId = if (hasStimulus) newId("ccs") else null
+            val stimulusRow = stimulusId?.let {
+                ChapterCqStimuliEntity(it, containerId, checked.stimulusText, checked.stimulusRating?.toLong(), checked.referenceText, now, now)
+            }
+            val stimulusBoardRows = checked.stimulusBoards.mapIndexed { index, tag ->
+                ChapterCqStimulusBoardsEntity(newId("ccsb"), stimulusId!!, tag.boardCode, tag.year.toLong(), index.toLong())
+            }
+            val stimulusImageRows = snapshot.stimulusImages.mapIndexed { index, row ->
+                ChapterCqStimulusImagesEntity(stimulusId!!, row.imageId, index.toLong(), row.placement)
+            }
+            val stimulusCategoryIds = if (stimulusId == null) emptyList() else snapshot.stimulusCategoryIds.distinct()
+            val allocator = FtsIdAllocator(dao.maxFtsId())
+            val groupSortOrder = dao.nextQuestionSortOrder(containerId)
+            val bundles = checked.items.map { item ->
+                val questionId = newId("ccq")
+                val rating = checked.ratings[item.label]?.toLong()
+                val question = ChapterCqQuestionsEntity(
+                    questionId = questionId,
+                    ftsId = allocator.next(),
+                    stimulusId = stimulusId,
+                    chapterId = containerId,
+                    subquestionLabel = item.label.letter,
+                    marks = item.marks,
+                    questionText = item.text,
+                    shortAnswer = item.shortAnswer,
+                    rating = rating,
+                    sortOrder = groupSortOrder,
+                    createdAt = now,
+                    updatedAt = now,
+                )
+                val orderedParts = snapshot.solutionPartsByLabel[item.label]
+                    ?: item.solutionParts.mapIndexed { index, text -> QuestionSolutionPart(newId("ccsp"), "TEXT", index.toLong(), textContent = text) }
+                if (orderedParts.map { it.position }.distinct().size != orderedParts.size || orderedParts.any { it.partType !in setOf("TEXT", "IMAGE") }) {
+                    return SaveResult.Failed("সমাধানের ক্রম বা ধরন সঠিক নয়")
+                }
+                val parts = orderedParts.sortedBy { it.position }.mapIndexed { index, part ->
+                    ChapterCqSolutionPartsEntity(part.partId, questionId, index.toLong(), part.partType,
+                        part.textContent, part.imageId, now)
+                }
+                val boardRows = checked.boards[item.label].orEmpty().mapIndexed { index, tag ->
+                    ChapterCqQuestionBoardsEntity(newId("ccqb"), questionId, tag.boardCode, tag.year.toLong(), index.toLong())
+                }
+                val categoryRows = checked.categories[item.label].orEmpty().distinct().map { id ->
+                    ChapterCqQuestionCategoryLinksEntity(questionId, id, now)
+                }
+                ChapterCqQuestionWriteBundle(question, parts, boardRows, categoryRows)
+            }
+            val draftOwnerId = com.questionbank.app.domain.cq.CqScopeSpec.CHAPTER.newDraftOwnerId(containerId)
+            val draftKey = com.questionbank.app.domain.cq.CqScopeSpec.CHAPTER.editorDraftKey(draftOwnerId)
+            val (saved, _) = withImageCleanup(
+                collectImageIds = { draftImageIds(sharedDao.metadata(draftKey)).toList() },
+                commitDatabase = {
+                    beforeWrite()
+                    dao.saveChapterGroup(containerId, stimulusRow, stimulusBoardRows, stimulusImageRows,
+                        stimulusCategoryIds, bundles, draftKey)
+                },
+            )
+            if (saved) SaveResult.Saved(stimulusId, bundles.map { it.question.questionId })
+            else SaveResult.Failed("Chapter CQ কার্ড সংরক্ষণ যাচাইয়ে ব্যর্থ হয়েছে")
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            SaveResult.Failed(error.message ?: error.javaClass.simpleName)
+        }
+    }
+
+    override suspend fun updateGroup(containerId: String, input: GroupEditInput): UpdateResult {
+        if (containerId.isBlank() || dao.chapterExists(containerId) != 1) return UpdateResult.GroupMissing
+        val snapshot = input.copy(topicId = containerId)
+        val original = loadGroup(containerId, snapshot.groupKey) ?: return UpdateResult.GroupMissing
+        val checked = when (val value = QuestionEditRules.check(original, snapshot)) {
+            QuestionEditRules.Checked.NoChange -> return UpdateResult.NoChange
+            QuestionEditRules.Checked.BlankedStimulus -> return UpdateResult.BlankedStimulus
+            is QuestionEditRules.Checked.BlankedQuestion -> return UpdateResult.BlankedQuestion(value.label)
+            is QuestionEditRules.Checked.MissingText -> return UpdateResult.MissingQuestionText(value.label)
+            is QuestionEditRules.Checked.TooLong -> return UpdateResult.TooLong(value.field)
+            QuestionEditRules.Checked.BadRating -> return UpdateResult.Failed("রেটিং ১ থেকে ৫-এর মধ্যে হতে হবে")
+            QuestionEditRules.Checked.BadBoard -> return UpdateResult.Failed("বোর্ড বা সাল ঠিক নেই")
+            QuestionEditRules.Checked.BadCategories -> return UpdateResult.Failed("ক্যাটাগরি আইডি সঠিক নয়")
+            QuestionEditRules.Checked.BadDeletion -> return UpdateResult.Failed("মুছে ফেলা প্রশ্নটি এই কার্ডের অংশ নয় অথবা কার্ড খালি হয়ে যাবে")
+            is QuestionEditRules.Checked.Ok -> value
+        }
+        return try {
+            if (QuestionGroupKey.parse(snapshot.groupKey) == null) return UpdateResult.GroupMissing
+            val expectedIds = original.subQuestions.map { it.id }
+            val existingRows = expectedIds.associateWith { dao.question(it) ?: return UpdateResult.GroupMissing }
+            val now = clock()
+            val textChanges = checked.updates.associateBy { it.questionId }
+            val ratingChanges = checked.ratingUpdates.associate { it.questionId to it.change.value }
+            val boardChanges = checked.boardUpdates.associate { it.questionId to it.change.tags }
+            val metaChanges = checked.metadataUpdates.associateBy { it.questionId }
+            val solutionChanges = checked.solutionUpdates.associate { it.questionId to it.parts }
+            val categoryChanges = checked.categoryUpdates.associate { it.questionId to it.categoryIds }
+            val addByLabel = checked.adds.associateBy { it.label }
+            val bundles = ArrayList<ChapterCqQuestionWriteBundle>()
+            for (sub in original.subQuestions) {
+                if (sub.id in checked.deletes) continue
+                val old = existingRows.getValue(sub.id)
+                val textUpdate = textChanges[sub.id]
+                val meta = metaChanges[sub.id]
+                val label = sub.label ?: return UpdateResult.Failed("অজানা প্রশ্ন label সম্পাদনা করা যাবে না")
+                val row = old.copy(
+                    questionText = textUpdate?.text ?: old.questionText,
+                    shortAnswer = textUpdate?.answer ?: old.shortAnswer,
+                    marks = meta?.marks ?: old.marks,
+                    rating = if (sub.id in ratingChanges) ratingChanges[sub.id]?.toLong() else old.rating,
+                    updatedAt = now,
+                )
+                val oldParts = dao.solutionParts(sub.id)
+                val ordered = snapshot.solutionPartsByLabel?.get(label)
+                val textOnly = solutionChanges[sub.id]
+                val parts = when {
+                    ordered != null -> ordered.sortedBy { it.position }.mapIndexed { index, part ->
+                        ChapterCqSolutionPartsEntity(part.partId, sub.id, index.toLong(), part.partType, part.textContent, part.imageId, now)
+                    }
+                    textOnly != null -> textOnly.mapIndexed { index, text ->
+                        ChapterCqSolutionPartsEntity(newId("ccsp"), sub.id, index.toLong(), "TEXT", text, null, now)
+                    }
+                    else -> oldParts
+                }
+                val boards = (boardChanges[sub.id]?.mapIndexed { index, tag ->
+                    ChapterCqQuestionBoardsEntity(newId("ccqb"), sub.id, tag.boardCode, tag.year.toLong(), index.toLong())
+                } ?: dao.questionBoards(sub.id))
+                val categories = (categoryChanges[sub.id]?.map { ChapterCqQuestionCategoryLinksEntity(sub.id, it, now) }
+                    ?: dao.questionCategories(sub.id))
+                bundles += ChapterCqQuestionWriteBundle(row, parts, boards, categories)
+            }
+            for ((label, add) in addByLabel) {
+                val qid = newId("ccq")
+                val groupSortOrder = original.subQuestions.minOfOrNull { existingRows.getValue(it.id).sortOrder } ?: 0L
+                val row = ChapterCqQuestionsEntity(qid, 0L, original.stimulusId, containerId, label.letter,
+                    add.marks, add.text, add.shortAnswer, checked.addRatings[label]?.toLong(), groupSortOrder, now, now)
+                val ordered = snapshot.solutionPartsByLabel?.get(label)
+                    ?: add.solutionParts.mapIndexed { index, text -> QuestionSolutionPart(newId("ccsp"), "TEXT", index.toLong(), textContent = text) }
+                val parts = ordered.sortedBy { it.position }.mapIndexed { index, part ->
+                    ChapterCqSolutionPartsEntity(part.partId, qid, index.toLong(), part.partType, part.textContent, part.imageId, now)
+                }
+                val boards = (checked.addBoards[label].orEmpty()).mapIndexed { index, tag ->
+                    ChapterCqQuestionBoardsEntity(newId("ccqb"), qid, tag.boardCode, tag.year.toLong(), index.toLong())
+                }
+                val categories = checked.addCategories[label].orEmpty().map { ChapterCqQuestionCategoryLinksEntity(qid, it, now) }
+                bundles += ChapterCqQuestionWriteBundle(row, parts, boards, categories)
+            }
+            val stimulusId = original.stimulusId
+            val stimulusRow = if (stimulusId == null) null else {
+                val old = dao.stimulus(stimulusId) ?: return UpdateResult.GroupMissing
+                old.copy(
+                    stimulusText = checked.stimulusText ?: old.stimulusText,
+                    referenceText = checked.referenceText ?: old.referenceText,
+                    rating = if (checked.stimulusRating != null) checked.stimulusRating.value?.toLong() else old.rating,
+                    updatedAt = now,
+                )
+            }
+            val stimulusBoards = if (checked.stimulusBoards != null) checked.stimulusBoards.tags.mapIndexed { index, tag ->
+                ChapterCqStimulusBoardsEntity(newId("ccsb"), stimulusId!!, tag.boardCode, tag.year.toLong(), index.toLong())
+            } else null
+            val stimulusImages = snapshot.stimulusImages?.mapIndexed { index, item ->
+                ChapterCqStimulusImagesEntity(stimulusId ?: return UpdateResult.Failed("এই কার্ডে উদ্দীপক নেই"), item.imageId, index.toLong(), item.placement)
+            }
+            val ownerId = com.questionbank.app.domain.cq.CqScopeSpec.CHAPTER.editDraftOwnerId(snapshot.groupKey)
+            val draftKey = com.questionbank.app.domain.cq.CqScopeSpec.CHAPTER.editorDraftKey(ownerId)
+            val actualDraftKey = snapshot.editorDraftKey ?: draftKey
+            val parsedGroup = QuestionGroupKey.parse(snapshot.groupKey) ?: return UpdateResult.GroupMissing
+            val singleIds = (parsedGroup as? QuestionGroupKey.Parsed.Single)?.let { listOf(it.id) }.orEmpty()
+            val stimulusIds = (parsedGroup as? QuestionGroupKey.Parsed.Stimulus)?.let { listOf(it.id) }.orEmpty()
+            val (saved, _) = withImageCleanup(
+                collectImageIds = {
+                    dao.imageIdsForQuestionGroupsInChapter(containerId, singleIds, stimulusIds) +
+                        draftImageIds(sharedDao.metadata(actualDraftKey)).toList()
+                },
+                commitDatabase = {
+                    beforeWrite()
+                    dao.updateChapterGroup(
+                        chapterId = containerId,
+                        groupKey = snapshot.groupKey,
+                        expectedQuestionIds = expectedIds,
+                        stimulusRow = stimulusRow,
+                        stimulusBoards = stimulusBoards,
+                        stimulusImages = stimulusImages,
+                        stimulusCategoryIds = checked.stimulusCategoryIds,
+                        questionRows = bundles,
+                        deleteQuestionIds = checked.deletes,
+                        draftKey = actualDraftKey,
+                    )
+                },
+            )
+            if (saved) UpdateResult.Updated
+            else UpdateResult.Failed("কার্ডের বর্তমান ডেটা বদলে গেছে বা সংরক্ষণ যাচাই ব্যর্থ হয়েছে")
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            UpdateResult.Failed(error.message ?: error.javaClass.simpleName)
+        }
+    }
+
+    override suspend fun duplicateGroup(containerId: String, groupKey: String): SaveResult =
+        copyGroupToContainer(containerId, groupKey, containerId)
+
+    override suspend fun copyGroupToContainer(sourceContainerId: String, groupKey: String, targetContainerId: String): SaveResult {
+        if (sourceContainerId.isBlank() || targetContainerId.isBlank()) return SaveResult.TopicMissing
+        val group = loadGroup(sourceContainerId, groupKey) ?: return SaveResult.Failed("উৎস কার্ড পাওয়া যায়নি")
+        val blocks = group.subQuestions.map { sub ->
+            val label = sub.label ?: return SaveResult.Failed("কার্ডে অজানা label রয়েছে")
+            SubQuestionInput(
+                label = label,
+                text = sub.text,
+                shortAnswer = sub.shortAnswer,
+                questionTypeId = label.typeId,
+                marks = sub.marks,
+                solutionParts = sub.solutionParts,
+            )
+        }
+        val solutionParts = group.subQuestions.associate { sub ->
+            val label = sub.label ?: return SaveResult.Failed("কার্ডে অজানা label রয়েছে")
+            val parts = sub.orderedSolutionParts.ifEmpty {
+                sub.solutionParts.mapIndexed { index, text -> QuestionSolutionPart("", "TEXT", index.toLong(), textContent = text) }
+            }
+            label to parts.mapIndexed { index, part ->
+                part.copy(partId = newId("ccsp"), position = index.toLong())
+            }
+        }
+        val input = QuestionGroupInput(
+            topicId = targetContainerId,
+            stimulusText = group.stimulusText,
+            subQuestions = blocks,
+            ratings = RatingsInput(
+                stimulus = group.stimulusRating,
+                byLabel = group.subQuestions.mapNotNull { sub -> sub.label?.let { it to sub.rating } }.toMap(),
+            ),
+            boards = BoardsInput(
+                stimulus = group.stimulusBoards,
+                byLabel = group.subQuestions.mapNotNull { sub -> sub.label?.let { it to sub.boards } }.toMap(),
+            ),
+            referenceText = group.referenceText,
+            categoriesByLabel = group.subQuestions.mapNotNull { sub -> sub.label?.let { it to sub.categoryIds } }.toMap(),
+            stimulusImages = group.stimulusImages,
+            solutionPartsByLabel = solutionParts,
+            stimulusCategoryIds = group.stimulusCategoryIds,
+        )
+        return saveGroup(targetContainerId, input)
+    }
+
+    private fun draftImageIds(raw: List<String>): List<String> = raw.flatMap(::draftImageIdsFromJson).distinct()
+
+    private fun draftImageIds(raw: String?): Set<String> = raw?.let(::draftImageIdsFromJson)?.toSet().orEmpty()
+
+    private fun draftImageIdsFromJson(raw: String): List<String> {
+        if (raw.isBlank()) return emptyList()
+        val draft = runCatching { com.questionbank.app.domain.editor.EditorSessionDraftCodec.decode(raw) }.getOrNull()
+            ?.takeIf { it.scope == com.questionbank.app.domain.editor.EditorScope.CHAPTER_CQ }
+            ?: return emptyList()
+        return buildList {
+            draft.stimulus.images.forEach { it.imageId.takeIf(String::isNotBlank)?.let(::add) }
+            draft.questionBlocks.flatMap { it.solutionParts }.forEach { it.imageId?.takeIf(String::isNotBlank)?.let(::add) }
+        }
+    }
+
+    private fun newId(prefix: String): String = "${prefix}_${UUID.randomUUID()}"
+
+    override suspend fun setStimulusCategories(
+        containerId: String,
+        stimulusId: String?,
+        singleQuestionId: String?,
+        categoryIds: List<String>,
+    ): Boolean = try {
+        if (containerId.isBlank()) return false
+        beforeWrite()
+        dao.replaceCardCategories(containerId, stimulusId, singleQuestionId, categoryIds, clock())
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        false
     }
 
     override suspend fun deleteGroup(containerId: String, groupKey: String): Boolean =
@@ -148,8 +512,17 @@ class ChapterCqQuestionStoreImpl(
         ) return false
 
         return try {
-            beforeWrite()
-            dao.deleteQuestionGroupsInChapter(containerId, singleQuestionIds, stimulusIds)
+            val (deleted, _) = withImageCleanup(
+                collectImageIds = {
+                    dao.imageIdsForQuestionGroupsInChapter(containerId, singleQuestionIds, stimulusIds) +
+                        dao.editorDraftJsonForGroups(containerId, singleQuestionIds, stimulusIds).flatMap(::draftImageIds)
+                },
+                commitDatabase = {
+                    beforeWrite()
+                    dao.deleteQuestionGroupsInChapter(containerId, singleQuestionIds, stimulusIds)
+                },
+            )
+            deleted
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -220,5 +593,6 @@ class ChapterCqQuestionStoreImpl(
     private data class StimulusMeta(
         val boards: Map<String, List<com.questionbank.app.data.local.entity.ChapterCqStimulusBoardsEntity>>,
         val references: Map<String, String>,
+        val categories: Map<String, List<String>>,
     )
 }

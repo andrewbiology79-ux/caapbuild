@@ -26,7 +26,7 @@ abstract class CategoryDataDao {
     abstract suspend fun setChapterCategoryArchived(id: String, archived: Long, now: Long): Int
     @Query("SELECT (SELECT COUNT(*) FROM type_cq_question_category_links WHERE category_id = :id) + (SELECT COUNT(*) FROM type_cq_stimulus_category_links WHERE category_id = :id)")
     abstract suspend fun typeCategoryLinkCount(id: String): Int
-    @Query("SELECT COUNT(*) FROM chapter_cq_question_category_links WHERE category_id = :id")
+    @Query("SELECT (SELECT COUNT(*) FROM chapter_cq_question_category_links WHERE category_id = :id) + (SELECT COUNT(*) FROM chapter_cq_stimulus_category_links WHERE category_id = :id)")
     abstract suspend fun chapterCategoryLinkCount(id: String): Int
     @Transaction
     open suspend fun archiveTypeIfUnused(id: String, now: Long): Boolean {
@@ -80,6 +80,18 @@ abstract class CategoryDataDao {
     @Query("DELETE FROM chapter_cq_question_category_links WHERE category_id = :sourceId")
     abstract suspend fun deleteChapterLinks(sourceId: String)
 
+    @Query("UPDATE chapter_cq_questions SET updated_at = :now WHERE question_id IN (SELECT question_id FROM chapter_cq_question_category_links WHERE category_id = :sourceId)")
+    abstract suspend fun touchChapterQuestionsOfCategory(sourceId: String, now: Long): Int
+
+    @Query("UPDATE chapter_cq_stimuli SET updated_at = :now WHERE stimulus_id IN (SELECT stimulus_id FROM chapter_cq_stimulus_category_links WHERE category_id = :sourceId)")
+    abstract suspend fun touchChapterStimuliOfCategory(sourceId: String, now: Long): Int
+
+    @Query("INSERT OR IGNORE INTO chapter_cq_stimulus_category_links(stimulus_id, category_id, assigned_at) SELECT stimulus_id, :targetId, assigned_at FROM chapter_cq_stimulus_category_links WHERE category_id = :sourceId")
+    abstract suspend fun copyChapterStimulusLinks(sourceId: String, targetId: String)
+
+    @Query("DELETE FROM chapter_cq_stimulus_category_links WHERE category_id = :sourceId")
+    abstract suspend fun deleteChapterStimulusLinks(sourceId: String)
+
     @Transaction
     open suspend fun reassignAndArchiveType(sourceId: String, targetId: String, now: Long): Boolean {
         if (sourceId == targetId || activeTypeCategory(sourceId) == 0 || activeTypeCategory(targetId) == 0) return false
@@ -97,8 +109,13 @@ abstract class CategoryDataDao {
     @Transaction
     open suspend fun reassignAndArchiveChapter(sourceId: String, targetId: String, now: Long): Boolean {
         if (sourceId == targetId || activeChapterCategory(sourceId) == 0 || activeChapterCategory(targetId) == 0) return false
+        // Touch both parent tables while the old link rows still exist so their observed projections invalidate.
+        touchChapterQuestionsOfCategory(sourceId, now)
+        touchChapterStimuliOfCategory(sourceId, now)
         copyChapterLinks(sourceId, targetId)
+        copyChapterStimulusLinks(sourceId, targetId)
         deleteChapterLinks(sourceId)
+        deleteChapterStimulusLinks(sourceId)
         archiveChapterCategory(sourceId, now)
         return true
     }

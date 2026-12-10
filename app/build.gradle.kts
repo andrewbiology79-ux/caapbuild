@@ -13,8 +13,8 @@ android {
         applicationId = "com.questionbank.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 114
-        versionName = "0.2.109-chapter-cq-part1-fixes"
+        versionCode = 116
+        versionName = "0.2.111-chapter-cq-source-audit-fixes"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -44,7 +44,7 @@ android {
     sourceSets {
         // Step 7ক: the AI instruction file lives once, in src/main/assets (shipped in the APK); the unit tests read the same file as a resource.
         getByName("test") { resources.srcDirs("../database", "src/main/assets") }
-        // Review fix (Finding 7): RoomMigration1To2Test builds the version-1 database from the exported Room schema 1.json (test APK assets).
+        // Review fix (Finding 7): RoomMigration1To3Test builds the version-1 database from the exported Room schema 1.json (test APK assets).
         getByName("androidTest") { assets.srcDir("$projectDir/schemas") }
     }
 

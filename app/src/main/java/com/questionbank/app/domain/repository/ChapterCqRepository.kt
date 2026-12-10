@@ -14,6 +14,10 @@ import com.questionbank.app.domain.question.QuestionStimulusImage
 import com.questionbank.app.domain.hierarchy.AddResult
 import com.questionbank.app.domain.hierarchy.EditResult
 import com.questionbank.app.domain.hierarchy.HierarchyRow
+import com.questionbank.app.domain.hierarchy.DeleteCounts
+import com.questionbank.app.domain.hierarchy.CascadeDeleteResult
+import com.questionbank.app.domain.hierarchy.HierarchyImportResult
+import com.questionbank.app.domain.hierarchy.JsonSubject
 import com.questionbank.app.data.local.entity.ChapterCqQuestionBoardsEntity
 import com.questionbank.app.data.local.entity.ChapterCqQuestionCategoryLinksEntity
 import kotlinx.coroutines.flow.Flow
@@ -65,6 +69,11 @@ interface ChapterCqRepository {
     suspend fun deleteChapterItem(chapterId: String): EditResult
     suspend fun reorderSubjectItems(orderedIds: List<String>): EditResult
     suspend fun reorderChapterItems(subjectId: String, orderedIds: List<String>): EditResult
+    /** Chapter_CQ hierarchy JSON import: topic nodes are explicitly omitted with a preview/result warning. */
+    suspend fun importSubjectsFromJson(items: List<JsonSubject>): HierarchyImportResult
+    /** Subject-level cascade, matching Type_CQ; chapter-level cascade is intentionally not provided. */
+    suspend fun countSubjectContents(subjectIds: List<String>): DeleteCounts
+    suspend fun deleteSubjectsWithContents(subjectIds: List<String>): CascadeDeleteResult
     suspend fun saveQuestionWithStimulus(
         question: ChapterCqQuestionsEntity,
         stimulus: ChapterCqStimuliEntity?,

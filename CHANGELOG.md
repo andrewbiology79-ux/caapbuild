@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.111 — Chapter CQ source audit fixes (partial; not release-ready)
+
+* Re-audited the delivered 0.2.110 ZIP against its Room/DAO/ViewModel/UI/test sources and the v3.11 plan. Corrected the earlier audit checklist: a 1,200-card Chapter core instrumented test already exists (source only; not executed), and stimulus-category filtering already has UI/domain logic (runtime/CI evidence remains pending).
+* Fixed the `CqScopeSpecTest` expectation so Chapter CQ correctly advertises stimulus categories; the Chapter scope still intentionally enables only selection and delete, not copy/cut/paste.
+* Updated the Chapter question-list menu to honor the Chapter capability flags; unsupported copy/cut/paste/duplicate actions remain disabled rather than appearing active.
+* Extended both group-draft collection and deletion queries to include the legacy standalone-question edit key `draft:chapter_cq:editor:edit:<questionId>`, preventing an orphan Draft from retaining image references after deleting a single-question card. Added an instrumented regression test source.
+* Added instrumented source coverage for Chapter question/stimulus category filtering and category reassign/archive across both link tables, including observer timestamp touches. These tests are written but NOT RUN.
+* Updated the old v1→v2-named migration regression to execute and validate the actual v1→v2→v3 chain. The dedicated v1→v3 test remains and exercises Chapter stimulus-category link FK behavior.
+* Corrected the delete confirmation/error text for paper references: a deleted source question becomes unlinked (`ON DELETE SET NULL`), while the saved paper snapshot remains.
+* Updated the stale canonical SQL source comment to schema v1.3 and aligned `AppSourceInfo` and version metadata to this delivery.
+* SQLite-local checks passed for the exact Chapter FTS `MATCH` query, migration 2→3 SQL, and Draft read/delete SQL. These are local SQLite/source checks, not Android Room/KSP or emulator test results.
+* **Build/JVM/Android tests NOT RUN**: Gradle 8.14.3 download still fails with `UnknownHostException` for `services.gradle.org`; Android SDK is not installed in this environment. Room-generated `3.json` must come from KSP/CI and is not hand-authored.
+* Room DB remains version 3. No test database or synthetic question data was added to production assets; fixtures remain inside test source. Chapter editor/draft flow, full shared screen integration, paging, clipboard cut/paste safety, and release evidence remain incomplete.
+
 ## 0.2.109 — Chapter CQ Part 1 audit fixes
 
 * Fixed the `AppContainer` Chapter store construction to use the named `beforeWrite` argument; the previous trailing lambda was incorrectly bound to the final `clock` parameter.

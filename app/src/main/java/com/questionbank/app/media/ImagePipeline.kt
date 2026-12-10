@@ -59,7 +59,7 @@ class ImagePipeline(
     private val recoveryGate = CompletableDeferred<Unit>()
     private val recoveryMutex = Mutex()
     private val integrityChecker = ImageIntegrityChecker()
-    private val referenceResolver = ImageReferenceResolver(mediaDao)
+    private val referenceResolver = ImageReferenceResolver(mediaDao, sharedDao)
     private val orphanCollector = OrphanMediaCollector()
 
     /** Backup/export entry point: fail with a visible timeout rather than waiting forever if recovery keeps failing. */
@@ -293,6 +293,126 @@ class ImagePipeline(
     }
     }
 
+/**
+ * Couples a Room hierarchy cascade to image-file cleanup. A durable delete intent is written before the
+ * caller's DB transaction, so process death between DB commit and file cleanup is recoverable at startup.
+ * The shared media mutation lock prevents draft/image writes from racing this transaction.
+ */
+    suspend fun <T> runCascadeWithImageCleanup(
+        imageIds: List<String>,
+        scope: ImageScope,
+        commitDatabase: suspend () -> T,
+    ): Pair<T, Int> {
+        // Await startup recovery BEFORE taking the mutation lock; startup recovery itself needs that lock.
+        recoveryGate.await()
+        return MediaSnapshotCoordinator.withMutation {
+        val now = System.currentTimeMillis()
+        val intents = imageIds.distinct().mapNotNull { id ->
+            val row = metadata(scope, id) ?: return@mapNotNull null
+            val operationId = "op_${UUID.randomUUID()}"
+            val payload = encodeMetadata(scope, row)
+            recordOperation(OperationJournalEntity(operationId, "IMAGE_DELETE_AFTER_REFERENCES", scope.journalValue, payload, "PENDING", now, now))
+            operationId to row
+        }
+        val committed = try {
+            commitDatabase()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            // Keep intents pending: the transaction may have committed immediately before cancellation.
+            throw cancelled
+        } catch (error: Exception) {
+            intents.forEach { (operationId, row) ->
+                runCatching { updateOperation(operationId, "FAILED", encodeMetadata(scope, row), System.currentTimeMillis()) }
+            }
+            throw error
+        }
+        var removed = 0
+        for ((operationId, row) in intents) {
+            val file = safeFile(row.relativePath)
+            val trash = File(file.parentFile, "${row.imageId}.delete.tmp")
+            try {
+                if (referenceResolver.referenceCount(row.imageId, scope) != 0) {
+                    updateOperation(operationId, "FAILED", encodeMetadata(scope, row), System.currentTimeMillis())
+                    continue
+                }
+                if (file.exists()) atomicMove(file, trash)
+                beforeWrite()
+                check(referenceResolver.deleteIfUnreferenced(row.imageId, scope)) { "ছবিটি অন্য রেফারেন্সে ব্যবহৃত হচ্ছে" }
+                trash.delete()
+                check(updateOperation(operationId, "COMMITTED", encodeMetadata(scope, row), System.currentTimeMillis()) == 1)
+                removed++
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                if (trash.exists() && !file.exists()) runCatching { atomicMove(trash, file) }
+                throw cancelled
+            } catch (_: Exception) {
+                if (trash.exists() && !file.exists()) runCatching { atomicMove(trash, file) }
+                // The database is already committed. Keep PENDING so startup recovery retries; report the
+                // actual number removed without falsely claiming the Room transaction was rolled back.
+            }
+        }
+        committed to removed
+        }
+    }
+
+/**
+ * Runs a database mutation that may release image references. Collection, intent creation and the
+ * caller transaction share the same mutation lock, so a concurrent editor cannot add an image
+ * reference between the preflight query and commit. Pending intents are replayed after process death.
+ */
+    suspend fun <T> runMutationWithImageCleanup(
+        scope: ImageScope,
+        collectImageIds: suspend () -> List<String>,
+        commitDatabase: suspend () -> T,
+    ): Pair<T, Int> {
+        recoveryGate.await()
+        return MediaSnapshotCoordinator.withMutation {
+            withContext(Dispatchers.IO) {
+            val now = System.currentTimeMillis()
+            val intents = collectImageIds().distinct().mapNotNull { id ->
+                val row = metadata(scope, id) ?: return@mapNotNull null
+                val operationId = "op_${UUID.randomUUID()}"
+                val payload = encodeMetadata(scope, row)
+                recordOperation(OperationJournalEntity(operationId, "IMAGE_DELETE_AFTER_REFERENCES", scope.journalValue, payload, "PENDING", now, now))
+                operationId to row
+            }
+            val committed = try {
+                commitDatabase()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                // Leave durable intents pending; startup recovery determines whether Room committed.
+                throw cancelled
+            } catch (error: Exception) {
+                intents.forEach { (operationId, row) ->
+                    runCatching { updateOperation(operationId, "FAILED", encodeMetadata(scope, row), System.currentTimeMillis()) }
+                }
+                throw error
+            }
+            var removed = 0
+            for ((operationId, row) in intents) {
+                val file = safeFile(row.relativePath)
+                val trash = File(file.parentFile, "${row.imageId}.delete.tmp")
+                try {
+                    if (referenceResolver.referenceCount(row.imageId, scope) != 0) {
+                        updateOperation(operationId, "FAILED", encodeMetadata(scope, row), System.currentTimeMillis())
+                        continue
+                    }
+                    if (file.exists()) atomicMove(file, trash)
+                    beforeWrite()
+                    check(referenceResolver.deleteIfUnreferenced(row.imageId, scope))
+                    trash.delete()
+                    check(updateOperation(operationId, "COMMITTED", encodeMetadata(scope, row), System.currentTimeMillis()) == 1)
+                    removed++
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    if (trash.exists() && !file.exists()) runCatching { atomicMove(trash, file) }
+                    throw cancelled
+                } catch (_: Exception) {
+                    if (trash.exists() && !file.exists()) runCatching { atomicMove(trash, file) }
+                    // Leave the operation pending; startup recovery retries it.
+                }
+            }
+            committed to removed
+            }
+        }
+    }
+
 /** Refuses to delete an image while a stimulus or solution still refers to it. */
     suspend fun deleteImage(id: String, scope: ImageScope): Boolean {
         recoveryGate.await()
@@ -335,7 +455,7 @@ class ImagePipeline(
 /** Replays interrupted imports/transforms/deletes using their immutable journal payloads. */
     suspend fun recoverPendingOperations() = withContext(Dispatchers.IO) {
         mediaDao // force database holder before replay
-        val imageOperationTypes = setOf("IMAGE_IMPORT", "IMAGE_TRANSFORM", "IMAGE_DELETE")
+        val imageOperationTypes = setOf("IMAGE_IMPORT", "IMAGE_TRANSFORM", "IMAGE_DELETE", "IMAGE_DELETE_AFTER_REFERENCES")
         for (operation in sharedDao.pendingOperations().filter { it.operationType in imageOperationTypes }) {
             val scope = runCatching { ImageScope.valueOf(operation.scope) }.getOrNull() ?: continue
             val now = System.currentTimeMillis()
@@ -375,6 +495,39 @@ class ImagePipeline(
                             updateOperation(operation.operationId, "FAILED", operation.payloadJson, now)
                         }
                     }
+                    "IMAGE_DELETE_AFTER_REFERENCES" -> {
+                        // A hierarchy cascade records this intent BEFORE the Room delete transaction. If the process
+                        // dies after the DB commit, this branch finishes the filesystem half. If the DB transaction
+                        // never committed, references remain and the image is safely retained.
+                        val row = metadataFromPayload(scope, operation.payloadJson)
+                        val file = safeFile(row.relativePath)
+                        val trash = File(file.parentFile, "${row.imageId}.delete.tmp")
+                        when {
+                            !metadataExists(scope, row.imageId) -> {
+                                file.delete(); trash.delete()
+                                updateOperation(operation.operationId, "COMMITTED", operation.payloadJson, now)
+                            }
+                            referenceResolver.referenceCount(row.imageId, scope) != 0 -> {
+                                updateOperation(operation.operationId, "FAILED", operation.payloadJson, now)
+                            }
+                            else -> {
+                                try {
+                                    if (file.exists()) atomicMove(file, trash)
+                                    beforeWrite()
+                                    check(referenceResolver.deleteIfUnreferenced(row.imageId, scope))
+                                    trash.delete()
+                                    updateOperation(operation.operationId, "COMMITTED", operation.payloadJson, now)
+                                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                    if (trash.exists() && !file.exists()) runCatching { atomicMove(trash, file) }
+                                    throw cancelled
+                                } catch (_: Exception) {
+                                    // Keep the durable intent PENDING. The next app start retries this
+                                    // filesystem half; marking FAILED here would strand committed cascades.
+                                    if (trash.exists() && !file.exists()) runCatching { atomicMove(trash, file) }
+                                }
+                            }
+                        }
+                    }
                     "IMAGE_DELETE" -> {
                         val row = metadataFromPayload(scope, operation.payloadJson)
                         val file = safeFile(row.relativePath)
@@ -399,6 +552,8 @@ class ImagePipeline(
                     }
                     else -> updateOperation(operation.operationId, "FAILED", operation.payloadJson, now)
                 }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
             } catch (_: Exception) {
                 updateOperation(operation.operationId, "FAILED", operation.payloadJson, now)
             }
@@ -435,7 +590,7 @@ class ImagePipeline(
         }
 
         // Do not collect files that belong to an operation still in progress.
-        val imageOperationTypes = setOf("IMAGE_IMPORT", "IMAGE_TRANSFORM", "IMAGE_DELETE")
+        val imageOperationTypes = setOf("IMAGE_IMPORT", "IMAGE_TRANSFORM", "IMAGE_DELETE", "IMAGE_DELETE_AFTER_REFERENCES")
         val activeIds = sharedDao.pendingOperations()
             .filter { it.operationType in imageOperationTypes }
             .mapNotNull { operation -> runCatching { JSONObject(operation.payloadJson).optString("imageId").takeIf { id -> id.isNotBlank() } }.getOrNull() }

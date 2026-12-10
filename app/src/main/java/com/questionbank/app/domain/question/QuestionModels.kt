@@ -230,6 +230,8 @@ data class GroupEditInput(
     val stimulusImages: List<QuestionStimulusImage>? = null,
     /** Null preserves the current mixed solution content; a label entry replaces that complete ordered sequence. */
     val solutionPartsByLabel: Map<CqLabel, List<QuestionSolutionPart>>? = null,
+    /** Null keeps the card stimulus category set; a list (including empty) replaces it atomically. */
+    val stimulusCategoryIds: List<String>? = null,
 )
 
 data class QuestionMetaUpdate(val questionId: String, val label: CqLabel, val questionTypeId: String, val marks: Double)

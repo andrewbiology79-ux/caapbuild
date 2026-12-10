@@ -25,8 +25,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.questionbank.app.data.local.entity.TypeCqQuestionCategoriesEntity
-import com.questionbank.app.data.local.entity.TypeCqQuestionTypesEntity
+import com.questionbank.app.domain.cq.CqCategory
+import com.questionbank.app.domain.cq.CqQuestionTypeOption
 import com.questionbank.app.domain.question.BoardFilter
 import com.questionbank.app.ui.format.toBengali
 
@@ -37,17 +37,18 @@ import com.questionbank.app.ui.format.toBengali
 @Composable
 fun QuestionFilterBar(
     filter: BoardFilter,
-    categories: List<TypeCqQuestionCategoriesEntity>,
-    types: List<TypeCqQuestionTypesEntity>,
+    categories: List<CqCategory>,
+    types: List<CqQuestionTypeOption>,
     onChange: (BoardFilter) -> Unit,
+    showQuestionTypeSelector: Boolean = true,
 ) {
     var categoryDialog by rememberSaveable { mutableStateOf(false) }
     var stimulusCategoryDialog by rememberSaveable { mutableStateOf(false) }
     var ratingDialog by rememberSaveable { mutableStateOf(false) }
     var typeDialog by rememberSaveable { mutableStateOf(false) }
-    val categoryName = categories.firstOrNull { it.categoryId == filter.categoryId }?.name ?: "সব"
-    val stimulusCategoryName = categories.firstOrNull { it.categoryId == filter.stimulusCategoryId }?.name ?: "সব"
-    val typeName = types.firstOrNull { it.questionTypeId == filter.questionTypeId }?.label ?: "সব"
+    val categoryName = categories.firstOrNull { it.id == filter.categoryId }?.name ?: "সব"
+    val stimulusCategoryName = categories.firstOrNull { it.id == filter.stimulusCategoryId }?.name ?: "সব"
+    val typeName = types.firstOrNull { it.id == filter.questionTypeId }?.label ?: "সব"
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 3.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -55,14 +56,16 @@ fun QuestionFilterBar(
         FilterChip(selected = filter.categoryId != null, onClick = { categoryDialog = true }, label = { Text("দাগের ক্যাটাগরি: $categoryName") })
         FilterChip(selected = filter.stimulusCategoryId != null, onClick = { stimulusCategoryDialog = true }, label = { Text("উদ্দীপকের ক্যাটাগরি: $stimulusCategoryName") })
         FilterChip(selected = filter.rating != null, onClick = { ratingDialog = true }, label = { Text("রেটিং: ${filter.rating?.toBengali() ?: "সব"}") })
-        FilterChip(selected = filter.questionTypeId != null, onClick = { typeDialog = true }, label = { Text("ধরন: $typeName") })
+        if (showQuestionTypeSelector) {
+            FilterChip(selected = filter.questionTypeId != null, onClick = { typeDialog = true }, label = { Text("ধরন: $typeName") })
+        }
     }
     if (categoryDialog) AlertDialog(
         onDismissRequest = { categoryDialog = false }, title = { Text("দাগের ক্যাটাগরি দিয়ে ছাঁকুন") },
         text = { Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
             FilterOption("সব ক্যাটাগরি", filter.categoryId == null) { categoryDialog = false; onChange(filter.copy(categoryId = null)) }
-            categories.filter { it.isArchived == 0L || it.categoryId == filter.categoryId }.forEach { row ->
-                FilterOption(row.name, filter.categoryId == row.categoryId) { categoryDialog = false; onChange(filter.copy(categoryId = row.categoryId)) }
+            categories.filter { !it.archived || it.id == filter.categoryId }.forEach { row ->
+                FilterOption(row.name, filter.categoryId == row.id) { categoryDialog = false; onChange(filter.copy(categoryId = row.id)) }
             }
         } }, confirmButton = {}, dismissButton = { TextButton(onClick = { categoryDialog = false }) { Text("বন্ধ") } },
     )
@@ -70,8 +73,8 @@ fun QuestionFilterBar(
         onDismissRequest = { stimulusCategoryDialog = false }, title = { Text("উদ্দীপকের ক্যাটাগরি দিয়ে ছাঁকুন") },
         text = { Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
             FilterOption("সব ক্যাটাগরি", filter.stimulusCategoryId == null) { stimulusCategoryDialog = false; onChange(filter.copy(stimulusCategoryId = null)) }
-            categories.filter { it.isArchived == 0L || it.categoryId == filter.stimulusCategoryId }.forEach { row ->
-                FilterOption(row.name, filter.stimulusCategoryId == row.categoryId) { stimulusCategoryDialog = false; onChange(filter.copy(stimulusCategoryId = row.categoryId)) }
+            categories.filter { !it.archived || it.id == filter.stimulusCategoryId }.forEach { row ->
+                FilterOption(row.name, filter.stimulusCategoryId == row.id) { stimulusCategoryDialog = false; onChange(filter.copy(stimulusCategoryId = row.id)) }
             }
         } }, confirmButton = {}, dismissButton = { TextButton(onClick = { stimulusCategoryDialog = false }) { Text("বন্ধ") } },
     )
@@ -80,12 +83,12 @@ fun QuestionFilterBar(
         text = { Column { FilterOption("সব রেটিং", filter.rating == null) { ratingDialog = false; onChange(filter.copy(rating = null)) }; (1..5).forEach { value -> FilterOption("রেটিং ${value.toBengali()}", filter.rating == value) { ratingDialog = false; onChange(filter.copy(rating = value)) } } } },
         confirmButton = {}, dismissButton = { TextButton(onClick = { ratingDialog = false }) { Text("বন্ধ") } },
     )
-    if (typeDialog) AlertDialog(
+    if (showQuestionTypeSelector && typeDialog) AlertDialog(
         onDismissRequest = { typeDialog = false }, title = { Text("প্রশ্নের ধরন দিয়ে ছাঁকুন") },
         text = { Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
             FilterOption("সব ধরন", filter.questionTypeId == null) { typeDialog = false; onChange(filter.copy(questionTypeId = null)) }
-            types.filter { it.isActive == 1L || it.questionTypeId == filter.questionTypeId }.forEach { row ->
-                FilterOption(row.label, filter.questionTypeId == row.questionTypeId) { typeDialog = false; onChange(filter.copy(questionTypeId = row.questionTypeId)) }
+            types.filter { it.active || it.id == filter.questionTypeId }.forEach { row ->
+                FilterOption(row.label, filter.questionTypeId == row.id) { typeDialog = false; onChange(filter.copy(questionTypeId = row.id)) }
             }
         } }, confirmButton = {}, dismissButton = { TextButton(onClick = { typeDialog = false }) { Text("বন্ধ") } },
     )

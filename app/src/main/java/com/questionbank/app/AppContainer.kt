@@ -4,6 +4,7 @@ import android.content.Context
 import com.questionbank.app.data.backup.BackupPrefs
 import com.questionbank.app.data.backup.BackupService
 import com.questionbank.app.data.local.QuestionBankDatabase
+import com.questionbank.app.data.local.chapterCqFtsMatch
 import com.questionbank.app.data.local.forceFullSync
 import com.questionbank.app.data.local.typeCqFtsMatch
 import com.questionbank.app.data.repository.TypeCqHierarchyRepositoryImpl
@@ -118,13 +119,26 @@ class AppContainer(private val appContext: Context) {
         ChapterCqQuestionStoreImpl(
             dao = database.chapterCqDataDao(),
             sharedDao = database.sharedDataDao(),
+            ftsMatch = { chapterId, match -> database.chapterCqFtsMatch(chapterId, match) },
             beforeWrite = { database.forceFullSync() },
+            withImageCleanup = { collect, commit ->
+                imagePipeline.runMutationWithImageCleanup(ImageScope.CHAPTER_CQ, collect, commit)
+            },
         )
     }
 
     /** Separate repositories preserve the Type_CQ / Chapter_CQ write boundary. */
     val typeCqData: TypeCqRepository by lazy { TypeCqRepositoryImpl(database.typeCqReferenceDao(), database.categoryDataDao(), database.sharedDataDao()) { database.forceFullSync() } }
-    val chapterCq: ChapterCqRepository by lazy { ChapterCqRepositoryImpl(database.chapterCqDataDao()) { database.forceFullSync() } }
+    val chapterCq: ChapterCqRepository by lazy {
+        ChapterCqRepositoryImpl(
+            dao = database.chapterCqDataDao(),
+            beforeWrite = { database.forceFullSync() },
+            withCascadeMediaJournal = { collect, commit ->
+                imagePipeline.runMutationWithImageCleanup(ImageScope.CHAPTER_CQ, collect, commit)
+            },
+            afterContentsDeleted = { selectedQuestions.pruneMissing() },
+        )
+    }
     /** Copy / cut clipboard of the Create list (step C). Lives here so it survives a tab change; it is lost when the app process ends. */
     val paperClipboard = kotlinx.coroutines.flow.MutableStateFlow<com.questionbank.app.domain.paper.PaperClipboard?>(null)
 
@@ -147,7 +161,24 @@ class AppContainer(private val appContext: Context) {
             beforeWrite = { database.forceFullSync() },
         )
     }
-    val editorDrafts: EditorDraftRepository by lazy { EditorDraftRepositoryImpl(database.sharedDataDao()) { database.forceFullSync() } }
+    val editorDrafts: EditorDraftRepository by lazy {
+        EditorDraftRepositoryImpl(
+            dao = database.sharedDataDao(),
+            beforeWrite = { database.forceFullSync() },
+            releaseDraftImages = { scope, imageIds ->
+                val imageScope = when (scope) {
+                    "type_cq" -> ImageScope.TYPE_CQ
+                    "chapter_cq" -> ImageScope.CHAPTER_CQ
+                    else -> null
+                }
+                if (imageScope != null) imageIds.forEach { imageId ->
+                    try { imagePipeline.deleteImage(imageId, imageScope) }
+                    catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                    catch (_: Exception) { /* image reference resolver prevents destructive cleanup */ }
+                }
+            },
+        )
+    }
     val categories: CategoryRepository by lazy { CategoryRepositoryImpl(database.categoryDataDao()) { database.forceFullSync() } }
     val media: MediaRepository by lazy { MediaRepositoryImpl(database.mediaDataDao()) { database.forceFullSync() } }
 

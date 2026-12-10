@@ -1,0 +1,63 @@
+QuestionBank — Chapter CQ
+Test / Recheck Report: v0.2.111-chapter-cq-source-audit-fixes
+Date: 10 December 2026
+Status: SOURCE AUDIT FIXES PRESENT / PARTIAL IMPLEMENTATION / NOT RELEASE-READY
+
+1. INPUT / ARCHIVE
+- Baseline: QuestionBank_RenderingPerformance_v0_2_110_ChapterCQ_Part2_3_Partial.zip
+- Baseline ZIP entries: 500
+- Baseline zipfile.testzip(): None (no corrupt archive member detected)
+- Working source copied from the exact baseline ZIP; no removed source paths.
+- .git/ metadata was not present in the baseline ZIP. .gitignore, gradlew, gradle-wrapper.jar, .github/workflows/android-build.yml, .github/workflows/android-instrumented.yml and scripts are retained.
+
+2. STATIC SOURCE CHECKS
+PASS (source inspection / file-level checks only):
+- AppSourceInfo ZIP/plan names and Gradle version fields updated for v0.2.111.
+- versionCode increments 115 → 116; Room database version remains 3.
+- CqScopeSpec.CHAPTER stimulus-category capability is true; unit-test expectation now matches it.
+- Chapter visible clipboard/duplicate actions are gated by the Chapter capability set (select/delete only).
+- Standalone-question legacy edit-draft key is included in both read-before-cleanup and delete-draft DAO SQL.
+- Paper delete wording follows Chapter paper FK ON DELETE SET NULL semantics.
+- Existing 1,200-card core instrumented test source confirmed; it is NOT reported as missing.
+- Existing stimulus-category filter UI/domain filtering path confirmed; new integration-test source covers stimulus and standalone cards.
+- New instrumented test source covers Chapter category reassign/archive across question and stimulus links.
+- Old RoomMigration1To2Test now requests the full v1→v2→v3 chain and expects user_version 3. Dedicated RoomMigration1To3Test remains present.
+- CanonicalDatabaseObjects schema source comment aligned to v1.3.
+- No production seed/test database or sample-question assets changed.
+
+3. LOCAL SQLITE SIMULATIONS — PASS
+- Exact ChapterCqDataDao draft SELECT/DELETE SQL, with a standalone question key and an unrelated card's draft: PASS. Selected question draft keys were selected and deleted while unrelated drafts remained.
+- Exact database/migrations/2_to_3_chapter_stimulus_category_links.sql executed against a minimal SQLite schema: PASS. Category delete while linked was rejected; stimulus deletion cascaded the link; integrity_check=ok; foreign_key_check empty.
+- Exact Chapter FTS5 query form using `f.chapter_cq_question_fts MATCH ?` and chapter_id constraint: PASS. It returned only the selected chapter's question.
+
+These are SQLite SQL simulations. They do NOT prove Room/KSP query generation, Android bundled SQLite runtime, or instrumented app behavior.
+
+4. GRADLE / ANDROID TESTS — NOT RUN
+- Attempted `./gradlew --version`.
+- Gradle wrapper tried to download Gradle 8.14.3 from services.gradle.org and failed before Gradle startup with java.net.UnknownHostException: services.gradle.org.
+- ANDROID_HOME and ANDROID_SDK_ROOT are unset; adb/emulator unavailable.
+- Therefore: testDebugUnitTest NOT RUN; compileDebugAndroidTestKotlin NOT RUN; assembleDebug NOT RUN; assembleRelease NOT RUN; connectedDebugAndroidTest NOT RUN; Room KSP generation NOT RUN.
+- Room schemas/3.json is not included as a hand-authored file. It must be produced by KSP/Room in CI and checked for schema/identity parity there.
+
+5. TEST SOURCES PRESENT BUT NOT EXECUTED
+- ChapterCqQuestionStoreTest.maps1200ChapterGroupsInStableDatabaseOrder()
+- ChapterCqQuestionStoreTest.deletingSingleQuestionGroupRemovesLegacyWorkspaceEditDraft()
+- ChapterCqQuestionStoreTest.stimulusAndSingleQuestionCategoriesArePersistedInTheirOwnChapterLinks()
+- ChapterCqQuestionStoreTest.chapterCategoryReassignCountsAndMovesQuestionAndStimulusLinksAtomically()
+- RoomMigration1To2Test.migrationKeepsOldRowsAcrossBothVersionsAndPassesRoomValidation()
+- RoomMigration1To3Test.migrationKeepsOldRowsAndCreatesBothStimulusCategoryTablesAndPassesRoomValidation()
+- CqScopeSpecTest now asserts Chapter hasStimulusCategories=true and only select/delete menu actions.
+
+6. KNOWN OPEN ITEMS / BLOCKERS
+- TypeCqQuestionStoreAdapterContractTest missing; 1,200-card core test exists but CI execution missing.
+- Shared Chapter New/Edit/Detail Editor and canonical EditorSessionDraft lifecycle not implemented/wired; Chapter +QA and Edit remain unavailable.
+- Global Search Chapter details still open the legacy dialog; do not delete that dialog/workspace yet.
+- Draft-image ownership and complete editor save/discard/expiry/process-death lifecycle remain incomplete.
+- No Room DAO PagingSource / room-paging / Pager / PagingData pipeline. The current 40-item expansion is UI display windowing over a full in-memory Flow<List<SavedGroup>>.
+- Clipboard copy/cut/paste is partial and deliberately disabled in the Chapter list pending atomic cut, retry semantics and media ownership proof.
+- Subject cascade and JSON hierarchy import have source implementations but require Chapter-specific integration, rollback, paper/media, clipboard/selection and malformed-input test execution.
+- No 1,200/5,000 Chapter UI performance benchmark, no Type CQ same-device baseline, and no screenshot/interaction parity evidence.
+- Backup v1/v2 compatibility E2 remains mandatory before real user data enters the database and before future schema changes.
+
+7. RELEASE DECISION
+NOT RELEASE-READY. This delivery fixes source-audit defects and corrects prior audit inaccuracies; it does not claim all plan parts are complete. GitHub Actions must run the complete build/JVM/instrumented suite and archive generated Room 3.json. Phone/emulator, visual parity, media crash-boundary, paging/performance and Type CQ regression evidence are required before closing Parts 2/3.

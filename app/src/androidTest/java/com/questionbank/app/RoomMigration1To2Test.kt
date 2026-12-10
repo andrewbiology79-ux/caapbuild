@@ -19,10 +19,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Review fix (Finding 7): the REAL Room 1 -> 2 migration, without room-testing (its serialization library clashed with the
- * app's at runtime). The version-1 database is built from the exported Room schema 1.json (tables, indices, room_master_table
- * with the v1 identity hash, user_version 1), filled with rows, then opened by Room with MIGRATION_1_2. Room itself validates
- * the migrated tables / foreign keys / index NAMES against its 2.json expectations and throws if they differ.
+ * Regression coverage for the original Type CQ rows across the current Room 1 -> 2 -> 3 migration chain.
+ * The version-1 database is built from exported schema 1.json and opened with both migrations. Room then validates the
+ * final version-3 schema. RoomMigration1To3Test additionally covers Chapter CQ's new stimulus-category table.
  */
 @RunWith(AndroidJUnit4::class)
 class RoomMigration1To2Test {
@@ -71,12 +70,12 @@ class RoomMigration1To2Test {
         Room.databaseBuilder(context, QuestionBankDatabase::class.java, dbName)
             .setDriver(BundledSQLiteDriver())
             .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
-            .addMigrations(QuestionBankDatabase.MIGRATION_1_2)
+            .addMigrations(QuestionBankDatabase.MIGRATION_1_2, QuestionBankDatabase.MIGRATION_2_3)
             .build()
             .also { room = it }
 
     @Test
-    fun migrationKeepsOldRowsCreatesTheStimulusLinkTableAndPassesRoomValidation() = runBlocking {
+    fun migrationKeepsOldRowsAcrossBothVersionsAndPassesRoomValidation() = runBlocking {
         createVersion1Database(
             listOf(
                 "INSERT INTO type_cq_subjects(subject_id, name, sort_order, created_at, updated_at) VALUES('s1', 'বিষয়', 0, 1, 1)",
@@ -91,14 +90,15 @@ class RoomMigration1To2Test {
             ),
         )
 
-        // Opening runs the real MIGRATION_1_2; Room validates the result against its schema and throws on any difference.
+        // Opening runs the real MIGRATION_1_2 + MIGRATION_2_3 chain; Room validates the current version-3 schema.
         val db = openWithMigration()
         db.useReaderConnection { c ->
             assertEquals(1L, c.scalarLong("SELECT COUNT(*) FROM type_cq_questions"))
             assertEquals(1L, c.scalarLong("SELECT COUNT(*) FROM type_cq_question_category_links WHERE question_id = 'q1' AND category_id = 'cat1' AND assigned_at = 5"))
             assertEquals(0L, c.scalarLong("SELECT COUNT(*) FROM type_cq_stimulus_category_links"))
             assertEquals(1L, c.scalarLong("SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'index_type_cq_stimulus_category_links_category_id_stimulus_id'"))
-            assertEquals(2L, c.scalarLong("PRAGMA user_version"))
+            assertEquals(3L, c.scalarLong("PRAGMA user_version"))
+            assertEquals(1L, c.scalarLong("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='chapter_cq_stimulus_category_links'"))
         }
         // the new table works and its foreign keys cascade
         db.useWriterConnection { c ->
