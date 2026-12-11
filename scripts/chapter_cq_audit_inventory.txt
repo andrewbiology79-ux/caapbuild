@@ -81,9 +81,6 @@ app/src/main/java/com/questionbank/app/ui/navigation/AppNavHost.kt
 app/src/main/java/com/questionbank/app/ui/paper/CreateScreen.kt
 app/src/main/java/com/questionbank/app/ui/paper/CreateViewModel.kt
 app/src/main/java/com/questionbank/app/ui/profile/PaperCategoryManagementScreen.kt
-app/src/main/java/com/questionbank/app/ui/question/ChapterCqQuestionDetailDialog.kt
-app/src/main/java/com/questionbank/app/ui/question/ChapterCqQuestionGroupCard.kt
-app/src/main/java/com/questionbank/app/ui/question/ChapterCqWorkspaceScreen.kt
 app/src/main/java/com/questionbank/app/ui/question/EditorDesign.kt
 app/src/main/java/com/questionbank/app/ui/question/FilterDesignScreen.kt
 app/src/main/java/com/questionbank/app/ui/question/GlobalSearchScreen.kt

@@ -86,7 +86,6 @@ import com.questionbank.app.domain.paper.SelectedQuestions
 import com.questionbank.app.domain.question.QuestionGroupKey
 import com.questionbank.app.ui.question.FilterDesignScreen
 import com.questionbank.app.ui.question.QuestionEditScreen
-import com.questionbank.app.ui.question.ChapterCqWorkspaceScreen
 import com.questionbank.app.ui.question.CqListProfile
 import com.questionbank.app.domain.cq.ChapterCqHierarchySource
 import com.questionbank.app.data.repository.cq.ChapterCqQuestionRepositoryAdapter
@@ -132,7 +131,6 @@ object Routes {
     const val CHAPTER_CQ_SUBJECTS = "chapter_cq/subjects"
     const val CHAPTER_CQ_CHAPTERS = "chapter_cq/subjects/{subjectId}/chapters"
     const val CHAPTER_CQ_QUESTIONS = "chapter_cq/subjects/{subjectId}/chapters/{chapterId}/questions"
-    const val CHAPTER_CQ_LEGACY_QUESTIONS = "chapter_cq/subjects/{subjectId}/chapters/{chapterId}/legacy"
     const val CHAPTER_CQ_EDITOR = "chapter_cq/subjects/{subjectId}/chapters/{chapterId}/questions/new"
     const val CHAPTER_CQ_EDIT = "chapter_cq/subjects/{subjectId}/chapters/{chapterId}/questions/edit/{groupKey}"
     const val CHAPTER_CQ_DETAIL = "chapter_cq/subjects/{subjectId}/chapters/{chapterId}/questions/detail/{groupKey}"
@@ -181,7 +179,6 @@ object Routes {
     fun questionDetail(topicId: String, groupKey: String) = "type_cq/topics/$topicId/questions/detail/$groupKey"
     fun chapterCqChapters(subjectId: String) = "chapter_cq/subjects/$subjectId/chapters"
     fun chapterCqQuestions(subjectId: String, chapterId: String) = "chapter_cq/subjects/$subjectId/chapters/$chapterId/questions"
-    fun chapterCqLegacyQuestions(subjectId: String, chapterId: String) = "chapter_cq/subjects/$subjectId/chapters/$chapterId/legacy"
     fun chapterCqEditor(subjectId: String, chapterId: String) = "chapter_cq/subjects/$subjectId/chapters/$chapterId/questions/new"
     fun chapterCqEdit(subjectId: String, chapterId: String, groupKey: String) = "chapter_cq/subjects/$subjectId/chapters/$chapterId/questions/edit/$groupKey"
     fun chapterCqDetail(subjectId: String, chapterId: String, groupKey: String) = "chapter_cq/subjects/$subjectId/chapters/$chapterId/questions/detail/$groupKey"
@@ -1212,38 +1209,6 @@ fun AppNavHost() {
                         onEdit = { navController.navigate(Routes.chapterCqEdit(subjectId, chapterId, groupKey)) },
                         onBack = { navController.popBackStack() },
                         imageScope = CqScopeSpec.CHAPTER.imageScope,
-                    )
-                }
-                composable(
-                    route = Routes.CHAPTER_CQ_LEGACY_QUESTIONS,
-                    arguments = listOf(
-                        navArgument("subjectId") { type = NavType.StringType },
-                        navArgument("chapterId") { type = NavType.StringType },
-                    ),
-                ) { entry ->
-                    val subjectId = entry.arguments?.getString("subjectId").orEmpty()
-                    val chapterId = entry.arguments?.getString("chapterId").orEmpty()
-                    val pickedQuestions by container.selectedQuestions.items.collectAsState()
-                    val pickedChapterKeys = remember(pickedQuestions) {
-                        SelectedQuestions.keysOf(pickedQuestions, SelectedQuestions.SCOPE_CHAPTER_CQ)
-                    }
-                    ChapterCqWorkspaceScreen(
-                        repository = container.chapterCq,
-                        referenceRepository = container.typeCqData,
-                        categoryRepository = container.categories,
-                        draftRepository = container.editorDrafts,
-                        draftScope = container.appScope,
-                        imagePipeline = container.imagePipeline,
-                        defaultEditorMode = container.appSettings.defaultEditorMode,
-                        fixedSubjectId = subjectId,
-                        fixedChapterId = chapterId,
-                        onBack = { navController.popBackStack() },
-                        selectedKeys = pickedChapterKeys,
-                        selectedTotal = pickedChapterKeys.size,
-                        onSelectionChange = { keys, on ->
-                            container.selectedQuestions.setAll(keys.map { SelectedQuestionRef(SelectedQuestions.SCOPE_CHAPTER_CQ, it) }, on)
-                        },
-                        onGroupsChanged = { container.selectedQuestions.requestPrune() },
                     )
                 }
             }

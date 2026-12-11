@@ -42,3 +42,5 @@ PASS (static only, run here): the three scripts/check_chapter_cq_*.py gates. NOT
 Status: NOT RELEASE-READY. Open: T5-2, UI performance on phone, P6.
 
 UPDATE 2026-12-12 (plan v3.49): owner reports CI + instrumented clean for v3.48. New: ChapterCqListScreenSmokeTest (T5-2). Static gates only; compile/tests NOT RUN. Status: NOT RELEASE-READY. Open: phone checks, UI performance, P6.
+
+UPDATE 2026-12-12 (plan v3.50, P6): owner reports CI + instrumented clean for v3.49. Deleted legacy ChapterCqWorkspaceScreen/GroupCard/DetailDialog + legacy route (-1599 lines). Static gates only; compile/tests NOT RUN. Status: NOT RELEASE-READY. Open: phone checks, P6b dead-code sweep.

@@ -1,3 +1,6 @@
+## Plan v3.50 (P6)
+- Removed legacy Chapter CQ workspace (ChapterCqWorkspaceScreen, ChapterCqQuestionGroupCard, ChapterCqQuestionDetailDialog) and CHAPTER_CQ_LEGACY_QUESTIONS route. Nothing navigated to it. PLAN_TEXT = v3_50. CI NOT RUN.
+
 ## Plan v3.49 (P5c T5-2)
 - New instrumented ChapterCqListScreenSmokeTest: shared QuestionListScreen in Chapter scope shows own cards/breadcrumb only. PLAN_TEXT = v3_49. CI NOT RUN.
 
