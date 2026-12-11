@@ -2,6 +2,7 @@
 
 * The data-integrity and draft-owner static gates no longer hard-code versionCode/versionName/ZIP/plan names. They read `app/build.gradle.kts` and `AppSourceInfo.kt` and check that they agree and that the named plan file exists. The wrong "must be 132" message is gone.
 * `android-build.yml` and `android-instrumented.yml` now run the three static gates first (blocking).
+* CI run 186: unit tests, debug APK and release assemble PASSED; androidTest compile failed on a missing `assertFalse` import in `BackupLegacyMigrationTest.kt` (fixed; that error also stopped the instrumented run).
 * Gradle/Kotlin build, JVM and instrumented tests are still NOT RUN here (no network); the green baseline must come from the next GitHub Actions run.
 
 ## 0.2.128 — Chapter CQ Part 3A verification fixes (static gates only; NOT RELEASE-READY)
