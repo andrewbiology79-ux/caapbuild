@@ -8,7 +8,6 @@ import com.questionbank.app.data.local.entity.ChapterCqStimulusImagesEntity
 import com.questionbank.app.data.local.entity.ChapterCqStimulusBoardsEntity
 import com.questionbank.app.data.local.entity.ChapterCqQuestionCategoriesEntity
 import com.questionbank.app.data.local.entity.ChapterCqSolutionPartsEntity
-import com.questionbank.app.data.local.dao.ChapterCqQuestionCardDb
 import com.questionbank.app.data.local.dao.QuestionPaperUsageDb
 import com.questionbank.app.domain.question.QuestionStimulusImage
 import com.questionbank.app.domain.hierarchy.AddResult
@@ -39,24 +38,13 @@ interface ChapterCqRepository {
     fun observeChapters(subjectId: String): Flow<List<ChapterCqChaptersEntity>>
     suspend fun subjectIdForChapter(chapterId: String): String?
     fun observeChapterRows(subjectId: String): Flow<List<HierarchyRow>>
-    fun observeStimuli(chapterId: String): Flow<List<ChapterCqStimuliEntity>>
     fun observeCategories(): Flow<List<ChapterCqQuestionCategoriesEntity>>
-    fun observeQuestions(chapterId: String): Flow<List<ChapterCqQuestionsEntity>>
-    fun observeQuestionCards(chapterId: String): Flow<List<ChapterCqQuestionCardDb>>
     suspend fun loadChapterCardMetadata(chapterId: String): ChapterCqCardMetadata
-    suspend fun loadQuestion(questionId: String): ChapterCqQuestionsEntity?
     suspend fun deleteQuestion(questionId: String, chapterId: String): Boolean
     /** Atomically deletes a selected set in one chapter; saved paper snapshots remain and source-question FKs become null (ON DELETE SET NULL). */
     suspend fun deleteQuestions(questionIds: List<String>, chapterId: String): Boolean
     /** Copies one Chapter_CQ question, its stimulus images, solution blocks, tags and categories. */
     suspend fun duplicateQuestion(questionId: String, chapterId: String): Boolean
-    suspend fun loadStimulus(stimulusId: String): ChapterCqStimuliEntity?
-    suspend fun loadStimulusImages(stimulusId: String): List<ChapterCqStimulusImagesEntity>
-    suspend fun loadStimulusBoards(stimulusId: String): List<ChapterCqStimulusBoardsEntity>
-    suspend fun loadSolutionParts(questionId: String): List<ChapterCqSolutionPartsEntity>
-    suspend fun loadQuestionBoards(questionId: String): List<ChapterCqQuestionBoardsEntity>
-    suspend fun loadQuestionCategories(questionId: String): List<ChapterCqQuestionCategoryLinksEntity>
-    suspend fun loadQuestionPaperUsages(questionId: String): List<QuestionPaperUsageDb>
     suspend fun addSubject(name: String): Boolean
     suspend fun addChapter(subjectId: String, name: String): Boolean
     suspend fun renameSubject(subjectId: String, name: String): Boolean

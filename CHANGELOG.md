@@ -1,3 +1,6 @@
+## Plan v3.51 (P6b)
+- Removed 11 unused ChapterCqRepository members and DAO queries paperUsagesForQuestion/chapterBelongsToSubject (no callers). Room schema unchanged. PLAN_TEXT = v3_51. CI NOT RUN.
+
 ## Plan v3.50 (P6)
 - Removed legacy Chapter CQ workspace (ChapterCqWorkspaceScreen, ChapterCqQuestionGroupCard, ChapterCqQuestionDetailDialog) and CHAPTER_CQ_LEGACY_QUESTIONS route. Nothing navigated to it. PLAN_TEXT = v3_50. CI NOT RUN.
 

@@ -477,9 +477,6 @@ abstract class ChapterCqDataDao {
     @Query("SELECT subject_id FROM chapter_cq_chapters WHERE chapter_id = :chapterId")
     abstract suspend fun subjectIdForChapter(chapterId: String): String?
 
-    @Query("SELECT COUNT(*) FROM chapter_cq_chapters WHERE chapter_id = :chapterId AND subject_id = :subjectId")
-    abstract suspend fun chapterBelongsToSubject(chapterId: String, subjectId: String): Int
-
     @Query("SELECT COUNT(*) FROM chapter_cq_chapters WHERE subject_id = :subjectId")
     abstract suspend fun countChaptersForSubject(subjectId: String): Int
 
@@ -854,15 +851,6 @@ abstract class ChapterCqDataDao {
 
     @Query("SELECT COUNT(*) FROM chapter_cq_questions WHERE chapter_id = :chapterId AND question_text = :text AND question_id <> :excludeQuestionId")
     abstract suspend fun countDuplicateQuestionExcept(chapterId: String, text: String, excludeQuestionId: String): Int
-
-    @Query("""
-        SELECT DISTINCT pq.chapter_cq_question_id AS question_id, p.paper_id AS paper_id,
-               p.short_name AS short_name, p.title AS title
-        FROM paper_question_items pq JOIN papers p ON p.paper_id=pq.paper_id
-        WHERE pq.chapter_cq_question_id = :questionId
-        ORDER BY p.short_name, p.title, p.paper_id
-    """)
-    abstract suspend fun paperUsagesForQuestion(questionId: String): List<QuestionPaperUsageDb>
 
     @Query("""
         SELECT DISTINCT pq.chapter_cq_question_id AS question_id, p.paper_id AS paper_id,

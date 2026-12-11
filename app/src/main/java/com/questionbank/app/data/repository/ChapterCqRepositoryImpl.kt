@@ -1,6 +1,5 @@
 package com.questionbank.app.data.repository
 
-import com.questionbank.app.perf.QbPerf
 import com.questionbank.app.data.local.dao.ChapterCqDataDao
 import com.questionbank.app.data.local.entity.*
 import com.questionbank.app.domain.repository.ChapterCqRepository
@@ -15,7 +14,6 @@ import com.questionbank.app.domain.hierarchy.CascadeDeleteResult
 import com.questionbank.app.domain.hierarchy.HierarchyImportResult
 import com.questionbank.app.domain.hierarchy.JsonSubject
 import com.questionbank.app.domain.hierarchy.JsonChapter
-import com.questionbank.app.domain.hierarchy.HierarchyPlan
 import com.questionbank.app.data.local.dao.DeleteOutcome
 import com.questionbank.app.data.local.dao.HierarchyRowDb
 import kotlinx.coroutines.CancellationException
@@ -33,10 +31,7 @@ class ChapterCqRepositoryImpl(
     override fun observeChapters(subjectId: String): Flow<List<ChapterCqChaptersEntity>> = dao.observeChapters(subjectId)
     override suspend fun subjectIdForChapter(chapterId: String): String? = dao.subjectIdForChapter(chapterId)
     override fun observeChapterRows(subjectId: String): Flow<List<HierarchyRow>> = dao.observeChapterRows(subjectId).map { it.toHierarchyRows() }
-    override fun observeStimuli(chapterId: String): Flow<List<ChapterCqStimuliEntity>> = dao.observeStimuli(chapterId)
     override fun observeCategories(): Flow<List<ChapterCqQuestionCategoriesEntity>> = dao.observeCategories()
-    override fun observeQuestions(chapterId: String): Flow<List<ChapterCqQuestionsEntity>> = dao.observeQuestions(chapterId)
-    override fun observeQuestionCards(chapterId: String) = dao.observeQuestionCards(chapterId)
     override suspend fun loadChapterCardMetadata(chapterId: String): ChapterCqCardMetadata {
         // Six bounded chapter-level queries replace per-question / per-stimulus N+1 reads in the workspace.
         val questionBoards = dao.questionBoardsForChapter(chapterId).groupBy { it.questionId }
@@ -49,7 +44,6 @@ class ChapterCqRepositoryImpl(
         val references = dao.stimuliForChapter(chapterId).associate { it.stimulusId to it.referenceText }
         return ChapterCqCardMetadata(questionBoards, solutions, papers, stimulusBoards, stimulusImages, references)
     }
-    override suspend fun loadQuestion(questionId: String): ChapterCqQuestionsEntity? = dao.question(questionId)
     override suspend fun deleteQuestion(questionId: String, chapterId: String): Boolean = try {
         beforeWrite()
         dao.deleteQuestionAndUnusedStimulus(questionId, chapterId)
@@ -94,13 +88,6 @@ class ChapterCqRepositoryImpl(
     } catch (_: Exception) {
         false
     }
-    override suspend fun loadStimulus(stimulusId: String): ChapterCqStimuliEntity? = dao.stimulus(stimulusId)
-    override suspend fun loadStimulusImages(stimulusId: String): List<ChapterCqStimulusImagesEntity> = dao.stimulusImages(stimulusId)
-    override suspend fun loadStimulusBoards(stimulusId: String): List<ChapterCqStimulusBoardsEntity> = dao.stimulusBoards(stimulusId)
-    override suspend fun loadSolutionParts(questionId: String): List<ChapterCqSolutionPartsEntity> = dao.solutionParts(questionId)
-    override suspend fun loadQuestionBoards(questionId: String): List<ChapterCqQuestionBoardsEntity> = dao.questionBoards(questionId)
-    override suspend fun loadQuestionCategories(questionId: String): List<ChapterCqQuestionCategoryLinksEntity> = dao.questionCategories(questionId)
-    override suspend fun loadQuestionPaperUsages(questionId: String) = dao.paperUsagesForQuestion(questionId)
     override suspend fun addSubject(name: String): Boolean {
         val value = name.trim(); if (value.isBlank()) return false
         val now = System.currentTimeMillis(); beforeWrite()
