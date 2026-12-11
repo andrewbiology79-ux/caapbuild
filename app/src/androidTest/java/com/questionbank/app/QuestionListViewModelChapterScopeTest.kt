@@ -157,4 +157,67 @@ class QuestionListViewModelChapterScopeTest {
         val shown = withTimeout(10_000) { vm.visibleGroups.first { it.size == 1 } }
         assertEquals(1, shown.size)
     }
+
+    // ---- Plan P3 (T9): copy, cut, paste and duplicate in the Chapter list, same behaviour as the Type list ----
+
+    private fun paste(vm: QuestionListViewModel, content: CardClipboard.Content): Boolean {
+        val done = CountDownLatch(1)
+        var clear: Boolean? = null
+        onMain { vm.pasteCards(content) { clear = it; done.countDown() } }
+        assertTrue(done.await(10, TimeUnit.SECONDS))
+        return clear!!
+    }
+
+    private fun entry(chapter: String, key: String) = CardClipboard.Entry("chapter_cq", chapter, key)
+
+    @Test fun t91CopyPasteCopiesToAnotherChapterAndKeepsTheSource() = runBlocking {
+        val key = saveCard("cc1", "কপি")
+        val clear = paste(newVm("cc2"), CardClipboard.Content(listOf(entry("cc1", key)), cut = false))
+        assertEquals(false, clear)
+        assertEquals(1, store.observeGroups("cc1").first().size)
+        assertEquals(1, store.observeGroups("cc2").first().size)
+    }
+
+    @Test fun t92SeveralCardsArePastedTogether() = runBlocking {
+        val a = saveCard("cc1", "এক")
+        val b = saveCard("cc1", "দুই")
+        val clear = paste(newVm("cc2"), CardClipboard.Content(listOf(entry("cc1", a), entry("cc1", b)), cut = false))
+        assertEquals(false, clear)
+        assertEquals(2, store.observeGroups("cc2").first().size)
+        assertEquals(2, store.observeGroups("cc1").first().size)
+    }
+
+    @Test fun t93CutPasteMovesTheCardsAndAsksToClearTheClipboard() = runBlocking {
+        val a = saveCard("cc1", "এক")
+        val b = saveCard("cc1", "দুই")
+        val clear = paste(newVm("cc2"), CardClipboard.Content(listOf(entry("cc1", a), entry("cc1", b)), cut = true))
+        assertEquals(true, clear)
+        assertEquals(2, store.observeGroups("cc2").first().size)
+        assertTrue(store.observeGroups("cc1").first().isEmpty())
+    }
+
+    @Test fun t94CutPasteIntoTheSameChapterMovesNothing() = runBlocking {
+        val a = saveCard("cc1", "এক")
+        val clear = paste(newVm("cc1"), CardClipboard.Content(listOf(entry("cc1", a)), cut = true))
+        assertEquals(true, clear)
+        assertEquals(1, store.observeGroups("cc1").first().size)
+    }
+
+    @Test fun t95PartialCutKeepsTheClipboardAndOnlyRemovesWhatWasCopied() = runBlocking {
+        val real = saveCard("cc1", "আছে")
+        val clear = paste(newVm("cc2"), CardClipboard.Content(listOf(entry("cc1", real), entry("cc1", "s-missing")), cut = true))
+        // One card could not be copied: the clipboard must stay so the user can look again; the copied card was moved.
+        assertEquals(false, clear)
+        assertEquals(1, store.observeGroups("cc2").first().size)
+        assertTrue(store.observeGroups("cc1").first().isEmpty())
+    }
+
+    @Test fun t96DuplicateAddsAFullCopyInTheSameChapter() = runBlocking {
+        saveCard("cc1", "মূল")
+        val vm = newVm("cc1")
+        val group = withTimeout(5_000) { vm.groups.first { it?.size == 1 }!!.single() }
+        onMain { vm.duplicateGroup(group) }
+        assertEquals("প্রশ্ন কার্ডের সম্পূর্ণ কপি তৈরি হয়েছে।", waitForMessage(vm))
+        assertEquals(2, store.observeGroups("cc1").first().size)
+    }
 }

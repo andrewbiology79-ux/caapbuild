@@ -9,6 +9,8 @@ package com.questionbank.app.ui.question
  *   ("টপিকে" / "অধ্যায়ে"). The shared texts are built from them; no other text differs.
  * - [deleteOneFailed] / [deleteManyFailed] (K4): the failed-delete messages. Type keeps its old text; Chapter gets a text that
  *   states the real reason (the saved paper keeps its own snapshot, so a paper never blocks a delete).
+ * - [cutSourceKept]: what the cut message says when the copies exist but the originals stayed (Type: a paper may use them; Chapter: check
+ *   the list first, because pasting again would make a second copy).
  * - [keepClipboardInSync] (K1 + K2): after a delete the deleted cards leave the clipboard, and a list that opens or changes
  *   drops clipboard entries of its own container whose card no longer exists.
  * - [backgroundListWork] (K3): searching and sorting run on Dispatchers.Default, so a big container never blocks the UI thread.
@@ -18,6 +20,8 @@ data class CqListProfile(
     val containerLocative: String,
     val deleteOneFailed: String,
     val deleteManyFailed: String,
+    /** Tail of the cut message when the copies were saved but the originals could not be removed. */
+    val cutSourceKept: String,
     val keepClipboardInSync: Boolean,
     val backgroundListWork: Boolean,
 ) {
@@ -31,6 +35,7 @@ data class CqListProfile(
             containerLocative = "টপিকে",
             deleteOneFailed = "কার্ডটি মুছতে পারেনি। প্রশ্নটি কোনো সংরক্ষিত প্রশ্নপত্রে ব্যবহৃত হলে তা মুছতে বাধা দেবে।",
             deleteManyFailed = "নির্বাচিত কার্ডগুলোর কোনোটি সংরক্ষিত প্রশ্নপত্রে ব্যবহৃত বা আর উপলভ্য থাকায় পুরো নির্বাচন মুছে ফেলা যায়নি।",
+            cutSourceKept = "(প্রশ্নপত্রে ব্যবহৃত হতে পারে)।",
             keepClipboardInSync = false,
             backgroundListWork = false,
         )
@@ -41,6 +46,7 @@ data class CqListProfile(
             containerLocative = "অধ্যায়ে",
             deleteOneFailed = "কার্ডটি মুছতে পারেনি। তথ্য পরিবর্তিত হয়ে থাকলে তালিকা রিফ্রেশ করুন; না হলে আবার চেষ্টা করুন।",
             deleteManyFailed = "নির্বাচিত কার্ডগুলো মুছে ফেলা যায়নি। তথ্য পরিবর্তিত হয়ে থাকলে তালিকা রিফ্রেশ করুন; না হলে আবার চেষ্টা করুন।",
+            cutSourceKept = "তালিকা দেখে নিন; আবার পেস্ট করলে দ্বিতীয় কপি হবে।",
             keepClipboardInSync = true,
             backgroundListWork = true,
         )

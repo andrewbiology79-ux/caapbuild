@@ -291,7 +291,7 @@ class QuestionListViewModel(
             }
             deleteMessage = when {
                 failed == 0 && removed -> "${copied.toBengali()} টি কার্ড সরানো হয়েছে।"
-                !removed -> "${copied.toBengali()} টি কার্ড পেস্ট হয়েছে, কিন্তু আগের জায়গা থেকে মুছতে পারেনি (প্রশ্নপত্রে ব্যবহৃত হতে পারে)।"
+                !removed -> "${copied.toBengali()} টি কার্ড পেস্ট হয়েছে, কিন্তু আগের জায়গা থেকে মুছতে পারেনি ${profile.cutSourceKept}"
                 else -> "${copied.toBengali()} টি কার্ড সরানো হয়েছে, ${failed.toBengali()} টি পাওয়া যায়নি।"
             }
             onDone(removed && failed == 0)

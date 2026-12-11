@@ -64,7 +64,7 @@ data class CqScopeSpec(
             showQuestionTypeSelector = false,
             hasStimulusCategories = true,
             hasMultiTopicImport = false,
-            enabledMenuActions = setOf("select", "delete"),
+            enabledMenuActions = setOf("select", "delete", "duplicate", "copy", "cut", "paste"),
         )
     }
 }

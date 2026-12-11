@@ -36,4 +36,11 @@ class CqListProfileTest {
         assertFalse(CqListProfile.CHAPTER.deleteManyFailed.contains(paper))
         assertNotEquals(CqListProfile.TYPE.deleteManyFailed, CqListProfile.CHAPTER.deleteManyFailed)
     }
+
+    @Test fun cutMessageTailIsCorrectPerScope() {
+        // P3: Type keeps its old tail; Chapter asks to check the list first (a second paste would make a second copy).
+        assertEquals("(প্রশ্নপত্রে ব্যবহৃত হতে পারে)।", CqListProfile.TYPE.cutSourceKept)
+        assertTrue(CqListProfile.CHAPTER.cutSourceKept.contains("তালিকা"))
+        assertFalse(CqListProfile.CHAPTER.cutSourceKept.contains("প্রশ্নপত্র"))
+    }
 }
