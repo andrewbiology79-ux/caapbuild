@@ -1,3 +1,10 @@
+## v0.2.129 (versionCode 134) - question-card jump fix (plan v3.52)
+- Formula sizes are now kept in the app's private folder (`filesDir/formula_sizes_v1.bin`, sizes only, no pictures). A card's first frame after an app restart already reserves the exact formula height, so the text below no longer moves when the formula is drawn.
+- The size key no longer contains the colour, so switching light/dark keeps every known size.
+- New `FormulaPrefetch.kt`: while the list is still, the formulas of the next 10 cards are drawn in the background into the bitmap cache. A started drawing is never cancelled halfway.
+- `CqCardList` keeps `page` in `remember`, so the prefetch is not restarted on every recomposition.
+- New JVM test `FormulaPrefetchTest`. Room schema unchanged (3). `AppSourceInfo`: ZIP `QuestionBank_v0_2_129_Formula_No_Jump.zip`, PLAN_TEXT = v3_52. CI NOT RUN (no Gradle here); a first-ever formula scrolled to faster than the prefetch can still shift once.
+
 ## Plan v3.51 (P6b)
 - Removed 11 unused ChapterCqRepository members and DAO queries paperUsagesForQuestion/chapterBelongsToSubject (no callers). Room schema unchanged. PLAN_TEXT = v3_51. CI NOT RUN.
 

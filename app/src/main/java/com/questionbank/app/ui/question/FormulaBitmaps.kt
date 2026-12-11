@@ -16,7 +16,14 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -44,9 +51,9 @@ internal object FormulaBitmapCache {
 
     fun get(key: String): FormulaBitmap? = cache.get(key)
 
-    fun put(key: String, value: FormulaBitmap) {
+    fun put(key: String, value: FormulaBitmap, sizeKey: String? = null) {
         cache.put(key, value)
-        FormulaSizeIndex.put(key, value.bitmap.width, value.bitmap.height)
+        FormulaSizeIndex.put(sizeKey ?: key, value.bitmap.width, value.bitmap.height)
     }
 
     private fun budgetBytes(): Int =
@@ -54,19 +61,123 @@ internal object FormulaBitmapCache {
 }
 
 /**
- * Process-wide record of how big each drawn formula was (a few bytes per formula). It outlives the bitmap in [FormulaBitmapCache]: when
+ * The key of a formula's measured size. The size does not depend on the colour, so a light/dark switch keeps every known size.
+ */
+internal fun formulaSizeKey(formula: String, fontSize: Float, displayMode: Boolean, density: Float, fontScale: Float): String =
+    "$formula\u0000$fontSize|$displayMode|$density|$fontScale"
+
+/**
+ * Process-wide record of how big each drawn formula was (16 bytes per formula). It outlives the bitmap in [FormulaBitmapCache]: when
  * a bitmap was evicted and the list item comes back, the formula is drawn again, but its place in the layout is already the exact size,
- * so the text around it does not move. Not stored on disk; a restart starts empty.
+ * so the text around it does not move.
+ *
+ * The record is also kept in the app's private folder (filesDir, not visible to other apps), so after the app is closed and opened again
+ * the first frame of every formula seen before already has its exact size. Only sizes are stored, never pictures: a size is a few bytes,
+ * reading the whole file takes a few milliseconds, and drawing a formula again is still the way the picture itself is made.
+ * Entries are keyed by a 64-bit hash of [formulaSizeKey]. The file is written in the background a few seconds after the last change.
  */
 internal object FormulaSizeIndex {
     private const val MAX_ENTRIES = 20_000
+    private const val FILE_NAME = "formula_sizes_v1.bin"
+    private const val MAGIC = 0x46535A31
+    private const val SAVE_DELAY_MS = 3_000L
 
-    private val sizes = object : LruCache<String, FormulaSizePx>(MAX_ENTRIES) {}
+    private val lock = Any()
+    private val sizes = object : LinkedHashMap<Long, Long>(256, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, Long>?): Boolean = size > MAX_ENTRIES
+    }
+    private var file: File? = null
+    private var loaded = false
+    private var savePending = false
+    private val saver by lazy {
+        Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "formula-size-store").apply { isDaemon = true } }
+    }
 
-    fun get(key: String): FormulaSizePx? = sizes.get(key)
+    /** Called once at app start with the app's private folder; reads the saved sizes in the background. */
+    fun init(dir: File) {
+        synchronized(lock) {
+            if (file != null) return
+            file = File(dir, FILE_NAME)
+        }
+        saver.execute { synchronized(lock) { ensureLoadedLocked() } }
+    }
+
+    fun get(key: String): FormulaSizePx? = synchronized(lock) {
+        ensureLoadedLocked()
+        sizes[hash(key)]?.let { unpack(it) }
+    }
 
     fun put(key: String, width: Int, height: Int) {
-        if (width > 0 && height > 0) sizes.put(key, FormulaSizePx(width, height))
+        if (width <= 0 || height <= 0) return
+        synchronized(lock) {
+            ensureLoadedLocked()
+            val packed = pack(width, height)
+            if (sizes.put(hash(key), packed) == packed) return
+            if (file != null && !savePending) {
+                savePending = true
+                saver.schedule({ save() }, SAVE_DELAY_MS, TimeUnit.MILLISECONDS)
+            }
+        }
+    }
+
+    private fun ensureLoadedLocked() {
+        if (loaded) return
+        val target = file ?: return
+        loaded = true
+        try {
+            if (!target.isFile) return
+            DataInputStream(BufferedInputStream(target.inputStream())).use { input ->
+                if (input.readInt() != MAGIC) return
+                val count = input.readInt()
+                if (count !in 0..MAX_ENTRIES) return
+                repeat(count) {
+                    val k = input.readLong()
+                    val v = input.readLong()
+                    // a size measured in this run is newer than the saved one
+                    if (!sizes.containsKey(k)) sizes[k] = v
+                }
+            }
+        } catch (_: Exception) {
+            // a damaged or cut file only means the sizes are measured again
+        }
+    }
+
+    private fun save() {
+        val target: File
+        val snapshot: List<Map.Entry<Long, Long>>
+        synchronized(lock) {
+            savePending = false
+            target = file ?: return
+            snapshot = sizes.entries.map { java.util.AbstractMap.SimpleEntry(it.key, it.value) }
+        }
+        try {
+            val tmp = File(target.parentFile, "$FILE_NAME.tmp")
+            DataOutputStream(BufferedOutputStream(tmp.outputStream())).use { out ->
+                out.writeInt(MAGIC)
+                out.writeInt(snapshot.size)
+                snapshot.forEach { out.writeLong(it.key); out.writeLong(it.value) }
+            }
+            if (!tmp.renameTo(target)) {
+                target.delete()
+                tmp.renameTo(target)
+            }
+        } catch (_: Exception) {
+            // not saved this time; the next change tries again
+        }
+    }
+
+    private fun pack(width: Int, height: Int): Long = (width.toLong() shl 32) or (height.toLong() and 0xFFFFFFFFL)
+
+    private fun unpack(value: Long): FormulaSizePx = FormulaSizePx((value ushr 32).toInt(), (value and 0xFFFFFFFFL).toInt())
+
+    /** FNV-1a, 64 bit. */
+    private fun hash(key: String): Long {
+        var h = -3750763034362895579L
+        for (c in key) {
+            h = h xor c.code.toLong()
+            h *= 1099511628211L
+        }
+        return h
     }
 }
 
@@ -92,6 +203,7 @@ internal object FormulaBitmapRenderer {
         displayMode: Boolean,
         colorArgb: Int,
         cacheKey: String = formulaCacheKey(latex, fontSizeDp, displayMode, colorArgb, context.resources.displayMetrics.density, context.resources.configuration.fontScale),
+        sizeKey: String? = null,
     ): FormulaBitmap? {
         if (latex.isBlank() || fontSizeDp <= 0f) return null
         FormulaBitmapCache.get(cacheKey)?.let {
@@ -146,7 +258,7 @@ internal object FormulaBitmapRenderer {
                         view.layout(0, 0, width, height)
                         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
                         view.draw(Canvas(bitmap))
-                        FormulaBitmap(bitmap).also { FormulaBitmapCache.put(cacheKey, it) }
+                        FormulaBitmap(bitmap).also { FormulaBitmapCache.put(cacheKey, it, sizeKey) }
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (_: Exception) {

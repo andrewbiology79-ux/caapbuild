@@ -17,6 +17,15 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import com.questionbank.app.ui.theme.LocalQuestionBodyTextSize
+import com.questionbank.app.ui.theme.QuestionCardPalette
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -382,6 +391,9 @@ private fun SearchBody(
     }
 }
 
+/** How many cards below the last visible one get their formulas drawn in advance. */
+private const val FORMULA_PREFETCH_AHEAD = 10
+
 @Composable
 internal fun CqCardList(
     groups: List<SavedGroup>, boards: List<BoardItem>, categories: List<CqCategory>,
@@ -394,8 +406,29 @@ internal fun CqCardList(
 ) {
     val pageSize = 40
     var shown by rememberSaveable { mutableStateOf(pageSize) }
-    val page = groups.take(shown)
+    val page = remember(groups, shown) { groups.take(shown) }
+    val listState = rememberLazyListState()
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val dark = LocalDarkTheme.current
+    val bodySizeSp = LocalQuestionBodyTextSize.current.toFloat()
+    val formulaColor = (if (dark) QuestionCardPalette.DarkBoardText else QuestionCardPalette.LightBoardText).toArgb()
+    // While the list is still, draw the formulas of the next cards in the background, so they are ready before the card is scrolled to.
+    LaunchedEffect(page, listState, formulaColor, bodySizeSp, density.density, density.fontScale) {
+        snapshotFlow { (listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1) + 1 }
+            .collectLatest { next ->
+                snapshotFlow { listState.isScrollInProgress }.first { !it }
+                val texts = ArrayList<String>()
+                for (i in next until minOf(next + FORMULA_PREFETCH_AHEAD, page.size)) {
+                    val group = page[i]
+                    texts += group.stimulusText
+                    group.subQuestions.forEach { texts += it.text }
+                }
+                prefetchFormulas(context, texts, bodySizeSp, formulaColor, density.density, density.fontScale)
+            }
+    }
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize().testTag("question_list"), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {

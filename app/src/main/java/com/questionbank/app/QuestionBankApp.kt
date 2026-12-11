@@ -19,6 +19,8 @@ class QuestionBankApp : Application() {
         ActivityLog.init(this)
         EditorLog.init(this)
         CrashLog.install(this)
+        // Sizes of formulas drawn in earlier runs, so a card's first frame already has its final height.
+        com.questionbank.app.ui.question.FormulaSizeIndex.init(filesDir)
         // A staged restore is applied here, BEFORE anything can open the database (the container opens it lazily).
         val outcome = RestoreSwap.applyIfPending(getDatabasePath(BackupService.DB_NAME), filesDir) { file -> BackupInspector.inspect(file) }
         val message = when (outcome) {

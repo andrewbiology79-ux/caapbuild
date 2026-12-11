@@ -13,8 +13,8 @@ android {
         applicationId = "com.questionbank.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 133
-        versionName = "0.2.128-chapter-cq-part3a-chunking-fixes"
+        versionCode = 134
+        versionName = "0.2.129-formula-size-persist-prefetch"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

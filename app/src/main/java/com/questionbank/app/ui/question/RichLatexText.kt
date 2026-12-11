@@ -185,16 +185,19 @@ private fun ScrollableLatexFormula(
     val cacheKey = remember(formula, fontSizeDp, displayMode, colorArgb, density.density, fontScale) {
         formulaCacheKey(formula, fontSizeDp, displayMode, colorArgb, density.density, fontScale)
     }
+    val sizeKey = remember(formula, fontSizeDp, displayMode, density.density, fontScale) {
+        formulaSizeKey(formula, fontSizeDp, displayMode, density.density, fontScale)
+    }
     var drawn by remember(cacheKey) { mutableStateOf(FormulaBitmapCache.get(cacheKey)) }
     var bitmapFailed by remember(cacheKey) { mutableStateOf(false) }
     // What the layout holds while the picture is not there: the exact size when this formula was drawn before, else an estimate.
-    val placeholder = remember(cacheKey) {
-        val known = FormulaSizeIndex.get(cacheKey)
+    val placeholder = remember(sizeKey) {
+        val known = FormulaSizeIndex.get(sizeKey)
         formulaPlaceholder(known?.width, known?.height, density.density, formula, fontSizeDp, displayMode)
     }
     LaunchedEffect(cacheKey) {
         if (drawn == null) {
-            val result = FormulaBitmapRenderer.render(context, formula, fontSizeDp, displayMode, colorArgb, cacheKey)
+            val result = FormulaBitmapRenderer.render(context, formula, fontSizeDp, displayMode, colorArgb, cacheKey, sizeKey)
             if (result != null) {
                 // How far the real size is from what was reserved: the layout shift this formula caused (0 when exact).
                 QbPerf.eventLazy("formula_shift", null) {
