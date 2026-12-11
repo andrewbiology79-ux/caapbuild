@@ -85,7 +85,7 @@ class ChapterCqSubjectCascadeTest {
     private fun insertImage(id: String) = exec(
         "INSERT INTO chapter_cq_images(image_id, relative_path, original_name, stored_name, mime_type, width, height, byte_size, sha256, processing_status, created_at, updated_at) " +
             "VALUES(?, ?, '', ?, 'image/jpeg', 10, 10, 5, ?, 'READY', 1, 1)",
-        id, "media/chapter_cq/$id.jpg", "$id.jpg", id.padEnd(64, 'a').take(64),
+        id, "media/chapter_cq/$id.jpg", "$id.jpg", "%064x".format(id.hashCode()),
     )
 
     // ---------------------------------------------------------------- T10-1
