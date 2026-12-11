@@ -33,3 +33,5 @@ NOT RUN: Gradle/Kotlin compile, JVM unit tests, instrumented tests, APK, phone c
 New test sources, never compiled or executed (all instrumented): RoomMigration2To3Test (T7-1), BackupFutureAndCorruptRejectedTest (T7-2), BackupLegacyMigrationChapterDataTest (T7-3), ChapterCqEditorSaveTest (T8-2..T8-4), ChapterCqSubjectCascadeTest (T10-1..T10-3).
 Last CI on record: run #190 (P2b). P3, P4, P5a and P5b have no CI run yet.
 Status: NOT RELEASE-READY.
+
+UPDATE 2026-12-11 (plan v3.47, step P5c part): owner reports CI and instrumented clean for the v3.46 source with the test fix. New changes (G22 fix, ChapterCqSnapshotAndScaleTest): static gates only; compile and tests NOT RUN. Status: NOT RELEASE-READY.

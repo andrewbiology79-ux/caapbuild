@@ -1,3 +1,6 @@
+## Plan v3.47 (P5c part)
+* Chapter card edit now reports an unknown board by code. Added T9-4 and 1200/5000-card load timing tests. Version unchanged.
+
 ## P5b — backup, migration, editor save, cascade and legacy-refresh tests (plan v3.46)
 * No app behaviour change. Only tests, plan and `AppSourceInfo.PLAN_TEXT` (now `Chapter_CQ_Like_Type_CQ_Plan_v3_46.txt`). App version unchanged (0.2.128 / 133, Room schema 3).
 * T7-1 `RoomMigration2To3Test`: real 2 -> 3 migration from schema 2.json, old Type and Chapter rows kept, new `chapter_cq_stimulus_category_links` table + index, FK cascade/RESTRICT, Room validation.

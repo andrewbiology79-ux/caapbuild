@@ -341,6 +341,10 @@ class ChapterCqQuestionStoreImpl(
         }
         return try {
             if (QuestionGroupKey.parse(snapshot.groupKey) == null) return UpdateResult.GroupMissing
+            val wantedTags = checked.stimulusBoards?.tags.orEmpty() +
+                checked.boardUpdates.flatMap { it.change.tags } + checked.addBoards.values.flatten()
+            val unknownBoard = wantedTags.firstOrNull { sharedDao.boardCodeExists(it.boardCode) == 0 }
+            if (unknownBoard != null) return UpdateResult.Failed("অজানা বোর্ড: ${unknownBoard.boardCode}")
             val expectedIds = original.subQuestions.map { it.id }
             val existingRows = expectedIds.associateWith { dao.question(it) ?: return UpdateResult.GroupMissing }
             val now = clock()
