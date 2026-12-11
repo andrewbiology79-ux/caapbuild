@@ -88,7 +88,7 @@ class QuestionListPerformanceJourneyTest {
     private suspend fun runJourney() {
         val repository = TypeCqQuestionRepositoryImpl(db.typeCqQuestionDao(), ftsMatch = { topic, match -> db.typeCqFtsMatch(topic, match) })
         val hierarchy = TypeCqHierarchyRepositoryImpl(db.typeCqSubjectDao(), db.typeCqChapterDao(), db.typeCqTopicDao())
-        val viewModel = QuestionListViewModel("t1", repository, hierarchy)
+        val viewModel = QuestionListViewModel("t1", repository, com.questionbank.app.domain.cq.TypeCqHierarchySource(hierarchy, "t1").observeCrumbs())
         composeRule.setContent {
             QuestionBankTheme(darkTheme = false, textSize = 16) {
                 QuestionListScreen(

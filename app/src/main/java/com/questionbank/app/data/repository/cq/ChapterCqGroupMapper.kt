@@ -4,7 +4,7 @@ import com.questionbank.app.data.local.dao.ChapterCqPaperCategoryUsageDb
 import com.questionbank.app.data.local.dao.ChapterCqQuestionCardDb
 import com.questionbank.app.data.local.entity.*
 import com.questionbank.app.domain.question.*
-import kotlin.math.roundToInt
+import kotlin.math.round
 
 /** Pure mapper for Chapter CQ card rows. It deliberately does not read Type CQ tables or repositories. */
 object ChapterCqGroupMapper {
@@ -93,7 +93,7 @@ object ChapterCqGroupMapper {
                 stimulusImages = stimulusId?.let { stimulusImages[it] }.orEmpty()
                     .sortedWith(compareBy<QuestionStimulusImage> { it.position }.thenBy { it.imageId }),
                 unfilteredFallbackRating = fallbackRatings.takeIf { it.isNotEmpty() }
-                    ?.let { it.average().roundToInt() },
+                    ?.let { round(it.average()).toInt() }, // ties-to-even, same as Type CQ (plan S1)
                 paperUsages = paperCategoryUsages,
                 stimulusCategoryIds = stimulusId?.let { stimulusCategories[it] }.orEmpty(),
             )

@@ -117,6 +117,26 @@ class ChapterCqQuestionStoreTest {
     }
 
 
+    @Test fun questionTypeNamesFollowSharedCatalogWithFallback() = runBlocking {
+        fun name(id: String) = runBlocking { store.observeQuestionTypes().first().first { it.id == id }.label }
+        // Seeded catalog: same names as the fixed labels.
+        assertEquals(CqLabel.KA.typeLabel, name("qt_knowledge"))
+        // Rename on the reference page (Type CQ catalog) shows in Chapter CQ.
+        val typeRepo = com.questionbank.app.data.repository.TypeCqRepositoryImpl(db.typeCqReferenceDao(), db.categoryDataDao(), db.sharedDataDao())
+        assertTrue(typeRepo.renameQuestionType("qt_knowledge", "নতুন জ্ঞান"))
+        assertEquals("নতুন জ্ঞান", name("qt_knowledge"))
+        // Inactive type: fixed name, never missing.
+        assertTrue(typeRepo.setQuestionTypeActive("qt_knowledge", false))
+        assertEquals(CqLabel.KA.typeLabel, name("qt_knowledge"))
+        assertEquals(4, store.observeQuestionTypes().first().size)
+        // Row removed (damaged seed / restore): fallback for that type only.
+        db.useWriterConnection { connection ->
+            connection.exec("DELETE FROM type_cq_question_types WHERE question_type_id = 'qt_comprehension'")
+        }
+        assertEquals(CqLabel.KHA.typeLabel, name("qt_comprehension"))
+        assertEquals(4, store.observeQuestionTypes().first().size)
+    }
+
     @Test fun legacyDuplicatePreservesStimulusBoardsAndCategories() = runBlocking {
         val dao = db.chapterCqDataDao()
         db.sharedDataDao().insertBoard(BoardCatalogEntity("board-clone", "ZQBCLONE01", "কপি বোর্ড", "CUSTOM", 0, 0, 1, 1))

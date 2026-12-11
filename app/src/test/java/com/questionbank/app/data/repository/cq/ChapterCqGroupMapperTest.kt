@@ -73,16 +73,49 @@ class ChapterCqGroupMapperTest {
     }
 
     @Test
-    fun `fallback rating rounds an exact half up as rule U-1 states`() {
+    fun `fallback rating rounds an exact half to even, same as Type CQ`() {
         fun fallback(vararg ratings: Long): Int? = ChapterCqGroupMapper.map(
             ratings.mapIndexed { index, rating -> card("q-$index", "s-tie", listOf("ক", "খ", "গ", "ঘ")[index], rating = rating) },
         ).single().unfilteredFallbackRating
 
-        assertEquals(3, fallback(2, 3))
-        assertEquals(5, fallback(4, 5))
+        assertEquals(2, fallback(2, 3))
+        assertEquals(4, fallback(4, 5))
         assertEquals(2, fallback(1, 2))
         assertEquals(4, fallback(3, 4, 5))
         assertEquals(3, fallback(3))
+    }
+
+    @Test
+    fun `T4-2 card without any rating has no fallback rating`() {
+        val group = ChapterCqGroupMapper.map(listOf(card("q1", "s-1", "ক"), card("q2", "s-1", "খ"))).single()
+        assertNull(group.unfilteredFallbackRating)
+    }
+
+    @Test
+    fun `T4-2 mixed rated and unrated questions average only the rated ones`() {
+        val group = ChapterCqGroupMapper.map(
+            listOf(card("q1", "s-1", "ক", rating = 5), card("q2", "s-1", "খ"), card("q3", "s-1", "গ", rating = 3)),
+        ).single()
+        assertEquals(4, group.unfilteredFallbackRating)
+    }
+
+    @Test
+    fun `T4-2 same label twice keeps both rows ordered by question id`() {
+        val group = ChapterCqGroupMapper.map(
+            listOf(card("q-b", "s-1", "ক", rating = 2), card("q-a", "s-1", "ক", rating = 3)),
+        ).single()
+        assertEquals(listOf("q-a", "q-b"), group.subQuestions.map { it.id })
+        assertEquals(2, group.unfilteredFallbackRating) // (2+3)/2 = 2.5 -> ties-to-even
+    }
+
+    @Test
+    fun `T4-2 single card without stimulus has no stimulus category ids`() {
+        val group = ChapterCqGroupMapper.map(
+            rows = listOf(card("q1", null, "ক")),
+            stimulusCategories = mapOf("s-unrelated" to listOf("cat-x")),
+        ).single()
+        assertNull(group.stimulusId)
+        assertEquals(emptyList<String>(), group.stimulusCategoryIds)
     }
 
     private fun card(id: String, stimulusId: String?, label: String, rating: Long? = null) =

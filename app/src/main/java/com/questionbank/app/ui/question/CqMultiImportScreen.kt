@@ -1,5 +1,6 @@
 package com.questionbank.app.ui.question
 
+import com.questionbank.app.media.ImageScope
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -365,6 +366,7 @@ private fun MultiPreviewItemBlock(
                 group = group,
                 boards = boards,
                 imagePipeline = imagePipeline,
+                imageScope = ImageScope.TYPE_CQ, // multi-topic import exists only in Type CQ
             )
         }
         item.errors.forEach { MultiIssueLine(true, it) }

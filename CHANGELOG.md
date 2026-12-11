@@ -1,9 +1,32 @@
+## Plan step P2a (part 2) — list ViewModel takes a breadcrumb flow
+
+* `QuestionListViewModel` no longer takes `TypeCqHierarchyRepository`; it takes `crumbsFlow` and exposes `crumbs`. The screen reads the breadcrumb labels and the current container id from it. Type passes `TypeCqHierarchySource`.
+* New instrumented Type regression test `QuestionListViewModelScopeTest` (breadcrumb, copy-paste, cut-paste, wrong-scope clipboard refused). Not run here. Plan is `Chapter_CQ_Like_Type_CQ_Plan_v3_41.txt`.
+
+## Plan step P2a (part 1) — shared list made scope-aware; Type behaviour unchanged
+
+* `CqScopeSpec.TYPE` gains `duplicate`; `QuestionListScreen` takes `scopeSpec` (default TYPE) and honours `enabledMenuActions` (closed action = null callback). Type keeps every action.
+* `imageScope` is now required on `QuestionCard`, `CqCardList`, `ListBody`, `SearchBody`; the two import preview screens pass `TYPE_CQ` explicitly (G13).
+* `CardClipboard.Entry` lost its two-argument constructor; the list screen and `QuestionListViewModel.pasteCards` use `scopeSpec.scopeId` instead of the literal `"type_cq"` (G14).
+* New `CqLegacyEntityBridge` replaces four hand-written conversions in `AppNavHost` (G16); tests `CqLegacyEntityBridgeTest` (T2-1) and a full-menu assertion for TYPE in `CqScopeSpecTest`.
+* Not done yet in P2a: hierarchy -> crumbs parameter on `QuestionListViewModel`, Type regression tests. P1 and P2a are unverified: Gradle/tests NOT RUN here. Plan is now `Chapter_CQ_Like_Type_CQ_Plan_v3_40.txt`.
+
+## Plan step P1 — rating rounding, question-type names, activity log (Chapter CQ only; version unchanged)
+
+* G5: `ChapterCqGroupMapper` card fallback rating now uses `kotlin.math.round` (ties-to-even), like Type CQ: (2,3)->2, (4,5)->4, (1,2)->2, (3,4,5)->4, (3)->3. `ChapterCqGroupMapperTest` updated; T4-2 cases added.
+* G6 / S6: Chapter `observeQuestionTypes()` reads the shared `type_cq_question_types` catalog (new `SharedDataDao.observeQuestionTypeCatalog`). New pure `ChapterCqQuestionTypeCatalog.merge` keeps only the four fixed types; a missing, inactive or blank-named row falls back to the fixed `CqLabel` name. A failing flow logs DB-FAIL and emits the fixed names. Type CQ is untouched.
+* G12: Chapter store saveGroup / updateGroup / copy+duplicate / deleteGroups write DB-WRITE (before and outcome) and DB-FAIL (exception, `Failed`, or `false`) lines to ActivityLog, ids and counts only.
+* New tests (written, NOT RUN here): `ChapterCqQuestionTypeCatalogTest`, `ChapterCqQuestionRepositoryAdapterTest` (T3-1, T3-2), `ChapterCqRatingParityTest` (T4-1, instrumented), `ChapterCqQuestionStoreTest.questionTypeNamesFollowSharedCatalogWithFallback`.
+* Not changed on purpose: the shared `QuestionCardRules` has its own `roundToInt` (displayed card rating); to be compared in P5.
+* Plan updated to `Chapter_CQ_Like_Type_CQ_Plan_v3_39.txt`; `AppSourceInfo.PLAN_TEXT` names it. The three static gates pass here; Gradle/Kotlin build and tests are NOT RUN (no network). P1 is not closed until CI is green.
+
 ## Plan step P0 — CI foundation (tooling only; app code and version unchanged)
 
 * The data-integrity and draft-owner static gates no longer hard-code versionCode/versionName/ZIP/plan names. They read `app/build.gradle.kts` and `AppSourceInfo.kt` and check that they agree and that the named plan file exists. The wrong "must be 132" message is gone.
 * `android-build.yml` and `android-instrumented.yml` now run the three static gates first (blocking).
 * CI run 186: unit tests, debug APK and release assemble PASSED; androidTest compile failed on a missing `assertFalse` import in `BackupLegacyMigrationTest.kt` (fixed; that error also stopped the instrumented run).
 * CI run after the import fix: CI clean; instrumented run executed 293 tests, 291 passed, 2 failed (both in `ChapterCqQuestionStoreTest`). (1) Real bug fixed: copying a card whose board was archived after assignment was rejected, because `saveQuestionBundleBody` re-checked boards without the archived-board allowlist the outer validation already had; it now takes `allowArchivedBoardCodes` (boards must still exist in the catalog) and the group-create path passes it. (2) Test bug fixed: expected category ids were compared unsorted against a sorted actual list.
+* Plan updated to `Chapter_CQ_Like_Type_CQ_Plan_v3_38.txt`: P0 closed (CI run 188 green; instrumented 293/293 passed). `AppSourceInfo.PLAN_TEXT` names it; older plan files removed.
 * Gradle/Kotlin build, JVM and instrumented tests are still NOT RUN here (no network); the green baseline must come from the next GitHub Actions run.
 
 ## 0.2.128 — Chapter CQ Part 3A verification fixes (static gates only; NOT RELEASE-READY)

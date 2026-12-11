@@ -26,6 +26,14 @@ class CqScopeSpecTest {
         assertEquals("draft:chapter_cq:editor:new:chapter-7", CqScopeSpec.CHAPTER.editorDraftKey("new:chapter-7"))
     }
 
+    @Test
+    fun `Type CQ keeps its full menu including duplicate (plan P2a, G15)`() {
+        assertEquals(
+            setOf("select", "delete", "duplicate", "copy", "cut", "paste", "folder_import"),
+            CqScopeSpec.TYPE.enabledMenuActions,
+        )
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun `rejects malformed edit owner key`() {
         CqScopeSpec.CHAPTER.editDraftOwnerId("question-1")

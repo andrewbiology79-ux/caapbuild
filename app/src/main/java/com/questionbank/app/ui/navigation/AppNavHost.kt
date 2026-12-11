@@ -1,5 +1,7 @@
 package com.questionbank.app.ui.navigation
 
+import com.questionbank.app.domain.cq.TypeCqHierarchySource
+import com.questionbank.app.domain.cq.CqLegacyEntityBridge
 import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -90,8 +92,6 @@ import com.questionbank.app.ui.question.ChapterCqQuestionListViewModel
 import com.questionbank.app.domain.cq.ChapterCqHierarchySource
 import com.questionbank.app.data.repository.cq.ChapterCqQuestionRepositoryAdapter
 import com.questionbank.app.domain.cq.CqScopeSpec
-import com.questionbank.app.data.local.entity.TypeCqQuestionCategoriesEntity
-import com.questionbank.app.data.local.entity.TypeCqQuestionTypesEntity
 import com.questionbank.app.ui.question.QuestionEditViewModel
 import com.questionbank.app.ui.question.CqImportPreviewScreen
 import com.questionbank.app.ui.question.CqImportViewModel
@@ -508,7 +508,7 @@ fun AppNavHost() {
                             QuestionListViewModel(
                                 topicId = topicId,
                                 repository = questionRepo,
-                                hierarchyRepository = repo,
+                                crumbsFlow = TypeCqHierarchySource(repo, topicId).observeCrumbs(),
                                 categoriesFlow = container.typeCqData.observeCategories(),
                                 questionTypesFlow = container.typeCqData.observeQuestionTypes(),
                             )
@@ -920,14 +920,10 @@ fun AppNavHost() {
                         )
                     }
                     val questionTypesFlow = remember(chapterId) {
-                        container.chapterCqQuestionStore.observeQuestionTypes().map { rows -> rows.map {
-                            TypeCqQuestionTypesEntity(it.id, it.code, it.label, it.sortOrder, if (it.active) 1L else 0L)
-                        } }
+                        container.chapterCqQuestionStore.observeQuestionTypes().map(CqLegacyEntityBridge::questionTypes)
                     }
                     val categoriesFlow = remember(chapterId) {
-                        container.chapterCqQuestionStore.observeCategories().map { rows -> rows.map {
-                            TypeCqQuestionCategoriesEntity(it.id, it.name, it.description, it.color, it.icon, it.sortOrder, if (it.archived) 1L else 0L, 0L, 0L)
-                        } }
+                        container.chapterCqQuestionStore.observeCategories().map(CqLegacyEntityBridge::categories)
                     }
                     val vm: QuestionEditorViewModel = viewModel(
                         key = "chapter-cq-editor-$chapterId",
@@ -986,14 +982,10 @@ fun AppNavHost() {
                         )
                     }
                     val questionTypesFlow = remember(chapterId) {
-                        container.chapterCqQuestionStore.observeQuestionTypes().map { rows -> rows.map {
-                            TypeCqQuestionTypesEntity(it.id, it.code, it.label, it.sortOrder, if (it.active) 1L else 0L)
-                        } }
+                        container.chapterCqQuestionStore.observeQuestionTypes().map(CqLegacyEntityBridge::questionTypes)
                     }
                     val categoriesFlow = remember(chapterId) {
-                        container.chapterCqQuestionStore.observeCategories().map { rows -> rows.map {
-                            TypeCqQuestionCategoriesEntity(it.id, it.name, it.description, it.color, it.icon, it.sortOrder, if (it.archived) 1L else 0L, 0L, 0L)
-                        } }
+                        container.chapterCqQuestionStore.observeCategories().map(CqLegacyEntityBridge::categories)
                     }
                     val vm: QuestionEditViewModel = viewModel(
                         key = "chapter-cq-edit-$chapterId-$groupKey",

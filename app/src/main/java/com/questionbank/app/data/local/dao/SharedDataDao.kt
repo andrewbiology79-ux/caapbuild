@@ -58,6 +58,10 @@ abstract class SharedDataDao {
     @Query("SELECT * FROM board_catalog ORDER BY is_archived, sort_order, display_name, board_id")
     abstract fun observeBoards(): Flow<List<BoardCatalogEntity>>
 
+    /** Reference catalog of question types (shared by Type CQ and, read-only, Chapter CQ). */
+    @Query("SELECT * FROM type_cq_question_types ORDER BY sort_order, label, question_type_id")
+    abstract fun observeQuestionTypeCatalog(): Flow<List<TypeCqQuestionTypesEntity>>
+
     @Query("SELECT * FROM board_catalog WHERE board_id = :id LIMIT 1")
     abstract suspend fun boardById(id: String): BoardCatalogEntity?
 

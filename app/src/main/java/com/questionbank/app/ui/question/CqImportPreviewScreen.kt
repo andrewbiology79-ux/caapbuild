@@ -1,5 +1,6 @@
 package com.questionbank.app.ui.question
 
+import com.questionbank.app.media.ImageScope
 import com.questionbank.app.perf.QbPerf
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
@@ -334,6 +335,7 @@ private fun PreviewItemBlock(
                 group = group,
                 boards = state.boards,
                 imagePipeline = imagePipeline,
+                imageScope = ImageScope.TYPE_CQ, // P4 will pass the scope of the import target
             )
         }
         item.errors.forEach { IssueLine(true, it) }

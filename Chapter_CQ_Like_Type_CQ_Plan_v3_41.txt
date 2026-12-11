@@ -1,10 +1,180 @@
-প্রশ্নব্যাংক: Chapter CQ-কে Type CQ-এর মতো করার পরিকল্পনা v3.30 — PART 3A (H + I1 + I2) VERIFICATION FIXES (source changes; runtime verification pending)
-তারিখ: ১১ ডিসেম্বর ২০২৬। Sections 0–36 retain dated design and audit history; §৩৭ হলো v3.30-এর Part 3A যাচাই, পাওয়া সমস্যা ও source সংশোধন।
+প্রশ্নব্যাংক: Chapter CQ-কে Type CQ-এর মতো করার পরিকল্পনা v3.41 — শুধু টপিক স্তর ছাড়া পূর্ণ সমতা (plan-only আপডেট; কোড বদলানো হয়নি)
+তারিখ: ১১ ডিসেম্বর ২০২৬। কার্যকর পরিকল্পনা §৩৯ (ঠিক নিচে)। §০–§৩৮ ইতিহাস ও রেফারেন্স; অমিল হলে §৩৯ প্রাধান্য পাবে।
+আপডেট v3.41 (১১ ডিসেম্বর ২০২৬): ধাপ P2a-র বাকি অংশ কোডে প্রয়োগ (CI NOT RUN)। (১) QuestionListViewModel-এর TypeCqHierarchyRepository নির্ভরতা বদলে crumbsFlow: Flow<List<CqCrumb>>; ViewModel এখন crumbs (null = লোড হচ্ছে, ফাঁকা = পাওয়া যায়নি) দেয়; screen breadcrumb ও বর্তমান container id (crumbs.last().id) crumbs থেকে নেয়। AppNavHost Type-এর জন্য TypeCqHierarchySource পাঠায়; QuestionListPerformanceJourneyTest সেই অনুযায়ী বদলানো। (২) Type regression test যোগ: QuestionListViewModelScopeTest (instrumented) — breadcrumb তিন স্তর, কপি-পেস্ট, কাট-পেস্ট (উৎস সরে, ক্লিপবোর্ড মুছতে বলে), Chapter-scope ক্লিপবোর্ড Type তালিকায় প্রত্যাখ্যাত। P2a-র নিজস্ব তালিকা এখন কোড-সম্পূর্ণ; "সম্পন্ন" হবে CI সবুজ ও Type-এর ফোন-চেক পরে (P1 ও P2a দুটোই এক CI run-এ যাচাই হবে)। containerLabel/containerLocative parameter P2b-তে (Chapter route বদলের সঙ্গে)। app version অপরিবর্তিত।
+আপডেট v3.40 (১১ ডিসেম্বর ২০২৬): ধাপ P2a-র প্রথম অংশ কোডে প্রয়োগ (মালিকের নির্দেশে P1-এর CI ফলের আগেই শুরু; P1 এখনো CI-তে অযাচাইকৃত)। হয়েছে: (১) G15: CqScopeSpec.TYPE-এ "duplicate" যোগ; CqScopeSpecTest-এ TYPE-এর পূর্ণ set দাবি। (২) G15: শেয়ার করা QuestionListScreen এখন scopeSpec (default TYPE) নেয় ও enabledMenuActions মানে — duplicate/copy/cut/paste/folder_import বন্ধ থাকলে null callback; TYPE-এ সবই চালু, তাই Type-এর আচরণ অপরিবর্তিত। (৩) G13: imageScope screen→ListBody/SearchBody→CqCardList→QuestionCard পর্যন্ত বাধ্যতামূলক (default মোছা); CqImportPreviewScreen ও CqMultiImportScreen স্পষ্টভাবে TYPE_CQ পাঠায় (P4-এ import-লক্ষ্যের scope যাবে)। (৪) G14: CardClipboard.Entry-র দুই-argument constructor সরানো (compile-এই ধরা পড়বে); QuestionListScreen scopeSpec.scopeId দিয়ে Entry বানায়; QuestionListViewModel-এ scopeSpec parameter এবং pasteCards-এর hardcoded "type_cq" → scopeSpec.scopeId (ভুল-scope বার্তাও scope অনুযায়ী)। (৫) G16: নতুন CqLegacyEntityBridge.kt; AppNavHost-এর ৪টি হাতে-লেখা রূপান্তর (editor ও edit route-এ ধরন ও ক্যাটাগরি) সরানো; test T2-১ (CqLegacyEntityBridgeTest)। বাকি P2a: QuestionListViewModel-এর TypeCqHierarchyRepository নির্ভরতা → breadcrumb/container flow, containerId/crumbs/containerLabel parameter (এগুলো P2b-তে Chapter route বদলের সঙ্গে নেওয়া সবচেয়ে নিরাপদ বলে এখানে রাখা হয়নি); Type regression test (ViewModel + instrumented smoke) লেখা হয়নি। Gradle নেই, তাই কম্পাইল/test চালানো হয়নি; স্থির gate PASS। app version অপরিবর্তিত।
+আপডেট v3.39 (১১ ডিসেম্বর ২০২৬): ধাপ P1 কোডে প্রয়োগ হয়েছে (build/test এখনো CI-তে চালানো হয়নি, তাই সবুজ নয়)। (১) G5: ChapterCqGroupMapper-এর কার্ড fallback রেটিং এখন kotlin.math.round (ties-to-even), Type-এর মতো; ChapterCqGroupMapperTest-এর half-up assertion ঠিক করা হয়েছে ((২,৩)→২, (৪,৫)→৪, (১,২)→২, (৩,৪,৫)→৪, (৩)→৩)। (২) G6/S৬: Chapter store-এর observeQuestionTypes এখন shared type_cq_question_types পড়ে (SharedDataDao.observeQuestionTypeCatalog); নতুন pure ChapterCqQuestionTypeCatalog.merge শুধু চারটি স্থির ধরন (CqLabel) রাখে, টেবিলে না থাকলে/নিষ্ক্রিয়/ফাঁকা নাম হলে CqLabel-এর স্থির নাম fallback; Flow ব্যর্থ হলেও fallback ও DB-FAIL লগ। (৩) G12: Chapter store-এর saveGroup/updateGroup/copy(duplicate)/deleteGroups loggedWrite-এ মোড়া — Type-এর মতো DB-WRITE (আগে ও ফলাফল) ও DB-FAIL (exception বা Failed/false); লগে শুধু id ও সংখ্যা, প্রশ্নের লেখা নয়। (৪) নতুন test: JVM — ChapterCqQuestionTypeCatalogTest, ChapterCqQuestionRepositoryAdapterTest (T3-১, T3-২); instrumented — ChapterCqRatingParityTest (T4-১), ChapterCqQuestionStoreTest.questionTypeNamesFollowSharedCatalogWithFallback। সবই লেখা হয়েছে, কিন্তু এই পরিবেশে Gradle নেই, তাই কম্পাইল/চালানো হয়নি; CI-তে সবুজ না হওয়া পর্যন্ত P1 "সম্পন্ন" নয়। T4-২ও লেখা হয়েছে (ChapterCqGroupMapperTest-এ রেটিং-হীন, মিশ্র, একই label দুবার, stimulus-ছাড়া একক কার্ড)। লক্ষ্যণীয়: শেয়ার করা QuestionCardRules-এ (ডমেইন, দুই scope-এ ব্যবহৃত) আলাদা একটি roundToInt আছে (কার্ডে দেখানো রেটিং); সেটি P1-এর আওতায় বদলানো হয়নি — P5-র parity মেলানোয় দেখা হবে। app version (0.2.128 / versionCode 133) অপরিবর্তিত।
+আপডেট v3.38 (১১ ডিসেম্বর ২০২৬): ধাপ P0 বন্ধ। CI run ১৮৮: unit test, debug APK, release assemble ও androidTest কম্পাইল সবুজ (blocking static-gate step-এর পরে Gradle চলেছে, অর্থাৎ gate পাস)। Instrumented (emulator, API 34): ২৯৩টি test, ০ ব্যর্থ, BUILD SUCCESSFUL। সবুজ baseline অর্জিত — P1 শুরু করা যাবে। বাকি: নতুন test T3-১, T3-২ এখনো লেখা হয়নি (P1-এর সঙ্গে যাবে); ফোন-চেক, পারফরম্যান্স ও backup restore যাচাই আগের মতোই খোলা। app version (0.2.128) অপরিবর্তিত।
+আপডেট v3.37 (১১ ডিসেম্বর ২০২৬): §৩৯-এর পরিকল্পনা অপরিবর্তিত; শুধু ধাপ P0-র অবস্থা ও CI ফল নথিভুক্ত। অ্যাপের কোড-আচরণ ও version (0.2.128 / versionCode 133) বদলায়নি, শুধু দুটি test-সংশোধন ও একটি data-স্তর বাগ-ফিক্স হয়েছে (নিচে)। (১) CI (android-build): unit test, debug APK ও release assemble পাস; androidTest কম্পাইল ব্যর্থ হয়েছিল BackupLegacyMigrationTest.kt:103–104-এ assertFalse import না থাকায় — import যোগ করা হয়েছে, পরের CI clean। (২) Instrumented (emulator, API 34): ২৯৩টি test-এর মধ্যে ২৯১ পাস, ২টি ব্যর্থ, দুটোই ChapterCqQuestionStoreTest-এ। প্রথমটি আসল বাগ: আর্কাইভ-হওয়া বোর্ডসহ কার্ড কপি করলে "question bundle was rejected" — ChapterCqDataDao.saveQuestionBundleBody-তে archived-board allowlist ছিল না (ক্যাটাগরির ছিল); এখন allowArchivedBoardCodes parameter যোগ হয়েছে (বোর্ড ক্যাটালগে থাকতে হবে, নতুন archived বোর্ড বসানো এখনো নিষিদ্ধ) ও group-create পথ তা পাঠায়। দ্বিতীয়টি test-এর ভুল: প্রত্যাশিত ক্যাটাগরি-তালিকা sort না করে sort করা আসল তালিকার সঙ্গে মেলানো হয়েছিল। (৩) G17 বন্ধ: দুটি static gate আর versionCode/versionName/ZIP/plan-নাম স্থির লিখে মেলায় না; build.gradle.kts ও AppSourceInfo.kt পড়ে পরস্পর মেলায় ও plan ফাইল আছে কি না দেখে। তিনটি gate android-build.yml ও android-instrumented.yml-এ Gradle/emulator-এর আগে blocking step হিসেবে চলে। (৪) এই সংশোধনের পর instrumented run এখনো আবার চালানো হয়নি; সবুজ baseline (P0 শেষ-শর্ত) তাই এখনো অর্জিত নয়। P1 শুরু হবে সেই run ২৯৩/২৯৩ হলে।
+আপডেট v3.36 (১১ ডিসেম্বর ২০২৬): মালিকের নির্দেশে §৩৯ নতুন করে লেখা — Chapter CQ হবে Type CQ-র মতো, শুধু টপিক স্তর ছাড়া। ZIP (v0.2.128) অপরিবর্তিত; কোডে কিছু বদলায়নি। v0.2.128 কোড পড়ে ফারাক G১–G১২ থেকে বেড়ে G১–G২০ হয়েছে (ছবির scope, hardcoded "type_cq", TYPE-এ "duplicate" flag নেই, entity ব্রিজ নকল, static script ও CI, অনুপস্থিত test, মৃত parameter, parity তালিকা)। ধাপ P২ দুই ভাগ (P২a কোনো দৃশ্যমান বদল ছাড়া শেয়ার করা তালিকা প্রস্তুত, P২b Chapter route বদল), P৫ হলো পূর্ণ parity তালিকা, নতুন ঐচ্ছিক P৭। সিদ্ধান্ত S১–S৮ স্থির (বিস্তারিত §৩৯.৩)। সম্পূর্ণতার শর্ত G১–G২০ ও parity তালিকা।
+আপডেট v3.31 (১১ ডিসেম্বর ২০২৬): এই সংস্করণে শুধু plan বদলেছে; ZIP (v0.2.128) অপরিবর্তিত। Gradle/Kotlin এই পরিবেশে নেই, তাই build/test চালানো হয়নি — পরিবর্তে test-তালিকা §৩৮.১২-তে নির্দিষ্ট নামসহ লেখা হয়েছে, যা পরের ZIP-এ GitHub CI-র জন্য যোগ হবে। নতুন পাওয়া সমস্যা: (১) Type CQ-র কার্ড-রেটিং fallback ties-to-even, Chapter half-up ছিল — Chapter-কে Type-এর মতো করা হবে, Type অপরিবর্তিত; (২) plan-এর কয়েকটি লাইন কোডের তুলনায় পুরোনো (E2, ধাপ F-এর draft flag, ধাপ C-র "শেয়ার করা QuestionListScreen", Type adapter contract test); (৩) Chapter UI-তে Type entity ব্রিজ ও dead legacy parameter।
 আপডেট v3.28 (১০ ডিসেম্বর ২০২৬): §৩৪-এর P1–P3 source-এ প্রয়োগ করা হয়েছে: AppContainer-এর invalid `else ->` বাদ, ChapterCqDraftOwnerGuard import যোগ, scope routing helper-এ কেন্দ্রীভূত, এবং type_cq / ghost Chapter / live Chapter-এর তিনটি regression test যোগ। P4-এর জন্য pre-CI static source gate যোগ ও চালানো হয়েছে; ৩৮০টি Kotlin source scan হয়েছে।
 Current delivery: QuestionBank_v0_2_128_ChapterCQ_Part3A_Chunking_Fixes.zip · versionName 0.2.128-chapter-cq-part3a-chunking-fixes · versionCode 133
-Verification: Part 3A static gate (scripts/check_chapter_cq_part3a.py) ও আগের দুই static gate PASS; Kotlin/Gradle build, JVM/Android tests ও phone checks NOT RUN (Gradle download সম্ভব হয়নি)।
-নিরাপত্তা সিদ্ধান্ত: Chapter cut/multi-card paste চালু করা হয়নি; handler fail-closed। Single-card copy action code-path রাখা হয়েছে, তবে Chapter capability flag-এ clipboard menu action disabled। পুরোনো workspace route fallback হিসেবে source-এ রয়ে গেছে, কিন্তু list menu থেকে খোলার action সরানো হয়েছে এবং draft owner আলাদা করা হয়েছে।
+Verification: Part 3A static gate (scripts/check_chapter_cq_part3a.py) ও আগের দুই static gate PASS; Kotlin/Gradle build, JVM/Android tests ও phone checks NOT RUN (Gradle download সম্ভব হয়নি)। [v3.37: CI build/unit/APK সবুজ; instrumented ২৯৩/২৯৩ সবুজ (v3.38)। Static gate-এর কম্পাইল দাবি নেই।]
+নিরাপত্তা সিদ্ধান্ত: Chapter cut/multi-card paste চালু করা হয়নি; handler fail-closed। Single-card copy action code-path রাখা হয়েছে, তবে Chapter capability flag-এ clipboard menu action disabled। পুরোনো workspace route fallback হিসেবে source-এ রয়ে গেছে, কিন্তু list menu থেকে খোলার action সরানো হয়েছে এবং draft owner আলাদা করা হয়েছে। [v3.36: এটি আজকের কোডের অবস্থা; §৩৯ ধাপ P৩-তে Type-এর মতো চালু হবে।]
 বর্তমান release status: NOT RELEASE-READY। Part 3A-র ৩টি সমস্যা source-এ সংশোধিত (§৩৭); Part 3B যাচাই এখনো বাকি; সব build/test/phone gate খোলা।
+
+===============================================================================
+৩৯. v3.36 — মূল পরিকল্পনা: Chapter CQ = Type CQ, শুধু টপিক স্তর ছাড়া (AUTHORITATIVE)
+===============================================================================
+(নিচের §০–§৩৮ ইতিহাস ও কারিগরি রেফারেন্স। §৩৯-এর সঙ্গে অমিল হলে §৩৯ কার্যকর। ডেটা-সঠিকতার নিয়ম §৪, §১৪ ও §১৫ বহাল।)
+(মালিকের নির্দেশ, ১১ ডিসেম্বর ২০২৬: Type CQ অনেক উন্নত; Chapter CQ-তে শুধু টপিক স্তর লাগবে না, বাকি সবকিছু Type CQ-র মতো হবে। নকশা-সিদ্ধান্ত Claude নেবে; মালিক চাইলে বদলাতে পারবেন।)
+
+৩৯.১ মূল নিয়ম
+  ১. মানদণ্ড হলো Type CQ-র বর্তমান কোড। Type CQ-তে যা আছে ও যেভাবে কাজ করে, Chapter CQ-তে তা-ই হবে: স্ক্রিন, মেনু, বোতাম, বার্তা, আচরণ। Type-এ ভবিষ্যতে কোনো উন্নতি হলে Chapter-ও একই কোডে তা পাবে।
+  ২. একমাত্র দৃশ্যমান ব্যতিক্রম টপিক স্তর। স্তর হবে বিষয় > অধ্যায় > প্রশ্ন, এবং লেখায় "টপিক"-এর জায়গায় "অধ্যায়"। টপিক-নির্ভর যা কিছু (যেমন "একাধিক টপিকে প্রশ্ন তৈরি") Chapter-এ নেই, কারণ টপিকই নেই।
+  ৩. UI-র কোড একটাই। Chapter-এর জন্য আলাদা স্ক্রিন বা ViewModel রাখা হবে না।
+  ৪. ডেটা আলাদা থাকবে (টেবিল, ছবির namespace, ক্যাটাগরি, ড্রাফট, ক্লিপবোর্ড scope)। এতে চেহারা বা আচরণ বদলায় না।
+  ৫. Type CQ-তে যা ধূসর (JSON পেস্ট করে প্রশ্ন যোগ, অ্যাপ থেকে ফোল্ডারে সিঙ্ক), Chapter-এও ধূসর।
+  ৬. Type CQ-র আচরণ এই পরিকল্পনায় বদলাবে না (ধাপ P7 ঐচ্ছিক ছাড়া)। শেয়ার করা ফাইলে নতুন parameter-এর default হবে আজকের Type মান।
+  ৭. Chapter-এ যে ডেটা-সুরক্ষা আগে থেকেই Type-এর চেয়ে বেশি (§৩৯.৫ক: K১–K৪), "Type-এর মতো" করতে গিয়ে তা হারানো যাবে না। এগুলো parameter দিয়ে Chapter-এ চালু, Type-এ আজকের আচরণ। P7-এ চাইলে Type-ও পাবে।
+  ৮. "সম্পূর্ণ" ঘোষণার আগে প্রতিটি Type স্ক্রিন, মেনু ও বোতাম একটা একটা করে Chapter-এর সঙ্গে মেলানো হবে (ধাপ P5-এর parity তালিকা)। শুধু ফারাক-তালিকা (G) বন্ধ হলেই চলবে না।
+
+৩৯.২ যে পুরোনো সিদ্ধান্তগুলো বাতিল
+  - §৩৮.৭: আলাদা ChapterCqQuestionListScreen/ViewModel রাখা → বাতিল।
+  - §৩৮.১১ ও D-৩: কাট ও বহু-কার্ড পেস্ট বন্ধ রাখা → বাতিল। Type-এর মতো সব চালু (ধাপ P3)।
+  - §২, §৯(৮), ধাপ J: ফোল্ডার থেকে প্রশ্ন তৈরি ঐচ্ছিক/পরে → বাতিল। এখন বাধ্যতামূলক (ধাপ P4)।
+  - §৩.৩-এর "দরকারে ফাইল কপি" নিরাপত্তা-জাল → list screen-এর ক্ষেত্রে বাতিল।
+  - §৩.৪, §৯(৬): "ধরন বাছাই লুকানো" কোনো পার্থক্য নয়। Type CQ-র এডিটর UI-ও setQuestionType/changeQuestionType ডাকে না। তাই নতুন কলাম বা migration লাগবে না।
+  - v3.35-এর Q২ "বিস্তারিত খুলুন রাখব" → বাতিল; নিচে সিদ্ধান্ত S২।
+
+৩৯.৩ সিদ্ধান্ত (Claude নিয়েছে; সবই মালিক বদলাতে পারেন)
+  S১  রেটিং গোল করা: Type-এর মতো kotlin.math.round (ties-to-even)। Type অপরিবর্তিত। (আগের D-১ বহাল)
+  S২  কার্ড মেনুর বাড়তি "বিস্তারিত খুলুন": Chapter থেকে সরবে, Type-এর মতো। ধাপ P2-র শুরুতে দেখে নিতে হবে Type-এর তালিকা থেকে detail কীভাবে খোলে (বা আদৌ খোলে কি না); Chapter-এ হুবহু একই পথ। detail route ও screen শেয়ার করা থাকবে, মোছা হবে না।
+  S৩  কাট ও বহু-কার্ড পেস্ট: Type-এর মতোই চালু (ধাপ P3)। জানা সীমা ধাপ P3-তে লেখা; দুই scope-এ atomic করা ঐচ্ছিক ধাপ P7।
+  S৪  Type-এর ভুল মোছা-ব্যর্থতার বার্তা (K৪): এই পরিকল্পনায় Type বদলাবে না। Chapter-এর বার্তা সঠিক থাকবে। P7-এ Type-ও ঠিক করা যাবে।
+  S৫  প্রশ্নপত্র থেকে "সংগ্রহে যান" সবসময় Type CQ ট্যাবে নেয়: অপরিবর্তিত (Chapter উইন্ডোর বাইরের আচরণ)।
+  S৬  প্রশ্নের ধরনের নাম: Chapter shared type_cq_question_types টেবিল পড়বে (বোর্ড ক্যাটালগের মতো)। টেবিলে কোনো ধরন না পাওয়া গেলে বা নিষ্ক্রিয় হলে CqLabel-এর স্থির নাম fallback। তাতে backup/restore বা seed সমস্যা হলেও Chapter-এর ধরন-নাম হারায় না।
+  S৭  একাধিক অধ্যায়ে একসঙ্গে প্রশ্ন তৈরি: এই পরিকল্পনার বাইরে (আগের Q১ বহাল)।
+  S৮  কাট-পেস্টে Type ↔ Chapter পেস্ট বন্ধ থাকবে (বর্তমান scope যাচাই বহাল)। কারণ ছবি/ক্যাটাগরির namespace আলাদা।
+
+৩৯.৪ ফারাক-তালিকা (v0.2.128 source পড়ে যাচাই; সবকটি কোডে এখনো খোলা। build/test চালানো হয়নি)
+  G1  প্রশ্ন-তালিকা: Chapter-এর আলাদা screen (৩২৭ লাইন) ও ViewModel (২২১ লাইন)। শেয়ার করা QuestionListViewModel সরাসরি TypeCqQuestionRepository ও TypeCqHierarchyRepository নেয়।
+  G2  মেনু: CqScopeSpec.CHAPTER-এ শুধু select, delete। Type-এ আরও copy, cut, paste, folder_import।
+  G3  কার্ডের ডুপ্লিকেট: Chapter-এ "duplicate" flag না থাকায় বন্ধ। Type-এ চালু।
+  G4  ফোল্ডার থেকে প্রশ্ন তৈরি: Chapter-এ route নেই; CqImportViewModel শুধু TypeCqQuestionRepository নেয়।
+  G5  কার্ড রেটিং: Type kotlin.math.round (ties-to-even), Chapter roundToInt (half-up)। ChapterCqGroupMapperTest:৭৬ এই ভুল আচরণটাই assert করে। কোড ঠিক করলে test একই ZIP-এ বদলাবে।
+  G6  প্রশ্নের ধরনের নাম: Chapter store-এর observeQuestionTypes স্থির flowOf। Reference পাতায় নাম বদলালে Chapter-এ বদলায় না।
+  G7  পুরোনো ChapterCqWorkspaceScreen (১২৪৫ লাইন), GroupCard, DetailDialog ও legacy route এখনো আছে।
+  G8  Chapter-এর কার্ড মেনুতে "বিস্তারিত খুলুন" (সিদ্ধান্ত S২: সরবে)।
+  G9  "নির্বাচিত" সংখ্যা: Type সব scope-এর মোট দেখায় (প্ল্যানের যাচাই), Chapter শুধু নিজেরটা। Chapter হবে Type-এর মতো।
+  G10 নতুন প্রশ্ন সংরক্ষণ/সম্পাদনার পর Type-এর তালিকায় সফল-বার্তা আসে, Chapter-এ আসে না। Chapter editor onSaved শুধু popBackStack করে; Chapter edit route EDITED_KEY বসায় কিন্তু Chapter তালিকা কখনো পড়ে না। detail থেকে edit খুললে previousBackStackEntry তালিকা না হয়ে detail হতে পারে (ফোনে যাচাই দরকার)।
+  G11 breadcrumb: Chapter শুধু index ০ সামলায়। Type-এর আচরণ মিলিয়ে নিতে হবে; অধ্যায়-তালিকায় ফেরা ← বোতামে।
+  G12 Type-এর প্রশ্ন repository ActivityLog-এ DB-WRITE/DB-FAIL/DB-DIAG লেখে; Chapter store (data/repository/cq) কিছু লেখে না।
+  G13 ছবির scope: শেয়ার করা QuestionListScreen-এর ListBody ও SearchBody (লাইন ৩৩০, ৩৪৭) CqCardList-এ imageScope পাঠায় না; default TYPE_CQ। QuestionCard-এর default-ও TYPE_CQ। Chapter-এর ছবি ভুল namespace-এ খোঁজা হবে। CqImportPreviewScreen-এর QuestionCard-ও একই।
+  G14 hardcoded "type_cq": QuestionListViewModel:২২২–২২৩; CardClipboard.Entry-র দুই-argument constructor নিজে থেকে "type_cq" বসায়।
+  G15 CqScopeSpec.TYPE.enabledMenuActions-এ "duplicate" নেই, অথচ Type-এ ডুপ্লিকেট চালু। Type-এর screen আজ flag-ই পড়ে না (flag শুধু Chapter screen পড়ে)। শেয়ার করা screen flag মানা শুরু করলে আগে TYPE-এ "duplicate" যোগ না করলে Type-এর ডুপ্লিকেট নীরবে বন্ধ হবে।
+  G16 AppNavHost-এ Editor ও Edit route দুই জায়গায় CqQuestionTypeOption/CqCategory → Type entity হাতে-লেখা রূপান্তর। categories-এর শেষ দুই field ০L, ০L। প্রস্তাবিত CqLegacyEntityBridge.kt এখনো নেই।
+  G17 তিনটি static script-এ version স্থির লেখা (data_integrity.py:১৭৮–১৮০, draft_owner_guard.py:২২২–২২৪); data_integrity-র বার্তা "must be 132" অথচ শর্ত ১৩৩; PASS-লাইনের নাম "internally consistent" অথচ আসলে literal মেলায়। কোনো workflow-এ script চলে না। [v3.37: বন্ধ — script এখন Gradle ও AppSourceInfo থেকে পড়ে মেলায়, ভুল বার্তা সংশোধিত, তিনটি script দুই workflow-এ blocking step। CI-তে এই step-এর আসল চালানো এখনো log-এ দেখা হয়নি।]
+  G18 পরিকল্পিত test প্রায় সবই অনুপস্থিত (§৩৯.৬ক তালিকা)।
+  G19 মৃত parameter: ChapterCqQuestionListScreen-এর onOpenLegacyWorkspace (লাইন ৭২) ঘোষিত, অব্যবহৃত।
+  G20 Parity অজানা: Type-এর সব ফিচারের তালিকা এখনো তৈরি হয়নি; ধাপ P5-এ বানানো হবে। Type-এর route: বিষয়, অধ্যায়, টপিক, প্রশ্ন, নতুন, সম্পাদনা, বিস্তারিত, ফোল্ডার import, import-edit, reference (প্রশ্নের ধরন, বোর্ড, ক্যাটাগরি) — এর মধ্যে টপিক ও multi-import বাদে সবকিছু Chapter-এ থাকতে হবে।
+
+৩৯.৫ পদ্ধতি
+  - বিদ্যমান ChapterCqQuestionRepositoryAdapter ইতিমধ্যে TypeCqQuestionRepository implement করে। তাই শেয়ার করা QuestionListViewModel ও CqImportViewModel-এ এটিই বসবে; নতুন neutral ViewModel লাগবে না।
+  - QuestionListViewModel-এর TypeCqHierarchyRepository নির্ভরতা বদলে breadcrumb/container flow নেওয়া হবে।
+  - QuestionListViewModel ও QuestionListScreen নেবে: scopeSpec, containerId, crumbs, imageScope, containerLabel/containerLocative ("অধ্যায়"/"অধ্যায়ে")।
+  - hardcoded "type_cq" (pasteCards, CardClipboard.Entry) → scopeSpec.scopeId। দুই-argument Entry constructor সরানো বা @Deprecated(level=ERROR) করা, যাতে ভুল ডাকলে compile-এই ধরা পড়ে।
+  - category/question-type entity রূপান্তর AppNavHost থেকে একটি pure ফাইলে (CqLegacyEntityBridge.kt)।
+  - imageScope screen থেকে QuestionCard পর্যন্ত প্রতিটি স্তরে বাধ্যতামূলক parameter (default মুছে ফেলা) যাতে ভুলে বাদ পড়লে compile ব্যর্থ হয়।
+
+৩৯.৫ক একটাই তালিকা করার সময় যা হারানো যাবে না (Chapter-এ আগে থেকেই বেশি নিরাপদ)
+  K১  মোছার পর ক্লিপবোর্ড থেকে ওই কার্ড সরানো (clipboard.removeGroups)। Chapter ViewModel করে, Type ViewModel করে না।
+  K২  তালিকা বদলালে ক্লিপবোর্ডের পুরোনো entry ছাঁটা। Chapter screen-এ আছে।
+  K৩  খোঁজা ও বাছাই background thread-এ (Dispatchers.Default)। Type screen বাছাই করে composition-এর ভেতরে; বড় অধ্যায়ে আটকাতে পারে।
+  K৪  মোছা ব্যর্থ হওয়ার বার্তা: Type বলে প্রশ্নপত্রে ব্যবহৃত হলে মোছা আটকায়। FK ON DELETE SET NULL, তাই কারণটি ভুল। Chapter-এর সঠিক বার্তা থাকবে।
+  নিয়ম: K১–K৪ parameter দিয়ে শেয়ার করা কোডে যাবে; Chapter-এ চালু, Type-এ আজকের আচরণ (P7-এ Type-এও চালু করা যায়)।
+
+৩৯.৬ বাস্তবায়নের ধাপ (প্রতিটি আলাদা ZIP; আগের ধাপ CI-তে সবুজ না হলে পরেরটি নয়; প্রতি ZIP-এ সর্বশেষ plan ফাইল ঢোকানো)
+
+ধাপ P0 — ভিত্তি যাচাই (G17, G18-এর অংশ)
+  - check_chapter_cq_data_integrity.py ও check_chapter_cq_draft_owner_guard.py থেকে স্থির versionCode/versionName/ZIP-নাম সরিয়ে Gradle ও AppSourceInfo পরস্পর মিলছে কি না যাচাই। "must be 132" বার্তা ঠিক করা।
+  - তিনটি static script android-build.yml-এ Gradle-এর আগে চালানো (এক step)।
+  - বর্তমান v0.2.128-এ build, JVM ও instrumented test চালিয়ে সবুজ baseline।
+  - Test: TypeCqQuestionStoreAdapterContractTest (আছে), নতুন T3-১, T3-২।
+  অবস্থা (v3.38): P0 বন্ধ (T3-১/T3-২ ছাড়া) —
+    ✓ static gate: স্থির literal সরানো; তিন script দুই workflow-এ (G17)।
+    ✓ build/JVM: CI সবুজ (unit test, debug APK, release assemble, androidTest compile — import-ভুল সংশোধনের পর)।
+    ✓ instrumented: ২৯৩/২৯৩ পাস (v3.38); আগের ২টি ব্যর্থতা সংশোধিত।
+    ✗ নতুন test T3-১, T3-২ এখনো লেখা হয়নি (P0-র তালিকায় আছে; P1-এর আগে বা সঙ্গে)।
+    পরের পদক্ষেপ: P0 বন্ধ; এখন P1 (রেটিং, প্রশ্নের ধরনের নাম, ActivityLog) এবং T3-১/T3-২ test।
+  - শেষ-শর্ত: সবুজ baseline। এটি না হলে P1 শুরু নয়।
+
+ধাপ P1 — রেটিং, প্রশ্নের ধরন, লগ (G5, G6, G12)
+  অবস্থা (v3.39): কোড লেখা (G5, G6, G12), test লেখা (T3-১, T3-২, T4-১, ধরন-নাম/fallback); T4-২ লেখা; সব CI NOT RUN — তাই P1 খোলা। পরের ধাপ: CI সবুজ হলে P1 বন্ধ, তারপর P2a।
+  - ChapterCqGroupMapper: roundToInt → kotlin.math.round। ChapterCqGroupMapperTest-এর half-up assertion ঠিক করা: (২,৩)→২, (৪,৫)→৪, (১,২)→২, (৩,৪,৫)→৪, (৩)→৩।
+  - ChapterCqQuestionStoreImpl-এ question-type DAO দিয়ে shared type_cq_question_types পড়া (S৬ fallback সহ)। mapper/sort/filter-এ একই নাম। seed id CqLabel.typeId-র সঙ্গে মেলে (যাচাইকৃত), তাই migration লাগবে না। ChapterCqGroupMapper-এর "Type tables পড়ে না" মন্তব্য হালনাগাদ।
+  - G12: Chapter store-এর save/update/copy/delete-এ Type-এর মতো ActivityLog।
+  - Test: T4-১ (ChapterCqRatingParityTest, instrumented), T4-২; নাম বদলালে দুই দিকে একই নাম; টেবিলে ধরন না থাকলে fallback।
+
+ধাপ P2a — শেয়ার করা তালিকা প্রস্তুত করা (দৃশ্যমান বদল নেই; Type অপরিবর্তিত) (G13–G16)
+  অবস্থা (v3.41): G13–G16, crumbs parameter ও Type regression test কোডে লেখা; CI NOT RUN — তাই খোলা।
+  - §৩৯.৫-এর parameter যোগ (default = Type মান)। imageScope সব স্তরে বাধ্যতামূলক।
+  - CqScopeSpec.TYPE-এ "duplicate" যোগ; শেয়ার করা screen enabledMenuActions মানবে (বন্ধ action = null callback)। CqScopeSpecTest-এ TYPE-এর পূর্ণ set দাবি।
+  - CardClipboard.Entry-র দুই-argument constructor সরানো; QuestionListViewModel-এর "type_cq" → scopeSpec.scopeId।
+  - CqLegacyEntityBridge.kt তৈরি, AppNavHost-এর দুই নকল সরানো। Test T2-১।
+  - Type regression test: Type-এর তালিকা, মোছা, ডুপ্লিকেট, কপি/কাট/পেস্ট আগের মতোই (ViewModel test + instrumented smoke)।
+  - শেষ-শর্ত: CI সবুজ, Type-এর ফোন-চেক আগের মতো।
+
+ধাপ P2b — Chapter route শেয়ার করা তালিকায় (G1, G8–G11, G19; K১–K৪)
+  - Chapter route শেয়ার করা QuestionListScreen খোলে। Type-এর মতো: যোগ বোতাম, খোঁজা, ফিল্টার/বাছাই, সব নির্বাচন, মোছার dialog, সংরক্ষণ/সম্পাদনার snackbar, নির্বাচিত গণনা, নির্বাচন prune।
+  - ছবি: সাধারণ তালিকা ও খোঁজার ফল দুটোতেই Chapter ছবি (test)।
+  - G10: Chapter editor onSaved সংখ্যা SAVED_COUNT_KEY-তে রাখবে; list route savedCount/edited পড়বে ও দেখানোর পর মুছবে। detail → edit পথেও বার্তা সঠিক তালিকা entry-তে যাবে (পরীক্ষা)।
+  - G11: breadcrumb-এর বিষয়-নামে চাপলে Type-এর মতো বিষয়-তালিকা; ← বোতামে অধ্যায়-তালিকা।
+  - S২: "বিস্তারিত খুলুন" সরানো (Type-এর পথ মিলিয়ে)।
+  - K১–K৪ ও G9 এই ধাপেই। CardClipboard scope Chapter।
+  - এই ZIP-এ G2/G3-এর action বন্ধই থাকবে (CHAPTER.enabledMenuActions অপরিবর্তিত)।
+  - ChapterCqQuestionListScreen/ViewModel ও onOpenLegacyWorkspace parameter মোছা।
+  - Test: T5-১ ও T5-২ শেয়ার করা screen/ViewModel-এর ওপর, দুই scope-এ।
+
+ধাপ P3 — কপি, কাট, পেস্ট, ডুপ্লিকেট (G2, G3)
+  - CHAPTER.enabledMenuActions-এ copy, cut, paste, duplicate যোগ। CqScopeSpecTest একই ZIP-এ বদলাবে।
+  - আচরণ Type-এর pasteCards-এর হুবহু: আগে সব কপি, তারপর উৎস অধ্যায় ধরে মোছা; ব্যর্থতায় কপি ও ক্লিপবোর্ড থাকবে; একই অধ্যায়ে কাট-পেস্টে কিছু সরবে না।
+  - Chapter store-এর আজকের fail-closed আচরণ (কাট ও বহু-পেস্ট বন্ধ) এই ধাপে সরে যাবে — Type-এর মতো করার জন্য মালিকের নির্দেশে। সীমা নিচে।
+  - জানা সীমা ১: বহু-কার্ড কাজ এক transaction নয় (Type-এও নয়)। ধাপ P7-এ দুই scope-এ একসঙ্গে উন্নত হবে।
+  - জানা সীমা ২: কাটে কপি সফল কিন্তু উৎস মোছা ব্যর্থ হলে ক্লিপবোর্ড থাকে; আবার পেস্টে দ্বিতীয় কপি হবে। বার্তায় আগে তালিকা দেখতে বলা হয়।
+  - Type CQ ↔ Chapter CQ পেস্ট বন্ধ (S৮)।
+  - Test: T9-১…T৯-৪, সফল কাট, আংশিক ব্যর্থ কাট, ভুল scope।
+
+ধাপ P4 — ফোল্ডার থেকে প্রশ্ন তৈরি (G4)
+  - নতুন Chapter import ও import-edit route; একই CqImportViewModel, CqImportPreviewScreen, QuestionEditorScreen।
+  - repository = Chapter adapter, containerId = chapterId, imageScope = CHAPTER_CQ, scopeSpec = CHAPTER।
+  - CqImportPreviewScreen ও CqImportSaver-এর "টপিক" লেখা parameter হবে; CqImportPreviewScreen-এর QuestionCard imageScope পাবে (বাধ্যতামূলক)।
+  - import-edit route-এ সবই Chapter-এর: scopeSpec, imageScope, containerLabel/containerLocative, categoriesFlow, addCategoryAction (addChapterCategory)। একটিও বাদ পড়লে Type-এর default ঢুকবে।
+  - import ফোল্ডার Type-এর সঙ্গে একই; preview-তে গন্তব্য অধ্যায় দেখাতে হবে। Sample JSON ও AI Instruction একই; টপিক-নির্ভর কিছু আছে কি না আগে যাচাই।
+  - CHAPTER.enabledMenuActions-এ folder_import; CqScopeSpecTest বদলাবে।
+  - Test: সফল import, ছবি Chapter namespace-এ, ডুপ্লিকেট সতর্কতা, ব্যর্থ save-এ rollback, import-edit database-এ কিছু লেখে না, Type import অপরিবর্তিত।
+
+ধাপ P5 — সম্পূর্ণ parity যাচাই (G20)
+  - প্রথমে Type CQ-র সব screen/মেনু/বোতামের তালিকা বানাও (কোড থেকে, routes ও TypeCqHeaderMenu ধরে), তারপর প্রতিটির পাশে Chapter-এর অবস্থা লেখো: ✓ মেলে / ✗ অমিল / — টপিক বলে নেই।
+  - মিলিয়ে দেখার তালিকা (ন্যূনতম): প্রশ্ন-তালিকা; নতুন প্রশ্ন; সম্পাদনা; বিস্তারিত; ছবি যোগ/ক্রপ/ড্র/resize; সূত্র (formula) রেন্ডার; বোর্ড ও সাল; ক্যাটাগরি; রেটিং; খোঁজা ও filter/sort; নির্বাচন → প্রশ্নপত্র/PDF; global search; কপি/কাট/পেস্ট/ডুপ্লিকেট; ফোল্ডার import ও import-edit; বিষয় ও অধ্যায়ের তালিকা (যোগ, নাম বদল, মোছা, ক্রম, গণনা, breadcrumb); cascade delete; JSON import; reference পাতা (ধরন, বোর্ড, ক্যাটাগরি); backup/restore।
+  - পাওয়া প্রতিটি ফারাক G-তালিকায় যোগ করে এই ধাপের ZIP-এই ঠিক করা বা পরের ছোট ধাপে।
+  - দুই scope-এর updateGroup লাইন ধরে তুলনা। পারফরম্যান্স: ১২০০ ও ৫০০০ কার্ড (§৬)।
+  - Test: §৩৮.১২-এর বাকি T6, T7, T8, T10।
+
+ধাপ P6 — গুছানো (G7)
+  - legacy workspace, GroupCard, DetailDialog, legacy route মোছা (grep ও T10-৩/ফোন-চেকের পর)।
+
+ধাপ P7 — ঐচ্ছিক: দুই scope-এ উন্নতি (মালিকের অনুমতিতে)
+  - কাট-পেস্ট ও বহু-কার্ড পেস্ট এক transaction (দুই scope-এ একসঙ্গে)।
+  - Type-এ K১ (মোছার পর ক্লিপবোর্ড), K৩ (background বাছাই), K৪ (সঠিক মোছা-ব্যর্থতার বার্তা) চালু।
+
+৩৯.৬ক পরিকল্পিত test (নতুন নাম; ZIP-এ বর্তমানে নেই)
+  JVM: CqLegacyEntityBridgeTest (T2-১), ChapterCqQuestionRepositoryAdapterTest (T3-১, T3-২), ChapterCqQuestionListViewModelTest → শেয়ার করা ViewModel-এর test (T5-১), T4-২ mapper, T8-১ draft adapter বাড়তি।
+  Instrumented: ChapterCqRatingParityTest (T4-১), ChapterCqListScreenSmokeTest (T5-২), RoomMigration2To3Test (T7-১), BackupFutureAndCorruptRejectedTest (T7-২), T7-৩, T6-১…৬, T8-২…৪, T9-১…৪, T10-১…৩।
+  নিয়ম: নতুন test লিখে কম্পাইল ও পাস না হওয়া পর্যন্ত কোনো ধাপ "সম্পন্ন" নয়।
+
+৩৯.৭ সম্পূর্ণ হওয়ার শর্ত
+  - G1–G20 সবকটি বন্ধ (G8 সিদ্ধান্ত S২ সহ)।
+  - P5-এর parity তালিকায় কোনো ✗ নেই।
+  - একই কাজ দুই scope-এ করলে টপিক স্তর ও "টপিক/অধ্যায়" শব্দ ছাড়া কোনো পার্থক্য নেই।
+  - CI সবুজ (build, JVM, instrumented) ও ফোন-চেক পাস। তার আগে status: NOT RELEASE-READY।
+  - আসল ডেটা ঢোকার আগে ব্যাকআপ restore (v1/v2/v3) চালিয়ে যাচাই।
+
+৩৯.৮ এই পরিকল্পনায় যা এখনো যাচাই হয়নি
+  - Kotlin compile, JVM/instrumented test, ফোন-চেক, পারফরম্যান্স, PDF আউটপুট, backup restore।
+  - Type CQ-র পূর্ণ ফিচার-তালিকা (P5-এ তৈরি হবে) ও দুই scope-এর updateGroup তুলনা।
+  - Type-এর "নির্বাচিত" সংখ্যা ও breadcrumb আচরণ (G9, G11) — প্ল্যানের দাবি, আলাদা মেলানো হয়নি।
+
 
 ===============================================================================
 ০. সারকথা: v3 কেন, এবং v1/v2 থেকে কী আলাদা
@@ -68,7 +238,7 @@ Chapter CQ-র প্রশ্নের তালিকা, কার্ড, খ
 Chapter CQ-তে টপিক-স্তর, "একাধিক টপিকে প্রশ্ন তৈরি", question_type_id কলাম থাকবে না। breadcrumb: "বিষয় › অধ্যায়"।
 "হুবহু মতো" = layout, control-এর জায়গা, কার্ডের গঠন, interaction, ফিল্টার/বাছাই আচরণ, editor workflow, সফল/ব্যর্থ বার্তা। Type CQ-তে যা ধূসর, Chapter-এও ধূসর।
 
-আওতার বাইরে (পরে, আলাদা অনুমোদনে): ফোল্ডার থেকে প্রশ্ন তৈরি (ধাপ J); Type CQ ↔ Chapter CQ কার্ড পরস্পরে পেস্ট।
+আওতার বাইরে (পরে, আলাদা অনুমোদনে): ফোল্ডার থেকে প্রশ্ন তৈরি (ধাপ J); Type CQ ↔ Chapter CQ কার্ড পরস্পরে পেস্ট।  [v3.32: ফোল্ডার-অংশ বাতিল → §৩৯]
 
 ===============================================================================
 ৩. স্থাপত্য: শেয়ার করা UI + Port + আলাদা ডেটা
@@ -248,7 +418,7 @@ Chapter CQ-তে টপিক-স্তর, "একাধিক টপিকে
   - ডুপ্লিকেট নাম ও ভাঙা ইনপুটের যাচাই Type CQ-র মতো। Chapter repository-তে addFromJson।
   - Test: HierarchyJsonImportTest/ParserTest-এর সমতুল্য।
 
-ধাপ J — ঐচ্ছিক: ফোল্ডার থেকে প্রশ্ন তৈরি (পরে, আপনার অনুমতিতে)
+ধাপ J — ঐচ্ছিক: ফোল্ডার থেকে প্রশ্ন তৈরি (পরে, আপনার অনুমতিতে)  [v3.32: বাধ্যতামূলক → §৩৯ ধাপ P4]
   - CqImport*-এর parser/format-স্তর পুনর্ব্যবহার; Chapter-এর আলাদা ফোল্ডার চুক্তি, Sample JSON, AI Instruction, saver; topicId/question_type_id বাদ; label যাচাই বাধ্যতামূলক। A–I সম্পূর্ণ ও অনুমোদন ছাড়া শুরু নয়।
 
 ধাপ Z — গুছানো
@@ -299,9 +469,9 @@ Chapter CQ-তে টপিক-স্তর, "একাধিক টপিকে
   ৩. (v3.4 সংশোধিত) Chapter-এর আজকের প্রশ্নের ডেটা ও ড্রাফট পরীক্ষামূলক; ড্রাফট রূপান্তর হবে না, প্রশ্নের টেবিল অপরিবর্তিত থাকে (migration শুধু নতুন টেবিল যোগ)। [ডিফল্ট: ড্রাফট মুছে নতুন শুরু]
   ৪. উদ্দীপক-ক্যাটাগরির জন্য আসল টেবিল (Room v3 migration), ধাপ E1-এ। [ডিফল্ট: আসল টেবিল]
   ৫. কার্ডে নম্বর/সংক্ষিপ্ত উত্তর দেখানো বন্ধ ও প্রতি-প্রশ্নের আলাদা বোতাম বাদ (Type CQ-র মতো)। [ডিফল্ট: হ্যাঁ]
-  ৬. Chapter-এ প্রশ্নের ধরন বাছাই লুকানো; ধরন label থেকে, নতুন কলাম নয়। [ডিফল্ট: লুকানো]
+  ৬. Chapter-এ প্রশ্নের ধরন বাছাই লুকানো; ধরন label থেকে, নতুন কলাম নয়। [ডিফল্ট: লুকানো]  [v3.32 → §৩৯.২]
   ৭. (v3.4 সংশোধিত) পুরোনো v1/v2 backup restore: এখন নয় (ডেটা পরীক্ষামূলক); শুধু স্পষ্ট প্রত্যাখ্যান-বার্তা। আসল ডেটার আগে E2 বাধ্যতামূলক। [ডিফল্ট: স্থগিত]
-  ৮. ফোল্ডার থেকে প্রশ্ন তৈরি (ধাপ J) এখন নয়। [ডিফল্ট: পরে]
+  ৮. ফোল্ডার থেকে প্রশ্ন তৈরি (ধাপ J) এখন নয়। [ডিফল্ট: পরে]  [v3.32: বাতিল → §৩৯ ধাপ P4]
   ৯. Type CQ ↔ Chapter CQ কার্ড পরস্পরে পেস্ট: নয়। [ডিফল্ট: নয়]
   ১০. ধাপ Z-তে topicId → containerId rename: ঐচ্ছিক, আলাদা ZIP। [ডিফল্ট: করব, সবশেষে]
   ১৫. বর্তমান প্রশ্ন-ব্যাংকের ডেটা ও test ডেটা রাখার দরকার নেই। [ডিফল্ট: হ্যাঁ — রাখা হবে না]
@@ -2011,3 +2181,173 @@ STATUS = LEGACY OWNER GUARD SOURCE PATCHED / STATIC REVIEW ONLY / BUILD AND TEST
   versionName: 0.2.128-chapter-cq-part3a-chunking-fixes · versionCode: 133 · Room schema: 3 (অপরিবর্তিত)
   Plan: Chapter_CQ_Like_Type_CQ_Plan_v3_30.txt
   STATUS = PART 3A SOURCE FIXES / STATIC GATES ONLY / GRADLE & TESTS NOT RUN / NOT RELEASE-READY।
+
+==============================================================================
+৩৮. v3.31 — দশ ভাগে বিভাজন ও প্রতি ভাগের ZIP-এর সঙ্গে মেলানো (AUTHORITATIVE)  [v3.32: বিরোধ হলে §৩৯ কার্যকর]
+==============================================================================
+
+৩৮.১ পদ্ধতি ও সীমা
+  - প্ল্যানের ধাপগুলো (A1, A2, A3, B, C, D, E1/E2, F, G, H, I1, I2, I3, J, Z) ১০টি ভাগে সাজানো হয়েছে। প্রতি ভাগে তিনটি জিনিস মেলানো হয়েছে:
+    (ক) বাস্তবায়ন: plan যা বলে তা ZIP-এ আছে কি না; (খ) লজিক: আচরণ Type CQ ও নিজের নিয়মের সঙ্গে মেলে কি না; (গ) কোডিং: কোড, নাম, test ও CI-র মান।
+  - যাচাইয়ের উপায়: v0.2.128 source পড়া, grep, এবং scripts/ ফোল্ডারের তিনটি Python static gate চালানো (তিনটিই PASS: ৩৮০ Kotlin ফাইল, brace scan, identity মিল)।
+  - যা করা যায়নি: Gradle ও Kotlin compiler এই পরিবেশে নেই (Java আছে, কিন্তু Gradle distribution/network নেই)। তাই compile, JVM test, instrumented test ও ফোন-চেক NOT RUN। কোনো PASS দাবি নেই।
+  - Python gate কোড-গঠন দেখে, আচরণ নয়। তাই "gate PASS" মানে "build সবুজ" নয়।
+  - এই plan-only আপডেটে ZIP বদলানো হয়নি। নিচের সব "যোগ হবে" test পরের ZIP-এ লেখা হবে এবং GitHub CI-তে চলবে (৩৮.১২)।
+
+৩৮.২ দশ ভাগের তালিকা ও অবস্থা (সারাংশ)
+  ভাগ ১  = ধাপ A1       ভিত্তি: নিরপেক্ষ ধরন, port, scope spec                 → ঠিক (source), ছোট plan-অমিল
+  ভাগ ২  = ধাপ A2       শেয়ার করা UI-তে scope/নিরপেক্ষ parameter               → আংশিক (ব্রিজ দিয়ে চলছে)
+  ভাগ ৩  = ধাপ A3       ViewModel ↔ store                                       → ভিন্ন পথে (reverse adapter), কাজ করে
+  ভাগ ৪  = ধাপ B        Chapter read model, mapper, store                       → ঠিক, কিন্তু ১টি আচরণ-অমিল (রেটিং rounding)
+  ভাগ ৫  = ধাপ C        Chapter প্রশ্ন-তালিকা UI                                 → আংশিক শেয়ার (আলাদা List screen/ViewModel)
+  ভাগ ৬  = ধাপ D        খোঁজা, ফিল্টার, বাছাই                                   → ঠিক, test ঘাটতি (hashtag ইত্যাদি)
+  ভাগ ৭  = ধাপ E1+E2    DB v3, উদ্দীপক-ক্যাটাগরি, ব্যাকআপ restore                → source ঠিক; plan পুরোনো (E2 আসলে আংশিক চালু)
+  ভাগ ৮  = ধাপ F+G      নতুন/সম্পাদনা/বিস্তারিত, draft, global search route       → route ও draft ঠিক; plan-এর draft flag বাদ পড়েছে
+  ভাগ ৯  = ধাপ H        কপি/কাট/পেস্ট/ডুপ্লিকেট                                  → কোড আছে, UI capability বন্ধ (অসম্পূর্ণ)
+  ভাগ ১০ = ধাপ I1+I2+I3+J+Z  বিষয়-তালিকা, cascade, JSON import, ফোল্ডার, সাফ    → I1/I2/I3 source আছে; J শুরু হয়নি; Z বাকি
+
+৩৮.৩ ভাগ ১ — ধাপ A1 (নিরপেক্ষ ধরন, port, scope spec)
+  কোডে যা আছে: CqScopeSpec (TYPE/CHAPTER, init-এ scopeId/draftOwnerType/editorScope/imageScope-এর পারস্পরিক require), CqModels (CqCategory, CqQuestionTypeOption, CqCrumb), CqQuestionStore (core) + পাঁচটি capability interface (Search, Editor, StimulusCategory, Clipboard, LegacyDraft), CqHierarchySource, TypeCqQuestionStoreAdapter (পাতলা delegate), ChapterCqGroupMapper, ChapterCqQuestionStoreImpl।
+  বাস্তবায়ন: plan মেলে। adapter শুধু delegate করে; Type repository/DAO বদলায়নি।
+  লজিক: newDraftOwnerId Type-এ topicId, Chapter-এ "new:<chapterId>"; editDraftOwnerId উভয়ে "edit:<groupKey>", groupKey parse না হলে require ব্যর্থ; draft key = draft:<scope>:editor:<ownerId>। plan §৩.১-এর সঙ্গে হুবহু মেলে।
+  কোডিং: কোড পরিষ্কার; CqScopeSpecTest (JVM) আছে।
+  সমস্যা/অমিল: (১) plan (ধাপ B ও §৭) বলে "Type adapter-এর direct contract test এখনো নেই"। ZIP-এ androidTest/TypeCqQuestionStoreAdapterContractTest.kt আছে। plan ভুল ছিল; সংশোধিত। তবে test CI-তে NOT RUN। (২) CqScopeSpec.CHAPTER.hasStimulusCategories = true — E1 শেষ হওয়ায় ঠিক; ধাপ C-র "ধূসর" লেখা এখন ঐতিহাসিক।
+  Gate: Type adapter contract test CI-তে সবুজ হওয়া (বাকি)।
+
+৩৮.৪ ভাগ ২ — ধাপ A2 (শেয়ার করা UI-তে scope parameter)
+  কোডে যা আছে: imageScope parameter default ImageScope.TYPE_CQ সহ ৫টি composable-এ (QuestionCard, QuestionDetailScreen, QuestionEditScreen, QuestionEditorScreen, QuestionListScreen)। Chapter route CqScopeSpec.CHAPTER.imageScope পাঠায়।
+  বাস্তবায়ন: ছবির scope অংশ plan মেলে। কিন্তু plan-এর grep-gate ("entity-র ব্যবহার ০") পূরণ হয়নি: QuestionListViewModel, QuestionEditorViewModel, QuestionEditViewModel ও GlobalSearchScreen এখনো TypeCqQuestionCategoriesEntity/TypeCqQuestionTypesEntity নেয়।
+  লজিক: Chapter route-এ AppNavHost নিরপেক্ষ CqCategory/CqQuestionTypeOption-কে Type entity-তে ফিরিয়ে দেয় (AppNavHost ~৯২৪, ৯২৯, ৯৯০, ৯৯৫; createdAt/updatedAt = 0)। কার্ডে name/color/icon/archived/sortOrder ঠিক পৌঁছায়, তাই দৃশ্যমান আচরণ নষ্ট হয় না।
+  কোডিং/ঝুঁকি: একই মান-রূপান্তর AppNavHost-এ ৪ জায়গায় নকল। ভবিষ্যতে entity-তে নতুন কলাম বা না-শূন্য default এলে ৪ জায়গাই ভুলে যেতে পারে।
+  সিদ্ধান্ত নতুন (D-2): ব্রিজ রাখব, নাকি ViewModel/GlobalSearch নিরপেক্ষ model নেবে? সুপারিশ: এখন ব্রিজ রাখুন, কিন্তু রূপান্তর একটি pure ফাইলে (CqLegacyEntityBridge.kt) নিন এবং JVM test দিয়ে ঢাকুন। পুরো রূপান্তর ধাপ Z-তে।
+  GitHub test (যোগ হবে): CqLegacyEntityBridgeTest (JVM) — ৩৮.১২, নম্বর T2-১।
+
+৩৮.৫ ভাগ ৩ — ধাপ A3 (ViewModel ↔ store)
+  plan বলে: তিন ViewModel CqQuestionStore + CqHierarchySource নেবে। কোডে আসলে: ViewModel-গুলো এখনো TypeCqQuestionRepository নেয়। Chapter-এর জন্য উল্টো ব্রিজ ChapterCqQuestionRepositoryAdapter (Chapter store-কে TypeCqQuestionRepository ইন্টারফেসে মোড়ানো) বসানো হয়েছে। Chapter-এর নিজস্ব ChapterCqQuestionListViewModel আছে (store + hierarchySource নেয়)।
+  বাস্তবায়ন: plan-এর পথ থেকে ভিন্ন, কিন্তু Type CQ-র ViewModel একদম না ছুঁয়ে লক্ষ্য পূরণ করে — Type-নিরাপত্তার দিক থেকে এটা বরং সুবিধা।
+  লজিক: adapter-এর সব লেখা/পড়া Chapter store-এ যায়। loadDraft/saveDraft/loadEditDraft/saveEditDraft/discardEditDraft ইচ্ছাকৃত no-op/null (canonical EditorSessionDraft ViewModel-এ) — এটা "ভুয়া সফলতা" নয়, কারণ কেউ legacy draft path-এ Chapter ডেটা লেখে না; তবে এই নিয়মটি কোনো test-এ বাঁধা নেই।
+  কোডিং: observeTopicName Chapter-এর শেষ crumb দেয় — Chapter-এ শেষ crumb অধ্যায়ের নাম, ঠিক।
+  সমস্যা: adapter-এর কোনো test নেই। কেউ ভবিষ্যতে no-op মেথডে আসল লেখা বসালে Type draft key-র সঙ্গে সংঘাত ধরা পড়বে না।
+  plan সংশোধন: ধাপ A3-এর "ViewModel CqQuestionStore নেবে" বাক্য এখন "Chapter-এর জন্য reverse adapter; Type ViewModel অপরিবর্তিত" পড়তে হবে। পুরো নিরপেক্ষ ViewModel ধাপ Z-এ ঐচ্ছিক।
+  GitHub test (যোগ হবে): ChapterCqQuestionRepositoryAdapterTest (JVM, fake store) — T3-১, T3-২।
+
+৩৮.৬ ভাগ ৪ — ধাপ B (read model, mapper, store)
+  কোডে যা আছে: ChapterCqGroupMapper (pure), ChapterCqQuestionStoreImpl (৬৩৮ লাইন), batch metadata query, ১২০০-কার্ডের instrumented test source।
+  বাস্তবায়ন: plan মেলে — stimulus অনুযায়ী গ্রুপ, label-ক্রম ক→খ→গ→ঘ, questionTypeId = label.typeId, বোর্ড, ক্যাটাগরি, ক্রমিক সমাধান, paper usage (latestPaperCategoryUsages), N+1 নেই।
+  লজিক — সমস্যা B-১ [মাঝারি, আচরণ-অমিল]: গড় রেটিং (unfilteredFallbackRating) দুই জায়গায় দুই নিয়মে গোল হয়।
+    - Type CQ (TypeCqQuestionRepositoryImpl ~৭৭১): kotlin.math.round(average) — ties-to-even। ২.৫→২, ৪.৫→৪, ০.৫→০।
+    - Chapter mapper: average().roundToInt() — half-up। ২.৫→৩, ৪.৫→৫।
+    - QuestionCardRules.rating-এর নিজের মন্তব্য ও rule U-1 বলে "ties rounded up"; ChapterCqGroupMapperTest-ও half-up দাবি করে।
+    ফল: একই রেটিং (যেমন ২ ও ৩) দিয়ে Type CQ-র কার্ডে ২ এবং Chapter CQ-র কার্ডে ৩ দেখায়; "হুবহু একই" লক্ষ্য ভাঙে, আর Type CQ নিজের rule U-1 ভাঙে। (ক্ষতি ছোট: শুধু .৫ গড়ে, কিন্তু রেটিং sort/filter-ও প্রভাবিত হয়।)
+    সিদ্ধান্ত (মালিকের নির্দেশ, ১১ ডিসেম্বর ২০২৬): Chapter CQ হবে Type CQ-র অনুরূপ; Type CQ অপরিবর্তিত থাকবে। তাই সংশোধন Chapter-এ: ChapterCqGroupMapper-এ roundToInt বদলে kotlin.math.round(average) (Type-এর মতো ties-to-even), এবং ChapterCqGroupMapperTest-এর half-up test Type-এর আচরণে (২,৩→২; ৪,৫→৪; ১,২→২; ৩,৪,৫→৪) বদলানো। QuestionCardRules.rating-এর roundToInt ও rule U-1 মন্তব্য এই ধাপে অপরিবর্তিত; Type-এর রেটিং নিয়ম নিয়ে পরে আলাদা সিদ্ধান্ত হলে দুই জায়গায় একসঙ্গে বদলাবে।
+    সুপারিশ: (ক)। সিদ্ধান্ত D-1 আপনার।
+  কোডিং: mapper সুগঠিত, sort-এ thenBy questionId স্থিতিশীল। ৩টি JVM test আছে, পরিধি কম।
+  আরেকটি ছোট অমিল: Type-এ label অনুযায়ী sortedBy (stable, tie-break নেই), Chapter-এ thenBy questionId। একই label দুবার থাকলে (DB-তে UNIQUE নেই) ক্রম আলাদা হতে পারে; কোডে "একই label দুবার" আটকানো আছে (saveGroup), তাই বাস্তবে ঘটার কথা নয়।
+  GitHub test (যোগ হবে): T4-১ (দুই store-এ রেটিং parity; Chapter mapper-এর rounding ফিক্সের সঙ্গে একই ZIP-এ যোগ হবে; Type CQ অপরিবর্তিত), T4-২ (mapper: রেটিং-হীন কার্ড, মিশ্র নম্বর, একই label tie-break)।
+
+৩৮.৭ ভাগ ৫ — ধাপ C (Chapter প্রশ্ন-তালিকা)
+  plan বলে: Chapter route শেয়ার করা QuestionListScreen খুলবে। কোডে আসলে: Chapter-এর নিজস্ব ChapterCqQuestionListScreen (৩২৭ লাইন) + ChapterCqQuestionListViewModel (২২১ লাইন)। এগুলো শেয়ার করা QuestionCard, filter sheet, sort নিয়ম, SelectedQuestionStore ব্যবহার করে; কিন্তু header/মেনু/নির্বাচন/মোছার dialog আলাদা লেখা। Type-এর QuestionListScreen ৪৫৮ লাইন।
+  বাস্তবায়ন: দৃশ্যমান লক্ষ্য (header "প্রশ্ন", Filter, খুঁজুন, ⋮ মেনু, breadcrumb, নির্বাচন, মোছা) পূরণ। কিন্তু "একই কোড" নয়; Type list-এ ভবিষ্যৎ উন্নতি Chapter-এ নিজে আসবে না।
+  লজিক: নির্বাচন কী "s-/q-" একই বিন্যাস, scope = SCOPE_CHAPTER_CQ ✔; ডিলিট dialog শুধু এই অধ্যায়ের নির্বাচিত কার্ড (selectedHereKeys) মোছে ✔; clipboard retained-entry পরিষ্কার ✔।
+  কোডিং: onOpenLegacyWorkspace parameter screen-এ ঘোষিত কিন্তু ভেতরে ব্যবহার নেই (dead parameter); AppNavHost এখনো legacy route (…/legacy → ChapterCqWorkspaceScreen, ১২৪৫ লাইন) জীবিত রাখে। plan-এর "⋮ মেনুতে পুরোনো উইন্ডো" আইটেম এখন নেই — সঠিক, তবে route ও parameter dead code।
+  পারফরম্যান্স: এখনো Flow<List<SavedGroup>> পুরো অধ্যায় মেমরিতে (DB paging নেই)। ১২০০/৫০০০ কার্ডের UI মাপ NOT RUN।
+  plan সংশোধন: ধাপ C-র "শেয়ার করা QuestionListScreen" → "Chapter-নির্দিষ্ট list screen + শেয়ার করা card/filter/sort"। ঝুঁকি-নিয়ন্ত্রণ: Type list-এ কোনো UI বদল হলে Chapter list-এ একই বদল আলাদা করে করা ও test-এ ধরার চেকলিস্ট রাখা (parity matrix §১৫.৫-এ)।
+  GitHub test (যোগ হবে): T5-১ (JVM) ChapterCqQuestionListViewModelTest — delete শুধু নিজ অধ্যায়, search debounce, filter পরিষ্কারে sort অপরিবর্তিত, paste fail-closed বার্তা; T5-২ (instrumented, Compose) ChapterCqListScreenSmokeTest — তালিকা, নির্বাচন, মোছার dialog; T5-৩ — static gate-এ "onOpenLegacyWorkspace ব্যবহার নেই" সতর্কতা।
+
+৩৮.৮ ভাগ ৬ — ধাপ D (খোঁজা, ফিল্টার, বাছাই)
+  কোডে যা আছে: chapterCqFtsMatch (chapter_cq_question_fts JOIN chapter_cq_questions, chapter_id দিয়ে সীমিত), Chapter store-এর search() — QuestionSearchRules tokens/ftsQuery/hashWordsMatch/containsAll/filter/filterByBoards পুনর্ব্যবহার।
+  বাস্তবায়ন: plan মেলে (FTS schema অপরিবর্তিত, উদ্দীপক in-memory মিল, hashtag FTS-এ নয়, অন্য অধ্যায় ফেরে না)।
+  লজিক: query ফাঁকা + filter থাকলে শুধু board filter; token থাকলে FTS id ∩ hashWordsMatch; উদ্দীপকের মিল containsAll। sourceGroups দেওয়া হলে সেটি ব্যবহার, নইলে observeGroups().first()। সমস্যা নেই পাওয়া গেছে।
+  কোডিং: exception → Failed, cancellation পুনরায় throw ✔।
+  সমস্যা D-১ [test ঘাটতি, মাঝারি]: plan বলে "hashtag test বাধ্যতামূলক"। ChapterCqQuestionStoreTest-এ search-এর একটিই test (chapterSearchUsesFtsAndCannotReturnAnotherChapter)। hashtag, prefix, সব-শব্দ-মিলতে-হবে, শুধু-hashtag query (match = null পথ), উদ্দীপক-মিল, বোর্ড/সাল filter-সহ search, আংশিক label মিললে কার্ডের পূর্ণ metadata — এগুলোর Chapter-স্তরের test নেই। (Type-এর QuestionSearchTest আছে এবং JVM QuestionSearchRulesTest rule-স্তর ঢাকে; কিন্তু Chapter-এর FTS+in-memory মিশ্র পথ ঢাকা নেই।)
+  GitHub test (যোগ হবে): ChapterCqSearchTest (instrumented) — T6-১…T6-৬ (৩৮.১২)।
+
+৩৮.৯ ভাগ ৭ — ধাপ E1 + E2 (DB v3, ব্যাকআপ)
+  কোডে যা আছে: Room schema 3.json (CI-তৈরি, commit হয়েছে), MIGRATION_2_3 (QuestionBankDatabase), database/QuestionBank_SQLite_Schema_v1_3.sql, database/migrations/2_to_3_chapter_stimulus_category_links.sql, ChapterCqStimulusCategoryLinksEntity, RoomMigration1To2Test, RoomMigration1To3Test, RoomSchemaParityTest, CanonicalSqlContractTest, MigrationIndexNameTest।
+  বাস্তবায়ন E1: plan মেলে। ক্যাটাগরি lifecycle test আছে (chapterCategoryReassignCountsAndMovesQuestionAndStimulusLinksAtomically, stimulusAndSingleQuestionCategoriesArePersistedInTheirOwnChapterLinks, archived-link রক্ষার তিনটি test)।
+  সমস্যা E-১ [ছোট, test নাম/ঘাটতি]: plan RoomMigration2To3Test নাম দেয়; ZIP-এ সেই নামের test নেই। আছে 1→2 ও 1→3। সরাসরি "বিদ্যমান v2 ডাটাবেস (ডেটাসহ) → v3" test নেই; v2 ছাড়া 1→3 পথ আলাদা (দুই migration একসঙ্গে)।
+  E2 — plan পুরোনো: plan বলে "E2 স্থগিত, v1/v2 ব্যাকআপ restore এখন সমর্থিত নয়"। কোডে BackupService.prepare পথে sourceVersion 1–2 হলে migrateLegacyDatabaseCopy দিয়ে ব্যাকআপের অস্থায়ী কপিকে v3-তে এনে আবার BackupInspector.inspect (integrity, foreign_key_check, identity hash) চালায়; মূল ফাইল অপরিবর্তিত; BackupLegacyMigrationTest (v1 ও v2 কপি, মূল ফাইলের SHA-256 অপরিবর্তিত) আছে। অর্থাৎ E2-র "ভবিষ্যৎ" অংশের বড় ভাগ ইতিমধ্যে source-এ আছে। plan সংশোধিত: E2 = "আংশিক চালু; runtime verification NOT RUN"।
+  লজিক: sourceVersion ≠ ১,২,৩ হলে "সমর্থিত নয়" ত্রুটি, আর hash না মিললে BackupInspector-এর বাংলা বার্তা (কাঠামো সংস্করণ N-এর, মেলে না, রিস্টোর করা যাবে না)। plan-এ উদ্ধৃত হুবহু বাক্য ("এই ব্যাকআপ পুরোনো সংস্করণের...") কোডে নেই; কোডের বাক্যই এখন নির্দেশক।
+  সমস্যা E-২ [ছোট]: ভবিষ্যৎ-সংস্করণ (v4+) ও ভাঙা ব্যাকআপে বার্তা/মূল ফাইল অপরিবর্তিত থাকার test নেই; v1→v3 ও v2→v3 test-এ Chapter ডেটা (chapter_cq_*) থাকলে তা রক্ষা পায় কি না test-এ নেই।
+  GitHub test (যোগ হবে): RoomMigration2To3Test (T7-১), BackupFutureAndCorruptRejectedTest (T7-২), BackupLegacyMigrationChapterDataTest (T7-৩)।
+
+৩৮.১০ ভাগ ৮ — ধাপ F + G (নতুন প্রশ্ন, সম্পাদনা, বিস্তারিত, global search)
+  কোডে যা আছে: Routes.CHAPTER_CQ_EDITOR / CHAPTER_CQ_EDIT / CHAPTER_CQ_DETAIL; শেয়ার করা QuestionEditorScreen/ViewModel, QuestionEditViewModel, QuestionDetailScreen (scopeSpec = CqScopeSpec.CHAPTER, imageScope = CHAPTER_CQ); Chapter-এ saveGroup/updateGroup (এক Room transaction); GlobalSearchScreen-এ onOpenChapterCq → নতুন detail route; deleteChapterIfEmpty draft মোছে।
+  বাস্তবায়ন: route, save/update, ড্রাফট-মালিক নিয়ম (CqScopeSpec), অধ্যায় মুছলে new-draft মোছা ✔ (deletingEmptyChapterRemovesItsCanonicalNewEditorDraft)। Global Search-এর নতুন route ধাপ G-র শর্ত পূরণ করেছে।
+  অমিল F-১ [মাঝারি, plan পুরোনো]: plan ধাপ F ও G বলে app_metadata flag (chapter_cq_draft_format = 2) দিয়ে পুরোনো ফরম্যাটের draft একবার মুছে ফেলা হবে। কোডে এই flag নেই (grep শূন্য)। বদলে পুরোনো workspace draft "legacy:new:/legacy:edit:" নামস্থানে আলাদা রাখা হয়েছে, আর ChapterCqDraftOwnerGuard canonical/legacy owner যাচাই করে।
+    ঝুঁকি: ধাপ F-এর আগে লেখা পুরোনো-ফরম্যাট draft যদি এখনো canonical key (draft:chapter_cq:editor:new:<chapterId>) নামে থাকে, canonical codec তা পড়ার চেষ্টা করবে। plan §৪.২ বলে "মিল না হলে উপেক্ষা ও discard, ক্র্যাশ নয়"। এর সরাসরি test দেখা যায়নি (ChapterCqCanonicalDraftAdapterTest JVM-এ মাত্র ২টি test: owner namespace এবং scope+hierarchy সংরক্ষণ; পুরোনো/ভুল/ভাঙা JSON-এর কোনো test নেই)।
+    সিদ্ধান্ত: flag বানাবো না (ডেটা পরীক্ষামূলক, কোড-পথ নিরাপদ হলে যথেষ্ট); তার বদলে test দিয়ে "পুরোনো ফরম্যাট = নিরাপদ discard" নিশ্চিত করব (T8-১)।
+  লজিক: সফল save-এ draft মোছা, ব্যর্থ হলে থাকা; delayed draft write বনাম delete race-এর guard (EditorDraftOrphanGuardTest-এ ghost/live Chapter owner)।
+  কোডিং: AppNavHost-এ editor/edit route-এ কার্যত একই ~৩০ লাইন ব্লক (adapter, questionTypesFlow, categoriesFlow) দুবার নকল — পরে একটি helper-এ আনা ভালো (ধাপ Z)।
+  খোলা: process death, rotation, দ্রুত টাইপ + save race, label যোগ/মুছা, ছবি + সমাধানের ক্রম — সব instrumented NOT RUN।
+  GitHub test (যোগ হবে): T8-১ (পুরোনো ফরম্যাট draft নিরাপদে discard), T8-২ (সফল save-এ new-draft মোছা, ব্যর্থে থাকা), T8-৩ (updateGroup: label যোগ/বাদ, id অক্ষত, rollback), T8-৪ (Detail/Edit route সঠিক groupKey পার্স; ভাঙা groupKey-এ ক্র্যাশ নয়)।
+
+৩৮.১১ ভাগ ৯ — ধাপ H (কপি/কাট/পেস্ট/ডুপ্লিকেট)
+  কোডে যা আছে: copyGroupToContainer, duplicateGroup (সবসময় নতুন stimulus/question id; archived board/category শুধু persisted উৎস কার্ডের allow-list থেকে), ChapterCqQuestionListViewModel.pasteCards (কাট ও বহু-কার্ড fail-closed; একক কার্ড copy-paste চলে)।
+  বাস্তবায়ন: আংশিক। CqScopeSpec.CHAPTER.enabledMenuActions = {select, delete} — copy/cut/paste/duplicate মেনু বন্ধ। তাই plan-এর ধাপ H ("Chapter→Chapter পূর্ণ কপি/কাট/পেস্ট চালু") অসম্পূর্ণ; এটা ইচ্ছাকৃত ও নিরাপদ (fail-closed) বন্ধ।
+  লজিক: কাটে কিছু বদলায় না, ক্লিপবোর্ড অক্ষত রাখে ✔। একক পেস্টে সফল হলে ক্লিপবোর্ডে মূল নির্বাচন রাখা হয় (copy-র মতো) ✔। trigger-এর কারণে stimulus অন্য chapter-এ সরানো যায় না, কপি নতুন stimulus বানায় ✔ (plan-এর নোট মেলে)।
+  সমস্যা H-১ [মাঝারি]: pasteCards-এর UI পথ এখন বন্ধ থাকায় এই ViewModel পথ কখনো চলে না; capability চালুর দিন প্রথম বাস্তব পরীক্ষা হবে। তাই চালুর আগে নিচের test বাধ্যতামূলক।
+  সমস্যা H-২ [ছোট, test ঘাটতি]: "অন্য অধ্যায়ে কপি", "কপি-র পর paper snapshot", "ব্যর্থ পেস্টে ক্লিপবোর্ড অক্ষত", "ছবি media মালিকানা" test দেখা যায়নি (বিদ্যমান test archived board/category রক্ষা ঢাকে)।
+  সিদ্ধান্ত D-3: কপি/ডুপ্লিকেট চালু করবেন কি? সুপারিশ: আগে T9-১…T9-৪ CI-তে সবুজ, তারপর শুধু একক-কার্ড copy + একক paste + ডুপ্লিকেট চালু (বহু-কার্ড ও কাট বন্ধ থাকবে যতক্ষণ এক transaction-এ atomic না হয়)।
+  GitHub test (যোগ হবে): T9-১ (অন্য অধ্যায়ে copy: নতুন stimulus id, গণনা, ছবি reference), T9-২ (ডুপ্লিকেট: একই অধ্যায়ে দ্বিগুণ নয়, draft অক্ষত), T9-৩ (ViewModel: কাট/বহু-পেস্ট বার্তা ও ক্লিপবোর্ড অপরিবর্তিত), T9-৪ (উৎস কার্ড মুছলে paper snapshot থাকে)।
+
+৩৮.১১-ক ভাগ ১০ — ধাপ I1 + I2 + I3 + J + Z
+  I1 (বিষয়-তালিকা): AppNavHost-এ Chapter বিষয়-তালিকা rootCrumb = null, showHeaderMenu = true — Type CQ-র মতো ✔।
+  I2 (cascade): countSubjectContents / deleteSubjectsWithContents source আছে; hasTopics = false বার্তা; chunk ৫০ বিষয়; একই scope-এর ছবি reference গুনে মোছা; selection/clipboard prune; test source: ChapterCqQuestionStoreTest (১২০০ কার্ড, আংশিক stale নির্বাচনে rollback), ChapterCqRepositoryTest (subject cascade clipboard/draft)। বাস্তবায়ন ও লজিক plan-এর সঙ্গে মেলে; §৩৭-এর তিনটি সংশোধনও কোডে আছে।
+  I3 (JSON import): plan §৩৭ বলে I3 "Part 3B বাকি"। কোডে importSubjectsFromJson, previewImportWarnings (topicsDiscardedWarning) ও তিনটি test (chapterJsonImportDropsTopicsWithWarning..., failedChapterJsonImportRollsBack..., ...NoTopicRows...) আছে। অর্থাৎ I3 source-এ আছে; plan হালনাগাদ: "source উপস্থিত, test NOT RUN, ফোন-চেক বাকি"।
+  J (ফোল্ডার থেকে প্রশ্ন): শুরু হয়নি, ঠিক; অনুমোদন ছাড়া শুরু নয়।
+  Z (সাফ): বাকি। এখনো আছে: ChapterCqWorkspaceScreen (১২৪৫ লাইন, AppNavHost ~১০৭২-এ legacy route), ChapterCqQuestionGroupCard, ChapterCqQuestionDetailDialog, dead parameter onOpenLegacyWorkspace। GlobalSearch ইতিমধ্যে নতুন route-এ যায়, তাই মোছার পূর্বশর্ত (ধাপ G) পূরণ — কিন্তু আগে grep-যাচাই ও CI সবুজ লাগবে।
+  সমস্যা Z-১ [ছোট]: legacy workspace জীবিত থাকায় পুরোনো dialog editor দিয়ে প্রশ্ন সংরক্ষণ করলে নতুন list ঠিক রিফ্রেশ হয় কি না — ধাপ C-র v3.4 test (legacy দিয়ে যোগ/মোছার পর নতুন list) এখনো লেখা/চালানো হয়নি।
+  GitHub test (যোগ হবে): T10-১ (instrumented) বিষয়-cascade: ছবি/ক্যাটাগরি-লিংক/FTS/paper snapshot সব ঠিক, Type CQ অক্ষত; T10-২ ৫০-বিষয়ের chunk সীমা ছাড়ানো (১২০ বিষয়) cascade; T10-৩ legacy route দিয়ে সংরক্ষণের পর নতুন list রিফ্রেশ; T10-৪ (JVM) বিদ্যমান HierarchyListLogicTest.chapterCqDeleteTextsOmitTheTopicLevel — আছে, শুধু CI-তে চালানো বাকি।
+
+৩৮.১২ GitHub CI-র জন্য যোগ হবে এমন test ও gate (পরের ZIP-এ)
+  সব নাম প্রস্তাবিত; instrumented test-গুলো android-instrumented.yml-এর emulator-এ, JVM test-গুলো android-build.yml-এর testDebugUnitTest-এ চলবে।
+  JVM (সহজ ও দ্রুত):
+    T2-১  CqLegacyEntityBridgeTest — CqCategory/CqQuestionTypeOption → Type entity রূপান্তরে id, name, archived (true→১), sortOrder, color, icon অক্ষত।
+    T3-১  ChapterCqQuestionRepositoryAdapterTest — saveGroup/updateGroup/search/loadGroup/delete/duplicate/copy প্রতিটি Chapter store-এ ১:১ যায় (fake store), Type কিছু ছোঁয়া হয় না।
+    T3-২  একই ফাইলে — loadDraft/saveDraft/loadEditDraft/saveEditDraft/discardEditDraft null/no-op, ও কোনো store মেথড ডাকা হয় না।
+    T4-২  ChapterCqGroupMapperTest-এ বাড়তি: রেটিং-হীন কার্ড, মিশ্র rating, একই label দুবার ও tie-break, stimulus-ছাড়া একক কার্ডে stimulusCategoryIds ফাঁকা।
+    T5-১  ChapterCqQuestionListViewModelTest — নিজ অধ্যায়ের নির্বাচিত কার্ড মোছা, কাট/বহু-পেস্টে বার্তা ও ক্লিপবোর্ড অপরিবর্তিত, filter পরিষ্কারে sort অপরিবর্তিত।
+    T8-১  ChapterCqCanonicalDraftAdapterTest-এ বাড়তি: পুরোনো snapshot-ফরম্যাট JSON, ভুল scope, ভুল ownerId, ফাঁকা/ভাঙা JSON — decode নিরাপদে null/discard, ক্র্যাশ নয়।
+    T9-৩  পেস্ট/কাট নিরাপত্তা (T5-১-এর পরিপূরক)।
+  Instrumented (Room/Compose):
+    T4-১  ChapterCqRatingParityTest — Type ও Chapter store-এ একই রেটিং (২,৩; ৪,৫; ১,২) একই কার্ড-রেটিং দেয় (Chapter-এর ফিক্সের সঙ্গে যোগ হবে)।
+    T5-২  ChapterCqListScreenSmokeTest — তালিকা, নির্বাচন, মোছার dialog, filter sheet খোলা।
+    T6-১  hashtag: "#শব্দ" শুধু ঠিক হ্যাশট্যাগ-যুক্ত প্রশ্নে মেলে, খালি "শব্দ"-এ নয়।
+    T6-২  prefix ও সব-শব্দ-মিলতে-হবে (ANDের আচরণ)।
+    T6-৩  শুধু-hashtag query (ftsQuery = null পথ) ও hashtag + সাধারণ শব্দ মিশ্র।
+    T6-৪  উদ্দীপকের লেখায় মিল → পুরো কার্ড ফেরে।
+    T6-৫  বোর্ড/সাল filter + search একসঙ্গে; আংশিক label মিললেও কার্ডের পূর্ণ metadata ও fallback রেটিং অক্ষত।
+    T6-৬  অন্য অধ্যায়ের একই শব্দ ফেরে না (বিদ্যমান test-এর পরিপূরক, দুই অধ্যায়ে দুই কার্ড)।
+    T7-১  RoomMigration2To3Test — v2 ডাটাবেসে ডেটা রেখে v3-তে migrate; আগের সারি অক্ষত, নতুন টেবিল + index, Room validation পাস।
+    T7-২  BackupFutureAndCorruptRejectedTest — v4+ ব্যাকআপ ও ভাঙা ফাইল প্রত্যাখ্যাত; মূল ফাইল (SHA-256) অপরিবর্তিত।
+    T7-৩  BackupLegacyMigrationChapterDataTest — v2 ব্যাকআপে Chapter প্রশ্ন/ছবি/ক্যাটাগরি থাকলে v3 কপিতে ঠিক থাকে।
+    T8-২  save-এ draft মোছা / ব্যর্থে থাকা; T8-৩ updateGroup (label যোগ/বাদ, id অক্ষত, rollback); T8-৪ detail/edit route-এ ভাঙা groupKey।
+    T9-১  অন্য অধ্যায়ে copy: নতুন stimulus id; T9-২ ডুপ্লিকেট; T9-৪ উৎস মুছলে paper snapshot।
+    T10-১ বিষয়-cascade মাত্রা: ছবি/ক্যাটাগরি-লিংক/FTS/paper; T10-২ ১২০ বিষয়ে (৫০-chunk অতিক্রম); T10-৩ legacy route দিয়ে সংরক্ষণের পর list রিফ্রেশ।
+  CI-তে নতুন step (workflow বদল, একবারই):
+    - .github/workflows/android-build.yml-এ Gradle-এর আগে "python3 scripts/check_chapter_cq_data_integrity.py && python3 scripts/check_chapter_cq_draft_owner_guard.py && python3 scripts/check_chapter_cq_part3a.py" step। আজ এই তিনটি script CI-তে চলে না (workflow-এ grep-এ পাইনি); শুধু হাতে চালানো হয়েছে।
+    - নতুন static check (scripts/check_chapter_cq_v331.py): (ক) CqScopeSpec.CHAPTER.enabledMenuActions-এ copy/cut/paste/duplicate থাকলে আগে T9-১…T9-৪ test ফাইল উপস্থিত কি না দেখা; (খ) AppNavHost-এ TypeCq*Entity(...) রূপান্তর সরাসরি লেখা হলে সতর্কতা (T2-১-এর bridge ব্যবহার বাধ্য করতে); (গ) ChapterCqQuestionRepositoryAdapter-এর no-op draft মেথডে অন্য কিছু ডাকা হলে ব্যর্থ।
+  Gate-এর নিয়ম: নতুন test লেখার পর কম্পাইল ও পাস না হওয়া পর্যন্ত কোনো ধাপ "সম্পন্ন" নয়।
+
+৩৮.১৩ আপনার সিদ্ধান্ত লাগবে (ডিফল্ট ধরা)
+  D-১ [সিদ্ধান্ত হয়ে গেছে] Chapter-এর রেটিং গোল করা Type CQ-র মতো (ties-to-even) করা হবে; Type CQ বদলানো হবে না।
+  D-২ Type entity ব্রিজ এখন রাখব (pure ফাইলে + test), নিরপেক্ষ ViewModel ধাপ Z-তে? [ডিফল্ট: হ্যাঁ]  [v3.32 → §৩৯.৪]
+  D-৩ ধাপ H-এর কপি/ডুপ্লিকেট (একক কার্ড) test সবুজ হলে চালু করব কি; কাট ও বহু-কার্ড পেস্ট বন্ধ থাকবে? [ডিফল্ট: হ্যাঁ, test সবুজ হওয়ার পর]  [v3.32: বাতিল → §৩৯ ধাপ P3]
+  D-৪ plan-এর draft flag (chapter_cq_draft_format) বাদ দিয়ে শুধু test দিয়ে নিরাপত্তা নিশ্চিত করব? [ডিফল্ট: হ্যাঁ]
+  D-৫ legacy workspace (ChapterCqWorkspaceScreen, GroupCard, DetailDialog) মোছার সময়: T10-৩ ও ভাগ ৮ phone-check পাসের পর। [ডিফল্ট: হ্যাঁ]
+
+৩৮.১৪ এই plan-এ সংশোধিত পুরোনো বাক্য (যাতে বিভ্রান্তি না হয়)
+  - ধাপ A1/B/§৭: "Type adapter direct contract test নেই" → ZIP-এ TypeCqQuestionStoreAdapterContractTest আছে (CI NOT RUN)।
+  - ধাপ A3: ViewModel-এ CqQuestionStore বসানো → Chapter-এর জন্য reverse adapter (ভাগ ৩)।
+  - ধাপ C: শেয়ার করা QuestionListScreen → Chapter-নির্দিষ্ট list screen (ভাগ ৫)।
+  - ধাপ E1: RoomMigration2To3Test → বর্তমানে 1To2/1To3; 2To3 যোগ হবে (T7-১)।
+  - ধাপ E2: স্থগিত → আংশিক চালু (v1/v2 ব্যাকআপ কপি migration, test source আছে, NOT RUN)।
+  - ধাপ F/G: draft flag → বাদ; legacy নামস্থান + guard + T8-১ test।
+  - §৩৭.১ (Part 3B-তে I3): I3 source আছে; বাকি শুধু CI/ফোন যাচাই।
+
+৩৮.১৫ বর্তমান অবস্থা (v3.31)
+  ZIP: QuestionBank_v0_2_128_ChapterCQ_Part3A_Chunking_Fixes.zip (অপরিবর্তিত) · versionName 0.2.128-chapter-cq-part3a-chunking-fixes · versionCode 133 · Room schema 3।
+  Plan: Chapter_CQ_Like_Type_CQ_Plan_v3_31.txt।
+  STATUS = দশ-ভাগ source যাচাই সম্পন্ন (পড়ে); পাওয়া সমস্যা: ১টি আচরণ-অমিল (রেটিং rounding), ১টি পুরোনো plan-গোষ্ঠী, test ঘাটতি (hashtag/search, 2→3, copy, adapter); Gradle ও test NOT RUN; test-তালিকা পরের ZIP-এ যোগ হবে; NOT RELEASE-READY।
+  পরের ধাপ (আপনার অনুমতিতে): D-১…D-৫ সিদ্ধান্ত → §৩৮.১২-এর test ও CI step একটি ZIP-এ (ভাগ ৪, ৬, ৭ আগে; তারপর ৩, ৫, ৮; শেষে ৯, ১০)।

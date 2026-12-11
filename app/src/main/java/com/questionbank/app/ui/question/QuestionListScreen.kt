@@ -55,6 +55,7 @@ import com.questionbank.app.domain.question.CardSortRules
 import com.questionbank.app.domain.question.SavedGroup
 import com.questionbank.app.domain.question.QuestionGroupKey
 import com.questionbank.app.domain.cq.CqCategory
+import com.questionbank.app.domain.cq.CqScopeSpec
 import com.questionbank.app.domain.cq.CqQuestionTypeOption
 import com.questionbank.app.ui.components.AppHeader
 import com.questionbank.app.ui.components.Breadcrumb
@@ -100,7 +101,11 @@ fun QuestionListScreen(
     onGroupsChanged: () -> Unit = {},
     /** The copy / cut clipboard (null = the menu options stay grey). */
     clipboard: CardClipboard? = null,
+    /** Which CQ container this list shows. Default = Type CQ (today's behaviour). Chapter CQ passes CqScopeSpec.CHAPTER (plan P2b). */
+    scopeSpec: CqScopeSpec = CqScopeSpec.TYPE,
 ) {
+    val actions = scopeSpec.enabledMenuActions
+    val imageScope = scopeSpec.imageScope
     val groups by viewModel.groups.collectAsStateWithLifecycle()
     // Measures screen entry to the first database-backed card snapshot (not later refreshes).
     val listOpenStartedNanos = remember(viewModel) { QbPerf.nowNanos() }
@@ -114,7 +119,7 @@ fun QuestionListScreen(
             firstListSnapshotLogged = true
         }
     }
-    val topicPath by viewModel.topicPath.collectAsStateWithLifecycle()
+    val crumbs by viewModel.crumbs.collectAsStateWithLifecycle()
     val searchState by viewModel.searchState.collectAsStateWithLifecycle()
     val boardCatalog by viewModel.boardCatalog.collectAsStateWithLifecycle()
     val categoryCatalog by viewModel.categoryCatalog.collectAsStateWithLifecycle()
@@ -179,7 +184,7 @@ fun QuestionListScreen(
         groups.orEmpty().mapNotNull { QuestionGroupKey.of(it) }.filter { it in selectedKeys }
     }
     val clip by (clipboard?.content ?: remember { kotlinx.coroutines.flow.MutableStateFlow<CardClipboard.Content?>(null) }).collectAsStateWithLifecycle()
-    val topicIdHere = topicPath?.topic?.id
+    val topicIdHere = crumbs?.lastOrNull()?.id
     var confirmDeleteSelected by rememberSaveable { mutableStateOf(false) }
     Scaffold(
         topBar = {
@@ -203,7 +208,7 @@ fun QuestionListScreen(
                         ) { SearchGlyph() }
                         TypeCqHeaderMenu(
                             selectedCount = selectedTotal,
-                            onCreateFromFolder = onCreateFromFolder,
+                            onCreateFromFolder = if ("folder_import" in actions) onCreateFromFolder else null,
                             onSelectAll = if (shownKeys.isEmpty()) null else {
                                 { onSelectionChange(shownKeys, !allShownSelected) }
                             },
@@ -211,19 +216,19 @@ fun QuestionListScreen(
                             onDeleteSelected = if (selectedHereKeys.isEmpty()) null else {
                                 { confirmDeleteSelected = true }
                             },
-                            onCopySelected = if (clipboard == null || topicIdHere == null || selectedHereKeys.isEmpty()) null else {
+                            onCopySelected = if ("copy" !in actions || clipboard == null || topicIdHere == null || selectedHereKeys.isEmpty()) null else {
                                 {
-                                    clipboard.put(selectedHereKeys.map { CardClipboard.Entry(topicIdHere, it) }, cut = false)
+                                    clipboard.put(selectedHereKeys.map { CardClipboard.Entry(scopeSpec.scopeId, topicIdHere, it) }, cut = false)
                                     viewModel.showMessage("${selectedHereKeys.size.toBengali()} টি কার্ড কপি হয়েছে। অন্য টপিকে গিয়ে পেস্ট করুন।")
                                 }
                             },
-                            onCutSelected = if (clipboard == null || topicIdHere == null || selectedHereKeys.isEmpty()) null else {
+                            onCutSelected = if ("cut" !in actions || clipboard == null || topicIdHere == null || selectedHereKeys.isEmpty()) null else {
                                 {
-                                    clipboard.put(selectedHereKeys.map { CardClipboard.Entry(topicIdHere, it) }, cut = true)
+                                    clipboard.put(selectedHereKeys.map { CardClipboard.Entry(scopeSpec.scopeId, topicIdHere, it) }, cut = true)
                                     viewModel.showMessage("${selectedHereKeys.size.toBengali()} টি কার্ড কাট হয়েছে। অন্য টপিকে গিয়ে পেস্ট করুন।")
                                 }
                             },
-                            onPaste = clip?.let { c ->
+                            onPaste = if ("paste" !in actions) null else clip?.let { c ->
                                 { viewModel.pasteCards(c) { clear -> if (clear) clipboard?.clear() } }
                             },
                             pasteCount = clip?.entries?.size ?: 0,
@@ -245,9 +250,9 @@ fun QuestionListScreen(
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
             Column(Modifier.fillMaxSize()) {
-                topicPath?.let { path ->
+                crumbs?.takeIf { it.isNotEmpty() }?.let { path ->
                     Breadcrumb(
-                        crumbs = listOf(path.subject.name, path.chapter.name, path.topic.name),
+                        crumbs = path.map { it.label },
                         onCrumbClick = onCrumbClick,
                         verticalPadding = 1.dp,
                         itemVerticalPadding = 0.dp,
@@ -267,15 +272,16 @@ fun QuestionListScreen(
                     )
                 }
                 val toggleSelection: (String) -> Unit = onToggleSelected
+                val copyAction: ((SavedGroup) -> Unit)? = if ("duplicate" in actions) onCopy else null
                 val saveCategories: (SavedGroup, List<String>, (Boolean) -> Unit) -> Unit = { group, ids, result ->
                     viewModel.setStimulusCategories(group, ids, result)
                 }
                 if (showSearch) SearchBody(
-                    searchState, boardCatalog, neutralCategories, onEdit, onDelete, onCopy,
-                    selectedKeys, toggleSelection, visibleGroups, imagePipeline, saveCategories,
+                    searchState, boardCatalog, neutralCategories, onEdit, onDelete, copyAction,
+                    selectedKeys, toggleSelection, visibleGroups, imagePipeline, saveCategories, imageScope,
                 ) else ListBody(
-                    sortedGroups, boardCatalog, neutralCategories, onEdit, onDelete, onCopy,
-                    selectedKeys, toggleSelection, imagePipeline, saveCategories,
+                    sortedGroups, boardCatalog, neutralCategories, onEdit, onDelete, copyAction,
+                    selectedKeys, toggleSelection, imagePipeline, saveCategories, imageScope,
                 )
             }
         }
@@ -321,13 +327,14 @@ private fun ListBody(
     onCopy: ((SavedGroup) -> Unit)?, selectedKeys: Set<String>, onToggle: (String) -> Unit,
     imagePipeline: ImagePipeline,
     onSetCategories: (SavedGroup, List<String>, (Boolean) -> Unit) -> Unit,
+    imageScope: ImageScope,
 ) {
     when {
         current == null -> Box(Modifier.fillMaxSize()) { CircularProgressIndicator(modifier = Modifier.align(Alignment.Center)) }
         current.isEmpty() -> Box(Modifier.fillMaxSize()) {
             Text("এই টপিকে এখনো কোনো প্রশ্ন নেই।", modifier = Modifier.align(Alignment.Center).padding(24.dp), style = MaterialTheme.typography.bodyLarge)
         }
-        else -> CqCardList(current, boards, categories, onEdit, onDelete, onCopy, selectedKeys, onToggle, imagePipeline, onSetCategories)
+        else -> CqCardList(current, boards, categories, onEdit, onDelete, onCopy, selectedKeys, onToggle, imagePipeline, onSetCategories, imageScope)
     }
 }
 
@@ -335,16 +342,17 @@ private fun ListBody(
 private fun SearchBody(
     state: SearchUiState, boards: List<BoardItem>, categories: List<CqCategory>,
     onEdit: (SavedGroup) -> Unit, onDelete: (SavedGroup) -> Unit,
-    onCopy: (SavedGroup) -> Unit, selectedKeys: Set<String>, onToggle: (String) -> Unit, visibleResults: List<SavedGroup>,
+    onCopy: ((SavedGroup) -> Unit)?, selectedKeys: Set<String>, onToggle: (String) -> Unit, visibleResults: List<SavedGroup>,
     imagePipeline: ImagePipeline,
     onSetCategories: (SavedGroup, List<String>, (Boolean) -> Unit) -> Unit,
+    imageScope: ImageScope,
 ) {
     when (state) {
         SearchUiState.Idle -> Unit
         SearchUiState.NoTerms -> Message("খোঁজার জন্য অক্ষর বা সংখ্যা লিখুন।")
         is SearchUiState.Failed -> Message("খোঁজা যায়নি। আবার চেষ্টা করুন।", isError = true)
         is SearchUiState.Results -> if (visibleResults.isEmpty()) Message("কোনো প্রশ্ন পাওয়া যায়নি.") else
-            CqCardList(visibleResults, boards, categories, onEdit, onDelete, onCopy, selectedKeys, onToggle, imagePipeline, onSetCategories)
+            CqCardList(visibleResults, boards, categories, onEdit, onDelete, onCopy, selectedKeys, onToggle, imagePipeline, onSetCategories, imageScope)
     }
 }
 
@@ -355,7 +363,7 @@ internal fun CqCardList(
     onCopy: ((SavedGroup) -> Unit)?, selectedKeys: Set<String>, onToggle: (String) -> Unit,
     imagePipeline: ImagePipeline,
     onSetCategories: (SavedGroup, List<String>, (Boolean) -> Unit) -> Unit,
-    imageScope: ImageScope = ImageScope.TYPE_CQ,
+    imageScope: ImageScope,
     onDetail: ((SavedGroup) -> Unit)? = null,
 ) {
     val pageSize = 40

@@ -76,7 +76,7 @@ fun QuestionCard(
     group: SavedGroup,
     boards: List<BoardItem> = emptyList(),
     imagePipeline: ImagePipeline? = null,
-    imageScope: ImageScope = ImageScope.TYPE_CQ,
+    imageScope: ImageScope,
     selected: Boolean = false,
     onToggleSelected: ((Boolean) -> Unit)? = null,
     onEdit: (() -> Unit)? = null,

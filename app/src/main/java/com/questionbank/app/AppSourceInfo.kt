@@ -6,5 +6,5 @@ package com.questionbank.app
  */
 object AppSourceInfo {
     const val SOURCE_ZIP = "QuestionBank_v0_2_128_ChapterCQ_Part3A_Chunking_Fixes.zip"
-    const val PLAN_TEXT = "Chapter_CQ_Like_Type_CQ_Plan_v3_30.txt"
+    const val PLAN_TEXT = "Chapter_CQ_Like_Type_CQ_Plan_v3_41.txt"
 }

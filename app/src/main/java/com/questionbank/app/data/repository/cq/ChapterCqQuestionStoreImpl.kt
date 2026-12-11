@@ -34,6 +34,7 @@ import com.questionbank.app.domain.question.SavedGroup
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
@@ -104,9 +105,13 @@ class ChapterCqQuestionStoreImpl(
         rows.map { CqCategory(it.categoryId, it.name, it.isArchived != 0L, it.description, it.color, it.icon, it.sortOrder) }
     }
 
-    override fun observeQuestionTypes(): Flow<List<CqQuestionTypeOption>> = kotlinx.coroutines.flow.flowOf(
-        CqLabel.entries.map { CqQuestionTypeOption(it.typeId, it.typeLabel, true, it.typeCode, it.sortOrder.toLong()) },
-    )
+    override fun observeQuestionTypes(): Flow<List<CqQuestionTypeOption>> = sharedDao.observeQuestionTypeCatalog()
+        .map { rows -> ChapterCqQuestionTypeCatalog.merge(rows) }
+        .catch { error ->
+            if (error is CancellationException) throw error
+            com.questionbank.app.ActivityLog.error("DB-FAIL", "chapter observeQuestionTypes failed, using fixed names: ${error.javaClass.simpleName}", error)
+            emit(ChapterCqQuestionTypeCatalog.fixedOptions())
+        }
 
     override suspend fun loadGroup(containerId: String, groupKey: String): SavedGroup? {
         if (containerId.isBlank()) return null
@@ -191,8 +196,10 @@ class ChapterCqQuestionStoreImpl(
     }
 
     override suspend fun saveGroup(containerId: String, input: QuestionGroupInput): SaveResult =
-        // Ordinary editor/import saves cannot opt into archived-category preservation.
-        saveGroupInternal(containerId, input, emptySet(), emptySet())
+        loggedWrite("saveGroup(create)", "chapter=$containerId questions=${input.subQuestions.size}") {
+            // Ordinary editor/import saves cannot opt into archived-category preservation.
+            saveGroupInternal(containerId, input, emptySet(), emptySet())
+        }
 
     /** Only copyGroupToContainer may provide allowlists, derived from the persisted source card. */
     private suspend fun saveGroupInternal(
@@ -313,7 +320,10 @@ class ChapterCqQuestionStoreImpl(
         }
     }
 
-    override suspend fun updateGroup(containerId: String, input: GroupEditInput): UpdateResult {
+    override suspend fun updateGroup(containerId: String, input: GroupEditInput): UpdateResult =
+        loggedWrite("updateGroup(edit)", "chapter=$containerId group=${input.groupKey}") { updateGroupInternal(containerId, input) }
+
+    private suspend fun updateGroupInternal(containerId: String, input: GroupEditInput): UpdateResult {
         if (containerId.isBlank() || dao.chapterExists(containerId) != 1) return UpdateResult.GroupMissing
         val snapshot = input.copy(topicId = containerId)
         val original = loadGroup(containerId, snapshot.groupKey) ?: return UpdateResult.GroupMissing
@@ -445,7 +455,12 @@ class ChapterCqQuestionStoreImpl(
     override suspend fun duplicateGroup(containerId: String, groupKey: String): SaveResult =
         copyGroupToContainer(containerId, groupKey, containerId)
 
-    override suspend fun copyGroupToContainer(sourceContainerId: String, groupKey: String, targetContainerId: String): SaveResult {
+    override suspend fun copyGroupToContainer(sourceContainerId: String, groupKey: String, targetContainerId: String): SaveResult =
+        loggedWrite("copyGroup", "from=$sourceContainerId group=$groupKey to=$targetContainerId") {
+            copyGroupToContainerInternal(sourceContainerId, groupKey, targetContainerId)
+        }
+
+    private suspend fun copyGroupToContainerInternal(sourceContainerId: String, groupKey: String, targetContainerId: String): SaveResult {
         if (sourceContainerId.isBlank() || targetContainerId.isBlank()) return SaveResult.TopicMissing
         val group = loadGroup(sourceContainerId, groupKey) ?: return SaveResult.Failed("উৎস কার্ড পাওয়া যায়নি")
         val blocks = group.subQuestions.map { sub ->
@@ -534,7 +549,10 @@ class ChapterCqQuestionStoreImpl(
     override suspend fun deleteGroup(containerId: String, groupKey: String): Boolean =
         deleteGroups(containerId, listOf(groupKey))
 
-    override suspend fun deleteGroups(containerId: String, groupKeys: List<String>): Boolean {
+    override suspend fun deleteGroups(containerId: String, groupKeys: List<String>): Boolean =
+        loggedWrite("deleteGroups", "chapter=$containerId groups=${groupKeys.size}") { deleteGroupsInternal(containerId, groupKeys) }
+
+    private suspend fun deleteGroupsInternal(containerId: String, groupKeys: List<String>): Boolean {
         if (containerId.isBlank() || groupKeys.isEmpty() || groupKeys.any(String::isBlank) ||
             groupKeys.distinct().size != groupKeys.size
         ) return false
@@ -568,6 +586,32 @@ class ChapterCqQuestionStoreImpl(
         } catch (_: Exception) {
             false
         }
+    }
+
+    /**
+     * Activity-log lines for every Chapter write, like Type CQ (plan G12): DB-WRITE before, DB-WRITE with the
+     * outcome after, DB-FAIL for an exception or a Failed/false outcome. Ids and counts only, never question text.
+     */
+    private suspend fun <T> loggedWrite(op: String, detail: String, block: suspend () -> T): T {
+        com.questionbank.app.ActivityLog.event("DB-WRITE", "chapter $op $detail")
+        val result = try {
+            block()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            com.questionbank.app.ActivityLog.error("DB-FAIL", "chapter $op failed: ${error.javaClass.simpleName}: ${error.message}", error)
+            throw error
+        }
+        val outcome = when (result) {
+            is SaveResult.Failed -> "Failed: ${result.reason}"
+            is UpdateResult.Failed -> "Failed: ${result.reason}"
+            is Boolean -> result.toString()
+            else -> result?.let { it::class.java.simpleName } ?: "null"
+        }
+        val failed = result == false || result is SaveResult.Failed || result is UpdateResult.Failed
+        if (failed) com.questionbank.app.ActivityLog.error("DB-FAIL", "chapter $op outcome=$outcome")
+        else com.questionbank.app.ActivityLog.event("DB-WRITE", "chapter $op outcome=$outcome")
+        return result
     }
 
     override suspend fun addCustomBoard(rawCode: String, rawName: String): AddBoardResult {

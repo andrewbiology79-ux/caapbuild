@@ -1,5 +1,6 @@
 package com.questionbank.app.ui.question
 
+import com.questionbank.app.domain.cq.CqScopeSpec
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -17,8 +18,7 @@ import com.questionbank.app.domain.question.SavedGroup
 import com.questionbank.app.domain.question.SearchOutcome
 import com.questionbank.app.domain.question.SaveResult
 import com.questionbank.app.domain.question.TypeCqQuestionRepository
-import com.questionbank.app.domain.hierarchy.TopicPath
-import com.questionbank.app.domain.hierarchy.TypeCqHierarchyRepository
+import com.questionbank.app.domain.cq.CqCrumb
 import com.questionbank.app.data.local.entity.TypeCqQuestionCategoriesEntity
 import com.questionbank.app.data.local.entity.TypeCqQuestionTypesEntity
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -58,9 +58,12 @@ sealed interface SearchUiState {
 class QuestionListViewModel(
     private val topicId: String,
     private val repository: TypeCqQuestionRepository,
-    hierarchyRepository: TypeCqHierarchyRepository,
+    /** Breadcrumb of the container (Type: subject > chapter > topic; Chapter: subject > chapter). Empty list = not found. */
+    crumbsFlow: Flow<List<CqCrumb>>,
     categoriesFlow: Flow<List<TypeCqQuestionCategoriesEntity>> = flowOf(emptyList()),
     questionTypesFlow: Flow<List<TypeCqQuestionTypesEntity>> = flowOf(emptyList()),
+    /** Which CQ scope this list belongs to; decides the clipboard scope that may be pasted here. Default = Type CQ. */
+    private val scopeSpec: CqScopeSpec = CqScopeSpec.TYPE,
 ) : ViewModel() {
 
     val groups: StateFlow<List<SavedGroup>?> = repository.observeGroups(topicId)
@@ -68,7 +71,8 @@ class QuestionListViewModel(
         .map<List<SavedGroup>, List<SavedGroup>?> { it }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    val topicPath: StateFlow<TopicPath?> = hierarchyRepository.observeTopicPath(topicId)
+    val crumbs: StateFlow<List<CqCrumb>?> = crumbsFlow
+        .map<List<CqCrumb>, List<CqCrumb>?> { it }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** v0.2.30c-2: the board names for the chips on the cards. */
@@ -219,12 +223,12 @@ class QuestionListViewModel(
      */
     fun pasteCards(content: CardClipboard.Content, onDone: (Boolean) -> Unit) {
         viewModelScope.launch {
-            if (!content.isExclusiveTo("type_cq")) {
-                val containsTypeCards = content.entries.any { it.scope == "type_cq" }
+            if (!content.isExclusiveTo(scopeSpec.scopeId)) {
+                val containsTypeCards = content.entries.any { it.scope == scopeSpec.scopeId }
                 deleteMessage = if (containsTypeCards) {
                     "একাধিক CQ scope-এর কার্ড একসঙ্গে পেস্ট করা যাবে না।"
                 } else {
-                    "এই ক্লিপবোর্ডে Type CQ-র কার্ড নেই।"
+                    "এই ক্লিপবোর্ডে ${if (scopeSpec.scopeId == CqScopeSpec.TYPE_CQ) "Type CQ" else "Chapter CQ"}-র কার্ড নেই।"
                 }
                 // Wrong-scope or mixed content must remain available to its owner.
                 onDone(false)

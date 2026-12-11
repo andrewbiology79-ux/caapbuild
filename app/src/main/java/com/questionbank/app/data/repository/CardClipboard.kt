@@ -14,8 +14,8 @@ class CardClipboard {
             require(scope == "type_cq" || scope == "chapter_cq")
             require(containerId.isNotBlank() && groupKey.isNotBlank())
         }
-        /** Source-compatible adapter for existing Type CQ call-sites. */
-        constructor(topicId: String, groupKey: String) : this("type_cq", topicId, groupKey)
+        // No two-argument constructor on purpose (plan P2a): the scope must always be passed, so a Chapter card can
+        // never be put on the clipboard under the Type CQ scope by mistake.
         val topicId: String get() = containerId
     }
     data class Content(val entries: List<Entry>, val cut: Boolean) {
