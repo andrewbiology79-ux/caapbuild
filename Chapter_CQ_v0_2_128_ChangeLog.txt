@@ -1,0 +1,14 @@
+QuestionBank Chapter CQ v0.2.128 — Change Log
+Date: 2026-12-11
+
+Base: QuestionBank_v0_2_127_ChapterCQ_Data_Integrity_Audit_Fixes.zip
+Plan: Chapter_CQ_Like_Type_CQ_Plan_v3_30.txt
+
+Part 3A (H + I1 + I2) verification fixes:
+1. SQL variable limit: imageIdsForQuestionGroupsInChapter, editorDraftJsonForGroups and deleteEditorDraftsForGroups are now chunking wrappers over *Chunk queries (400 / 100 ids per statement). Subject cascade chunk 100 -> 50.
+2. Chapter CQ delete confirmation and result text no longer print "0 topics" (hasTopics flag; Type CQ unchanged).
+3. Empty-chapter delete removes questionless stimuli in the same transaction and journals their image references.
+4. Tests (sources only, NOT RUN): deletingTwelveHundredSelectedGroupsSucceedsInOneCall, deletingEmptyChapterAlsoRemovesQuestionlessStimulus, chapterCqDeleteTextsOmitTheTopicLevel.
+5. New static gate scripts/check_chapter_cq_part3a.py; the two older gates updated to v0.2.128 identity. All three PASS.
+
+versionName 0.2.128-chapter-cq-part3a-chunking-fixes · versionCode 133 · Room schema 3 (unchanged)

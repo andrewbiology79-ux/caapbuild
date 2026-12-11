@@ -1,0 +1,53 @@
+package com.questionbank.app.domain.cq
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class CqScopeSpecTest {
+    @Test
+    fun `preserves Type CQ and Chapter CQ draft owner conventions`() {
+        assertEquals(CqScopeSpec.TYPE_CQ, CqScopeSpec.TYPE.scopeId)
+        assertEquals(CqScopeSpec.CHAPTER_CQ, CqScopeSpec.CHAPTER.scopeId)
+        assertEquals(true, CqScopeSpec.TYPE.showQuestionTypeSelector)
+        assertEquals(false, CqScopeSpec.CHAPTER.showQuestionTypeSelector)
+        assertEquals(true, CqScopeSpec.TYPE.hasStimulusCategories)
+        assertEquals(true, CqScopeSpec.CHAPTER.hasStimulusCategories)
+        assertEquals(com.questionbank.app.media.ImageScope.TYPE_CQ, CqScopeSpec.TYPE.imageScope)
+        assertEquals(com.questionbank.app.media.ImageScope.CHAPTER_CQ, CqScopeSpec.CHAPTER.imageScope)
+        assertEquals(setOf("select", "delete"), CqScopeSpec.CHAPTER.enabledMenuActions)
+        assertEquals(false, "copy" in CqScopeSpec.CHAPTER.enabledMenuActions)
+        assertEquals(false, "cut" in CqScopeSpec.CHAPTER.enabledMenuActions)
+        assertEquals(false, "paste" in CqScopeSpec.CHAPTER.enabledMenuActions)
+        assertEquals("topic-7", CqScopeSpec.TYPE.newDraftOwnerId("topic-7"))
+        assertEquals("new:chapter-7", CqScopeSpec.CHAPTER.newDraftOwnerId("chapter-7"))
+        assertEquals("edit:s-stimulus-1", CqScopeSpec.TYPE.editDraftOwnerId("s-stimulus-1"))
+        assertEquals("edit:q-question-1", CqScopeSpec.CHAPTER.editDraftOwnerId("q-question-1"))
+        assertEquals("draft:type_cq:editor:topic-7", CqScopeSpec.TYPE.editorDraftKey("topic-7"))
+        assertEquals("draft:chapter_cq:editor:new:chapter-7", CqScopeSpec.CHAPTER.editorDraftKey("new:chapter-7"))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `rejects malformed edit owner key`() {
+        CqScopeSpec.CHAPTER.editDraftOwnerId("question-1")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `rejects stimulus group key without an id`() {
+        CqScopeSpec.CHAPTER.editDraftOwnerId("s-")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `rejects question group key without an id`() {
+        CqScopeSpec.CHAPTER.editDraftOwnerId("q-")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `rejects whitespace-only stimulus group id`() {
+        CqScopeSpec.CHAPTER.editDraftOwnerId("s-   ")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `rejects whitespace-only question group id`() {
+        CqScopeSpec.CHAPTER.editDraftOwnerId("q-   ")
+    }
+}

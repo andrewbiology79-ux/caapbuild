@@ -1,0 +1,638 @@
+প্রশ্নব্যাংক: Rendering ও Performance বাস্তবায়ন ও স্বাধীন অডিট পরিকল্পনা v14
+তারিখ: ৭ ডিসেম্বর ২০২৬
+
+বর্তমান ডেলিভারি
+----------------
+ডেলিভারি ZIP: QuestionBank_RenderingPerformance_v0_2_105.zip
+অ্যাপ versionName: 0.2.105-import-guide-files
+অ্যাপ versionCode: 110
+Profile plan: Rendering_Performance_Plan_v14.txt
+Profile > অ্যাপ তথ্য AppSourceInfo থেকে এই ZIP ও plan-এর নাম দেখায়।
+v0.2.104-এর CI/instrumented ফল এই রাউন্ডে পাঠানো হয়নি; এই ডেলিভারি v0.2.104-এর ওপর, তার ফল ছাড়াই বানানো।
+এই রাউন্ডে rendering/performance-এর কোড বদলায়নি (v13-এর সূত্র-মাপ ও ছবির অনুপাতের পরিবর্তন যেমন ছিল তেমন); কাজটি "ফোল্ডার থেকে প্রশ্ন" পাতার সহায়ক ফাইল ও একটি সূত্র-সামঞ্জস্য test।
+
+মালিকের অনুরোধ
+----------------
+১. "ফোল্ডার থেকে প্রশ্ন তৈরি কর" পাতায় "AI Instruction" নামে একটি অপশন, যাতে নতুন টেক্সট ফাইল (AI_Instruction_Steps_Edition3_7.txt) থাকবে; চাপলে ফাইলটি Download ফোল্ডারে সেভ হবে।
+২. একই পাতায় "Sample Json" নামে আরেকটি অপশন, যাতে JSON ফাইলের গঠন থাকবে; এটিও চাপলে Download ফোল্ডারে সেভ হবে।
+৩. নতুন AI ইন্সট্রাকশনের সূত্র-কমান্ড (aligned, vmatrix, \overrightarrow, \hat ইত্যাদি) অ্যাপের RaTeX renderer সত্যিই আঁকতে পারে কি না তার test।
+
+এই ডেলিভারিতে করা পরিবর্তন
+---------------------------
+১. পাতার header-এ ⋮ মেনু (ImportGuideMenu, CqImportPreviewScreen.kt): "AI Instruction" ও "Sample Json"। চাপলে ফাইল Download ফোল্ডারে (/storage/emulated/0/Download, import ফোল্ডারে নয়) সেভ হয়, Toast-এ পথ দেখায়। import ফোল্ডারে না রাখার কারণ: নমুনা JSON সেখানে থাকলে সেটিই প্রশ্ন হিসেবে পড়া হত। "সব ফাইলের অনুমতি" না থাকলে সেভ হয় না; Toast সেটি বলে।
+২. ফাইল দুটি অ্যাপের assets-এ: QuestionBank_AI_Instruction.txt (মালিকের Edition 3.7 ফাইলের হুবহু কপি, ১৫ ধাপ) এবং QuestionBank_Sample.json (ওই টেক্সটের শেষের নমুনা JSON, স্ক্রিপ্টে কেটে নেওয়া; JVM test দুটিকে সমান রাখে)।
+৩. কোড: নতুন domain/cqimport/ImportGuide.kt (enum ImportGuide = নাম + asset; ImportGuideFiles.saveTo)। AiInstructionFile.saveTo-তে ফাইল-নামসহ overload (পুরোনোটি এটিকে ডাকে; path-চিহ্নযুক্ত বা ফাঁকা নাম নাকচ; বার্তায় সেভ-করা ফাইলের নাম)। AiInstructionAccess-এ loadAsset, downloadsFolder, saveGuideToDownloads। আগের "এআই নির্দেশ" বোতাম ও ডায়ালগ (import ফোল্ডারে সেভ / কপি / শেয়ার) বাদ; copy ও share ফাংশন কোডে আছে, বোতাম নেই।
+৪. নতুন test: ImportGuideFilesTest (JVM), ImportGuideAssetTest (emulator), এবং RaTeXCompatibilityTest-এ commandsTheAiInstructionAsksForCanBeDrawn: নির্দেশনার ধাপ ৮-এর ৪১টি সূত্র সবকটি আঁকা যেতে হবে; ব্যর্থ হলে ব্যর্থ সবগুলোর তালিকা এক রানেই দেখায়। \nless পুরোনো "শুধু রিপোর্ট" test-এ যোগ হয়েছে।
+
+নির্দেশনা পড়ে পাওয়া খোলা বিষয় (কোড বদলানো হয়নি)
+------------------------------------------------
+- INFER_UNCLEAR-এর ডিফল্ট yes (ধাপ ১.২, ৩খ): AI অস্পষ্ট ছোট অংশ অনুমান করে লিখতে পারে। সতর্ক যাচাই ছাড়া ভুল সরাসরি প্রশ্নব্যাংকে ঢুকবে; ডিফল্ট no করা বা শুধু ঝাপসা স্ক্যানে yes দেওয়ার সুপারিশ।
+- নমুনায় question_no "1" (সাধারণ অঙ্ক), অথচ ধাপ ৬ বলে ছাপার অঙ্কের ধরন রাখতে; নমুনায় "১" লিখলে AI-কে ভুল ইঙ্গিত যাবে না।
+- ৬৩ KB-র দীর্ঘ নির্দেশ: ১৫ ধাপের সব চেক AI আসলেই করে কি না আসল স্ক্যান পাতা দিয়ে পরীক্ষা করা দরকার।
+- ধাপ ৮-এর ≯ (\ngtr) ও ≮ (\nless) অ্যাপে কেমন আঁকা হয় তা মানুষকে দেখতে বলা আছে।
+
+ইচ্ছাকৃতভাবে বদলানো হয়নি
+--------------------------
+- পুরোনো AI_Instruction_Sample.json (পুরোনো নির্দেশ + ২টি নমুনা প্রশ্ন) assets-এ রয়ে গেছে: CqImportBoardsTest, CqImportDraftAdapterTest, AiInstructionFileTest ও AiInstructionAssetTest সেটি ব্যবহার করে। এটি APK-তে যায় কিন্তু কোনো বোতাম এখন এটি দেয় না। src/test/resources-এ সরানো আলাদা ধাপ।
+- Room schema, migration, dependency ও rendering কোড অপরিবর্তিত।
+
+যাচাইয়ের সীমা
+--------------
+এই পরিবেশে Gradle ও Android SDK নেই। কোড ও test শুধু পড়ে ও ব্রেস/ব্র্যাকেট মিলিয়ে লেখা, কম্পাইল বা চালানো হয়নি। নমুনা JSON আলাদা স্ক্রিপ্টে পার্স করে নিয়ম মেলানো হয়েছে, Kotlin পার্সারে নয়। build, test pass বা সূত্র আঁকা যাওয়ার দাবি নেই। CI-ই প্রমাণ।
+
+পরবর্তী কাজ
+------------
+১. দুই workflow চালান: "Android Test and APK Build", তারপর "Android Instrumented Tests and Scale Benchmark"। ব্যর্থ হলে দুই report পাঠান।
+২. নতুন RaTeX test ব্যর্থ হলে তালিকার প্রতিটি সূত্র ধাপ ৮ থেকে বাদ দিন বা "শুধু রিপোর্ট" test-এ সরান।
+৩. ফোনে ⋮ মেনুর দুই অপশন চাপুন, Download ফোল্ডারে দুটি ফাইল আছে কিনা এবং (অনুমতি না থাকলে) Toast-এর বার্তা দেখুন।
+৪. একটি আসল স্ক্যান পাতা এই নির্দেশনাসহ AI-কে দিয়ে JSON বানিয়ে অ্যাপে ইমপোর্ট করে দেখুন কোন ধাপ বাদ পড়ে।
+৫. v13-এর বাকি কাজ (সূত্র লাফ ফোনে মাপা, disk cache/prefetch-এর সিদ্ধান্ত) নিচের ঐতিহাসিক v13-এর "পরবর্তী কাজ" অনুযায়ী এখনো বাকি।
+
+GitHub repository root
+----------------------
+ZIP-এর `proj/proj/`-এর ভেতরের সবকিছু repository root-এ রাখুন; outer `proj/` সহ নয়।
+
+---
+
+ঐতিহাসিক নথি: Rendering ও Performance পরিকল্পনা v13 (v14 দ্বারা প্রতিস্থাপিত; বর্তমান অবস্থা নয়)
+তারিখ: ৬ ডিসেম্বর ২০২৬
+
+বর্তমান ডেলিভারি
+----------------
+ডেলিভারি ZIP: QuestionBank_RenderingPerformance_v0_2_104.zip
+অ্যাপ versionName: 0.2.104-formula-size-index-image-ratio
+অ্যাপ versionCode: 109
+Profile plan: Rendering_Performance_Plan_v13.txt
+Profile > অ্যাপ তথ্য AppSourceInfo থেকে এই ZIP ও plan-এর নাম দেখায়।
+v0.2.103-এর CI/instrumented ফল এই রাউন্ডে পাঠানো হয়নি; এই ডেলিভারি v0.2.103-এর ওপর, তার ফল ছাড়াই বানানো।
+
+মালিকের রিপোর্ট
+----------------
+সূত্র (formula) দেখানো বা লেখা লোড হওয়ার সময় স্ক্রিন লাফায়।
+মালিকের নির্দেশ: Type CQ বদলানো হচ্ছে; Chapter CQ-তে পরে বড় আপডেট আসবে। তাই পরিবর্তন shared স্তরে (FormulaBitmaps.kt, FormulaLayoutRules.kt, RichLatexText.kt, MediaFullWidthImage) রাখা হয়েছে; RichLatexText-এর signature, Room schema, migration ও dependency বদলায়নি।
+
+লাফের কারণ (কোড পড়ে পাওয়া; ফোনে মাপা হয়নি)
+-------------------------------------------
+১. Inline সূত্রের placeholder-এর প্রস্থ ছিল ০ (Spacer-এ শুধু height)। bitmap এলে প্রস্থ হঠাৎ বসত, আশপাশের শব্দ পরের লাইনে সরত ও কার্ডের উচ্চতা বদলাত।
+২. উচ্চতা শুধু অনুমান (ফন্ট সাইজের ১.৬৫×/২.৩৫×/৩.১×); আসল উচ্চতার সঙ্গে না মিললে ওই পার্থক্য পরিমাণ লাফ।
+৩. bitmap LRU cache থেকে বাদ পড়লে সূত্র আবার আঁকা হত এবং আবার অনুমানের মাপে শুরু হত।
+৪. ছবিতে placeholder-এর অনুপাত আসত DB-র width/height থেকে, কিন্তু ছবি আসার পর অনুপাত আসত decode করা bitmap থেকে (inSampleSize-এর পর পূর্ণসংখ্যায় গোল); সামান্য পার্থক্যে ১-২px লাফ।
+
+এই ডেলিভারিতে করা পরিবর্তন
+---------------------------
+১. FormulaSizeIndex (FormulaBitmaps.kt): প্রতিটি আঁকা সূত্রের আসল width/height (pixel) process-wide LruCache-এ থাকে (সর্বোচ্চ ২০,০০০ entry, প্রতিটি কয়েক byte)। bitmap-এর cache-এর put-এর সময়ই লেখা হয়। bitmap বাদ পড়লেও মাপ থাকে। disk-এ রাখা হয় না; অ্যাপ নতুন করে চালু হলে খালি থেকে শুরু।
+২. formulaPlaceholder (FormulaLayoutRules.kt): মাপ জানা থাকলে placeholder ঠিক সেই মাপ (px/density = dp)। জানা না থাকলে estimateFormulaWidthDp (দৃশ্যমান অক্ষর x ফন্ট সাইজের ০.৫৫, সীমা ফন্টের ০.৬× থেকে ৩০×) ও আগের উচ্চতার অনুমান। Display সূত্রে প্রস্থ দেওয়া হয় না, কারণ সেটি পুরো লাইন নেয়।
+৩. stimulusImageFrameRatio (FormulaLayoutRules.kt, MediaFullWidthImage-এ ব্যবহৃত): ছবির frame-এর অনুপাত DB-র মাপ থেকে; decode করা bitmap-এর অনুপাত শুধু তখন যখন DB-র মাপ নেই বা ৫%-এর বেশি আলাদা (পুরোনো/ভুল metadata)।
+৪. QB_PERF-এ নতুন event formula_shift: bitmap এলে বলে placeholder ঠিক ছিল কি না (exact=true/false) এবং আসল মাপ থেকে প্রস্থ/উচ্চতার পার্থক্য (dw, dh, dp-তে)। exact=true হলে dh প্রায় ০ হওয়ার কথা। এটিই লাফ মাপার উপায়। log বন্ধ থাকলে string তৈরি হয় না (eventLazy)।
+৫. নতুন test: FormulaPlaceholderTest (JVM): মাপ জানা থাকলে exact dp, display সূত্রে প্রস্থ নেই, অর্ধেক-জানা বা ০ মাপ exact নয়, প্রস্থ অনুমানের বৃদ্ধি/সীমা/নীরব command, ছবির অনুপাত (DB জেতে, পুরোনো মাপে decode জেতে, সীমা)।
+
+ইচ্ছাকৃতভাবে করা হয়নি (আগে মেপে দেখে)
+---------------------------------------
+- Disk cache (cacheDir; key-তে সূত্র, font size/scale, density, রং, renderer version; আকারের সীমা; atomic write)।
+- পরের কার্ডের সূত্র আগে থেকে আঁকা (prefetch) এবং Main thread থেকে আঁকা সরানো (RaTeX view ছাড়া আঁকা যায় কি না এখনো অজানা)।
+- ফোনে v0.2.99/100/103/104 তুলনা না হওয়া পর্যন্ত এগুলোর লাভ প্রমাণিত নয়।
+
+যা এখনো লাফাতে পারে (জানা সীমা)
+-------------------------------
+- কখনো না-দেখা সূত্র প্রথমবার আন্দাজি প্রস্থে বসে; \frac-এর মতো গঠনে অনুমান আসলের চেয়ে বড় বা ছোট হতে পারে। শুধু আগে একবার আঁকা সূত্র (এই run-এর মধ্যে) নিখুঁত।
+- আঁকা এখনো Main thread-এ হয়, তাই স্ক্রলের আটকে যাওয়া (stutter) এই ডেলিভারিতে কমবে না; কমবে স্থান-লাফ।
+- bitmap-এ আঁকা না গেলে (খুব বড় সূত্র) live RaTeX view-তে যায়; তার মাপ আগে থেকে জানা নেই।
+- ছবির width/height ০ থাকলে (পুরোনো/অসম্পূর্ণ metadata) ৯৬dp placeholder থেকে আসল উচ্চতায় লাফ থাকে।
+- Type CQ কার্ডে boards/solution/ক্যাটাগরি পরে এসে উচ্চতা বদলায় কি না যাচাই হয়নি।
+- ছবি edit/crop করার পর DB-র মাপ ফাইলের সঙ্গে মেলে কি না test দিয়ে যাচাই হয়নি (ImagePipeline-এ metadataCopy আছে)।
+
+যাচাইয়ের সীমা
+--------------
+এই পরিবেশে Gradle ও Android SDK নেই। কোড ও test শুধু পড়ে ও হাতে হিসাব করে লেখা, কম্পাইল বা চালানো হয়নি। build, test pass বা গতি/লাফ কমেছে, এমন দাবি নেই। CI-ই প্রমাণ।
+
+পরবর্তী কাজ
+------------
+১. দুই workflow চালান: "Android Test and APK Build", তারপর "Android Instrumented Tests and Scale Benchmark"। ব্যর্থ হলে দুই report পাঠান।
+২. ফোনে এই APK দিয়ে তালিকায় সূত্রসহ কার্ডে স্ক্রল করুন (উপরে-নিচে দুবার), তারপর QB_PERF log-এর formula_shift লাইন দেখুন: প্রথমবার exact=false, ফেরার সময় exact=true ও dh≈০ হওয়ার কথা।
+৩. ছবিযুক্ত কার্ডে স্ক্রল করে দেখুন ছবি আসার সময় উচ্চতা নড়ে কি না।
+৪. ফলাফল দেখে ঠিক করুন disk cache ও prefetch লাগবে কি না; তার আগে ফোনে v0.2.99/100/103/104 তুলনা (warm/cold, অন্তত ৫ বার, median/p95)।
+৫. sort bottleneck প্রমাণিত হলে composite index (Room migration ও test-সহ); Paging-এর আগে "সব নির্বাচন"-এর অর্থ নির্ধারণ।
+
+GitHub repository root
+----------------------
+ZIP-এর `proj/proj/`-এর ভেতরের সবকিছু repository root-এ রাখুন; outer `proj/` সহ নয়।
+
+---
+
+ঐতিহাসিক নথি: Rendering ও Performance পরিকল্পনা v12 (v13 দ্বারা প্রতিস্থাপিত; বর্তমান অবস্থা নয়)
+তারিখ: ৫ ডিসেম্বর ২০২৬
+
+বর্তমান ডেলিভারি
+----------------
+ডেলিভারি ZIP: QuestionBank_RenderingPerformance_v0_2_103.zip
+অ্যাপ versionName: 0.2.103-instrumented-test-fix
+অ্যাপ versionCode: 108
+Profile plan: Rendering_Performance_Plan_v12.txt
+Profile > অ্যাপ তথ্য AppSourceInfo থেকে এই ZIP ও plan-এর নাম দেখায়।
+
+v0.2.102 রিপোর্টের ফল
+---------------------
+- Android Test and APK Build: সফল (exit code 0)।
+- Instrumented workflow: androidTest compile সফল; emulator (Android 14) এ ২৩৯টি test চলেছে, ২৩৭টি pass, ২টি fail। gradle exit code ১ শুধু ওই দুই test-এর কারণে।
+- দুইটি ব্যর্থতাই test source-এর ভুল; অ্যাপের কোনো ত্রুটি নয়।
+
+সমস্যা ও সমাধান
+----------------
+১. QuestionListPerformanceJourneyTest.opensScrollsAndLoadsTheNextQuestionPage — ComposeTimeoutException (লাইন ১১৪, ২০ সেকেন্ড)
+   কারণ: test seed করা ১ নম্বর card-এ দুইটি সূত্র আছে (উদ্দীপকে x^2 এবং প্রশ্নে \frac{a}{b}); দুটিই সফলভাবে render হয়েছে (log: formula_render success=true দুইবার)। কিন্তু test `onNodeWithContentDescription("গাণিতিক সূত্র")` ব্যবহার করত, যা ঠিক একটি node চায়। দুইটি পেয়ে assertExists exception ছুড়ত, `runCatching` তা false করে দিত, ফলে অপেক্ষা কখনো শেষ হতো না।
+   সমাধান: `onAllNodesWithContentDescription(...).fetchSemanticsNodes().isNotEmpty()` ব্যবহার করা হয়েছে (সূত্র ও ছবি দুটি অপেক্ষাতেই)।
+   বাকি ঝুঁকি: এই অপেক্ষার পরের ধাপগুলো (load-more, ৪৫ নম্বর card-এ scroll, উপরে ফেরা) এখনো কখনো চলেনি; পরের রানে নতুন ব্যর্থতা আসতে পারে।
+
+২. TypeCqQuestionRepositoryTest.topicScopedQueriesHandleMoreThanSqliteBindParameterLimit — SQLException: FOREIGN KEY constraint failed (code 787, TypeCqQuestionRepositoryTest.kt:118)
+   কারণ: test ১,২০০ প্রশ্ন সরাসরি SQL দিয়ে বসাত `question_type_id = 'qt1'` দিয়ে। এই test class-এর database-এ default question type আছে (৪টি), 'qt1' নেই (qt1 অন্য test helper seedHierarchy বসায়)। তাই foreign key ভাঙত।
+   সমাধান: SQL-এ `(SELECT question_type_id FROM type_cq_question_types ORDER BY sort_order, question_type_id LIMIT 1)` ব্যবহার করা হয়েছে; এই database-এ থাকা প্রথম question type নেয়।
+   বাকি ঝুঁকি: এই test-এর পরের assertion (১,২০০ প্রশ্ন, solution, stimulus image ইত্যাদি) এখনো চলেনি।
+
+এই রানে যা প্রমাণিত হয়েছে (emulator log থেকে)
+---------------------------------------------
+- Chapter CQ ও Type CQ-র ১,২০০-question delete/read-back test, RaTeX compatibility test (সব পাঁচটি command, \frac সহ, supported=true) এবং scale benchmark (২০,০০০ row; CONSISTENCY questions=19800 fts_rows=19800) pass করেছে।
+- `type_cq_content_enrich` event এখন বিভিন্ন DefaultDispatcher worker thread-এ চলছে (main thread নয়) এবং ছোট dataset-এ ০-১ms: flowOn(Dispatchers.Default) কাজ করছে।
+- CI emulator-এ একটি card-এর প্রথম সূত্র render প্রায় ৩০৬ms, পরের সূত্রগুলো প্রায় ৫২ms; ৪৫-card topic-এর open-to-data প্রায় ১,১০৮ms (compose ও শুরুর কাজসহ)। এগুলো CI emulator-এর সংখ্যা; বাস্তব ফোনের সমান নয়, এবং আগের build-এর সঙ্গে তুলনা না হওয়ায় "দ্রুত হয়েছে" বলা যাবে না।
+
+যা বদলায়নি
+-----------
+production কোড, Room schema, dependency version এবং আগের সব সংশোধন। শুধু দুইটি test ফাইল ও version/plan metadata বদলেছে।
+
+যাচাইয়ের সীমা
+--------------
+এই পরিবেশে Gradle নেই; সমাধান দুটি CI log ও test source পড়ে করা, চালানো হয়নি। পরের CI রানই প্রমাণ।
+
+পরবর্তী কাজ
+------------
+১. আবার দুই workflow চালান। সব pass হলে instrumented report-এর qb-perf-logcat.txt সংরক্ষণ করুন।
+২. তারপর ফোনে v0.2.99, v0.2.100 ও এই সংস্করণের তুলনা (warm/cold, অন্তত ৫ বার, median/p95)।
+৩. sort bottleneck প্রমাণিত হলে composite index (Room v2->v3 migration ও test-সহ); Paging-এর আগে "সব নির্বাচন"-এর অর্থ নির্ধারণ।
+
+GitHub repository root
+----------------------
+ZIP-এর `proj/proj/`-এর ভেতরের সবকিছু repository root-এ রাখুন; outer `proj/` সহ নয়।
+
+---
+
+ঐতিহাসিক নথি: Rendering ও Performance পরিকল্পনা v11 (v12 দ্বারা প্রতিস্থাপিত; বর্তমান অবস্থা নয়)
+তারিখ: ৫ ডিসেম্বর ২০২৬
+
+বর্তমান ডেলিভারি
+----------------
+ডেলিভারি ZIP: QuestionBank_RenderingPerformance_v0_2_102.zip
+অ্যাপ versionName: 0.2.102-androidtest-compile-fix
+অ্যাপ versionCode: 107
+Profile plan: Rendering_Performance_Plan_v11.txt
+Profile > অ্যাপ তথ্য AppSourceInfo থেকে এই ZIP ও plan-এর নাম দেখায়।
+
+CI run 173 (v0.2.101) রিপোর্টের ফল
+--------------------------------
+- Android Test and APK Build: unit test ও debug APK ও release assemble সফল (gradle exit code 0, BUILD SUCCESSFUL)।
+- androidTest compile ধাপ (`compileDebugAndroidTestKotlin`) ব্যর্থ। Instrumented workflow-ও একই compile error-এ থেমে গেছে, তাই emulator-এ কোনো test চলেনি এবং qb-perf-logcat.txt ফাঁকা। অর্থাৎ ব্যর্থতার কারণ একটিই, test source-এর দুইটি compile error।
+
+সমস্যা ও সমাধান
+----------------
+১. QuestionListPerformanceJourneyTest.kt লাইন ৬: `Unresolved reference 'assertExists'`
+   কারণ: `import androidx.compose.ui.test.assertExists` ভুল ছিল। assertExists top-level function নয়, SemanticsNodeInteraction-এর member function (`node.assertExists()`)। এই import আমার আগের v0.2.101 পরিবর্তনের আগেও ছিল, এবং আমি তা ধরতে পারিনি।
+   সমাধান: ভুল import সরানো হয়েছে। test-এর বাকি অংশে `.assertExists()` member call-ই আছে, তাই আর কিছু বদলানো লাগেনি।
+
+২. TypeCqQuestionRepositoryTest.kt লাইন ৩৭৭: `Unresolved reference 'firstStimulusId'`
+   কারণ: `firstStimulusId` অন্য test method-এর (লাইন ১৭০) local variable। লাইন ৩৭৭-এর test-এ শুধু `first` আছে।
+   সমাধান: `it.stimulusId == first.stimulusId` ব্যবহার করা হয়েছে।
+
+যা বদলায়নি
+-----------
+production কোড, Room schema/migration, dependency version এবং v0.2.101-এর সব সংশোধন (flowOn, formula permit, QbPerf lazy, Chapter CQ first-frame, journey test-এর block body ও scroll) হুবহু একই। শুধু দুইটি test source ফাইল ও version/plan metadata বদলেছে।
+
+যাচাইয়ের সীমা
+--------------
+- compile error দুইটি CI log থেকে সরাসরি নেওয়া ও source পড়ে ঠিক করা হয়েছে। এই পরিবেশে Gradle নেই, তাই ঠিক হয়েছে কি না চূড়ান্তভাবে CI-তেই জানা যাবে। androidTest compile সফল হলেও পরের ধাপে অন্য compile বা runtime error বেরোতে পারে; journey test ও RaTeX test এখনো কখনো চলেনি।
+- নতুন করে কোনো গতি বা runtime pass দাবি করা হচ্ছে না।
+
+পরবর্তী কাজ
+------------
+১. দুই workflow আবার চালান: প্রথমে "Android Test and APK Build", তারপর "Android Instrumented Tests and Scale Benchmark"।
+২. ব্যর্থ হলে আবার QuestionBank-ci-report ও QuestionBank-instrumented-report পাঠান। emulator test চললে qb-perf-logcat.txt-এ QB_PERF event থাকবে।
+৩. তারপর আগের plan-এর (v10) ফোনে v0.2.99/100/102 তুলনার ধাপ।
+
+GitHub repository root
+----------------------
+ZIP-এর `proj/proj/`-এর ভেতরের সবকিছু repository root-এ রাখুন; outer `proj/` সহ নয়।
+
+---
+
+ঐতিহাসিক নথি: Rendering ও Performance পরিকল্পনা v10 (v11 দ্বারা প্রতিস্থাপিত; বর্তমান অবস্থা নয়)
+তারিখ: ৫ ডিসেম্বর ২০২৬
+
+বর্তমান ডেলিভারি
+----------------
+মূল প্রজেক্ট: QuestionBank_BoardName100.zip (v0.2.93)
+পূর্বের ডেলিভারি, যেটির রিভিউ হয়েছে: QuestionBank_RenderingPerformance_v0_2_100.zip (v0.2.100)
+এই ডেলিভারি ZIP: QuestionBank_RenderingPerformance_v0_2_101.zip
+অ্যাপ versionName: 0.2.101-rendering-performance-fixes
+অ্যাপ versionCode: 106
+Profile plan: Rendering_Performance_Plan_v10.txt
+
+Profile > অ্যাপ তথ্য-এ AppSourceInfo থেকে দেখাতে হবে:
+- Version: 0.2.101-rendering-performance-fixes
+- ZIP: QuestionBank_RenderingPerformance_v0_2_101.zip
+- Plan: Rendering_Performance_Plan_v10.txt
+(ZIP-এর নামে এবার underscore ব্যবহার হয়েছে, কারণ ডাউনলোড করা আগের ফাইলের নাম v0_2_100 ছিল, কিন্তু Profile-এ dot-সহ নাম লেখা ছিল।)
+
+v0.2.100 রিভিউয়ে পাওয়া সমস্যা ও এই রাউন্ডের সমাধান
+---------------------------------------------------
+
+১. [এরর] Journey test কখনো pass করত না — test method-এর return type
+   সমস্যা: QuestionListPerformanceJourneyTest-এ `@Test fun ...() = runBlocking { ... assertExists() }` লেখা ছিল। শেষ expression Compose-এর SemanticsNodeInteraction ফেরত দেয়, তাই JVM method void ছিল না। JUnit4 void নয় এমন test method প্রত্যাখ্যান করে (initializationError)।
+   সমাধান: test এখন block body (`fun test() { runBlocking { runJourney() } }`)। @Before setUp-ও `runBlocking<Unit>` করা হয়েছে, যাতে একই ঝুঁকি না থাকে।
+   যাচাই বাকি: GitHub Actions-এর Instrumented workflow-তে test চালানো।
+
+২. [এরর] Journey test-এ scroll করা যেত না
+   সমস্যা: performScrollTo() LazyColumn-এর যে item এখনো compose হয়নি (প্রথম ৪০ card-এর পরের "আরও ৫ টি দেখুন" বোতাম এবং ৪৫ নম্বর প্রশ্ন) সেটি খুঁজে পায় না। LazyColumn-এ কোনো testTag ছিল না।
+   সমাধান: QuestionListScreen-এর LazyColumn-এ testTag("question_list") যোগ হয়েছে। test এখন list node-এ performScrollToNode(hasText(...)) ব্যবহার করে, তারপর click ও assertExists করে।
+   যাচাই বাকি: emulator-এ চালানো। দুই দিকে scroll (০০১ <-> ০৪৫) এখনো রাখা আছে।
+
+৩. [উন্নতি] তালিকার group/enrich কাজ Main thread-এ চলত
+   সমস্যা: observeGroups-এ কোথাও flowOn ছিল না; ১,২০০+ প্রশ্নের grouping ও enrichment ViewModel-এর collector context-এ, অর্থাৎ Main thread-এ হতো।
+   সমাধান: TypeCqQuestionRepositoryImpl.observeGroups-এর শেষে `.flowOn(Dispatchers.Default)` যোগ হয়েছে। ফলাফল একই, কিন্তু কাজ Main thread-এ হয় না।
+   যাচাই বাকি: বড় topic-এ খোলার সময় ও scroll jank আগে/পরে মাপা।
+
+৪. [উন্নতি] Formula renderer-এর Semaphore(1) পুরো সারি আটকাতে পারত
+   সমস্যা: size না পাওয়া একটি formula permit ধরে রেখে ৬০০ms পর্যন্ত অপেক্ষা করত, তখন বাকি সব visible formula অপেক্ষায় থাকত।
+   সমাধান: permit ১ থেকে ৩ করা হয়েছে। একসাথে সর্বোচ্চ তিনটি render; bitmap-এর area cap (১,৫০০,০০০ pixel, প্রায় ৬ MiB) অপরিবর্তিত, তাই memory এখনও সীমিত।
+   যাচাই বাকি: বহু formula-সহ card-এ scroll করে memory ও গতি দেখা। ৩ সংখ্যাটি অনুমানভিত্তিক সিদ্ধান্ত; মাপ ছাড়া সেরা মান দাবি করা হচ্ছে না।
+
+৫. [উন্নতি] QB_PERF log বন্ধ থাকলেও string তৈরি হতো
+   সমস্যা: `QbPerf.event(..., "groups=${...sumOf...}")`-এর detail string logging বন্ধ থাকলেও প্রতিবার তৈরি হতো।
+   সমাধান: QbPerf-এ isEnabled() ও inline eventLazy(name, elapsedMs) { details } যোগ হয়েছে। সব interpolated call-site (list ready/open, Type CQ enrich, Chapter CQ enrich, image decode, formula render, import validation) eventLazy-তে গেছে। CI-তে log চালু থাকে, তাই log-এর বিষয়বস্তু অপরিবর্তিত।
+
+৬. [উন্নতি] Chapter CQ-তে প্রথম frame-এ layout লাফ
+   সমস্যা: ChapterCqWorkspaceScreen-এ `questions = sortedRows.mapNotNull { questionMetadata[...] }` ছিল, তাই metadata আসার আগে card-এ কোনো প্রশ্ন থাকত না, লোড শেষে হঠাৎ উচ্চতা বদলাত।
+   সমাধান: metadata না থাকলে `ChapterCqQuestionPresentation(row = card)` দিয়ে প্রশ্ন সাথে সাথে দেখানো হয়; boards, solution ও paper usage পরে batch metadata এলে যোগ হয়।
+   যাচাই বাকি: বড় chapter খুলে প্রথম frame ও লোড-পরবর্তী উচ্চতা তুলনা।
+
+৭. [test-এর ফাঁক] RaTeXCompatibilityTest কিছুই assert করত না
+   সমাধান: সাধারণ \frac{a}{b} অবশ্যই render হতে হবে (assertTrue); বাকি command আগের মতো শুধু log হয়। log event নামের বানান rateX_compat থেকে ratex_compat করা হয়েছে।
+
+৮. [মিল] Profile-এর ZIP নাম
+   সমস্যা: Profile-এ v0.2.100.zip লেখা ছিল, কিন্তু প্রকৃত ফাইল v0_2_100.zip।
+   সমাধান: Profile (AppSourceInfo), README, CHANGELOG ও এই plan-এ নতুন নাম একই: QuestionBank_RenderingPerformance_v0_2_101.zip ও Rendering_Performance_Plan_v10.txt; versionCode 106।
+
+অপরিবর্তিত
+-----------
+Room entity/schema version, exported schema JSON, migration, dependency version (AGP, Kotlin, KSP, Gradle, Compose, Room, RaTeX) বদলানো হয়নি। Chapter CQ bulk delete, ID chunking, image/formula bitmap cap, query আগের মতোই।
+
+যাচাইয়ের ফল ও সীমা
+-------------------
+- শুধু source পড়ে ও static পরীক্ষা করে এই পরিবর্তন করা হয়েছে (diff পর্যালোচনা, import ও bracket মিলানো, ZIP বিষয়বস্তু যাচাই)।
+- Gradle/KSP/Room compile, JVM test, Instrumented test, emulator ও বাস্তব ফোনে test এই পরিবেশে চালানো হয়নি (Android SDK ও Gradle নেই)। তাই build বা test pass হয়েছে বা গতি বেড়েছে, এমন দাবি নেই।
+- নতুন test source (journey test-এর scroll, RaTeX assertion) পরিবর্তন হলেও চালানো বাকি; এগুলো pass না হওয়া পর্যন্ত নির্ভর করবেন না।
+
+পরবর্তী কাজ
+-----------
+১. GitHub Actions-এ "Android Test and APK Build" চালান; এরপর "Android Instrumented Tests and Scale Benchmark"। QuestionListPerformanceJourneyTest ও RaTeXCompatibilityTest-এর ফল এবং build-report/qb-perf-logcat.txt দেখে CI report পাঠান।
+২. একই ফোনে v0.2.99, v0.2.100 ও v0.2.101 একই database-এ তুলনা করুন (warm/cold আলাদা, অন্তত ৫ বার, median ও p95)।
+৩. sort bottleneck প্রমাণিত হলে composite index (topic_id/chapter_id, sort_order, question_id) Room v2->v3 migration ও test-সহ বিবেচনা।
+৪. Paging-এর আগে "সব নির্বাচন" পুরো topic না লোড হওয়া card, সিদ্ধান্ত নিন।
+
+GitHub repository root
+----------------------
+ZIP-এর Android Gradle project `proj/proj/`-এর মধ্যে। ওই inner folder-এর contents-ই repository root-এ রাখুন; outer `proj/` সহ push করবেন না। Root-এ gradlew, settings.gradle.kts, app/ ও .github/workflows/ সরাসরি থাকতে হবে।
+
+---
+
+ঐতিহাসিক নথি: Rendering ও Performance পরিকল্পনা v9 (v10 দ্বারা প্রতিস্থাপিত; বর্তমান অবস্থা নয়)
+তারিখ: ৫ ডিসেম্বর ২০২৬
+
+বর্তমান ডেলিভারি
+----------------
+মূল প্রজেক্ট: QuestionBank_BoardName100.zip (v0.2.93, versionCode 98)
+এই রাউন্ডে পুনরায় খোলা source: উপলভ্য QuestionBank_RenderingPerformance_v0.2.97.zip-উৎপন্ন working tree, যাতে v0.2.98/v7 এবং v0.2.99/v8 পরিবর্তনগুলো ছিল। আলাদা v0.2.98 ZIP archive এই execution-এর local files-এ ছিল না; সেটি আলাদাভাবে খোলা হয়েছে—এমন দাবি নয়।
+ডেলিভারি ZIP: QuestionBank_RenderingPerformance_v0.2.100.zip
+অ্যাপ versionName: 0.2.100-rendering-performance-audit
+অ্যাপ versionCode: 105
+Profile plan: Rendering_Performance_Plan_v9.txt
+সোর্স ট্রি inventory: ৩৮২টি regular file ও ৬৯টি nested directory; চূড়ান্ত ZIP-এ `proj/` ও `proj/proj/` root folder record-সহ ৭১টি directory record, মোট ৪৫৩টি archive entry থাকবে।
+
+v9-তে নতুন করে যে সমস্যাটি পাওয়া গেছে
+------------------------------------
+Chapter CQ bulk delete-এ ১,২০০ selected question ৪০০ করে তিনটি SQL statement-এ delete হলেও, প্রতিটি candidate stimulus-এর জন্য পুরোনো implementation আলাদা `COUNT(*)` চালাত এবং unused হলে আরেকটি `DELETE` চালাত। ১,২০০টি আলাদা stimulus থাকলে এটি আবার হাজারের বেশি অতিরিক্ত database round-trip তৈরি করত। অর্থাৎ question-ID chunking থাকলেও stimulus cleanup নিজেই N+1 pattern ছিল।
+
+v9-তে করা পরিবর্তন
+------------------
+১. `ChapterCqDataDao.kt`-এ correlated bulk cleanup query যোগ করা হয়েছে:
+
+   `DELETE FROM chapter_cq_stimuli ... AND stimulus_id IN (:stimulusIds) AND NOT EXISTS (SELECT 1 FROM chapter_cq_questions WHERE chapter_cq_questions.stimulus_id = chapter_cq_stimuli.stimulus_id)`
+
+২. `deleteUnusedStimulusRows()` candidate stimulus IDs-কে ৪০০ করে ভাগ করে। প্রতিটি SQL-এ সর্বোচ্চ ৪০১ bind value (৪০০ stimulus IDs + chapterId)। Empty list-এ SQL চালায় না।
+
+৩. `deleteQuestionBatchAndUnusedStimuli()`-এ প্রশ্ন মুছে, selected ID read-back শূন্য নিশ্চিত করার পরে ওই bulk cleanup চালায়। এটি আগের `stimuli.forEach { COUNT; maybe DELETE }` loop সরায়। পুরো flow একই `@Transaction`-এর মধ্যে; missing/duplicate/blank ID preflight আগের মতোই প্রথম write-এর আগে হয়।
+
+৪. Cleanup শুধুমাত্র selected question-গুলোর সঙ্গে যুক্ত candidate stimulus IDs-এর ওপর কাজ করে। `NOT EXISTS` সব অবশিষ্ট Chapter CQ প্রশ্ন পরীক্ষা করে। তাই selected প্রশ্ন মুছে যাওয়ার পরও কোনো unselected প্রশ্ন যে stimulus ব্যবহার করে, সেটি delete হয় না।
+
+৫. `ChapterCqRepositoryTest.deletingLargeSelectionChunksIdsAndRemovesOnlyUnusedStimulus` এখন ১,২০০ question ও ১,২০০ candidate stimulus তৈরি করে: ১,১৯৯টি stimulus শুধু selected প্রশ্নগুলোর; একটি stimulus selected এবং unselected—দুই ধরনের প্রশ্নে ব্যবহৃত। Test বাস্তব `repository.deleteQuestions()` API ব্যবহার করে। Missing ID থাকলে delete হওয়া চলবে না; valid selection-এ ১,১৯৯টি unused stimulus মুছবে, shared stimulus/retained question/FTS row অক্ষত থাকবে। Solution parts-ও cascade-এ মুছবে।
+
+৬. Room entity/schema version, exported schema JSON, dependency versions বা migration পরিবর্তন করা হয়নি। v9-এর bulk query একটি query-optimization; নতুন index বা schema migration নয়।
+
+যাচাইয়ের ফল ও সীমা
+-------------------
+- সংশ্লিষ্ট Chapter CQ DAO, Repository call, entity foreign key, canonical FTS trigger এবং ১,২০০-question instrumented test source আবার পড়ে মিলানো হয়েছে।
+- SQLite simulation-এ exported Room schema-এর ৩৬টি entity table ও ৫১টি index, foreign-key enforcement এবং Chapter CQ FTS insert/delete trigger তৈরি করে ১,১৯৯টি selected-only stimulus ও ১টি shared stimulus-এর case চালানো হয়েছে। ১,২০০ selected question/solution row, missing-ID preflight no-op, তিনটি ৪০০-ID question delete batch ও তিনটি ৪০০-ID correlated stimulus-cleanup batch সফল। ১,১৯৯টি unused stimulus মুছে গেছে; shared stimulus, retained question ও FTS row একটি করে বেঁচেছে; solution row শূন্য; `PRAGMA integrity_check = ok`; `PRAGMA foreign_key_check` খালি। `EXPLAIN QUERY PLAN`-এ correlated check-এর জন্য `index_chapter_cq_questions_stimulus_id_sort_order` covering index ব্যবহৃত হয়েছে।
+- Chapter CQ bulk cleanup-এর SQL pattern SQLite simulation-এ PASS; এটি Room-এর generated DAO adapter, annotation processor বা Android runtime-এর বিকল্প নয়। Instrumented repository test source যোগ ও পর্যালোচনা করা হয়েছে; Android Emulator-এ চালানো হয়নি।
+- এই পরিবেশে Gradle 8.14.3 distribution ডাউনলোডের DNS সমস্যা এবং Android SDK অনুপস্থিত। তাই পূর্ণ Gradle/Kotlin/KSP/Room compilation, JVM suite, Android Instrumented test, Emulator বা physical phone test সফল হয়েছে—এমন দাবি নয়। Test source যোগ হওয়া মানে test pass নয়।
+- No speed-up percentage claim. বাস্তব improvement পরিমাপের জন্য একই ফোনে v0.2.99 ও v0.2.100 একই ১,২০০-question dataset-এ অন্তত ৫ বার warm/cold delete run; median/p95 এবং `QB_PERF`/SQLite trace তুলনা করতে হবে। এই কোড-পরিবর্তন stimulus cleanup-এ প্রতি-stimulus COUNT/DELETE জোড়া সরিয়ে সর্বোচ্চ ৪০০ candidate stimulus-প্রতি একটি bulk DELETE ব্যবহার করে; wall-clock gain এখনো মাপা হয়নি।
+
+v9-তে অপরিবর্তিত/শর্তসাপেক্ষ follow-up
+-------------------------------------
+১. Type CQ/Chapter CQ list query-র `question_id` tie-breaker sort-এর জন্য temporary B-tree দেখা যায়। Composite indexes candidate, কিন্তু Room v2→v3 migration ও migration test ছাড়া যোগ নয়। বাস্তব device benchmark-এ sort bottleneck প্রমাণ হলে বিবেচনা।
+২. Paging-এর আগে “সব নির্বাচন” loaded page না সম্পূর্ণ topic/chapter বোঝাবে—নীতিটি নির্ধারণ করতে হবে।
+৩. Macrobenchmark/Baseline Profile বাস্তব baseline capture-এর পরে। Formula/image memory trim changes কেবল memory-pressure trace থাকলে।
+৪. Compose/AndroidX upgrade coordinated toolchain/compileSdk update এবং CI gate-এর পরে; v9-এ dependency version অপরিবর্তিত।
+
+Profile ও ফাইলের নাম
+--------------------
+Profile > অ্যাপ তথ্য-এ AppSourceInfo থেকে দেখাতে হবে:
+- Version: `0.2.100-rendering-performance-audit`
+- ZIP: `QuestionBank_RenderingPerformance_v0.2.100.zip`
+- Plan: `Rendering_Performance_Plan_v9.txt`
+
+GitHub repository root
+----------------------
+ZIP-এর Android Gradle project `proj/proj/`-এর মধ্যে। ওই inner folder-এর contents-ই GitHub repository root-এ রাখুন; outer `proj/` folder-সহ push করবেন না। Root-এ `gradlew`, `settings.gradle.kts`, `app/` এবং `.github/workflows/` সরাসরি থাকতে হবে। প্রথমে JVM test + APK build workflow, তারপর Instrumented workflow চালান। Build ও test-এর সব failure ঠিক না করে runtime performance pass ঘোষণা করবেন না।
+
+---
+
+পূর্ববর্তী অডিটের ইতিহাস: v8 এবং তার আগের সংস্করণ
+===============================================
+
+ঐতিহাসিক অডিট নথি: Rendering ও Performance বাস্তবায়ন পরিকল্পনা v8
+তারিখ: ৫ ডিসেম্বর ২০২৬
+
+ভিত্তি ও ডেলিভারি
+-----------------
+মূল সোর্স: QuestionBank_BoardName100.zip (v0.2.93, versionCode 98)
+পূর্বের বাস্তবায়ন ও অডিট: Rendering_Performance_Plan_v7.txt
+এই ডেলিভারির সোর্স ZIP: QuestionBank_RenderingPerformance_v0.2.99.zip
+অ্যাপ সংস্করণ: 0.2.99-rendering-performance-audit (versionCode 104)
+Profile > অ্যাপ তথ্য-এ দেখানো পরিকল্পনা: Rendering_Performance_Plan_v8.txt
+
+এই v8 রাউন্ডে বর্তমানে উপলভ্য v0.2.97 ZIP থেকে তৈরি working source tree (যাতে v0.2.98/v7 পরিবর্তন অন্তর্ভুক্ত) নতুন করে খুলে সংশ্লিষ্ট Kotlin/DAO/repository/test/config/CI ও Profile path পুনরায় পর্যালোচনা করা হয়েছে। আলাদা v0.2.98 ZIP archive এই execution-এর local files-এ ছিল না; তাই সেটি আলাদাভাবে extract/inspect করা হয়েছে—এমন দাবি করা হচ্ছে না। v7-এর সব পরিবর্তন ধরে নেওয়া হয়নি: Chapter CQ bulk delete-এর retained-stimulus correctness, Room schema/indexসহ SQL simulation, formula bitmap memory ceiling, image import limits এবং সক্রিয়/ঐতিহাসিক Plan metadata আলাদা করে আবার যাচাই করা হয়েছে।
+
+সোর্স পর্যালোচনার সীমা
+---------------------
+মূল ইনপুট ZIP-এ ৩৭৫টি ফাইল ছিল (directory entry বাদে)। উপলভ্য v0.2.97 ZIP-এ ৩৮১টি ফাইল ছিল; সেই extracted working tree-তে v0.2.98/v7 changes এবং v0.2.99/v8 changes মিলিয়ে বর্তমান সোর্স ট্রিতে ৩৮২টি ফাইল আছে। পৃথক v0.2.98 archive এই local session-এ ছিল না। চূড়ান্ত ZIP-এ ৪৫৩টি archive entry আছে (৩৮২টি file এবং ৭১টি directory record)। Rendering/performance-সম্পর্কিত source, caller, repository/interface, Room schema/index/trigger mapping, Profile, Gradle/dependency freeze, CI workflow/script এবং সংশ্লিষ্ট test files বিস্তারিতভাবে পরীক্ষা করা হয়েছে। অন্য feature-এর প্রতিটি line-by-line এবং প্রতিটি binary/asset হাতে পরীক্ষা করা হয়েছে—এমন দাবি নয়।
+
+অবস্থা বোঝার নিয়ম
+------------------
+[কোডে যুক্ত] = সংশ্লিষ্ট পরিবর্তন ও test source এই ZIP-এ আছে।
+[স্ট্যাটিক যাচাই] = source, SQL/table/column mapping, caller এবং archive content পড়ে মিলিয়ে দেখা হয়েছে; এটি runtime test নয়।
+[সিমুলেশন] = exported Room schema/index/trigger-সদৃশ SQLite database-এ query pattern চালানো হয়েছে; Android Room runtime test নয়।
+[চালানো বাকি] = GitHub Actions, Emulator অথবা বাস্তব Android ফোনে চালিয়ে ফল নিশ্চিত করতে হবে।
+[শর্তসাপেক্ষ] = মাপের ফল ও migration/test gate-এর পরে বিবেচ্য; এখনকার ডেলিভারিতে ইচ্ছাকৃতভাবে বাস্তবায়ন করা হয়নি।
+
+বর্তমান v8 স্বাধীন পুনঃযাচাইয়ের ফল
+----------------------------------
+
+১. **Chapter CQ large-selection delete — correctness ও bind limit:** `ChapterCqDataDao.kt`-এর stimulus lookup, selected-ID preflight count এবং row delete ৪০০-ID chunk-এ চলে। প্রতি statement-এ সর্বোচ্চ ৪০১ bind value (৪০০ IDs + `chapterId`)। `@Transaction` operation প্রথমে সম্পূর্ণ selection মেলে কি না দেখে; কোনো ID অনুপস্থিত বা duplicate/blank হলে প্রথম delete-এর আগেই false ফেরায়। Delete শেষে read-back count শূন্য না হলে transaction ব্যর্থ হয়।
+
+২. **Stimulus reference correctness:** নির্বাচিত প্রশ্ন মুছলে একই stimulus যদি অন্য, unselected প্রশ্নে ব্যবহৃত থাকে, সেটি রাখা হয়; কেবল নির্বাচিত প্রশ্ন মুছার পরে আর কোনো প্রশ্ন যে stimulus ব্যবহার করে না, সেটিই মুছে। নতুন ১,২০০-question repository test-এ দুই ধরনের stimulus আছে—১টি unselected প্রশ্নের সঙ্গে shared stimulus এবং selected-only stimulus। Missing ID দিলে selection/solution rows অক্ষত থাকার assertion-ও আছে।
+
+৩. **Production repository test source:** Instrumented `ChapterCqRepositoryTest` এখন বাস্তব `repository.deleteQuestions()` API চালায়; DAO helper সরাসরি নয়। ১,২০০ selected question এবং ১,২০০ solution row, missing-ID all-or-nothing, retained question, retained/shared stimulus, selected-only stimulus cleanup, solution cascade, FTS row retention এবং `PRAGMA integrity_check` assertion রয়েছে। Test source যোগ হয়েছে; Android Emulator-এ চালানো হয়নি।
+
+৪. **Full Room schema SQLite simulation:** exported schema v2-এর ৩৬টি entity table এবং সব ৫১টি exported index তৈরি করা হয়েছে; foreign key enforcement চালু ছিল। Chapter CQ FTS5 table ও canonical insert/delete trigger যুক্ত করে ১,২০০ প্রশ্ন/সমাধান row, ৩টি ৪০০-ID batch, missing-ID preflight এবং transactional delete pattern চালানো হয়েছে। ফল: selected question/solution rows মুছে গেছে, unselected প্রশ্ন ও তার shared stimulus/FTS row রয়ে গেছে, selected-only stimulus মুছে গেছে, `PRAGMA integrity_check = ok`, `PRAGMA foreign_key_check` খালি। একটি প্রাথমিক harness run-এ exported index DDL বাদ পড়ায় SQLite foreign-key mismatch হয়েছিল; সেটি বাতিল করে schema-এর সব ৫১টি index-সহ পরীক্ষা পুনরায় চালানো হয়। এটিই চূড়ান্ত PASS ফল। এটি SQLite schema simulation; Room/KSP-generated adapter বা Android runtime test নয়।
+
+৫. **Formula bitmap memory ceiling:** bitmap side limit ৪,০৯৬px বজায় রেখে total area ১,৫০০,০০০ pixel-এ সীমিত করা হয়েছে। ARGB_8888-এ এটি আনুমানিক ৬,০০০,০০০ byte (~৫.৭ MiB) per bitmap; এর বেশি হলে bitmap allocation না করে live horizontally-scrollable RaTeX fallback ব্যবহার করা হয়। `FormulaCacheKeyTest`-এ dimensions boundary test আছে। `FormulaLayoutRules.kt` standalone `kotlinc` smoke test PASS; পূর্ণ Android app compile নয়।
+
+৬. **Image decode/import review:** `ImagePipeline` input image-এর longest edge ২,০৪৮px-এ নামায় (`MAX_EDGE_PX`), এবং decode-এর আগে `sampleSize()` ব্যবহার করে; stored metadata একই scaled bitmap dimensions থেকে আসে। তাই full-width reader-এর জন্য আলাদা দ্বিতীয় pixel decode cap এখন যুক্ত করা হয়নি। `MediaFullWidthImage`-এ placeholder ও decoded bitmap-এর জন্য একই bounded ratio helper ব্যবহৃত হয়; `ContentScale.Fit` extreme aspect ratio-তে content crop না করে frame-এ দেখায়। Legacy row-তে dimension 0 হলে ৯৬dp fallback থাকে, তাই সেই legacy ছবি প্রথম decode-এর সময় আলাদা layout shift করতে পারে—এটি জানা সীমা।
+
+৭. **Accessibility/UI journey:** Formula bitmap Image-এ `গাণিতিক সূত্র` এবং stimulus image-এ `উদ্দীপকের ছবি` content description আছে। Compose UI journey test actual Image node উপস্থিত হওয়ার জন্য অপেক্ষা করে। এটি test source; emulator run pending।
+
+৮. **অন্য dynamic ID list caller:** `SelectedQuestionStore` ৪০০-ID chunk করে; Type CQ question DAO-র Editor/Copy/read-back/count/delete list-helper ৪০০-ID chunk; Type CQ subject cascade ১০০-ID chunk; SharedDataDao-এর selected-key lookup-কে caller `SelectedQuestionStore` chunk করে। `operation_journal.status` caller-এর status list fixed/small। Chapter CQ selected bulk delete-ও এখন ৪০০-ID chunk।
+
+৯. **Query plan ও schema migration:** বর্তমান Room v2 query plan-এ Type CQ `topic_id` এবং Chapter CQ `chapter_id` scope/order index ব্যবহৃত হয়, কিন্তু `ORDER BY sort_order, question_id`-এর শেষ tie-breaker-এর জন্য temporary B-tree sort দেখা যায়। `(topic_id, sort_order, question_id)` এবং `(chapter_id, sort_order, question_id)` candidate composite index sort কমাতে পারে। v0.2.99-এ এগুলো যোগ করা হয়নি, কারণ Room v2→v3 migration, schema export, migration test, write/storage overhead ও real-device benchmark আগে প্রয়োজন। No unverified schema migration was added.
+
+১০. **Dependency/toolchain freeze:** `docs/Dependency_Version_Freeze.md`-তে AGP 8.13.2, Kotlin 2.4.21, KSP 2.3.12, Gradle 8.14.3, JDK 17 এবং AndroidX/RaTeX pins নথিভুক্ত। v0.2.99-এ dependency bump নেই। Compose upgrade-কে compileSdk/AGPসহ coordinated upgrade হিসেবে রাখা হয়েছে।
+
+১১. **Test-source import correction:** দ্বিতীয় audit pass-এ `FormulaCacheKeyTest`-এর নতুন `isFormulaBitmapSizeSafe` ও `boundedStimulusImageAspectRatio` helper reference-এর import অনুপস্থিত ধরা পড়ে; দুইটি import যোগ করা হয়েছে। তাই আগের pure-helper smoke test PASS-কে JUnit test source compile-এর প্রমাণ হিসেবে ধরা হয়নি। পূর্ণ JVM test compile এখনও CI-তে চালাতে হবে।
+
+১২. **Source hygiene & version/Profile:** Kotlin import-order static scan-এ `app/src`-এ import-after-declaration পাওয়া যায়নি। `AppSourceInfo`, Gradle versionCode/versionName, README, CHANGELOG, embedded Plan ও external Plan v0.2.99/v8-এ মিলিয়ে দেওয়া হয়েছে। ZIP-এ active Plan v8-ই থাকবে; v7 কেবল ইতিহাসে থাকবে।
+
+v8-এ যা চালানো হয়েছে
+---------------------
+- `FormulaLayoutRules.kt` standalone Kotlin compiler দিয়ে compile করে font-scale, bitmap-area এবং bounded-aspect helper smoke test: PASS।
+- exported Room schema-এর ৩৬টি table + ৫১টি index-সহ SQLite simulation; foreign keys, FTS triggers, ১,২০০-question chunk delete, retained stimulus ও unused stimulus cleanup, integrity ও foreign-key checks: PASS।
+- Kotlin `import` ordering static scan: zero issue; `FormulaCacheKeyTest`-এর দুইটি নতুন helper import অনুপস্থিতি ধরা পড়ে সংশোধন করা হয়েছে।
+- পূর্ণ project ZIP-এর Gradle/KSP compile, JVM suite, connectedAndroidTest/emulator বা বাস্তব ফোনে performance timing চালানো হয়নি। এই execution environment-এ Gradle binary/cache এবং Android SDK নেই; Java runtime JDK 21, যেখানে CI-তে JDK 17 নির্ধারিত। কোনো APK build বা runtime pass দাবি করা হচ্ছে না।
+
+পরবর্তী কাজ ও ভবিষ্যৎ উন্নতি
+---------------------------
+১. GitHub Actions-এ `testDebugUnitTest`, `assembleDebug`, `compileDebugAndroidTestKotlin`, `assembleRelease` এবং Instrumented workflow চালান। KSP/Room compile error অথবা test failure থাকলে performance মাপার আগে তা ঠিক করতে হবে।
+২. বাস্তব ফোনে v0.2.98 ও v0.2.99 একই database, app build type, Android version, font scale, theme এবং একই topic/chapter journey-তে তুলনা করুন। Warm/cold run আলাদা করে অন্তত ৫ বার; median ও p95 লিখুন। বড় প্রশ্নতালিকা, দ্রুত scroll, image load, short/long formula এবং ১,২০০-question group delete পরীক্ষা করুন।
+৩. সামগ্রিক উন্নতি মাপতে মূল v0.2.93 baseline-ও তুলুন; তবে v0.2.98→v0.2.99 comparison-ই শুধু এই রাউন্ডের delta আলাদা করবে।
+৪. composite index বাস্তব list-opening/sort bottleneck প্রমাণিত হলে Room v2→v3 migration ও migration/rollback test তৈরি করুন; তারপর একই device benchmark-এ net benefit নিশ্চিত করে ship করুন।
+৫. Paging-এর আগে “সব নির্বাচন” loaded page বোঝাবে, না সম্পূর্ণ topic/chapter—এ সিদ্ধান্ত নিতে হবে; না হলে Delete Selected সংখ্যায় ভুল হতে পারে।
+৬. Macrobenchmark/Baseline Profile baseline timing সংগ্রহের পরে বিবেচনা করুন। Cache memory trim callback যোগ করবেন কেবল low-memory/OOM/GC trace-এ প্রকৃত চাপ দেখা গেলে।
+৭. Compose 1.12+/1.13 upgrade করতে হলে compileSdk 37 ও AGP 9.2+সহ Kotlin/KSP/Gradle compatibility একসঙ্গে যাচাই করে full CI চালাতে হবে; 1.11.4 pin এখন অপরিবর্তিত।
+
+GitHub-এ আপলোডের নিয়ম
+----------------------
+- ZIP-এর প্রকৃত Android project root হলো `proj/proj/`। এই inner folder-এর contents-ই GitHub repository root-এ রাখুন; outer `proj/` folder-সহ push করবেন না। Root-এ সরাসরি `gradlew`, `settings.gradle.kts`, `app/` এবং `.github/workflows/` থাকতে হবে।
+- প্রথমে `Android Test and APK Build` Workflow চালান; `QuestionBank-ci-report` artifact থেকে full Gradle log, test results ও `compileDebugAndroidTestKotlin` result পড়ুন।
+- এরপর `Android Instrumented Tests and Scale Benchmark` চালান; `QuestionBank-instrumented-report` artifact থেকে instrumented output, `qb-perf-logcat.txt` এবং benchmark log যাচাই করুন।
+- debug APK ইনস্টল করে আগের debug install-এর ওপর update পরীক্ষা করুন; প্রশ্ন, ছবি, paper, saved selection ও database migration না থাকলেও existing DB persistence অক্ষত আছে কি না পরীক্ষা করুন।
+- Profile > অ্যাপ তথ্য-এ version `0.2.99-rendering-performance-audit`, ZIP `QuestionBank_RenderingPerformance_v0.2.99.zip` এবং Plan `Rendering_Performance_Plan_v8.txt` মিলিয়ে নিন।
+
+v0.2.98 / Plan v7 — পূর্ববর্তী স্বাধীন অডিটের ইতিহাস (ঐতিহাসিক; বর্তমান অবস্থা নয়)
+---------------------------
+এই অংশটি বর্তমান ডেলিভারির কর্তৃত্বপূর্ণ সংযোজন। এর পরে v0.2.97/v6-এ থাকা ধাপগুলোর ইতিহাস ও আগের কাজের বিবরণ রাখা হয়েছে; সেখানে পুরোনো সংস্করণের নাম/পরীক্ষার তারিখ ঐতিহাসিক তথ্য হিসেবে পড়তে হবে।
+
+১. **Kotlin import-order blocker:** `ChapterCqDataDao.kt`-এ নতুন private chunk helper-গুলো import block-এর আগে ছিল। Kotlin source grammar অনুযায়ী imports declaration-এর আগে থাকতে হয়; helper-গুলো import block-এর পরে সরানো হয়েছে। এই source-order correction করা হয়েছে, তবে পূর্ণ Android/KSP compile না চলায় compile pass দাবি করা হচ্ছে না।
+২. **Chapter CQ large-selection bind-limit:** `stimulusIdsForQuestionIds`, preflight `countQuestionIdsInChapter` এবং `deleteQuestionRows` এখন ৪০০-ID chunk-এ চলে; প্রতিটি statement-এ সর্বোচ্চ ৪০১ bind value (৪০০ question ID + chapterId)। transaction আগে selected ID-র সম্পূর্ণ count মেলায়; mismatch হলে কোনো delete হয় না। delete শেষে read-back শূন্য না হলে transaction ব্যর্থ হয়; একই stimulus অন্য প্রশ্নে থাকলে সেটি মুছে না, আর unused হলে তবেই মুছে।
+৩. **Production repository regression:** `ChapterCqRepositoryTest`-এ ১,২০০ question + ১,২০০ solution row একটি stimulus-এ যোগ করে `repository.deleteQuestions()` আসল API চালানো হয়। missing ID দিলে পুরো selection অক্ষত থাকার assertion; পূর্ণ selection দিলে question/solution/FTS rows শূন্য, unused stimulus সরানো এবং `PRAGMA integrity_check=ok` assertion আছে। এটি instrumented test source; CI/emulator-এ চালানো বাকি।
+৪. **Formula bitmap memory guard:** side cap ৪,০৯৬ px-এর পাশাপাশি মোট area ১,৫০০,০০০ pixel-এ সীমিত (ARGB_8888 হলে আনুমানিক ৬ MB)। এর বেশি হলে বড় bitmap allocation না করে live horizontally-scrollable RaTeX fallback চলে। Formula image-এ `গাণিতিক সূত্র` content description দেওয়া হয়েছে এবং UI journey test ওই Image node-এর জন্য অপেক্ষা করে। standalone `kotlinc` smoke test-এ bitmap area/aspect-ratio helper checks সফল হয়েছে; এটি app module compile নয়।
+৫. **Image first-frame parity:** full-width stimulus image-এর placeholder এবং decoded bitmap দুটিতেই একই bounded aspect-ratio function ব্যবহৃত হয়। `ContentScale.Fit` extreme wide/tall image-কে crop না করে reserved frame-এর ভেতরে দেখায়। Ratio 0.08..12-এ clamp; width/height অজানা হলে আগের 96dp fallback থাকে।
+৬. **ডাটাবেস ID-list audit:** DAO-গুলোর dynamic `IN (:ids)` path caller-সহ পর্যালোচনা করা হয়েছে। Type CQ question-group helper ৪০০-ID chunk; SelectedQuestionStore ৪০০-ID chunk; Type CQ subject cascade ১০০-ID chunk; নতুন Chapter CQ group delete ৪০০-ID chunk। `operation_journal` status list fixed/small caller-ভিত্তিক। v7-তে এই পরিধির বাইরে আর কোনো unbounded, user-sized ID list delete/read path পাওয়া যায়নি।
+৭. **EXPLAIN QUERY PLAN finding:** exported Room schema v2 দিয়ে SQLite-এ বর্তমান query plan দেখা হয়েছে। Type CQ `topic_id` এবং Chapter CQ `chapter_id` sort index ব্যবহার করে; তবে `ORDER BY sort_order, question_id`-এর শেষ tie-breaker-এর জন্য `USE TEMP B-TREE FOR LAST TERM OF ORDER BY` দেখা যায়। সম্ভাব্য উন্নতি হলো `(topic_id, sort_order, question_id)` এবং `(chapter_id, sort_order, question_id)` composite index। এগুলো এখন যোগ করা হয়নি: এর জন্য Room v2→v3 migration, schema export ও migration/device test চাই; benchmark ছাড়া index write/storage overhead ন্যায্য কি না জানা যাবে না। Solution/image join-এর কিছু metadata query-তেও temporary sort দেখা যায়; সেগুলোও পরিমাপ ছাড়া index দিয়ে বদলানো হবে না।
+৮. **Dependency freeze:** `docs/Dependency_Version_Freeze.md` যোগ হয়েছে। বর্তমান AGP 8.13.2 / KGP 2.4.21 / KSP 2.3.12 / Gradle 8.14.3 / JDK 17 combination প্রকাশিত compatibility range-এ রয়েছে। Compose 1.11.4 pin রাখা হয়েছে; 1.12+ নিতে হলে compileSdk 37 ও AGP 9.2+ coordinated upgrade লাগে। Room 2.8.5 অপরিবর্তিত। v0.2.98-এ কোনো dependency bump নেই।
+৯. **Schema compatibility:** কোনো Room entity/index/schema version পরিবর্তন করা হয়নি; version 2 database অপরিবর্তিত। অতএব এই v7 patch-এর জন্য Room migration লাগবে না।
+১০. **নতুন সম্ভাব্য উন্নতি, এখনই নয়:** (ক) list ordering-এর composite index—v2→v3 migration test ও device benchmark pass হলে; (খ) Paging—“সব নির্বাচন” loaded card না সম্পূর্ণ Topic বোঝাবে তা ঠিক হওয়ার পরে; (গ) Macrobenchmark/Baseline Profile—আগে/পরে বাস্তব baseline নেওয়ার পরে; (ঘ) image/formula cache memory trim callback—low-memory device-এ GC/OOM/trim event trace-এ চাপ প্রমাণিত হলে। এগুলো এখন কোডে যুক্ত নয়।
+
+v7-এর যাচাই-সীমা
+----------------
+- ৩৬-entity Room schema দিয়ে SQLite memory DB তৈরি করে ১,২০০ question/solution row, ৩টি ৪০০-ID chunk, FTS trigger delete, stimulus cleanup এবং `PRAGMA integrity_check` চালানো হয়েছে; ফল `ok`। এটি SQLite simulation, Android Room runtime নয়।
+- `EXPLAIN QUERY PLAN`-এ scope/sort index ব্যবহৃত হচ্ছে এবং temporary sort কোথায় হচ্ছে তা পরীক্ষা করা হয়েছে।
+- `FormulaLayoutRules.kt` standalone Kotlin compiler দিয়ে compile করে helper smoke checks চালানো হয়েছে; PASS। এটি app module/KSP compile-এর বিকল্প নয়।
+- archive creation-এর আগে source imports order, profile/version, tests, README/CHANGELOG, dependency freeze, embedded plan ও external plan মিলিয়ে দেখা হবে। ZIP integrity ও SHA-256 matching final packaging-এর পরে আলাদা করে যাচাই করা হবে।
+- Android SDK ও Gradle 8.14.3 distribution এই execution environment-এ পাওয়া না যাওয়ায় Gradle build, KSP/Room compile, full JVM suite, connectedAndroidTest/emulator এবং real device test চালানো হয়নি। কোনো runtime test pass বা নির্দিষ্ট speed-up দাবি করা হচ্ছে না।
+
+পরবর্তী সুপারিশের অগ্রাধিকার
+--------------------------
+১. আগে দুই GitHub Actions workflow চালিয়ে `testDebugUnitTest`, `compileDebugAndroidTestKotlin`, APK assemble এবং instrumented test-এর actual result সংগ্রহ করুন; failed compile/test আগে ঠিক করুন।
+২. পুরোনো device-এ একই database copy, একই font scale/theme, একই topic/chapter, একই scroll journey দিয়ে v0.2.97 ও v0.2.98 compare করুন। QB_PERF timings-কে warm/cold run আলাদা করে ৫ বার নিন; median ও p95 লিখুন।
+৩. যদি sort time বাস্তব bottleneck হয়, composite list index-এর Room v2→v3 migration ও rollback/upgrade test তৈরি করুন; migration pass ও benchmark benefit নিশ্চিত না করে ship নয়।
+৪. Paging-এর আগে Select All/Delete Selected semantics নির্দিষ্ট করুন—loaded/visible cards না সম্পূর্ণ topic।
+৫. Compose upgrade করতে হলে compileSdk 37 + AGP 9.2+ সহ Kotlin/KSP/Gradle compatibility পুনরায় পরীক্ষা এবং সম্পূর্ণ CI run করুন।
+
+
+সমস্যা অনুযায়ী সিদ্ধান্ত
+-----------------------
+১. সূত্রের পরের লেখা ভেঙে যাওয়া: বিদ্যমান word wrapping ও wide-formula horizontal-scroll পথ রাখা হয়েছে। Runtime screenshot/phone verification বাকি। প্রয়োজন প্রমাণ না হলে InlineTextContent/RaTeXSpan-এ ব্যাপক migration করা হবে না।
+২. সূত্র নড়া/বারবার আঁকা: sp→dp/font-scale, cache identity, single-flight, bounded drawing এবং estimated placeholder যুক্ত। Runtime যাচাই বাকি।
+৩. ছবির লাফ: stored width/height batch query-তে এনে loading/empty placeholder-এ aspect ratio সংরক্ষণ যুক্ত। Runtime যাচাই বাকি।
+৪. তালিকা ধীর: Type CQ duplicate observe/enrich ও image/solution N+1 কমানো, search একই enriched snapshot ব্যবহার, visible set একবার sort; Chapter CQ-তেও batch metadata loading যুক্ত। মাপ না নেওয়া পর্যন্ত গতি কত বেড়েছে বলা যাবে না।
+৫. AI নোট: নোট ফাঁকা হলে “প্রশ্ন সম্পাদনা” header; নোট থাকলে info button। Unit test source যুক্ত।
+৬. অসমর্থিত LaTeX command: নির্বাচিত command-এর RaTeX renderer compatibility instrumented test এবং import preview-তে render failure warning যুক্ত। প্রতিটি command সমর্থিত হয়ে গেছে—এমন দাবি নয়।
+
+বাস্তবায়ন ও যাচাইয়ের ধাপ
+------------------------
+
+ধাপ ০ক — QB_PERF instrumentation
+অবস্থা: [কোডে যুক্ত] [স্ট্যাটিক যাচাই] [চালানো বাকি]
+- QB_PERF tag-এ list open-to-first-data, Type CQ enrich, formula render/cache-hit, image decode, Chapter CQ enrich এবং import formula validation-এর timing/ঘটনা লেখা হয়।
+- Type CQ enrich event-এ ৩টি content source Flow এবং group/question count লগ হয়; এটি SQL execution count নয়; Chapter CQ batch enrich-ও আলাদা event।
+- .github/scripts/run-instrumented.sh-এ QB_PERF:I log আলাদা build-report/qb-perf-logcat.txt-এ রাখা হয়; QB_BENCH আগের মতো আলাদা থাকে।
+চালানোর পর যাচাই: log-এ QB_PERF event আছে কিনা, list-open/enrich/render/image event অনুপস্থিত বা অস্বাভাবিক কিনা। Logging timing-কে নিজেই performance result ধরা যাবে না।
+
+ধাপ ০খ — UI journey test
+অবস্থা: [কোডে যুক্ত] [স্ট্যাটিক যাচাই] [চালানো বাকি]
+- QuestionListPerformanceJourneyTest বাস্তব Room test DB-তে ৪৫টি প্রশ্ন, stimulus, ছবি, সূত্র ও solution rows তৈরি করে।
+- প্রথম ৪০টি কার্ড, “আরও ৫ টি দেখুন”, নিচে যাওয়া, উপরে ফেরা এবং পুনরায় নিচে যাওয়া চালায়।
+- TypeCqQuestionRepositoryTest-এ একাধিক stimulus-এর image batch order, width/height এবং image-less stimulus যাচাইয়ের test যুক্ত।
+চালানোর পর যাচাই: connectedDebugAndroidTest-এ test pass, কোনো crash/timeout নেই, QB_PERF log তৈরি হয়েছে।
+
+ধাপ ১ — AI নোট header
+অবস্থা: [কোডে যুক্ত] [স্ট্যাটিক যাচাই] [চালানো বাকি]
+- নোট না থাকলে “প্রশ্ন সম্পাদনা” header দেখা যায়; নোট থাকলে info button-এ নোট দেখা যায়।
+- AiNoteHeaderRulesTest যোগ করা হয়েছে।
+চালানোর পর যাচাই: JVM test এবং Editor-এর দুই UI state ফোনে দেখা।
+
+ধাপ ২ — Type CQ topic-scoped batch query ও dimension
+অবস্থা: [কোডে যুক্ত] [স্ট্যাটিক যাচাই] [চালানো বাকি]
+- stimulus-এর সব image একটি topic-scoped query-তে order, placement, width ও height-সহ আসে; image order position অনুসারে থাকে।
+- QuestionStimulusImage model-এ width/height default 0; legacy/no-dimension entry পুরোনো fallback ব্যবহার করে।
+- enrichGroups-এ stimulus ধরে আলাদা image query বাদ।
+- Editor/Copy `loadOriginal()`-এর solution/category/board read-back query-ও একই card-এ প্রশ্নসংখ্যা অনেক হলে overflow করতে পারত; Type CQ DAO-এর dynamic question-ID `IN` helper-গুলো ৪০০-ID chunk-এ ভাগ করা হয়েছে।
+চালানোর পর যাচাই: উপরের test; একই stimulus-এ TOP/BOTTOM ক্রম, একাধিক stimulus, image-less ও পুরোনো zero-dimension data; 1,200 প্রশ্নের topic test bind-parameter safety এবং Editor/read-back helper-এর ID-list chunking যাচাই করবে।
+
+ধাপ ৩ — Type CQ shared enriched data
+অবস্থা: [কোডে যুক্ত] [স্ট্যাটিক যাচাই] [চালানো বাকি]
+- list-এর group ও related board/category/paper metadata reactive source থেকে combine হয়; stimulus image ও question solution-part batch-এ আসে।
+- Search একই list snapshot ব্যবহার করে; Search-এর জন্য সম্পূর্ণ topic আবার enrich করে না। অন্য স্বাধীন caller-এর জন্য repository fallback রাখা হয়েছে।
+- visible card data-তে sort একবার; save/edit হলে observed source update হওয়ায় search/list refresh হওয়ার আচরণ রাখা হয়েছে।
+- Category Link-এর পুনরায় পড়া/অপ্রয়োজনীয় enrichment path বাদ দেওয়া হয়েছে।
+- Editor `loadOriginal()` category ও solution rows একবার পড়ে একই snapshot থেকে SavedGroup এবং ordered solution তৈরি করে।
+চালানোর পর যাচাই: search match, edit-save-এর পর search/list update, category/board/paper filtering ও বড় topic-এর লগ আগের build-এর সঙ্গে তুলনা।
+
+ধাপ ৪ — ছবির প্রথম frame-এর layout reserve
+অবস্থা: [কোডে যুক্ত] [স্ট্যাটিক যাচাই] [চালানো বাকি]
+- Question Card-এর full-width stimulus image-এর loading/missing placeholder aspect ratio database width/height থেকে নেওয়া হয়।
+- width/height অনুপস্থিত বা শূন্য হলে আগের fallback থাকে। Editor-এর attachment thumbnail fixed-size layout-এই থাকে; সেখানে আলাদা intrinsic-ratio layout পরিবর্তন করা হয়নি।
+চালানোর পর যাচাই: portrait/landscape/বিভিন্ন অনুপাতের ছবি দিয়ে প্রথম load ও scroll-এ placeholder থেকে image বদলের সময় layout jump হচ্ছে কিনা দেখুন।
+
+ধাপ ৫ — Formula bitmap rendering/cache
+অবস্থা: [কোডে যুক্ত] [স্ট্যাটিক যাচাই] [চালানো বাকি]
+- Compose sp font size-কে fontScale অনুযায়ী RaTeX-এর dp-তে রূপান্তর করা হয়; cache key-তে density ও fontScale আছে।
+- একই key-তে একাধিক simultaneous miss single-flight দিয়ে একই render result share করে।
+- native renderer-এ এক সময়ে সীমিত (বর্তমান semaphore permit ১) কাজ চালানো হয়।
+- cache miss-এ ১dp না রেখে formula complexity/display mode অনুযায়ী আনুমানিক placeholder height; wide formula-র horizontal scrolling রাখা হয়েছে।
+- FormulaCacheKeyTest-এ font scale 1.0/1.3, key identity এবং estimated placeholder test যুক্ত।
+চালানোর পর যাচাই: পুরোনো/নতুন phone, font scale 1.0, 1.15, 1.3; light/dark theme; inline/display formula; দীর্ঘ/উচ্চ সূত্র; একই formula বহু কার্ডে; scroll করে বারবার ফিরে আসা। সূত্র clipped, overlap, baseline jump বা অস্বাভাবিক slow draw কিনা দেখুন।
+
+ধাপ ৬ — Compose lifecycle ও LazyColumn item type
+অবস্থা: [কোডে যুক্ত] [স্ট্যাটিক যাচাই] [চালানো বাকি]
+- সংশ্লিষ্ট list state collectAsStateWithLifecycle ব্যবহার করে।
+- প্রশ্ন card এবং “আরও দেখুন” load-more item-এর আলাদা contentType আছে।
+- আগে থেকেই থাকা LazyColumn stable key রাখা হয়েছে; duplicate key যোগ করা হয়নি।
+চালানোর পর যাচাই: screen leave/re-enter, background/foreground, pagination ও scroll state; lifecycle cancellation-এ crash বা stale data যেন না হয়।
+
+ধাপ ৭ — LaTeX import compatibility ও সতর্কতা
+অবস্থা: [কোডে যুক্ত] [স্ট্যাটিক যাচাই] [চালানো বাকি]
+- RaTeX 0.1.15 renderer-এ \frac, \ngtr, \nleq, \not\geq, \geq-সহ নির্বাচিত command probe করে test log-এ support result লেখে। Test command unsupported হলেই suite-কে কৃত্রিমভাবে pass/fail না করে compatibility রিপোর্ট করে।
+- Import preview stimulus/question/answer/solution-এর formula bitmap renderer দিয়ে চেষ্টা করে। render null হলে question index, field ও formula-সহ warning দেখায়।
+চালানোর পর যাচাই: CI-তে RaTeX compatibility log; বাস্তব PDF থেকে formula sample নিয়ে preview-তে valid, unsupported, malformed formula পরীক্ষা। Warning দেখা মানে formula-টি সংশোধিত নয়; user-কে শনাক্ত করতে সাহায্য করে।
+
+ধাপ ৮ — Chapter CQ ও Global Search
+অবস্থা: [কোডে যুক্ত: Chapter CQ] [শুধু audit: Global Search] [চালানো বাকি]
+- Chapter CQ-এর stimulus, boards, images+dimensions, question boards, solution parts এবং paper refs ছয়টি chapter-scoped batch query-তে লোড হয়; প্রতি question/stimulus আলাদা করে query করা হয় না।
+- Global Search-এর repository path ও SQL পর্যালোচনায় বর্তমান combined search একটিমাত্র query-তে ফল আনে; একই N+1 pattern পাওয়া যায়নি। তাই অপ্রয়োজনীয় code change করা হয়নি।
+চালানোর পর যাচাই: Chapter CQ বড় chapter খুলে scroll/filter; card metadata, images, solutions ও paper reference ঠিক আছে কিনা; QB_PERF chapter enrich event দেখুন। Global Search regression test-ও CI-তে চালান।
+
+ধাপ ৯ — আগে/পরে পুনর্মাপা
+অবস্থা: [instrumentation প্রস্তুত] [ফল চালানো বাকি]
+- একই hardware, Android version, app build type, database content, font scale ও theme-এ মূল v0.2.93 এবং বর্তমান v0.2.98 তুলনা করতে হবে।
+- মূল version-এর baseline না থাকলে v0.2.98 চালিয়ে পরে তুলনাযোগ্য পুরোনো ফল তৈরি করা যাবে না; একই device-এ পুরোনো v0.2.93 ZIP build/install করে QB_PERF-capable baseline instrument থাকলে সেটি ব্যবহার করুন। যদি v0.2.93-এ QB_PERF না থাকে, তাহলে old build-এর সাধারণ timing/trace আলাদাভাবে নিতে হবে এবং methodology স্পষ্ট লিখতে হবে।
+- CI emulator-এর ms বাস্তব ফোনের ms-এর সমতুল্য নয়। CI-তে crash/regression এবং একই emulator-এ relative comparison ব্যবহার করুন; পুরোনো ফোনে user-facing performance আলাদাভাবে মাপুন।
+- কোনো ফল না মেপে “X% দ্রুত” বা নির্দিষ্ট ms gain লেখা যাবে না।
+
+ধাপ ১০ — শর্তসাপেক্ষ, এখন স্থগিত
+অবস্থা: [শর্তসাপেক্ষ]
+- Paging, Macrobenchmark module এবং InlineTextContent/RaTeXSpan prototype কেবল ধাপ ৯-এর মাপের ফল প্রয়োজন দেখালে শুরু হবে।
+- Paging করার আগে “সব নির্বাচন” পুরো Topic-এর সব card ধরবে, নাকি বর্তমানে loaded/visible group—এ সিদ্ধান্ত প্রয়োজন। সিদ্ধান্ত ছাড়া Paging করলে delete/select count-এর অর্থ বদলে যেতে পারে।
+- এখনই সব List-এ ImmutableList/@Stable/@Immutable যোগ, WhileSubscribed সময় বাড়ানো, duplicate LazyColumn key, Coil rewrite, সব formula app startup-এ আঁকা বা query plan ছাড়া index যোগ করা হবে না।
+
+GitHub Actions-এ যাচাইয়ের নির্দেশনা
+----------------------------------
+১. ZIP-এর ভেতরের প্রকৃত প্রজেক্ট root হলো `proj/proj/`। ওই ফোল্ডারের **ভেতরের সবকিছু** repository root-এ রাখতে হবে—যাতে root-এ সরাসরি `gradlew`, `settings.gradle.kts`, `app/` এবং `.github/workflows/` দেখা যায়। বাইরের `proj/` ফোল্ডারসহ push করলে Workflow root-এ নাও ধরা পড়তে পারে।
+২. Actions-এ “Android Test and APK Build” workflow চালান। এটি JVM unit test, debug APK build, androidTest source compile এবং release assemble করে diagnostic artifact দেয়।
+৩. “Android Instrumented Tests and Scale Benchmark” workflow চালান। প্রথমে default emulator benchmark; প্রয়োজনে workflow_dispatch input দিয়ে API level/benchmark row নির্বাচন করুন।
+৪. `QuestionBank-ci-report` artifact-এ gradle-build.log, androidtest-compile.log, release-assemble.log, Gradle exit code, test reports পরীক্ষা করুন।
+৫. `QuestionBank-instrumented-report` artifact-এ gradle-instrumented.log, qb-bench-logcat.txt, qb-perf-logcat.txt এবং emulator log পরীক্ষা করুন। `QB_PERF` event না থাকলে measurement সম্পূর্ণ নয়।
+৬. Build ও test green হওয়ার পরে `QuestionBank-debug-apk` install করুন। এই project fixed debug signing key ব্যবহার করে; তবু আপডেট করার আগে backup নিন।
+৭. Profile > অ্যাপ তথ্য খুলে সংস্করণ 0.2.98-rendering-performance-audit, ZIP নাম QuestionBank_RenderingPerformance_v0.2.98.zip এবং Plan নাম Rendering_Performance_Plan_v7.txt মিলিয়ে নিন।
+৮. বাস্তব ফোনে বড় Type CQ topic, ৪০-এর বেশি card, search/edit-save, Chapter CQ, portrait/landscape image, font scale, light/dark formula, দীর্ঘ formula, import warning পরীক্ষা করুন।
+
+ডেটাবেস ও compatibility নোট
+---------------------------
+- কোনো Room entity/schema version bump বা migration যোগ করা হয়নি; নতুন DAO query বিদ্যমান table ও column ব্যবহার করে।
+- QuestionStimulusImage-এর width/height additive model field এবং default 0; dimension না পাওয়া data-তে fallback আছে।
+- Compose/Room/RaTeX-এর বিদ্যমান version বদলানো হয়নি; lifecycle-runtime-compose 2.10.0 (প্রকল্পে থাকা lifecycle-viewmodel-compose 2.10.0-এর সঙ্গে একই) এবং Compose UI test dependency-তে Compose 1.11.4 ব্যবহার করা হয়েছে। v7-তে app/build.gradle.kts-এর comment-এ উল্লেখিত `docs/Dependency_Version_Freeze.md` তৈরি করে বর্তমান toolchain/library pin ও coordinated-upgrade শর্ত নথিভুক্ত করা হয়েছে।
+- App versionCode 103 / versionName 0.2.98-rendering-performance-audit। Profile-এর source/plan string AppSourceInfo থেকে আসে।
+
+চূড়ান্ত যাচাইয়ের সীমাবদ্ধতা
+---------------------------
+এই পরিবর্তিত সোর্সে source/diff, SQL ও সংশ্লিষ্ট schema mapping, Type CQ ID-chunk helper, test source, build configuration, Profile string এবং ZIP content staticভাবে যাচাই করা হয়েছে। এই কাজের runtime-এ Android SDK অনুপস্থিত এবং Gradle 8.14.3 distribution download DNS resolution-এ ব্যর্থ হয়েছে। ফলে local Gradle build, JVM test, androidTest compile, emulator test বা real-phone test সফল হয়েছে—এমন দাবি করা হচ্ছে না। GitHub Actions ও phone verification এখনও বাধ্যতামূলক acceptance gate।
+
+v8 ডেলিভারির ঐতিহাসিক ফাইলের নাম
+--------------------------------
+সোর্স ZIP: QuestionBank_RenderingPerformance_v0.2.98.zip
+প্ল্যান: Rendering_Performance_Plan_v7.txt
+Profile metadata: app/src/main/java/com/questionbank/app/AppSourceInfo.kt
+
+
+স্বাধীন পুনরায় যাচাই ও v5 সংশোধন (ঐতিহাসিক নোট)
+--------------------------------
+v5-এর এই অংশে v0.2.95 delivery ZIP পর্যালোচনা করা হয়েছে বলে লেখা ছিল; এই পুনরায় যাচাইয়ের জন্য ওই ZIP ফাইলটি উপলভ্য ছিল না, তাই সেই দাবি প্রত্যাহার করা হলো। এই সেশনে হাতে থাকা মূল v0.2.93 ZIP, পূর্বের v0.2.94 output ZIP এবং বর্তমান v0.2.96 ZIP-এর ফাইল/সোর্স তুলনা করা হয়েছে; v0.2.95 archive-কে যাচাইকৃত source বলা হচ্ছে না।
+
+১. **বড় Topic ও SQLite bind limit:** আগের standalone fallback-এ question ID list বড় হলে `IN (:ids)` bind parameter limit অতিক্রমের ঝুঁকি ছিল। solution part, stimulus image এবং paper usage-এর জন্য topicId-ভিত্তিক query যোগ/ব্যবহার করা হয়েছে। 1,200 প্রশ্ন + 1,200 solution rows একই topic-এ লোড, `repo.loadGroup()` দিয়ে আসল Editor source-load এবং DAO read-back ID-list helpers চালানোর instrumented regression test যোগ হয়েছে।
+২. **Room duplicate emission:** solution/image query question/stimulus table join করে, তাই parent table-এর unrelated update-এ Room একই related rows আবার emit করতে পারে। Flow-তে `distinctUntilChanged()` যোগ হয়েছে; unchanged solution/image snapshot downstream `combine`/enrichment-কে আবার চালায় না। SQL query re-execution নিজে Room-এর invalidation strategy-র কারণে ঘটতে পারে; এটিকে শূন্য বলা হচ্ছে না।
+৩. **QB_PERF logging overhead:** diagnostic logger-কে `Log.isLoggable(TAG, INFO)` দিয়ে opt-in করা হয়েছে। সাধারণ run-এ log write হয় না। Instrumented script পরিমাপের আগে `log.tag.QB_PERF=INFO` enable করে এবং QB_PERF ও QB_BENCH আলাদা artifact-এ রাখে।
+৪. **Formula render cancellation:** owner render coroutine বাতিল হলে shared deferred-এ `null` complete করা হয়, যাতে অপেক্ষায় থাকা visible card cancellation inherit না করে live RaTeX fallback নিতে পারে; in-flight registry cleanup `NonCancellable` block-এ হয়।
+৫. **অতিরিক্ত Chapter CQ test:** batch metadata query-র solution part, stimulus reference এবং image width/height mapping যাচাইয়ের instrumented test যোগ হয়েছে।
+৬. **Editor/Copy বড় ID-list safety:** list-এর topic-scoped query ঠিক হলেও `loadOriginal()`-এ ১,২০০ প্রশ্নের stimulus group পড়লে category/solution/board read-back `IN (:ids)` limit ছাড়াতে পারত। Type CQ DAO-এর solution/category/board/read-back/count/stimulus-ID/delete helper-গুলো ৪০০-ID chunk করে; topic ID-সহ query-তে মোট bind-parameter সংখ্যা সর্বোচ্চ ৪০২ (৪০০টি ID + topicId + nullable stimulusId) হয়। test-এ ১,২০০ IDs দিয়ে এসব read-back/count helper চালানো হয়, `repo.loadGroup()` দিয়ে Editor source-load করা হয় এবং ১,২০০-প্রশ্নের group delete path-ও instrumented test-এ চালানো হয়।
+৭. **Profile/version sync (v5):** Gradle versionCode 101 / versionName 0.2.96-rendering-performance-recheck, `AppSourceInfo`, README, CHANGELOG, embedded plan এবং পৃথক plan একই v0.2.96 delivery নাম ব্যবহার করেছে।
+
+v5-তে নতুন test source যুক্ত হয়েছিল, কিন্তু test নিজে execute না হওয়া পর্যন্ত এগুলো pass বলা যাবে না। বিশেষ করে 1,200-question test বাস্তব emulator/CI-তে চালাতে হবে; এটি topic rendering, আসল Editor source-load, ৪০০-ID chunked read-back/count ও group-delete paths পরীক্ষা করবে। static SQL check তার বিকল্প নয়।
+
+স্বাধীন পুনরায় যাচাইয়ের ফল
+---------------------------
+- আগের ও নতুন source tree-র changed-file list, সংশ্লিষ্ট Kotlin/DAO/Repository/UI/Test/Gradle/Workflow/Script/README/CHANGELOG/Profile paths পুনরায় মিলানো হয়েছে।
+- Room schema JSON-এ 36টি entity/table আছে; নতুন topic-scoped Type CQ query, ছয়টি Chapter CQ query এবং dynamic ID-list chunk query-র table/column mapping SQLite memory database-এ execute করে যাচাই করা হয়েছে।
+- Final ZIP archive integrity, embedded ও external Plan-এর SHA-256 hash, Profile metadata, versionCode/versionName এবং current-plan reference আলাদাভাবে মিলিয়ে যাচাই করা হয়েছে।
+- কোনো Room schema version bump বা migration নেই; তাই পুরোনো database-এর জন্য নতুন migration প্রয়োজন নেই।
+- সম্পূর্ণ Kotlin/KSP/Room compilation এই পরিবেশে করা যায়নি। Gradle wrapper 8.14.3 distribution-এর DNS resolution ব্যর্থ এবং Android SDK অনুপস্থিত ছিল। অতএব source review-কে compile result বলা যাবে না।
+
+ফাইনাল acceptance gate: GitHub Actions-এর JVM/unit + APK build workflow, androidTest source compile এবং instrumented emulator workflow সব pass; এরপর বাস্তব ফোনে formula/image/list/Chapter CQ test। এসবের ফল না আসা পর্যন্ত v7 হলো “source/static checks সম্পন্ন, runtime verification pending” ডেলিভারি।
+
+
+ঐতিহাসিক স্বাধীন পুনরায় যাচাই — v6 (৫ ডিসেম্বর ২০২৬)
+------------------------------------------
+এই দফায় v0.2.96 ZIP ও v5 plan আবার extract করে আগের pass-status ধরে না নিয়ে সংশ্লিষ্ট source/test path নতুন করে পড়া হয়েছে।
+
+১. **Production repository delete path:** ১,২০০ প্রশ্নের regression test আগে সরাসরি DAO-র `deleteGroup()` helper চালাত। বাস্তব UI/repository operation-এর কাছাকাছি যাচাইয়ের জন্য test এখন `repo.deleteGroup(topicId, "s-large-stimulus")` চালায়। এতে `loadOriginal()`-এর ৪০০-ID chunked category/solution/board/read-back loading, এরপর transactional count/delete/read-back path একই test-এ আসে। Delete-পরবর্তী `countQuestionIds()` শূন্য হওয়াও assert করা হয়।
+২. **বাস্তব image display assertion:** ৪৫-প্রশ্নের Compose UI journey test-এ শুধু database/file fixture ছিল, image decode হয়ে UI-তে এসেছে—এটি assert করা ছিল না। এখন `contentDescription="উদ্দীপকের ছবি"`-যুক্ত Image node উপস্থিত না হওয়া পর্যন্ত test wait করে। এতে file decode ও composable delivery test-এর acceptance criterion হয়েছে; তবে test চালানো বাকি।
+৩. **GitHub repository root:** ZIP-এর layout `proj/proj/`-এর মধ্যে Gradle project রাখে। Plan-এ নির্দেশ যোগ করা হয়েছে যে ওই inner folder-এর contents-ই repository root-এ রাখতে হবে; outer `proj/` folder-সহ push করলে workflow discovery ব্যর্থ হতে পারে।
+৪. **পূর্ববর্তী source দাবি সংশোধন:** v0.2.95 ZIP বর্তমান সেশনে ছিল না। তাই v0.2.95 archive source পরীক্ষা করা হয়েছে—এমন দাবি নেই। মূল v0.2.93, উপলভ্য পূর্বের v0.2.94 এবং পুনরায় খোলা v0.2.96 archive-ই এই তুলনার ভিত্তি।
+৫. **ID-list chunking-এর পরিধি:** ৪০০-ID helper-গুলো Type CQ question group Editor/Copy/read-back/count/delete path-কে আচ্ছাদন করে। অন্য DAO-র `IN (:ids)` caller-গুলোও পর্যালোচনা করা হয়েছে: `SelectedQuestionStore.aliveKeys()` ID-কে ৪০০ করে ভাগ করে `SharedDataDao`-তে পাঠায়; `TypeCqSubjectDao.countContents()` ও `deleteWithContents()` subject ID-কে `CASCADE_CHUNK=100` করে ভাগ করে। এগুলো বর্তমান কাজের Type CQ group path নয় এবং এখানে পরিবর্তন করা হয়নি; caller-এর chunk boundary-ই ওই query-গুলোর নিরাপত্তার শর্ত।
+৬. **সংস্করণ ও Profile:** app versionCode 102 / versionName `0.2.97-rendering-performance-recheck`; Profile-এর `AppSourceInfo`, README, CHANGELOG, embedded plan ও বাইরের plan একই v0.2.97/v6 নাম ব্যবহার করে। Room schema version অপরিবর্তিত।
+
+এই নতুন test source-গুলো এখনও execute হয়নি। `repo.deleteGroup()`-এর ১,২০০-question test, actual image node wait, JVM tests, KSP/Room compilation ও emulator run—সবই GitHub Actions/ডিভাইসে চালিয়ে নিশ্চিত করতে হবে।

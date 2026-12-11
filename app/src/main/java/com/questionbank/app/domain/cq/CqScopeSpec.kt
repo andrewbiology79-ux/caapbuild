@@ -1,0 +1,70 @@
+package com.questionbank.app.domain.cq
+
+import com.questionbank.app.domain.editor.EditorScope
+import com.questionbank.app.domain.question.QuestionGroupKey
+import com.questionbank.app.media.ImageScope
+
+/** Immutable rules that describe the differences between the two CQ containers. */
+data class CqScopeSpec(
+    val scopeId: String,
+    val imageScope: ImageScope,
+    val draftOwnerType: String,
+    val editorScope: EditorScope,
+    val screenTitle: String,
+    val showQuestionTypeSelector: Boolean,
+    val hasStimulusCategories: Boolean,
+    val hasMultiTopicImport: Boolean,
+    val enabledMenuActions: Set<String>,
+) {
+    init {
+        require(scopeId == "type_cq" || scopeId == "chapter_cq")
+        require(draftOwnerType == scopeId)
+        require((scopeId == "type_cq") == (editorScope == EditorScope.TYPE_CQ))
+        require((scopeId == "type_cq") == (imageScope == ImageScope.TYPE_CQ))
+    }
+
+    /** Type CQ's legacy new-draft owner is the topic id; Chapter CQ namespaces it as new:<chapterId>. */
+    fun newDraftOwnerId(containerId: String): String {
+        require(containerId.isNotBlank())
+        return if (scopeId == TYPE_CQ) containerId else "new:$containerId"
+    }
+
+    fun editDraftOwnerId(groupKey: String): String {
+        require(QuestionGroupKey.parse(groupKey) != null)
+        return "edit:$groupKey"
+    }
+
+    fun editorDraftKey(ownerId: String): String {
+        require(ownerId.isNotBlank())
+        return "draft:$draftOwnerType:editor:$ownerId"
+    }
+
+    companion object {
+        const val TYPE_CQ = "type_cq"
+        const val CHAPTER_CQ = "chapter_cq"
+
+        val TYPE = CqScopeSpec(
+            scopeId = TYPE_CQ,
+            imageScope = ImageScope.TYPE_CQ,
+            draftOwnerType = TYPE_CQ,
+            editorScope = EditorScope.TYPE_CQ,
+            screenTitle = "প্রশ্ন",
+            showQuestionTypeSelector = true,
+            hasStimulusCategories = true,
+            hasMultiTopicImport = true,
+            enabledMenuActions = setOf("select", "delete", "copy", "cut", "paste", "folder_import"),
+        )
+
+        val CHAPTER = CqScopeSpec(
+            scopeId = CHAPTER_CQ,
+            imageScope = ImageScope.CHAPTER_CQ,
+            draftOwnerType = CHAPTER_CQ,
+            editorScope = EditorScope.CHAPTER_CQ,
+            screenTitle = "প্রশ্ন",
+            showQuestionTypeSelector = false,
+            hasStimulusCategories = true,
+            hasMultiTopicImport = false,
+            enabledMenuActions = setOf("select", "delete"),
+        )
+    }
+}

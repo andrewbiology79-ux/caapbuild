@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- The saved PDFs are in the shared Download folder (00. QB Collection SQL/01. Pdfs/...); only read-only view grants are given. -->
+    <external-path name="shared_storage" path="." />
+</paths>

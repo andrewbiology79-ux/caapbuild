@@ -1,0 +1,15 @@
+QuestionBank Chapter CQ v0.2.128 — Test / Verification Report
+Date: 2026-12-11
+Source ZIP: QuestionBank_v0_2_128_ChapterCQ_Part3A_Chunking_Fixes.zip
+Plan: Chapter_CQ_Like_Type_CQ_Plan_v3_30.txt
+versionName: 0.2.128-chapter-cq-part3a-chunking-fixes · versionCode 133 · Room schema 3 (unchanged)
+
+PASS (static only):
+- python scripts/check_chapter_cq_part3a.py
+- python scripts/check_chapter_cq_data_integrity.py
+- python scripts/check_chapter_cq_draft_owner_guard.py
+
+NOT RUN: Gradle/Kotlin compile, JVM unit tests, androidTest compile and run, APK assembly, phone checks.
+Reason: no network in this environment (Gradle distribution cannot be downloaded) and no Android SDK/emulator.
+New test sources are present but have never been executed; a source file is not execution evidence.
+Status: NOT RELEASE-READY.
