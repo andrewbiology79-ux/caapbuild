@@ -105,6 +105,7 @@ fun QuestionListScreen(
     scopeSpec: CqScopeSpec = CqScopeSpec.TYPE,
 ) {
     val actions = scopeSpec.enabledMenuActions
+    val profile = viewModel.profile
     val imageScope = scopeSpec.imageScope
     val groups by viewModel.groups.collectAsStateWithLifecycle()
     // Measures screen entry to the first database-backed card snapshot (not later refreshes).
@@ -172,10 +173,21 @@ fun QuestionListScreen(
 
     val typeOrder = neutralQuestionTypes.map { it.id }
     // Sort only the list actually being displayed. The former normal-list and visible-list paths sorted the same cards twice.
-    val visibleGroups = remember(showSearch, searchState, groups, sort, typeOrder) {
-        CardSortRules.sort(if (showSearch) (searchState as? SearchUiState.Results)?.groups.orEmpty() else groups.orEmpty(), sort, typeOrder)
+    // K3 (Chapter): the ViewModel searches and sorts on a background thread; the Type list keeps sorting here, as before.
+    // Only a profile with backgroundListWork subscribes to the ViewModel's sorted flow; for Type nothing is collected, so no extra work starts.
+    val backgroundVisibleFlow = remember(viewModel, profile.backgroundListWork) {
+        if (profile.backgroundListWork) viewModel.visibleGroups
+        else kotlinx.coroutines.flow.MutableStateFlow<List<SavedGroup>>(emptyList())
     }
-    val sortedGroups: List<SavedGroup>? = if (groups == null && !showSearch) null else visibleGroups
+    val backgroundVisible by backgroundVisibleFlow.collectAsStateWithLifecycle()
+    val inCompositionVisible = remember(showSearch, searchState, groups, sort, typeOrder, profile.backgroundListWork) {
+        if (profile.backgroundListWork) emptyList()
+        else CardSortRules.sort(if (showSearch) (searchState as? SearchUiState.Results)?.groups.orEmpty() else groups.orEmpty(), sort, typeOrder)
+    }
+    val visibleGroups = if (profile.backgroundListWork) backgroundVisible else inCompositionVisible
+    // While the background sort of a non-empty list has not produced its first result, show the spinner instead of "no questions".
+    val sortPending = profile.backgroundListWork && !showSearch && visibleGroups.isEmpty() && groups.orEmpty().isNotEmpty()
+    val sortedGroups: List<SavedGroup>? = if ((groups == null && !showSearch) || sortPending) null else visibleGroups
     // "সব নির্বাচন করুন" works on the cards shown now (the search / filter result, or the whole list).
     val shownKeys = remember(visibleGroups) { visibleGroups.mapNotNull { QuestionGroupKey.of(it) } }
     val allShownSelected = shownKeys.isNotEmpty() && shownKeys.all { it in selectedKeys }
@@ -186,6 +198,18 @@ fun QuestionListScreen(
     val clip by (clipboard?.content ?: remember { kotlinx.coroutines.flow.MutableStateFlow<CardClipboard.Content?>(null) }).collectAsStateWithLifecycle()
     val topicIdHere = crumbs?.lastOrNull()?.id
     var confirmDeleteSelected by rememberSaveable { mutableStateOf(false) }
+    // K2 (Chapter): when this list changes, clipboard entries of this very container whose card no longer exists are dropped.
+    LaunchedEffect(groups, clip, topicIdHere) {
+        if (!profile.keepClipboardInSync || clipboard == null) return@LaunchedEffect
+        val loaded = groups ?: return@LaunchedEffect
+        val content = clip ?: return@LaunchedEffect
+        val here = topicIdHere ?: return@LaunchedEffect
+        val liveKeys = loaded.mapNotNull { QuestionGroupKey.of(it) }.toSet()
+        val retained = content.entries.filter { it.scope != scopeSpec.scopeId || it.containerId != here || it.groupKey in liveKeys }
+        if (retained.size != content.entries.size) {
+            if (retained.isEmpty()) clipboard.clear() else clipboard.put(retained, cut = content.cut)
+        }
+    }
     Scaffold(
         topBar = {
             if (searchOpen) {
@@ -219,13 +243,13 @@ fun QuestionListScreen(
                             onCopySelected = if ("copy" !in actions || clipboard == null || topicIdHere == null || selectedHereKeys.isEmpty()) null else {
                                 {
                                     clipboard.put(selectedHereKeys.map { CardClipboard.Entry(scopeSpec.scopeId, topicIdHere, it) }, cut = false)
-                                    viewModel.showMessage("${selectedHereKeys.size.toBengali()} টি কার্ড কপি হয়েছে। অন্য টপিকে গিয়ে পেস্ট করুন।")
+                                    viewModel.showMessage("${selectedHereKeys.size.toBengali()} টি কার্ড কপি হয়েছে। অন্য ${profile.containerLocative} গিয়ে পেস্ট করুন।")
                                 }
                             },
                             onCutSelected = if ("cut" !in actions || clipboard == null || topicIdHere == null || selectedHereKeys.isEmpty()) null else {
                                 {
                                     clipboard.put(selectedHereKeys.map { CardClipboard.Entry(scopeSpec.scopeId, topicIdHere, it) }, cut = true)
-                                    viewModel.showMessage("${selectedHereKeys.size.toBengali()} টি কার্ড কাট হয়েছে। অন্য টপিকে গিয়ে পেস্ট করুন।")
+                                    viewModel.showMessage("${selectedHereKeys.size.toBengali()} টি কার্ড কাট হয়েছে। অন্য ${profile.containerLocative} গিয়ে পেস্ট করুন।")
                                 }
                             },
                             onPaste = if ("paste" !in actions) null else clip?.let { c ->
@@ -282,6 +306,7 @@ fun QuestionListScreen(
                 ) else ListBody(
                     sortedGroups, boardCatalog, neutralCategories, onEdit, onDelete, copyAction,
                     selectedKeys, toggleSelection, imagePipeline, saveCategories, imageScope,
+                    emptyText = "এই ${profile.containerLocative} এখনো কোনো প্রশ্ন নেই।",
                 )
             }
         }
@@ -294,7 +319,7 @@ fun QuestionListScreen(
             AlertDialog(
                 onDismissRequest = { confirmDeleteSelected = false },
                 title = { Text("নির্বাচিত কার্ড ডিলিট") },
-                text = { Text("এই টপিকের নির্বাচিত $count টি প্রশ্ন কার্ড (উদ্দীপক ও সব উপ-প্রশ্নসহ) মুছে ফেলা হবে। এটি ফেরানো যাবে না।") },
+                text = { Text("এই ${profile.genitive} নির্বাচিত $count টি প্রশ্ন কার্ড (উদ্দীপক ও সব উপ-প্রশ্নসহ) মুছে ফেলা হবে। এটি ফেরানো যাবে না।") },
                 confirmButton = {
                     TextButton(onClick = {
                         confirmDeleteSelected = false
@@ -328,11 +353,12 @@ private fun ListBody(
     imagePipeline: ImagePipeline,
     onSetCategories: (SavedGroup, List<String>, (Boolean) -> Unit) -> Unit,
     imageScope: ImageScope,
+    emptyText: String,
 ) {
     when {
         current == null -> Box(Modifier.fillMaxSize()) { CircularProgressIndicator(modifier = Modifier.align(Alignment.Center)) }
         current.isEmpty() -> Box(Modifier.fillMaxSize()) {
-            Text("এই টপিকে এখনো কোনো প্রশ্ন নেই।", modifier = Modifier.align(Alignment.Center).padding(24.dp), style = MaterialTheme.typography.bodyLarge)
+            Text(emptyText, modifier = Modifier.align(Alignment.Center).padding(24.dp), style = MaterialTheme.typography.bodyLarge)
         }
         else -> CqCardList(current, boards, categories, onEdit, onDelete, onCopy, selectedKeys, onToggle, imagePipeline, onSetCategories, imageScope)
     }

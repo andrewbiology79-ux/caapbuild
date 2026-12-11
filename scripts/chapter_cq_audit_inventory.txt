@@ -83,8 +83,6 @@ app/src/main/java/com/questionbank/app/ui/paper/CreateViewModel.kt
 app/src/main/java/com/questionbank/app/ui/profile/PaperCategoryManagementScreen.kt
 app/src/main/java/com/questionbank/app/ui/question/ChapterCqQuestionDetailDialog.kt
 app/src/main/java/com/questionbank/app/ui/question/ChapterCqQuestionGroupCard.kt
-app/src/main/java/com/questionbank/app/ui/question/ChapterCqQuestionListScreen.kt
-app/src/main/java/com/questionbank/app/ui/question/ChapterCqQuestionListViewModel.kt
 app/src/main/java/com/questionbank/app/ui/question/ChapterCqWorkspaceScreen.kt
 app/src/main/java/com/questionbank/app/ui/question/EditorDesign.kt
 app/src/main/java/com/questionbank/app/ui/question/FilterDesignScreen.kt
@@ -92,6 +90,9 @@ app/src/main/java/com/questionbank/app/ui/question/GlobalSearchScreen.kt
 app/src/main/java/com/questionbank/app/ui/question/QuestionCard.kt
 app/src/main/java/com/questionbank/app/ui/question/QuestionEditorViewModel.kt
 app/src/main/java/com/questionbank/app/ui/question/QuestionListLogic.kt
+app/src/main/java/com/questionbank/app/ui/question/QuestionListScreen.kt
+app/src/main/java/com/questionbank/app/ui/question/QuestionListViewModel.kt
+app/src/main/java/com/questionbank/app/ui/question/CqListProfile.kt
 app/src/test/java/com/questionbank/app/CanonicalSqlContractTest.kt
 app/src/test/java/com/questionbank/app/ChapterCqCanonicalDraftAdapterTest.kt
 app/src/test/java/com/questionbank/app/EditorUseCasesTest.kt

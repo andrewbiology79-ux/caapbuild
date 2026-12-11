@@ -1,7 +1,15 @@
+## P2b — Chapter list uses the shared Type list (plan v3.42)
+* CI run #189 recorded: unit 805/805, instrumented 300/300 → P1 and P2a closed in code (Type phone check still owed by the owner).
+* `AppNavHost`: Chapter questions route now opens `QuestionListScreen`/`QuestionListViewModel` (scope CHAPTER, `ChapterCqQuestionRepositoryAdapter`, `ChapterCqHierarchySource` crumbs). `ChapterCqQuestionListScreen`/`ViewModel` deleted.
+* New `CqListProfile` (TYPE = today's behaviour; CHAPTER = "অধ্যায়" wording + K1 clipboard cleanup on delete, K2 stale clipboard pruning, K3 background search/sort, K4 correct delete-failure text).
+* G9 selected counter = all lists (like Type). G10 Chapter editor/edit hand saved-count/edited messages to the list entry by route. G11 breadcrumb: subject → subject list. S2 "open detail" removed from the Chapter card menu.
+* Visible changes to check on the phone: filter sheet now shows the question-type selector for Chapter; ⋮ menu is Type's (copy/cut/paste/folder greyed until P3/P4).
+* New tests: `CqListProfileTest` (JVM), `QuestionListViewModelChapterScopeTest` (instrumented). NOT RUN here (no Gradle). Plan is `Chapter_CQ_Like_Type_CQ_Plan_v3_42.txt`.
+
 ## Plan step P2a (part 2) — list ViewModel takes a breadcrumb flow
 
 * `QuestionListViewModel` no longer takes `TypeCqHierarchyRepository`; it takes `crumbsFlow` and exposes `crumbs`. The screen reads the breadcrumb labels and the current container id from it. Type passes `TypeCqHierarchySource`.
-* New instrumented Type regression test `QuestionListViewModelScopeTest` (breadcrumb, copy-paste, cut-paste, wrong-scope clipboard refused). Not run here. Plan is `Chapter_CQ_Like_Type_CQ_Plan_v3_41.txt`.
+* New instrumented Type regression test `QuestionListViewModelScopeTest` (breadcrumb, copy-paste, cut-paste, wrong-scope clipboard refused). Not run here. Plan is `Chapter_CQ_Like_Type_CQ_Plan_v3_42.txt`.
 
 ## Plan step P2a (part 1) — shared list made scope-aware; Type behaviour unchanged
 

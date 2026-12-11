@@ -21,7 +21,10 @@ import com.questionbank.app.domain.question.TypeCqQuestionRepository
 import com.questionbank.app.domain.cq.CqCrumb
 import com.questionbank.app.data.local.entity.TypeCqQuestionCategoriesEntity
 import com.questionbank.app.data.local.entity.TypeCqQuestionTypesEntity
+import com.questionbank.app.domain.question.CardSortRules
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -64,6 +67,10 @@ class QuestionListViewModel(
     questionTypesFlow: Flow<List<TypeCqQuestionTypesEntity>> = flowOf(emptyList()),
     /** Which CQ scope this list belongs to; decides the clipboard scope that may be pasted here. Default = Type CQ. */
     private val scopeSpec: CqScopeSpec = CqScopeSpec.TYPE,
+    /** Wording and data-safety extras (plan P2b, K1–K4). Default = today's Type list. */
+    val profile: CqListProfile = CqListProfile.TYPE,
+    /** The shared copy/cut clipboard. Only used when [CqListProfile.keepClipboardInSync] is on: deleted cards leave it (K1). */
+    private val clipboard: CardClipboard? = null,
 ) : ViewModel() {
 
     val groups: StateFlow<List<SavedGroup>?> = repository.observeGroups(topicId)
@@ -116,7 +123,12 @@ class QuestionListViewModel(
             } else if (currentGroups == null) {
                 SearchUiState.Idle
             } else {
-                when (val outcome = repository.search(topicId, text, f, currentGroups)) {
+                val outcome = if (profile.backgroundListWork) {
+                    withContext(Dispatchers.Default) { repository.search(topicId, text, f, currentGroups) }
+                } else {
+                    repository.search(topicId, text, f, currentGroups)
+                }
+                when (outcome) {
                     SearchOutcome.NoTerms -> SearchUiState.NoTerms
                     is SearchOutcome.Found -> SearchUiState.Results(outcome.groups)
                     is SearchOutcome.Failed -> SearchUiState.Failed(outcome.reason)
@@ -124,6 +136,24 @@ class QuestionListViewModel(
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState.Idle)
+
+    /**
+     * K3: the cards to show (search result or whole list) in the chosen order, sorted on Dispatchers.Default. Used by the screen only
+     * when [CqListProfile.backgroundListWork] is on (Chapter); the Type list keeps sorting in the composition as before.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val visibleGroups: StateFlow<List<SavedGroup>> = combine(
+        groups,
+        searchState,
+        combine(snapshotFlow { sort }, questionTypeCatalog) { selectedSort, types -> selectedSort to types.map { it.questionTypeId } },
+        combine(snapshotFlow { query }, snapshotFlow { filter }) { text, activeFilter -> text to activeFilter },
+    ) { source, search, (selectedSort, typeIds), (text, activeFilter) ->
+        val searching = (text.isNotBlank() || !activeFilter.isEmpty) && search != SearchUiState.Idle
+        val base = if (!searching) source.orEmpty() else (search as? SearchUiState.Results)?.groups.orEmpty()
+        Triple(base, selectedSort, typeIds)
+    }.mapLatest { (base, selectedSort, typeIds) ->
+        withContext(Dispatchers.Default) { CardSortRules.sort(base, selectedSort, typeIds) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun openSearch() {
         searchOpen = true
@@ -157,8 +187,9 @@ class QuestionListViewModel(
             return
         }
         viewModelScope.launch {
-            deleteMessage = if (repository.deleteGroup(topicId, key)) "প্রশ্ন কার্ড মুছে ফেলা হয়েছে।" else
-                "কার্ডটি মুছতে পারেনি। প্রশ্নটি কোনো সংরক্ষিত প্রশ্নপত্রে ব্যবহৃত হলে তা মুছতে বাধা দেবে।"
+            val deleted = repository.deleteGroup(topicId, key)
+            if (deleted && profile.keepClipboardInSync) clipboard?.removeGroups(scopeSpec.scopeId, topicId, setOf(key))
+            deleteMessage = if (deleted) "প্রশ্ন কার্ড মুছে ফেলা হয়েছে।" else profile.deleteOneFailed
         }
     }
 
@@ -166,8 +197,9 @@ class QuestionListViewModel(
         val keys = groupKeys.distinct()
         if (keys.isEmpty()) return
         viewModelScope.launch {
-            deleteMessage = if (repository.deleteGroups(topicId, keys)) "${keys.size} টি সম্পূর্ণ প্রশ্ন কার্ড মুছে ফেলা হয়েছে।" else
-                "নির্বাচিত কার্ডগুলোর কোনোটি সংরক্ষিত প্রশ্নপত্রে ব্যবহৃত বা আর উপলভ্য থাকায় পুরো নির্বাচন মুছে ফেলা যায়নি।"
+            val deleted = repository.deleteGroups(topicId, keys)
+            if (deleted && profile.keepClipboardInSync) clipboard?.removeGroups(scopeSpec.scopeId, topicId, keys.toSet())
+            deleteMessage = if (deleted) "${keys.size} টি সম্পূর্ণ প্রশ্ন কার্ড মুছে ফেলা হয়েছে।" else profile.deleteManyFailed
         }
     }
 
@@ -236,7 +268,7 @@ class QuestionListViewModel(
             }
             val entries = if (content.cut) content.entries.filter { it.containerId != topicId } else content.entries
             if (entries.isEmpty()) {
-                deleteMessage = "কাট করা কার্ড এই টপিকেই আছে, তাই সরানোর কিছু নেই।"
+                deleteMessage = "কাট করা কার্ড এই ${profile.containerLocative}ই আছে, তাই সরানোর কিছু নেই।"
                 onDone(content.cut)
                 return@launch
             }

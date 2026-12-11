@@ -87,8 +87,7 @@ import com.questionbank.app.domain.question.QuestionGroupKey
 import com.questionbank.app.ui.question.FilterDesignScreen
 import com.questionbank.app.ui.question.QuestionEditScreen
 import com.questionbank.app.ui.question.ChapterCqWorkspaceScreen
-import com.questionbank.app.ui.question.ChapterCqQuestionListScreen
-import com.questionbank.app.ui.question.ChapterCqQuestionListViewModel
+import com.questionbank.app.ui.question.CqListProfile
 import com.questionbank.app.domain.cq.ChapterCqHierarchySource
 import com.questionbank.app.data.repository.cq.ChapterCqQuestionRepositoryAdapter
 import com.questionbank.app.domain.cq.CqScopeSpec
@@ -860,29 +859,52 @@ fun AppNavHost() {
                 ) { entry ->
                     val subjectId = entry.arguments?.getString("subjectId").orEmpty()
                     val chapterId = entry.arguments?.getString("chapterId").orEmpty()
-                    val vm: ChapterCqQuestionListViewModel = viewModel(
+                    val hierarchy = remember(subjectId, chapterId) { ChapterCqHierarchySource(container.chapterCq, subjectId, chapterId) }
+                    // Plan P2b: the Chapter list is the shared Type list; the store is the Chapter adapter, the scope is CHAPTER.
+                    val vm: QuestionListViewModel = viewModel(
                         key = "chapter-cq-list-$chapterId",
-                        factory = ChapterCqQuestionListViewModel.factory {
-                            ChapterCqQuestionListViewModel(
-                                chapterId = chapterId,
-                                store = container.chapterCqQuestionStore,
-                                categoryStore = container.chapterCqQuestionStore,
-                                clipboardStore = container.chapterCqQuestionStore,
-                                hierarchySource = ChapterCqHierarchySource(container.chapterCq, subjectId, chapterId),
-                                sharedClipboard = container.cardClipboard,
+                        factory = QuestionListViewModel.factory {
+                            QuestionListViewModel(
+                                topicId = chapterId,
+                                repository = ChapterCqQuestionRepositoryAdapter(
+                                    store = container.chapterCqQuestionStore,
+                                    searchStore = container.chapterCqQuestionStore,
+                                    clipboardStore = container.chapterCqQuestionStore,
+                                    categoryStore = container.chapterCqQuestionStore,
+                                    hierarchy = hierarchy,
+                                ),
+                                crumbsFlow = hierarchy.observeCrumbs(),
+                                categoriesFlow = container.chapterCqQuestionStore.observeCategories().map(CqLegacyEntityBridge::categories),
+                                questionTypesFlow = container.chapterCqQuestionStore.observeQuestionTypes().map(CqLegacyEntityBridge::questionTypes),
+                                scopeSpec = CqScopeSpec.CHAPTER,
+                                profile = CqListProfile.CHAPTER,
+                                clipboard = container.cardClipboard,
                             )
                         },
                     )
+                    val savedCount by entry.savedStateHandle.getStateFlow(Routes.SAVED_COUNT_KEY, 0).collectAsState()
+                    val edited by entry.savedStateHandle.getStateFlow(Routes.EDITED_KEY, false).collectAsState()
                     val pickedQuestions by container.selectedQuestions.items.collectAsState()
                     val pickedChapterKeys = remember(pickedQuestions) {
                         SelectedQuestions.keysOf(pickedQuestions, SelectedQuestions.SCOPE_CHAPTER_CQ)
                     }
-                    ChapterCqQuestionListScreen(
+                    QuestionListScreen(
                         viewModel = vm,
+                        savedCount = savedCount,
+                        onSavedShown = { entry.savedStateHandle[Routes.SAVED_COUNT_KEY] = 0 },
+                        edited = edited,
+                        onEditedShown = { entry.savedStateHandle[Routes.EDITED_KEY] = false },
+                        onAdd = { navController.navigate(Routes.chapterCqEditor(subjectId, chapterId)) },
+                        onEdit = { group -> QuestionGroupKey.of(group)?.let { navController.navigate(Routes.chapterCqEdit(subjectId, chapterId, it)) } },
+                        onDelete = vm::deleteGroup,
+                        onCopy = vm::duplicateGroup,
                         imagePipeline = container.imagePipeline,
-                        clipboard = container.cardClipboard,
+                        onBack = { navController.popBackStack() },
+                        // crumbs: 0 = subject, 1 = this chapter (not tappable). Like Type: the subject name opens the subject list; ← the chapter list.
+                        onCrumbClick = { index -> if (index == 0) navController.popBackStack(Routes.CHAPTER_CQ_SUBJECTS, false) },
                         selectedKeys = pickedChapterKeys,
-                        selectedTotal = pickedQuestions.count { it.scope == SelectedQuestions.SCOPE_CHAPTER_CQ },
+                        // G9: like Type, the counter shows the selection of all lists together.
+                        selectedTotal = pickedQuestions.size,
                         onToggleSelected = { key ->
                             container.selectedQuestions.toggle(SelectedQuestionRef(SelectedQuestions.SCOPE_CHAPTER_CQ, key))
                         },
@@ -890,14 +912,8 @@ fun AppNavHost() {
                             container.selectedQuestions.setAll(keys.map { SelectedQuestionRef(SelectedQuestions.SCOPE_CHAPTER_CQ, it) }, on)
                         },
                         onGroupsChanged = { container.selectedQuestions.requestPrune() },
-                        onOpenLegacyWorkspace = { navController.navigate(Routes.chapterCqLegacyQuestions(subjectId, chapterId)) },
-                        onAddQuestion = { navController.navigate(Routes.chapterCqEditor(subjectId, chapterId)) },
-                        onEditQuestion = { group -> QuestionGroupKey.of(group)?.let { navController.navigate(Routes.chapterCqEdit(subjectId, chapterId, it)) } },
-                        onOpenDetail = { group -> QuestionGroupKey.of(group)?.let { navController.navigate(Routes.chapterCqDetail(subjectId, chapterId, it)) } },
-                        onBack = { navController.popBackStack() },
-                        onCrumbClick = { index ->
-                            if (index == 0) navController.popBackStack(Routes.CHAPTER_CQ_CHAPTERS, false)
-                        },
+                        clipboard = container.cardClipboard,
+                        scopeSpec = CqScopeSpec.CHAPTER,
                     )
                 }
                 composable(
@@ -953,7 +969,13 @@ fun AppNavHost() {
                         viewModel = vm,
                         imagePipeline = container.imagePipeline,
                         topicName = chapterName,
-                        onSaved = { navController.popBackStack() },
+                        onSaved = { count ->
+                            // G10: like Type, the list shows "N টি প্রশ্ন সংরক্ষিত হয়েছে ✓". The list entry is looked up by route,
+                            // so it is found even when the editor was not opened straight from the list.
+                            runCatching { navController.getBackStackEntry(Routes.CHAPTER_CQ_QUESTIONS) }.getOrNull()
+                                ?.savedStateHandle?.set(Routes.SAVED_COUNT_KEY, count)
+                            navController.popBackStack()
+                        },
                         onBack = { navController.popBackStack() },
                         imageScope = CqScopeSpec.CHAPTER.imageScope,
                         containerLabel = "অধ্যায়",
@@ -1010,7 +1032,9 @@ fun AppNavHost() {
                         imagePipeline = container.imagePipeline,
                         onManageCategories = { navController.navigate(Routes.CHAPTER_CATEGORIES) },
                         onSaved = {
-                            navController.previousBackStackEntry?.savedStateHandle?.set(Routes.EDITED_KEY, true)
+                            // G10: the message goes to the list entry, not to whatever is just below (a detail page opened from search).
+                            runCatching { navController.getBackStackEntry(Routes.CHAPTER_CQ_QUESTIONS) }.getOrNull()
+                                ?.savedStateHandle?.set(Routes.EDITED_KEY, true)
                             navController.popBackStack()
                         },
                         onBack = { navController.popBackStack() },
