@@ -277,11 +277,11 @@ class ChapterCqQuestionStoreTest {
 
         assertFalse(store.setStimulusCategories("cc1", null, "q-category-picker", listOf("cat-question-old", "cat-question-not-linked")))
         assertTrue(store.setStimulusCategories("cc1", null, "q-category-picker", listOf("cat-question-old", "cat-question-new")))
-        assertEquals(listOf("cat-question-old", "cat-question-new"), db.chapterCqDataDao().questionCategories("q-category-picker").map { it.categoryId }.sorted())
+        assertEquals(listOf("cat-question-old", "cat-question-new").sorted(), db.chapterCqDataDao().questionCategories("q-category-picker").map { it.categoryId }.sorted())
 
         assertFalse(store.setStimulusCategories("cc1", "stim-category-picker", null, listOf("cat-stimulus-old", "cat-stimulus-not-linked")))
         assertTrue(store.setStimulusCategories("cc1", "stim-category-picker", null, listOf("cat-stimulus-old", "cat-stimulus-new")))
-        assertEquals(listOf("cat-stimulus-old", "cat-stimulus-new"), db.chapterCqDataDao().stimulusCategoryIds("stim-category-picker").sorted())
+        assertEquals(listOf("cat-stimulus-old", "cat-stimulus-new").sorted(), db.chapterCqDataDao().stimulusCategoryIds("stim-category-picker").sorted())
 
         // Public editor save has no archived-ID override; it cannot spoof the internal copy allowlist.
         val newQuestionWithArchivedCategory = store.saveGroup(

@@ -1078,6 +1078,7 @@ abstract class ChapterCqDataDao {
                 check(saveQuestionBundleBody(
                     q, bundle.solutionParts, bundle.questionBoards, bundle.questionCategories,
                     allowArchivedQuestionCategoryIds = allowArchivedQuestionCategoryIds,
+                    allowArchivedBoardCodes = allowArchivedBoardCodes,
                 )) {
                     "Chapter_CQ question bundle was rejected"
                 }
@@ -1209,6 +1210,8 @@ abstract class ChapterCqDataDao {
         boards: List<ChapterCqQuestionBoardsEntity>,
         categories: List<ChapterCqQuestionCategoryLinksEntity>,
         allowArchivedQuestionCategoryIds: Set<String> = emptySet(),
+        /** Archived board codes a deliberate copy may preserve (same rule as the outer bundle validation). */
+        allowArchivedBoardCodes: Set<String> = emptySet(),
     ): Boolean {
         if (chapterExists(question.chapterId) == 0) return false
         if (!question.marks.isFinite() || question.marks <= 0.0 || question.subquestionLabel !in setOf("ক", "খ", "গ", "ঘ")) return false
@@ -1218,7 +1221,11 @@ abstract class ChapterCqDataDao {
         val existing = question(question.questionId)
         if (existing != null && existing.chapterId != question.chapterId) return false
         // Existing archived references may be retained while editing, but an archived reference cannot be newly assigned.
-        if (boards.any { activeBoard(it.boardCode) == 0 && boardAlreadyLinked(question.questionId, it.boardCode, it.year) == 0 }) return false
+        if (boards.any {
+                activeBoard(it.boardCode) == 0 &&
+                    (it.boardCode !in allowArchivedBoardCodes || boardExists(it.boardCode) != 1) &&
+                    boardAlreadyLinked(question.questionId, it.boardCode, it.year) == 0
+            }) return false
         if (categories.any {
                 activeCategory(it.categoryId) == 0 &&
                     (it.categoryId !in allowArchivedQuestionCategoryIds || chapterCategoryExists(it.categoryId) != 1) &&
