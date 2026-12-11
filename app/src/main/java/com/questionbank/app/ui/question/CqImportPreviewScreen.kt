@@ -83,7 +83,14 @@ fun CqImportPreviewScreen(
     viewModel: CqImportViewModel,
     imagePipeline: ImagePipeline,
     onBack: () -> Unit,
+    /** Plan P4: the picture namespace of the import target. Required, so a caller cannot forget it and get Type CQ's by default. */
+    imageScope: ImageScope,
     onEditQuestion: (Int) -> Unit = {},
+    /** Plan P4: the words of the target (Type: topic, default; Chapter: \"অধ্যায়\" / \"অধ্যায়ে\"). */
+    containerLabel: String = "টপিক",
+    containerLocative: String = "টপিকে",
+    /** Plan P4: the name of the target chapter, shown on the page so the person sees where the questions go. null = no line (Type). */
+    destinationName: String? = null,
 ) {
     val context = LocalContext.current
     val state by viewModel.state.collectAsState()
@@ -138,6 +145,10 @@ fun CqImportPreviewScreen(
                         onRemoveQuestion = viewModel::removeQuestion, onRestoreQuestion = viewModel::restoreQuestion,
                         onEditQuestion = onEditQuestion, onRevertEdit = viewModel::revertEdit,
                         onDismissResult = viewModel::dismissResult,
+                        imageScope = imageScope,
+                        containerLabel = containerLabel,
+                        containerLocative = containerLocative,
+                        destinationName = destinationName,
                     )
                 }
             }
@@ -209,6 +220,10 @@ private fun ReadyBody(
     onEditQuestion: (Int) -> Unit,
     onRevertEdit: (Int) -> Unit,
     onDismissResult: () -> Unit,
+    imageScope: ImageScope,
+    containerLabel: String,
+    containerLocative: String,
+    destinationName: String?,
 ) {
     // Running number over the cards, so a question without a stimulus (one card per block) still counts every card.
     val firstNumber = remember(state.items) {
@@ -244,7 +259,7 @@ private fun ReadyBody(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            item(key = "summary") { SummaryBlock(state, onOtherFile, onDismissResult) }
+            item(key = "summary") { SummaryBlock(state, onOtherFile, onDismissResult, containerLabel, containerLocative, destinationName) }
             if (state.newBoards.isNotEmpty()) {
                 item(key = "newBoards") { NewBoardsPanel(state, onAddBoard, onMapBoard, onDropBoard, onUndoBoard) }
             }
@@ -256,6 +271,7 @@ private fun ReadyBody(
                     state.items[i], firstNumber[i], state, imagePipeline,
                     formulaWarnings[state.items[i].draft.source.index].orEmpty(),
                     onRemoveQuestion, onEditQuestion, onRevertEdit,
+                    imageScope, containerLocative,
                 )
             }
         }
@@ -263,7 +279,14 @@ private fun ReadyBody(
 }
 
 @Composable
-private fun SummaryBlock(state: ImportPageState.Ready, onOtherFile: () -> Unit, onDismissResult: () -> Unit) {
+private fun SummaryBlock(
+    state: ImportPageState.Ready,
+    onOtherFile: () -> Unit,
+    onDismissResult: () -> Unit,
+    containerLabel: String,
+    containerLocative: String,
+    destinationName: String?,
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
@@ -272,10 +295,13 @@ private fun SummaryBlock(state: ImportPageState.Ready, onOtherFile: () -> Unit, 
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(importSummaryLine(state.counts), fontWeight = FontWeight.SemiBold)
             Text("ফাইল: ${state.jsonName}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (!destinationName.isNullOrBlank()) {
+                Text("গন্তব্য $containerLabel: $destinationName", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            }
             val result = state.result
             if (result == null) {
                 Text(
-                    "নিচের \"যুক্ত করুন\" চাপলে ✓ চিহ্নিত প্রশ্নগুলো এই টপিকে যোগ হবে; ✖ চিহ্নিতগুলো এখানে থেকে যাবে।",
+                    "নিচের \"যুক্ত করুন\" চাপলে ✓ চিহ্নিত প্রশ্নগুলো এই $containerLocative যোগ হবে; ✖ চিহ্নিতগুলো এখানে থেকে যাবে।",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -304,6 +330,8 @@ private fun PreviewItemBlock(
     onRemove: (Int) -> Unit,
     onEdit: (Int) -> Unit,
     onRevert: (Int) -> Unit,
+    imageScope: ImageScope,
+    containerLocative: String,
 ) {
     val red = MaterialTheme.colorScheme.error
     val frame = if (item.canAdd) Modifier else Modifier.border(BorderStroke(2.dp, red), RoundedCornerShape(14.dp)).padding(6.dp)
@@ -335,13 +363,13 @@ private fun PreviewItemBlock(
                 group = group,
                 boards = state.boards,
                 imagePipeline = imagePipeline,
-                imageScope = ImageScope.TYPE_CQ, // P4 will pass the scope of the import target
+                imageScope = imageScope,
             )
         }
         item.errors.forEach { IssueLine(true, it) }
         item.warnings.forEach { IssueLine(false, it) }
         formulaWarnings.forEach { IssueLine(false, it) }
-        state.duplicates[item.draft.source.index]?.let { IssueLine(false, it.message) }
+        state.duplicates[item.draft.source.index]?.let { IssueLine(false, it.messageIn(containerLocative)) }
         if (item.edited) {
             TextButton(onClick = { onRevert(item.draft.source.index) }, contentPadding = PaddingValues(0.dp)) {
                 Text("মূল ফাইলের মতো করুন", fontSize = 12.sp)

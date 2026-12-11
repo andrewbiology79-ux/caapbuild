@@ -83,13 +83,15 @@ data class RemovedItem(val index: Int, val name: String)
  */
 class CqImportViewModel(
     private val repository: TypeCqQuestionRepository,
-    /** The topic the page was opened from (plan 1.4): every question is added there. */
+    /** The topic (Type CQ) or chapter (Chapter CQ, plan P4) the page was opened from (plan 1.4): every question is added there. */
     private val topicId: String,
     /** Imports one folder picture into the app's image store and returns its image id ([ImagePipeline.importImage] with sha256 reuse in the app). */
     private val importPicture: suspend (File) -> String = { error("ছবি আমদানির ব্যবস্থা দেওয়া হয়নি") },
     private val folder: File = CqImportFolder.defaultFolder(),
     private val isReadable: (File) -> Boolean = { it.length() > 0L },
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    /** Plan P4: the failure text for a container that is gone (Type: topic, default; Chapter: "অধ্যায়টি আর পাওয়া যাচ্ছে না।"). */
+    private val containerMissingText: String = "টপিকটি আর পাওয়া যাচ্ছে না।",
 ) : ViewModel() {
 
     private sealed interface Read {
@@ -262,6 +264,7 @@ class CqImportViewModel(
                     withContext(io) { importPicture(file) }
                 },
                 save = { input -> repository.saveGroup(input) },
+                containerMissingText = containerMissingText,
             )
             var report: ImportSaveReport? = null
             try {

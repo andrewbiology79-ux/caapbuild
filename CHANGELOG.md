@@ -1,3 +1,11 @@
+## P4 — folder import into a Chapter (plan v3.44)
+* `CqScopeSpec.CHAPTER.enabledMenuActions` gets `folder_import`: Chapter and Type now have the same ⋮ menu set. The Chapter list opens the new routes `CHAPTER_CQ_IMPORT` / `CHAPTER_CQ_IMPORT_EDIT`.
+* Same `CqImportViewModel`, `CqImportPreviewScreen`, `QuestionEditorScreen` as Type. The Chapter route passes every Chapter value: `ChapterCqQuestionRepositoryAdapter`, `chapterId`, `ImageScope.CHAPTER_CQ` (folder pictures), `CqScopeSpec.CHAPTER`, Chapter categories/question types, `addChapterCategory`, wording "অধ্যায়".
+* `CqImportPreviewScreen`: `imageScope` is now required (no default); new `containerLabel`/`containerLocative`/`destinationName`. Chapter shows "গন্তব্য অধ্যায়: <name>". The Type route passes `TYPE_CQ` explicitly and has no destination line.
+* `CqImportSaver` / `CqImportViewModel`: `containerMissingText` (default = Type's text). `DuplicateKind.messageIn(locative)` for the duplicate warning; `message` is unchanged for Type.
+* AI Instruction and Sample JSON checked: no app-level "topic" wording, so unchanged.
+* New tests: `ChapterCqImportSaveTest` T11-1..T11-6 (instrumented), three cases in `CqImportSaverTest`, changed `CqScopeSpecTest` (JVM). NOT RUN here (no Gradle). P3 is also still waiting for its CI run. Plan is `Chapter_CQ_Like_Type_CQ_Plan_v3_44.txt`.
+
 ## P3 — copy, cut, paste, duplicate in the Chapter list (plan v3.43)
 * CI run #190 recorded: unit 808/808, instrumented 306/306 → P2b closed in code.
 * `CqScopeSpec.CHAPTER.enabledMenuActions` now has duplicate, copy, cut, paste; behaviour is the shared `QuestionListViewModel.pasteCards` (same as Type). `CqListProfile.cutSourceKept` gives Chapter a correct cut-failure message.
@@ -9,12 +17,12 @@
 * New `CqListProfile` (TYPE = today's behaviour; CHAPTER = "অধ্যায়" wording + K1 clipboard cleanup on delete, K2 stale clipboard pruning, K3 background search/sort, K4 correct delete-failure text).
 * G9 selected counter = all lists (like Type). G10 Chapter editor/edit hand saved-count/edited messages to the list entry by route. G11 breadcrumb: subject → subject list. S2 "open detail" removed from the Chapter card menu.
 * Visible changes to check on the phone: filter sheet now shows the question-type selector for Chapter; ⋮ menu is Type's (copy/cut/paste/folder greyed until P3/P4).
-* New tests: `CqListProfileTest` (JVM), `QuestionListViewModelChapterScopeTest` (instrumented). NOT RUN here (no Gradle). Plan is `Chapter_CQ_Like_Type_CQ_Plan_v3_43.txt`.
+* New tests: `CqListProfileTest` (JVM), `QuestionListViewModelChapterScopeTest` (instrumented). NOT RUN here (no Gradle). Plan is `Chapter_CQ_Like_Type_CQ_Plan_v3_44.txt`.
 
 ## Plan step P2a (part 2) — list ViewModel takes a breadcrumb flow
 
 * `QuestionListViewModel` no longer takes `TypeCqHierarchyRepository`; it takes `crumbsFlow` and exposes `crumbs`. The screen reads the breadcrumb labels and the current container id from it. Type passes `TypeCqHierarchySource`.
-* New instrumented Type regression test `QuestionListViewModelScopeTest` (breadcrumb, copy-paste, cut-paste, wrong-scope clipboard refused). Not run here. Plan is `Chapter_CQ_Like_Type_CQ_Plan_v3_43.txt`.
+* New instrumented Type regression test `QuestionListViewModelScopeTest` (breadcrumb, copy-paste, cut-paste, wrong-scope clipboard refused). Not run here. Plan is `Chapter_CQ_Like_Type_CQ_Plan_v3_44.txt`.
 
 ## Plan step P2a (part 1) — shared list made scope-aware; Type behaviour unchanged
 

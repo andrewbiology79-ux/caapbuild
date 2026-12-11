@@ -14,13 +14,16 @@ class CqScopeSpecTest {
         assertEquals(true, CqScopeSpec.CHAPTER.hasStimulusCategories)
         assertEquals(com.questionbank.app.media.ImageScope.TYPE_CQ, CqScopeSpec.TYPE.imageScope)
         assertEquals(com.questionbank.app.media.ImageScope.CHAPTER_CQ, CqScopeSpec.CHAPTER.imageScope)
-        // Plan P3: Chapter has copy, cut, paste and duplicate like Type; folder import comes with P4.
-        assertEquals(setOf("select", "delete", "duplicate", "copy", "cut", "paste"), CqScopeSpec.CHAPTER.enabledMenuActions)
+        // Plan P3 + P4: Chapter has copy, cut, paste, duplicate and folder import like Type: the same full menu.
+        assertEquals(setOf("select", "delete", "duplicate", "copy", "cut", "paste", "folder_import"), CqScopeSpec.CHAPTER.enabledMenuActions)
+        assertEquals(CqScopeSpec.TYPE.enabledMenuActions, CqScopeSpec.CHAPTER.enabledMenuActions)
         assertEquals(true, "copy" in CqScopeSpec.CHAPTER.enabledMenuActions)
         assertEquals(true, "cut" in CqScopeSpec.CHAPTER.enabledMenuActions)
         assertEquals(true, "paste" in CqScopeSpec.CHAPTER.enabledMenuActions)
         assertEquals(true, "duplicate" in CqScopeSpec.CHAPTER.enabledMenuActions)
-        assertEquals(false, "folder_import" in CqScopeSpec.CHAPTER.enabledMenuActions)
+        assertEquals(true, "folder_import" in CqScopeSpec.CHAPTER.enabledMenuActions)
+        // The only thing Chapter does not have is the topic level, so no multi-topic import.
+        assertEquals(false, CqScopeSpec.CHAPTER.hasMultiTopicImport)
         assertEquals("topic-7", CqScopeSpec.TYPE.newDraftOwnerId("topic-7"))
         assertEquals("new:chapter-7", CqScopeSpec.CHAPTER.newDraftOwnerId("chapter-7"))
         assertEquals("edit:s-stimulus-1", CqScopeSpec.TYPE.editDraftOwnerId("s-stimulus-1"))

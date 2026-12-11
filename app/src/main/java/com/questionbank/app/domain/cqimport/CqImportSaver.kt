@@ -61,6 +61,8 @@ class CqImportSaver(
     private val catalogCodes: suspend () -> Set<String>,
     private val importImage: suspend (key: String) -> String,
     private val save: suspend (QuestionGroupInput) -> SaveResult,
+    /** Plan P4: what a missing container is called in the failure text. Default = Type CQ's text; Chapter CQ passes "অধ্যায়টি আর পাওয়া যাচ্ছে না।". */
+    private val containerMissingText: String = "টপিকটি আর পাওয়া যাচ্ছে না।",
 ) {
     private val importedIds = HashMap<String, String>()
 
@@ -118,7 +120,7 @@ class CqImportSaver(
             SaveResult.Empty -> failed("কোনো দাগে প্রশ্নের লেখা নেই।")
             is SaveResult.MissingQuestionText -> failed("${result.label.letter}) এর উত্তর লেখা আছে, কিন্তু প্রশ্ন খালি।")
             is SaveResult.TooLong -> failed("${result.field} অনেক বড়।")
-            SaveResult.TopicMissing -> failed("টপিকটি আর পাওয়া যাচ্ছে না।")
+            SaveResult.TopicMissing -> failed(containerMissingText)
             is SaveResult.Failed -> failed(SaveFailureText.explain(result.reason))
         }
     }
@@ -133,7 +135,14 @@ class CqImportSaver(
 /** Where a possible duplicate was found (findings RISK 7). Only a warning: the question can still be added (plan Q৩). */
 enum class DuplicateKind(val message: String) {
     IN_TOPIC("এই টপিকে একই লেখার প্রশ্ন আগে থেকেই আছে বলে মনে হচ্ছে।"),
-    IN_FILE("ফাইলের আরেকটি প্রশ্নের সাথে লেখা হুবহু এক।"),
+    IN_FILE("ফাইলের আরেকটি প্রশ্নের সাথে লেখা হুবহু এক।");
+
+    /**
+     * Plan P4: the same warning for a container with another name. [containerLocative] is "টপিকে" (Type, = [message]) or "অধ্যায়ে" (Chapter).
+     * [IN_FILE] does not name a container and is returned as it is.
+     */
+    fun messageIn(containerLocative: String): String =
+        if (this == IN_TOPIC) "এই $containerLocative একই লেখার প্রশ্ন আগে থেকেই আছে বলে মনে হচ্ছে।" else message
 }
 
 /**

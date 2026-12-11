@@ -136,6 +136,8 @@ object Routes {
     const val CHAPTER_CQ_EDITOR = "chapter_cq/subjects/{subjectId}/chapters/{chapterId}/questions/new"
     const val CHAPTER_CQ_EDIT = "chapter_cq/subjects/{subjectId}/chapters/{chapterId}/questions/edit/{groupKey}"
     const val CHAPTER_CQ_DETAIL = "chapter_cq/subjects/{subjectId}/chapters/{chapterId}/questions/detail/{groupKey}"
+    const val CHAPTER_CQ_IMPORT = "chapter_cq/subjects/{subjectId}/chapters/{chapterId}/questions/import"
+    const val CHAPTER_CQ_IMPORT_EDIT = "chapter_cq/subjects/{subjectId}/chapters/{chapterId}/questions/import/edit/{index}"
     const val FILTER_HOME = "filter/home"
     /** The current working global search, reached from the ⋮ menu of the design-only Filter window. */
     const val FILTER_CURRENT = "filter/current"
@@ -183,6 +185,8 @@ object Routes {
     fun chapterCqEditor(subjectId: String, chapterId: String) = "chapter_cq/subjects/$subjectId/chapters/$chapterId/questions/new"
     fun chapterCqEdit(subjectId: String, chapterId: String, groupKey: String) = "chapter_cq/subjects/$subjectId/chapters/$chapterId/questions/edit/$groupKey"
     fun chapterCqDetail(subjectId: String, chapterId: String, groupKey: String) = "chapter_cq/subjects/$subjectId/chapters/$chapterId/questions/detail/$groupKey"
+    fun chapterCqImport(subjectId: String, chapterId: String) = "chapter_cq/subjects/$subjectId/chapters/$chapterId/questions/import"
+    fun chapterCqImportEdit(subjectId: String, chapterId: String, index: Int) = "chapter_cq/subjects/$subjectId/chapters/$chapterId/questions/import/edit/$index"
 }
 
 private val SUBJECT_LABELS = HierarchyLabels(
@@ -239,7 +243,7 @@ fun AppNavHost() {
     val currentDestination = backStackEntry?.destination
     val currentRoute = currentDestination?.route
     // The editor is full screen: more room for typing, and no tab switch in the middle of a question.
-    val showBottomBar = currentRoute != Routes.QUESTION_EDITOR && currentRoute != Routes.QUESTION_EDIT && currentRoute != Routes.QUESTION_IMPORT && currentRoute != Routes.QUESTION_IMPORT_EDIT && currentRoute != Routes.CHAPTER_CQ_EDITOR && currentRoute != Routes.CHAPTER_CQ_EDIT && currentRoute != Routes.CHAPTER_CQ_DETAIL
+    val showBottomBar = currentRoute != Routes.QUESTION_EDITOR && currentRoute != Routes.QUESTION_EDIT && currentRoute != Routes.QUESTION_IMPORT && currentRoute != Routes.QUESTION_IMPORT_EDIT && currentRoute != Routes.CHAPTER_CQ_EDITOR && currentRoute != Routes.CHAPTER_CQ_EDIT && currentRoute != Routes.CHAPTER_CQ_DETAIL && currentRoute != Routes.CHAPTER_CQ_IMPORT && currentRoute != Routes.CHAPTER_CQ_IMPORT_EDIT
 
     // Back at the very first screen asks before leaving (design 39.3).
     var showExitDialog by rememberSaveable { mutableStateOf(false) }
@@ -575,6 +579,7 @@ fun AppNavHost() {
                         viewModel = vm,
                         imagePipeline = container.imagePipeline,
                         onBack = { navController.popBackStack() },
+                        imageScope = com.questionbank.app.media.ImageScope.TYPE_CQ,
                         onEditQuestion = { index -> navController.navigate(Routes.questionImportEdit(topicId, index)) },
                     )
                 }
@@ -895,6 +900,7 @@ fun AppNavHost() {
                         edited = edited,
                         onEditedShown = { entry.savedStateHandle[Routes.EDITED_KEY] = false },
                         onAdd = { navController.navigate(Routes.chapterCqEditor(subjectId, chapterId)) },
+                        onCreateFromFolder = { navController.navigate(Routes.chapterCqImport(subjectId, chapterId)) },
                         onEdit = { group -> QuestionGroupKey.of(group)?.let { navController.navigate(Routes.chapterCqEdit(subjectId, chapterId, it)) } },
                         onDelete = vm::deleteGroup,
                         onCopy = vm::duplicateGroup,
@@ -1040,6 +1046,142 @@ fun AppNavHost() {
                         onBack = { navController.popBackStack() },
                         imageScope = CqScopeSpec.CHAPTER.imageScope,
                     )
+                }
+                // Plan P4: "ফোল্ডার থেকে প্রশ্ন তৈরি কর" for a chapter. The same CqImportViewModel / CqImportPreviewScreen / QuestionEditorScreen as Type;
+                // every Chapter value is passed here, so none of Type's defaults can get in: repository, container id, picture namespace, words, categories.
+                composable(
+                    route = Routes.CHAPTER_CQ_IMPORT,
+                    arguments = listOf(
+                        navArgument("subjectId") { type = NavType.StringType },
+                        navArgument("chapterId") { type = NavType.StringType },
+                    ),
+                ) { entry ->
+                    val subjectId = entry.arguments?.getString("subjectId").orEmpty()
+                    val chapterId = entry.arguments?.getString("chapterId").orEmpty()
+                    val hierarchy = remember(subjectId, chapterId) { ChapterCqHierarchySource(container.chapterCq, subjectId, chapterId) }
+                    val repository = remember(chapterId) {
+                        ChapterCqQuestionRepositoryAdapter(
+                            store = container.chapterCqQuestionStore,
+                            searchStore = container.chapterCqQuestionStore,
+                            clipboardStore = container.chapterCqQuestionStore,
+                            categoryStore = container.chapterCqQuestionStore,
+                            hierarchy = hierarchy,
+                        )
+                    }
+                    val vm: CqImportViewModel = viewModel(
+                        key = "chapter-cq-import-$chapterId",
+                        factory = CqImportViewModel.factory {
+                            CqImportViewModel(
+                                repository = repository,
+                                topicId = chapterId,
+                                // A folder picture goes through the normal image import into the CHAPTER namespace; the same picture (same sha256) is stored once.
+                                importPicture = { file ->
+                                    container.imagePipeline.importImage(
+                                        android.net.Uri.fromFile(file),
+                                        CqScopeSpec.CHAPTER.imageScope,
+                                        reuseSameDigest = true,
+                                    )
+                                },
+                                isReadable = ImportStorageAccess::isDecodableImage,
+                                containerMissingText = "অধ্যায়টি আর পাওয়া যাচ্ছে না।",
+                            )
+                        }
+                    )
+                    val chapterNameFlow = remember(subjectId, chapterId) {
+                        container.chapterCq.observeChapters(subjectId).map { rows ->
+                            rows.firstOrNull { it.chapterId == chapterId }?.name
+                        }
+                    }
+                    val chapterName by chapterNameFlow.collectAsState(initial = null)
+                    CqImportPreviewScreen(
+                        viewModel = vm,
+                        imagePipeline = container.imagePipeline,
+                        onBack = { navController.popBackStack() },
+                        imageScope = CqScopeSpec.CHAPTER.imageScope,
+                        onEditQuestion = { index -> navController.navigate(Routes.chapterCqImportEdit(subjectId, chapterId, index)) },
+                        containerLabel = "অধ্যায়",
+                        containerLocative = "অধ্যায়ে",
+                        destinationName = chapterName,
+                    )
+                }
+
+                // The editor opened on one preview question. It writes nothing to the database; "save" hands the edited draft back to the import page.
+                composable(
+                    route = Routes.CHAPTER_CQ_IMPORT_EDIT,
+                    arguments = listOf(
+                        navArgument("subjectId") { type = NavType.StringType },
+                        navArgument("chapterId") { type = NavType.StringType },
+                        navArgument("index") { type = NavType.IntType },
+                    ),
+                ) { entry ->
+                    val subjectId = entry.arguments?.getString("subjectId").orEmpty()
+                    val chapterId = entry.arguments?.getString("chapterId").orEmpty()
+                    val index = entry.arguments?.getInt("index") ?: 0
+                    val importEntry = remember(entry) { runCatching { navController.getBackStackEntry(Routes.CHAPTER_CQ_IMPORT) }.getOrNull() }
+                    if (importEntry == null) {
+                        androidx.compose.runtime.LaunchedEffect(Unit) { navController.popBackStack() }
+                    } else {
+                        val importVm: CqImportViewModel = viewModel(viewModelStoreOwner = importEntry, key = "chapter-cq-import-$chapterId")
+                        val importState by importVm.state.collectAsState()
+                        val initial = remember(entry) { importVm.draftOf(index) }
+                        if (initial == null) {
+                            androidx.compose.runtime.LaunchedEffect(Unit) { navController.popBackStack() }
+                        } else {
+                            val hierarchy = remember(subjectId, chapterId) { ChapterCqHierarchySource(container.chapterCq, subjectId, chapterId) }
+                            val repository = remember(chapterId) {
+                                ChapterCqQuestionRepositoryAdapter(
+                                    store = container.chapterCqQuestionStore,
+                                    searchStore = container.chapterCqQuestionStore,
+                                    clipboardStore = container.chapterCqQuestionStore,
+                                    categoryStore = container.chapterCqQuestionStore,
+                                    hierarchy = hierarchy,
+                                )
+                            }
+                            val questionTypesFlow = remember(chapterId) {
+                                container.chapterCqQuestionStore.observeQuestionTypes().map(CqLegacyEntityBridge::questionTypes)
+                            }
+                            val categoriesFlow = remember(chapterId) {
+                                container.chapterCqQuestionStore.observeCategories().map(CqLegacyEntityBridge::categories)
+                            }
+                            val vm: QuestionEditorViewModel = viewModel(
+                                key = "chapter-cq-import-edit-$chapterId-$index",
+                                factory = QuestionEditorViewModel.factory {
+                                    QuestionEditorViewModel(
+                                        topicId = chapterId,
+                                        repository = repository,
+                                        draftScope = container.appScope,
+                                        questionTypesFlow = questionTypesFlow,
+                                        categoriesFlow = categoriesFlow,
+                                        addCategoryAction = { name -> container.categories.addChapterCategory(name) },
+                                        importEdit = ImportEditSession(initial) { edited -> importVm.applyEdit(index, edited) },
+                                        scopeSpec = CqScopeSpec.CHAPTER,
+                                        editorHierarchyIds = listOf(subjectId, chapterId),
+                                    )
+                                }
+                            )
+                            val chapterNameFlow = remember(subjectId, chapterId) {
+                                container.chapterCq.observeChapters(subjectId).map { rows ->
+                                    rows.firstOrNull { it.chapterId == chapterId }?.name
+                                }
+                            }
+                            val chapterName by chapterNameFlow.collectAsState(initial = null)
+                            androidx.compose.runtime.CompositionLocalProvider(
+                                LocalImportImageFiles provides ((importState as? ImportPageState.Ready)?.imageFiles ?: emptyMap()),
+                            ) {
+                                QuestionEditorScreen(
+                                    viewModel = vm,
+                                    imagePipeline = container.imagePipeline,
+                                    topicName = chapterName,
+                                    onSaved = { navController.popBackStack() },
+                                    onBack = { navController.popBackStack() },
+                                    importAiNotes = remember(entry) { importVm.aiNotesOf(index) },
+                                    imageScope = CqScopeSpec.CHAPTER.imageScope,
+                                    containerLabel = "অধ্যায়",
+                                    containerLocative = "অধ্যায়ে",
+                                )
+                            }
+                        }
+                    }
                 }
                 composable(
                     route = Routes.CHAPTER_CQ_DETAIL,

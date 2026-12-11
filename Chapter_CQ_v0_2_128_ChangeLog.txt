@@ -12,3 +12,5 @@ Part 3A (H + I1 + I2) verification fixes:
 5. New static gate scripts/check_chapter_cq_part3a.py; the two older gates updated to v0.2.128 identity. All three PASS.
 
 versionName 0.2.128-chapter-cq-part3a-chunking-fixes · versionCode 133 · Room schema 3 (unchanged)
+
+Plan step P4 (plan v3.44): folder import into a Chapter. See CHANGELOG.md, section "P4". Version unchanged (0.2.128 / 133, Room schema 3).

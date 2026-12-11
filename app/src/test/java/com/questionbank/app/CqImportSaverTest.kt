@@ -69,6 +69,15 @@ class CqImportSaverTest {
             },
             save = { input -> saved += input; saveResult(input) },
         )
+
+        /** Plan P4: the saver with the Chapter wording for a container that is gone. */
+        fun chapterSaver() = CqImportSaver(
+            topicId = "chapter-1",
+            catalogCodes = { catalog },
+            importImage = { key -> imported += key; "img_$key" },
+            save = { input -> saved += input; saveResult(input) },
+            containerMissingText = "অধ্যায়টি আর পাওয়া যাচ্ছে না।",
+        )
     }
 
     private fun run(fakes: Fakes, vararg items: PreviewItem): ImportSaveReport = runBlocking { fakes.saver().run(items.toList()) }
@@ -148,6 +157,28 @@ class CqImportSaverTest {
             val failure = report.outcomes.single() as ImportItemOutcome.Failed
             assertTrue(failure.reason.any { it in '\u0980'..'\u09FF' })
         }
+    }
+
+    @Test fun aMissingContainerSaysTopicForTypeAndChapterForChapter() {
+        val fakes = Fakes(saveResult = { SaveResult.TopicMissing })
+        val q = item(1, listOf(sub(CqLabel.KA)))
+        val type = run(fakes, q).outcomes.single() as ImportItemOutcome.Failed
+        assertEquals("টপিকটি আর পাওয়া যাচ্ছে না।", type.reason)
+
+        val chapter = runBlocking { fakes.chapterSaver().run(listOf(q)) }.outcomes.single() as ImportItemOutcome.Failed
+        assertEquals("অধ্যায়টি আর পাওয়া যাচ্ছে না।", chapter.reason)
+    }
+
+    @Test fun theSavedGroupCarriesTheContainerIdItWasGiven() {
+        val fakes = Fakes()
+        runBlocking { fakes.chapterSaver().run(listOf(item(1, listOf(sub(CqLabel.KA))))) }
+        assertEquals(listOf("chapter-1"), fakes.saved.map { it.topicId })
+    }
+
+    @Test fun theDuplicateWarningNamesTheContainerButTypeKeepsItsText() {
+        assertEquals(DuplicateKind.IN_TOPIC.message, DuplicateKind.IN_TOPIC.messageIn("টপিকে"))
+        assertEquals("এই অধ্যায়ে একই লেখার প্রশ্ন আগে থেকেই আছে বলে মনে হচ্ছে।", DuplicateKind.IN_TOPIC.messageIn("অধ্যায়ে"))
+        assertEquals(DuplicateKind.IN_FILE.message, DuplicateKind.IN_FILE.messageIn("অধ্যায়ে"))
     }
 
     @Test fun aBoardThatLeftTheCatalogFailsTheQuestionBeforeAnyPictureIsImported() {
