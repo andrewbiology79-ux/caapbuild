@@ -1,3 +1,6 @@
+## Plan v3.49 (P5c T5-2)
+- New instrumented ChapterCqListScreenSmokeTest: shared QuestionListScreen in Chapter scope shows own cards/breadcrumb only. PLAN_TEXT = v3_49. CI NOT RUN.
+
 ## Plan v3.48 (P5c rest)
 - G23: Chapter updateGroup now names why a refused edit was refused (missing stimulus/solution image, missing chapter), like Type CQ. Read-only checks after the refusal; nothing written.
 - G24: closed by reading. Chapter has one canonical edit-draft key (legacy edit-draft calls are no-ops), removed in the save transaction.

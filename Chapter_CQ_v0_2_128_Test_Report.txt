@@ -40,3 +40,5 @@ UPDATE 2026-12-12 (plan v3.48, step P5c rest): owner reports CI and instrumented
 New changes: ChapterCqQuestionStoreImpl.explainUpdateRefusal (G23), ChapterCqUpdateRefusalTest (G23 + G24 pins, instrumented). G24 closed by reading: Chapter has one draft key.
 PASS (static only, run here): the three scripts/check_chapter_cq_*.py gates. NOT RUN: Gradle/Kotlin compile, JVM and instrumented tests, APK, phone checks (no network / SDK here).
 Status: NOT RELEASE-READY. Open: T5-2, UI performance on phone, P6.
+
+UPDATE 2026-12-12 (plan v3.49): owner reports CI + instrumented clean for v3.48. New: ChapterCqListScreenSmokeTest (T5-2). Static gates only; compile/tests NOT RUN. Status: NOT RELEASE-READY. Open: phone checks, UI performance, P6.
