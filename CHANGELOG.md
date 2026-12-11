@@ -1,3 +1,8 @@
+## P5a — parity list and missing tests (plan v3.45)
+* New plan section 39.9: the Type-vs-Chapter parity list (read from `AppNavHost`, `CqScopeSpec` and the shared screens). One real mismatch found and fixed: `CqScopeSpec.CHAPTER.showQuestionTypeSelector` was a stale `false` (the shared filter sheet already shows the selector for Chapter since P2b); now `true`, `CqScopeSpecTest` changed. Visible behaviour is unchanged.
+* New tests: `ChapterCqSearchTest` T6-1..T6-6 (hashtag, AND + prefix, hashtag-only and mixed, stimulus match, board/year filter + search, same word in two chapters) and NoTerms; `ChapterCqDraftCodecSafetyTest` T8-1 (old/wrong/broken draft JSON decodes to null; draft round trip). Both instrumented (org.json is a stub on the JVM classpath). NOT RUN here (no Gradle).
+* Still open in P5: P5b (T7-1..3, T8-2..4, T10-1..3) and P5c (updateGroup line comparison, 1200/5000-card performance). P3 and P4 still wait for their CI run. App version unchanged. Plan is `Chapter_CQ_Like_Type_CQ_Plan_v3_45.txt`.
+
 ## P4 — folder import into a Chapter (plan v3.44)
 * `CqScopeSpec.CHAPTER.enabledMenuActions` gets `folder_import`: Chapter and Type now have the same ⋮ menu set. The Chapter list opens the new routes `CHAPTER_CQ_IMPORT` / `CHAPTER_CQ_IMPORT_EDIT`.
 * Same `CqImportViewModel`, `CqImportPreviewScreen`, `QuestionEditorScreen` as Type. The Chapter route passes every Chapter value: `ChapterCqQuestionRepositoryAdapter`, `chapterId`, `ImageScope.CHAPTER_CQ` (folder pictures), `CqScopeSpec.CHAPTER`, Chapter categories/question types, `addChapterCategory`, wording "অধ্যায়".

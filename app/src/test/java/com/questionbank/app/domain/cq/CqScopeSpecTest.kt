@@ -9,7 +9,8 @@ class CqScopeSpecTest {
         assertEquals(CqScopeSpec.TYPE_CQ, CqScopeSpec.TYPE.scopeId)
         assertEquals(CqScopeSpec.CHAPTER_CQ, CqScopeSpec.CHAPTER.scopeId)
         assertEquals(true, CqScopeSpec.TYPE.showQuestionTypeSelector)
-        assertEquals(false, CqScopeSpec.CHAPTER.showQuestionTypeSelector)
+        // P5 (G21): Chapter shows the question-type selector in the filter sheet like Type.
+        assertEquals(true, CqScopeSpec.CHAPTER.showQuestionTypeSelector)
         assertEquals(true, CqScopeSpec.TYPE.hasStimulusCategories)
         assertEquals(true, CqScopeSpec.CHAPTER.hasStimulusCategories)
         assertEquals(com.questionbank.app.media.ImageScope.TYPE_CQ, CqScopeSpec.TYPE.imageScope)

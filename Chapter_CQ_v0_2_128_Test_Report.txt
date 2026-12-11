@@ -1,7 +1,7 @@
 QuestionBank Chapter CQ v0.2.128 — Test / Verification Report (plan steps P1 + P2a part 1)
 Date: 2026-12-11
 Source ZIP: QuestionBank_v0_2_128_ChapterCQ_Part3A_Chunking_Fixes.zip (contents changed by plan step P1; version unchanged)
-Plan: Chapter_CQ_Like_Type_CQ_Plan_v3_44.txt
+Plan: Chapter_CQ_Like_Type_CQ_Plan_v3_45.txt
 versionName: 0.2.128-chapter-cq-part3a-chunking-fixes · versionCode 133 · Room schema 3 (unchanged)
 
 PASS (static only, run here):

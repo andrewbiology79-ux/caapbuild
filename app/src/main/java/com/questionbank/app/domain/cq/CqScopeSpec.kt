@@ -61,7 +61,8 @@ data class CqScopeSpec(
             draftOwnerType = CHAPTER_CQ,
             editorScope = EditorScope.CHAPTER_CQ,
             screenTitle = "প্রশ্ন",
-            showQuestionTypeSelector = false,
+            // Plan P5 (G21): Chapter's filter sheet shows the question-type selector exactly like Type's (since P2b); the old `false` was stale.
+            showQuestionTypeSelector = true,
             hasStimulusCategories = true,
             hasMultiTopicImport = false,
             enabledMenuActions = setOf("select", "delete", "duplicate", "copy", "cut", "paste", "folder_import"),
