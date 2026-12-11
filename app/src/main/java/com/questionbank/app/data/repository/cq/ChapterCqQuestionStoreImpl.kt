@@ -448,12 +448,42 @@ class ChapterCqQuestionStoreImpl(
                 },
             )
             if (saved) UpdateResult.Updated
-            else UpdateResult.Failed("কার্ডের বর্তমান ডেটা বদলে গেছে বা সংরক্ষণ যাচাই ব্যর্থ হয়েছে")
+            else explainUpdateRefusal(
+                chapterId = containerId,
+                stimulusId = original.stimulusId,
+                stimulusImageIds = snapshot.stimulusImages.orEmpty().map { it.imageId },
+                solutionImageIds = snapshot.solutionPartsByLabel.orEmpty().values.flatten().filter { it.partType == "IMAGE" }.map { it.imageId },
+            )
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
             UpdateResult.Failed(error.message ?: error.javaClass.simpleName)
         }
+    }
+
+    /**
+     * G23: the DAO answers only true/false. Type CQ names the reason when a write is refused; this does the same for a
+     * Chapter, using read-only checks run after the refusal (nothing was written). The last branch is the old generic text.
+     */
+    private suspend fun explainUpdateRefusal(
+        chapterId: String,
+        stimulusId: String?,
+        stimulusImageIds: List<String>,
+        solutionImageIds: List<String?>,
+    ): UpdateResult = try {
+        when {
+            dao.chapterExists(chapterId) != 1 -> UpdateResult.GroupMissing
+            stimulusId != null && dao.stimulusBelongsToChapter(stimulusId, chapterId) != 1 -> UpdateResult.GroupMissing
+            stimulusImageIds.any { dao.imageExists(it) != 1 } ->
+                UpdateResult.Failed("উদ্দীপকের কোনো ছবির তথ্য ডাটাবেজে নেই (ছবির ফাইল মুছে যাওয়ায় এমন হতে পারে)। ছবিটি সরিয়ে আবার যোগ করুন")
+            solutionImageIds.any { it.isNullOrBlank() || dao.imageExists(it) != 1 } ->
+                UpdateResult.Failed("সমাধানের কোনো ছবির তথ্য ডাটাবেজে নেই (ছবির ফাইল মুছে যাওয়ায় এমন হতে পারে)। ছবিটি সরিয়ে আবার যোগ করুন")
+            else -> UpdateResult.Failed("কার্ডের বর্তমান ডেটা বদলে গেছে বা সংরক্ষণ যাচাই ব্যর্থ হয়েছে")
+        }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        UpdateResult.Failed("সংরক্ষণ প্রত্যাখ্যাত হয়েছে, কিন্তু কারণ যাচাই করা যায়নি")
     }
 
     override suspend fun duplicateGroup(containerId: String, groupKey: String): SaveResult =

@@ -1,3 +1,8 @@
+## Plan v3.48 (P5c rest)
+- G23: Chapter updateGroup now names why a refused edit was refused (missing stimulus/solution image, missing chapter), like Type CQ. Read-only checks after the refusal; nothing written.
+- G24: closed by reading. Chapter has one canonical edit-draft key (legacy edit-draft calls are no-ops), removed in the save transaction.
+- New instrumented ChapterCqUpdateRefusalTest. PLAN_TEXT = v3_48. CI NOT RUN.
+
 ## Plan v3.47 (P5c part)
 * Chapter card edit now reports an unknown board by code. Added T9-4 and 1200/5000-card load timing tests. Version unchanged.
 
