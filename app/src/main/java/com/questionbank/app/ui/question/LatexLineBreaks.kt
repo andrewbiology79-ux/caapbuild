@@ -21,10 +21,14 @@ internal sealed interface LatexRenderRun {
     data class Block(val formula: String) : LatexRenderRun
 }
 
+private val LATEX_TOKEN_REGEX = Regex("(\\$\\$[\\s\\S]*?\\$\\$|\\$[^\\$\\n]+?\\$)")
+private val NEWLINE_REGEX = Regex("\r?\n")
+private val WORD_REGEX = Regex("[^ \\t]+[ \\t]*")
+
 /** Matches the legacy RichText convention: ordinary text + $inline$ + $$display$$. */
 internal fun tokenizeLatexText(raw: String): List<LatexSegment> {
     if (raw.isEmpty()) return emptyList()
-    val matcher = Regex("(\\$\\$[\\s\\S]*?\\$\\$|\\$[^\\$\\n]+?\\$)")
+    val matcher = LATEX_TOKEN_REGEX
     val result = mutableListOf<LatexSegment>()
     var cursor = 0
     matcher.findAll(raw).forEach { match ->
@@ -131,7 +135,7 @@ internal sealed interface ProsePiece {
 
 internal fun splitProseForFlow(text: String): List<ProsePiece> {
     if (text.isEmpty()) return emptyList()
-    val parts = text.split(Regex("\r?\n"))
+    val parts = text.split(NEWLINE_REGEX)
     val out = mutableListOf<ProsePiece>()
     parts.forEachIndexed { index, part ->
         if (index > 0) out += ProsePiece.LineBreak
@@ -139,7 +143,7 @@ internal fun splitProseForFlow(text: String): List<ProsePiece> {
             if (index in 1 until parts.lastIndex) out += ProsePiece.BlankLine
             return@forEachIndexed
         }
-        val words = Regex("[^ \\t]+[ \\t]*").findAll(part).map { it.value }.toList()
+        val words = WORD_REGEX.findAll(part).map { it.value }.toList()
         if (words.isEmpty()) {
             out += ProsePiece.Words(part) // only blanks: kept, they are the space between two formulas
         } else {

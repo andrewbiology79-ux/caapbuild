@@ -1,6 +1,7 @@
 package com.questionbank.app.ui.question
 
 import android.content.Context
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -39,19 +40,24 @@ internal suspend fun prefetchFormulas(
     colorArgb: Int,
     density: Float,
     fontScale: Float,
+    isScrolling: () -> Boolean = { false },
 ) {
     val fontSizeDp = formulaFontSizeDp(fontSizeSp, fontScale)
-    for (text in texts) {
-        for (spec in formulaSpecsOf(text)) {
-            currentCoroutineContext().ensureActive()
-            val key = formulaCacheKey(spec.latex, fontSizeDp, spec.displayMode, colorArgb, density, fontScale)
-            if (FormulaBitmapCache.get(key) != null) continue
-            val sizeKey = formulaSizeKey(spec.latex, fontSizeDp, spec.displayMode, density, fontScale)
-            withContext(NonCancellable) {
-                FormulaBitmapRenderer.render(context, spec.latex, fontSizeDp, spec.displayMode, colorArgb, key, sizeKey)
-            }
-            // one frame of room between two drawings, they run on the main thread
-            delay(16)
+    // splitting the texts is plain CPU work: keep it off the main thread
+    val specs = withContext(Dispatchers.Default) { texts.flatMap { formulaSpecsOf(it) } }
+    for (spec in specs) {
+        currentCoroutineContext().ensureActive()
+        // a drawing runs on the main thread, so never start one while the finger or a fling is moving the list
+        while (isScrolling()) delay(100)
+        val key = formulaCacheKey(spec.latex, fontSizeDp, spec.displayMode, colorArgb, density, fontScale)
+        if (FormulaBitmapCache.get(key) != null) continue
+        val sizeKey = formulaSizeKey(spec.latex, fontSizeDp, spec.displayMode, density, fontScale)
+        withContext(NonCancellable) {
+            FormulaBitmapRenderer.render(context, spec.latex, fontSizeDp, spec.displayMode, colorArgb, key, sizeKey)
         }
+        // a few frames of room between two drawings
+        delay(PREFETCH_GAP_MS)
     }
 }
+
+private const val PREFETCH_GAP_MS = 48L

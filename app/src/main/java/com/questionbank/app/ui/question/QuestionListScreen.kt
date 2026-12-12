@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import com.questionbank.app.ui.theme.LocalQuestionBodyTextSize
 import com.questionbank.app.ui.theme.QuestionCardPalette
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.text.KeyboardOptions
@@ -392,7 +393,10 @@ private fun SearchBody(
 }
 
 /** How many cards below the last visible one get their formulas drawn in advance. */
-private const val FORMULA_PREFETCH_AHEAD = 10
+private const val FORMULA_PREFETCH_AHEAD = 5
+
+/** The list must be still this long before the background drawing starts. */
+private const val FORMULA_PREFETCH_IDLE_MS = 400L
 
 @Composable
 internal fun CqCardList(
@@ -417,14 +421,19 @@ internal fun CqCardList(
     LaunchedEffect(page, listState, formulaColor, bodySizeSp, density.density, density.fontScale) {
         snapshotFlow { (listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1) + 1 }
             .collectLatest { next ->
-                snapshotFlow { listState.isScrollInProgress }.first { !it }
+                // start only after the list has been still for a moment (a short pause between two swipes is not "still")
+                while (true) {
+                    snapshotFlow { listState.isScrollInProgress }.first { !it }
+                    delay(FORMULA_PREFETCH_IDLE_MS)
+                    if (!listState.isScrollInProgress) break
+                }
                 val texts = ArrayList<String>()
                 for (i in next until minOf(next + FORMULA_PREFETCH_AHEAD, page.size)) {
                     val group = page[i]
                     texts += group.stimulusText
                     group.subQuestions.forEach { texts += it.text }
                 }
-                prefetchFormulas(context, texts, bodySizeSp, formulaColor, density.density, density.fontScale)
+                prefetchFormulas(context, texts, bodySizeSp, formulaColor, density.density, density.fontScale) { listState.isScrollInProgress }
             }
     }
     LazyColumn(

@@ -1,3 +1,15 @@
+## v0.2.131 (versionCode 136) - cheaper card composition (plan v3.54)
+- Report: even with formula bitmaps cached, scrolling again (and fast scrolling more) shakes. So the cost is putting the cards on the screen, not drawing formulas.
+- Cause found by reading (not profiled): on a line with a formula every word is its own `Text`, and each time a card came back on screen the text was split again (`tokenizeLatexText`, `buildRenderRuns`, `splitProseForFlow`), with the `Regex` objects rebuilt on every call.
+- New `LatexTextCache` (LruCache): text -> render runs (1500) and line -> word pieces (3000), used by `RichLatexText` and `InlineLatexRun`. The three regexes are built once. `asImageBitmap()` of a formula is remembered. Layout and look unchanged.
+- `AppSourceInfo`: ZIP `QuestionBank_v0_2_131_Card_Compose_Cost.zip`, PLAN_TEXT = v3_54. CI NOT RUN. If shaking remains: fewer `Text` nodes per line, and `horizontalScroll` only on wide formulas.
+
+## v0.2.130 (versionCode 135) - gentler formula prefetch (plan v3.53)
+- v0.2.129 passed CI and instrumented tests; card jumping is almost gone. Report: scrolling sometimes feels stuck. Likely cause (not profiled): formulas are drawn on the main thread, so a prefetch that starts in the pause between two swipes can block the next scroll.
+- Prefetch now starts only after the list has been still for 400 ms, and pauses before each formula while the list is moving.
+- Look-ahead 10 -> 5 cards; gap between two drawings 16 -> 48 ms; splitting card text into formulas runs on `Dispatchers.Default`.
+- `AppSourceInfo`: ZIP `QuestionBank_v0_2_130_Formula_Prefetch_Gentler.zip`, PLAN_TEXT = v3_53. CI NOT RUN. If the stutter stays, the cause is not the prefetch (look at `QbPerf` `formula_render` times of visible cards).
+
 ## v0.2.129 (versionCode 134) - question-card jump fix (plan v3.52)
 - Formula sizes are now kept in the app's private folder (`filesDir/formula_sizes_v1.bin`, sizes only, no pictures). A card's first frame after an app restart already reserves the exact formula height, so the text below no longer moves when the formula is drawn.
 - The size key no longer contains the colour, so switching light/dark keeps every known size.
