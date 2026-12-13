@@ -1,3 +1,9 @@
+## Latest source delivery - 0.2.132 (concept feature, step C1-ক: data tables)
+
+Room schema 3 -> 4: six concept tables (Type CQ and Chapter CQ: categories, concepts, parts), `MIGRATION_3_4`, canonical SQL v1_4, 12 CHECK-emulation triggers, entities and DAOs, restore accepts schema 4. No screen changes. The new tables are not written by any code yet. `schemas/4.json` is not in this ZIP: the Room/KSP build creates it (do not write an identity hash by hand); commit the CI-generated file afterwards. Gradle compile, JVM tests and Android tests were NOT RUN here (no Gradle or Kotlin compiler); the SQL was executed on SQLite only. ZIP: `QuestionBank_v0_2_132_Concept_C1a_Data.zip` · Plan: `Concept_Feature_Plan_v5.txt` · versionCode 137.
+
+---
+
 ## Latest Chapter CQ source delivery — 0.2.125 (verification pending)
 
 The full plan/source crosswalk found a fail-open Chapter CQ editor draft-owner guard. Canonical and legacy Chapter CQ owner formats now resolve through `ChapterCqDraftOwnerGuard`; malformed edit keys and unknown Chapter CQ owner formats fail closed. The regression test now calls the resolver directly for missing, malformed and unknown owner IDs.

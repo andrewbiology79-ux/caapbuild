@@ -8,13 +8,18 @@ import androidx.room.migration.Migration
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import com.questionbank.app.data.local.dao.ChapterCqConceptDao
 import com.questionbank.app.data.local.dao.TypeCqChapterDao
+import com.questionbank.app.data.local.dao.TypeCqConceptDao
 import com.questionbank.app.data.local.dao.TypeCqQuestionDao
 import com.questionbank.app.data.local.dao.TypeCqSubjectDao
 import com.questionbank.app.data.local.dao.TypeCqTopicDao
 import com.questionbank.app.data.local.entity.AppMetadataEntity
 import com.questionbank.app.data.local.entity.BoardCatalogEntity
 import com.questionbank.app.data.local.entity.ChapterCqChaptersEntity
+import com.questionbank.app.data.local.entity.ChapterCqConceptCategoriesEntity
+import com.questionbank.app.data.local.entity.ChapterCqConceptPartsEntity
+import com.questionbank.app.data.local.entity.ChapterCqConceptsEntity
 import com.questionbank.app.data.local.entity.ChapterCqImagesEntity
 import com.questionbank.app.data.local.entity.ChapterCqQuestionBoardsEntity
 import com.questionbank.app.data.local.entity.ChapterCqQuestionCategoriesEntity
@@ -36,6 +41,9 @@ import com.questionbank.app.data.local.entity.PaperSectionsEntity
 import com.questionbank.app.data.local.entity.PapersEntity
 import com.questionbank.app.data.local.entity.SchemaMigrationsEntity
 import com.questionbank.app.data.local.entity.TypeCqChaptersEntity
+import com.questionbank.app.data.local.entity.TypeCqConceptCategoriesEntity
+import com.questionbank.app.data.local.entity.TypeCqConceptPartsEntity
+import com.questionbank.app.data.local.entity.TypeCqConceptsEntity
 import com.questionbank.app.data.local.entity.TypeCqImagesEntity
 import com.questionbank.app.data.local.entity.TypeCqQuestionBoardsEntity
 import com.questionbank.app.data.local.entity.TypeCqQuestionCategoriesEntity
@@ -55,6 +63,9 @@ import com.questionbank.app.data.local.entity.TypeCqTopicsEntity
         AppMetadataEntity::class,
         BoardCatalogEntity::class,
         ChapterCqChaptersEntity::class,
+        ChapterCqConceptCategoriesEntity::class,
+        ChapterCqConceptPartsEntity::class,
+        ChapterCqConceptsEntity::class,
         ChapterCqImagesEntity::class,
         ChapterCqQuestionBoardsEntity::class,
         ChapterCqQuestionCategoriesEntity::class,
@@ -76,6 +87,9 @@ import com.questionbank.app.data.local.entity.TypeCqTopicsEntity
         PapersEntity::class,
         SchemaMigrationsEntity::class,
         TypeCqChaptersEntity::class,
+        TypeCqConceptCategoriesEntity::class,
+        TypeCqConceptPartsEntity::class,
+        TypeCqConceptsEntity::class,
         TypeCqImagesEntity::class,
         TypeCqQuestionBoardsEntity::class,
         TypeCqQuestionCategoriesEntity::class,
@@ -90,7 +104,7 @@ import com.questionbank.app.data.local.entity.TypeCqTopicsEntity
         TypeCqSubjectsEntity::class,
         TypeCqTopicsEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class QuestionBankDatabase : RoomDatabase() {
@@ -104,6 +118,8 @@ abstract class QuestionBankDatabase : RoomDatabase() {
     abstract fun sharedDataDao(): com.questionbank.app.data.local.dao.SharedDataDao
     abstract fun categoryDataDao(): com.questionbank.app.data.local.dao.CategoryDataDao
     abstract fun mediaDataDao(): com.questionbank.app.data.local.dao.MediaDataDao
+    abstract fun typeCqConceptDao(): TypeCqConceptDao
+    abstract fun chapterCqConceptDao(): ChapterCqConceptDao
 
     companion object {
         /** Adds the separate stimulus-to-category relation without changing the existing question-category links. */
@@ -147,7 +163,19 @@ abstract class QuestionBankDatabase : RoomDatabase() {
         }
 
         /**
-         * Room owns the 37 ordinary application tables. FTS virtual tables and
+         * Adds the concept feature: three tables per scope (Type CQ, Chapter CQ). Only CREATE TABLE / INDEX, so every
+         * existing row is untouched. The DDL must stay identical to what Room generates for the six concept entities
+         * (Room validates tables, foreign keys and index names after migrating). CHECK rules are installed by the
+         * canonical-objects callback (CheckEmulationTriggers) on open, like every other table.
+         */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(connection: SQLiteConnection) {
+                ConceptSchema.migrationStatements.forEach { connection.execSQL(it) }
+            }
+        }
+
+        /**
+         * Room owns the 43 ordinary application tables. FTS virtual tables and
          * canonical triggers are installed separately because FTS shadow tables
          * are SQLite-managed objects and must not be Room @Entity declarations.
          */
@@ -166,7 +194,7 @@ abstract class QuestionBankDatabase : RoomDatabase() {
             Room.databaseBuilder(context, QuestionBankDatabase::class.java, "QuestionBank.db")
                 .setDriver(BundledSQLiteDriver())
                 .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .addCallback(CANONICAL_OBJECTS_CALLBACK)
                 .build()
     }

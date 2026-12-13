@@ -13,8 +13,8 @@ android {
         applicationId = "com.questionbank.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 136
-        versionName = "0.2.131-card-compose-cost"
+        versionCode = 137
+        versionName = "0.2.132-concept-data-1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

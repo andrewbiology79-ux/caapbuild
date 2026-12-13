@@ -70,7 +70,7 @@ class RoomMigration1To2Test {
         Room.databaseBuilder(context, QuestionBankDatabase::class.java, dbName)
             .setDriver(BundledSQLiteDriver())
             .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
-            .addMigrations(QuestionBankDatabase.MIGRATION_1_2, QuestionBankDatabase.MIGRATION_2_3)
+            .addMigrations(QuestionBankDatabase.MIGRATION_1_2, QuestionBankDatabase.MIGRATION_2_3, QuestionBankDatabase.MIGRATION_3_4)
             .build()
             .also { room = it }
 
@@ -90,14 +90,14 @@ class RoomMigration1To2Test {
             ),
         )
 
-        // Opening runs the real MIGRATION_1_2 + MIGRATION_2_3 chain; Room validates the current version-3 schema.
+        // Opening runs the real MIGRATION_1_2 + MIGRATION_2_3 chain; Room validates the current version-4 schema.
         val db = openWithMigration()
         db.useReaderConnection { c ->
             assertEquals(1L, c.scalarLong("SELECT COUNT(*) FROM type_cq_questions"))
             assertEquals(1L, c.scalarLong("SELECT COUNT(*) FROM type_cq_question_category_links WHERE question_id = 'q1' AND category_id = 'cat1' AND assigned_at = 5"))
             assertEquals(0L, c.scalarLong("SELECT COUNT(*) FROM type_cq_stimulus_category_links"))
             assertEquals(1L, c.scalarLong("SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'index_type_cq_stimulus_category_links_category_id_stimulus_id'"))
-            assertEquals(3L, c.scalarLong("PRAGMA user_version"))
+            assertEquals(4L, c.scalarLong("PRAGMA user_version"))
             assertEquals(1L, c.scalarLong("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='chapter_cq_stimulus_category_links'"))
         }
         // the new table works and its foreign keys cascade

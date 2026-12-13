@@ -1,3 +1,14 @@
+## v0.2.132 (versionCode 137) - concept feature, step C1-ক: data tables (plan v5)
+- First third of plan step C1 (data, categories, copy/cut/delete rules). No screen changes; the app looks and works as v0.2.131.
+- Room schema 3 -> 4: six new tables, three per scope (`type_cq_` and `chapter_cq_`): `*_concept_categories` (name, colour, order, archived; separate from the question categories, no shared row or foreign key), `*_concepts` (one per card: `stimulus_id` or `question_id`, ON DELETE CASCADE; `category_id` ON DELETE SET NULL), `*_concept_parts` (TEXT / HEADING / IMAGE, ordered; image RESTRICT). No seed categories.
+- `MIGRATION_3_4` (CREATE only, old rows untouched) with its DDL in `ConceptSchema.kt`; registered in `QuestionBankDatabase.create`. Canonical SQL `database/QuestionBank_SQLite_Schema_v1_4.sql` and `database/migrations/3_to_4_concepts.sql`.
+- `CheckEmulationTriggers`: 12 new triggers (one-card rule, part kinds, `is_archived`). Total triggers 17 + 58 = 75.
+- New entities (6) and `TypeCqConceptDao` / `ChapterCqConceptDao` (category CRUD, archive, concept by stimulus / question, ordered parts, replace parts). Repository, image counting, delete order, copy/cut and drafts come in C1-খ and C1-গ.
+- Backup/restore kept working with schema 4 (small change pulled forward from C1-গ): version 4 accepted, versions 1-3 migrated through `MIGRATION_1_2`, `2_3`, `3_4`; version 5+ still rejected as "future".
+- Tests: `RoomSchemaParityTest` and `CanonicalSqlContractTest` now use schema 4 / canonical v1_4 (43 tables, 56 CHECK, 75 triggers); new JVM `ConceptSchemaTest`; new instrumented `RoomMigration3To4Test` and `ConceptDaoTest`; `RoomMigration1To2/1To3/2To3`, `BackupLegacyMigration*`, `BackupFutureAndCorruptRejectedTest`, `RoomRuntimeTest` updated for version 4.
+- `schemas/4.json` is NOT in this ZIP: Room writes it during the build (README: never write an identity hash by hand). Commit the CI-generated file afterwards.
+- `AppSourceInfo`: ZIP `QuestionBank_v0_2_132_Concept_C1a_Data.zip`, PLAN_TEXT = `Concept_Feature_Plan_v5.txt`. CI NOT RUN (no Gradle here); the SQL was run on SQLite (see plan v5 §0).
+
 ## v0.2.131 (versionCode 136) - cheaper card composition (plan v3.54)
 - Report: even with formula bitmaps cached, scrolling again (and fast scrolling more) shakes. So the cost is putting the cards on the screen, not drawing formulas.
 - Cause found by reading (not profiled): on a line with a formula every word is its own `Text`, and each time a card came back on screen the text was split again (`tokenizeLatexText`, `buildRenderRuns`, `splitProseForFlow`), with the `Regex` objects rebuilt on every call.

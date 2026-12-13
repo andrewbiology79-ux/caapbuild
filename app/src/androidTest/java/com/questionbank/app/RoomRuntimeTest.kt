@@ -72,7 +72,7 @@ class RoomRuntimeTest {
         val expectedTriggers = CanonicalDatabaseObjects.statements.count {
             it.trimStart().startsWith("CREATE TRIGGER", ignoreCase = true)
         }
-        assertEquals("17 canonical + 46 CHECK-emulation", 63, expectedTriggers)
+        assertEquals("17 canonical + 58 CHECK-emulation", 75, expectedTriggers)
         val actualTriggers = write { it.scalarLong("SELECT COUNT(*) FROM sqlite_master WHERE type='trigger'") }
         assertEquals(expectedTriggers.toLong(), actualTriggers)
         val ftsTables = write {
@@ -85,8 +85,8 @@ class RoomRuntimeTest {
                     "AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '%_fts_%' AND name <> 'room_master_table'"
             )
         }
-        // Schema v3: 35 (v1) + type_cq_stimulus_category_links (v2) + chapter_cq_stimulus_category_links (v3) = 37 ordinary tables.
-        assertEquals(37L, ordinary)
+        // Schema v4: 35 (v1) + 2 stimulus-category link tables (v2, v3) + 6 concept tables (v4) = 43 ordinary tables.
+        assertEquals(43L, ordinary)
     }
 
     @Test

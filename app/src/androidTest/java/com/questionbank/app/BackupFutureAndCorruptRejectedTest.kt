@@ -89,8 +89,8 @@ class BackupFutureAndCorruptRejectedTest {
         return (result as PrepareResult.Rejected).why
     }
 
-    @Test fun aSchemaVersion4BackupFromANewerAppIsRejectedWithAMessage() {
-        val file = databaseFileWithVersion("future-backup-v4.db", 4)
+    @Test fun aSchemaVersion5BackupFromANewerAppIsRejectedWithAMessage() {
+        val file = databaseFileWithVersion("future-backup-v5.db", 5)
         val why = assertRejectedAndUntouched(file)
         assertTrue("The message must be readable and not blank: '$why'", why.isNotBlank())
     }
@@ -122,7 +122,7 @@ class BackupFutureAndCorruptRejectedTest {
     }
 
     @Test fun aTruncatedDatabaseFileIsRejected() {
-        val whole = databaseFileWithVersion("truncated-source.db", 3)
+        val whole = databaseFileWithVersion("truncated-source.db", 4)
         val cut = File(context.cacheDir, "corrupt-truncated.db").also { files += it }
         val bytes = whole.readBytes()
         assertTrue("template database must be larger than the cut", bytes.size > 4096)
@@ -131,7 +131,7 @@ class BackupFutureAndCorruptRejectedTest {
     }
 
     @Test fun aDatabaseWithDamagedPagesIsRejected() {
-        val whole = databaseFileWithVersion("damaged-source.db", 3)
+        val whole = databaseFileWithVersion("damaged-source.db", 4)
         val damaged = File(context.cacheDir, "corrupt-damaged.db").also { files += it }
         val bytes = whole.readBytes()
         assertTrue(bytes.size > 8192)
@@ -143,10 +143,10 @@ class BackupFutureAndCorruptRejectedTest {
 
     @Test fun aValidCurrentVersionBackupIsStillAccepted() {
         // Guard against the tests above passing only because EVERY file is rejected.
-        val file = databaseFileWithVersion("current-backup-v3.db", 3)
+        val file = databaseFileWithVersion("current-backup-v4.db", 4)
         val before = sha256(file)
         val result = runBlocking { service.prepareRestore(Uri.fromFile(file)) }
-        assertTrue("A valid v3 backup must be accepted but was $result", result is PrepareResult.Ready)
+        assertTrue("A valid v4 backup must be accepted but was $result", result is PrepareResult.Ready)
         assertEquals(before, sha256(file))
     }
 }

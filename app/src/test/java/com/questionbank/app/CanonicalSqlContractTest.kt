@@ -10,11 +10,11 @@ import java.sql.DriverManager
 class CanonicalSqlContractTest {
     @Test
     fun canonicalInventoryMatchesReviewedBaseline() {
-        val sql = javaClass.classLoader!!.getResource("QuestionBank_SQLite_Schema_v1_3.sql")!!.readText()
-        assertEquals(37, Regex("CREATE TABLE IF NOT EXISTS", RegexOption.IGNORE_CASE).findAll(sql).count())
+        val sql = javaClass.classLoader!!.getResource("QuestionBank_SQLite_Schema_v1_4.sql")!!.readText()
+        assertEquals(43, Regex("CREATE TABLE IF NOT EXISTS", RegexOption.IGNORE_CASE).findAll(sql).count())
         assertEquals(2, Regex("CREATE VIRTUAL TABLE", RegexOption.IGNORE_CASE).findAll(sql).count())
         assertEquals(17, Regex("CREATE TRIGGER", RegexOption.IGNORE_CASE).findAll(sql).count())
-        assertEquals(48, Regex("\\bCHECK\\s*\\(", RegexOption.IGNORE_CASE).findAll(sql).count())
+        assertEquals(56, Regex("\\bCHECK\\s*\\(", RegexOption.IGNORE_CASE).findAll(sql).count())
 
         val requiredTriggers = setOf(
             "trg_paper_item_source_required_insert",
@@ -113,7 +113,7 @@ class CanonicalSqlContractTest {
 
     @Test
     fun runtimeInstallerCreatesAllCanonicalNonEntityObjects() {
-        val sql = javaClass.classLoader!!.getResource("QuestionBank_SQLite_Schema_v1_3.sql")!!.readText()
+        val sql = javaClass.classLoader!!.getResource("QuestionBank_SQLite_Schema_v1_4.sql")!!.readText()
         DriverManager.getConnection("jdbc:sqlite::memory:").use { connection ->
             connection.createStatement().use { it.execute("PRAGMA foreign_keys = ON") }
             splitSql(sql)
@@ -131,7 +131,7 @@ class CanonicalSqlContractTest {
             connection.createStatement().use { st ->
                 st.executeQuery("SELECT COUNT(*) FROM sqlite_master WHERE type='trigger'").use { rs ->
                     assertTrue(rs.next())
-                    assertEquals(17 + 46, rs.getInt(1))
+                    assertEquals(17 + 58, rs.getInt(1))
                 }
                 st.executeQuery("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('type_cq_question_fts','chapter_cq_question_fts')").use { rs ->
                     assertTrue(rs.next())
@@ -215,7 +215,7 @@ class CanonicalSqlContractTest {
 
     @Test
     fun canonicalSqlExecutesAndPassesIntegrityAndFtsChecks() {
-        val sql = javaClass.classLoader!!.getResource("QuestionBank_SQLite_Schema_v1_3.sql")!!.readText()
+        val sql = javaClass.classLoader!!.getResource("QuestionBank_SQLite_Schema_v1_4.sql")!!.readText()
         DriverManager.getConnection("jdbc:sqlite::memory:").use { connection ->
             connection.createStatement().use { it.execute("PRAGMA foreign_keys = ON") }
             splitSql(sql).forEach { statement ->
@@ -231,7 +231,7 @@ class CanonicalSqlContractTest {
                 }
                 st.executeQuery("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").use { rs ->
                     assertTrue(rs.next())
-                    assertEquals(49, rs.getInt(1))
+                    assertEquals(55, rs.getInt(1))
                 }
             }
             // Exercise a valid Type_CQ insert and verify its FTS trigger.
@@ -253,7 +253,7 @@ class CanonicalSqlContractTest {
     fun checkEmulationTriggersReplaceDroppedCheckConstraints() {
         // Room creates tables WITHOUT CHECK clauses, so strip them from the canonical SQL and
         // verify the emulation triggers still reject invalid rows and accept valid ones.
-        val sql = javaClass.classLoader!!.getResource("QuestionBank_SQLite_Schema_v1_3.sql")!!.readText()
+        val sql = javaClass.classLoader!!.getResource("QuestionBank_SQLite_Schema_v1_4.sql")!!.readText()
         DriverManager.getConnection("jdbc:sqlite::memory:").use { connection ->
             splitSql(stripChecks(sql))
                 .filterNot { it.startsWith("CREATE VIRTUAL TABLE", ignoreCase = true) ||
@@ -283,7 +283,7 @@ class CanonicalSqlContractTest {
 
     @Test
     fun banglaFtsKeepsVowelSignsInsideWords() {
-        val sql = javaClass.classLoader!!.getResource("QuestionBank_SQLite_Schema_v1_3.sql")!!.readText()
+        val sql = javaClass.classLoader!!.getResource("QuestionBank_SQLite_Schema_v1_4.sql")!!.readText()
         DriverManager.getConnection("jdbc:sqlite::memory:").use { connection ->
             connection.createStatement().use { st ->
                 val ftsDdl = Regex("CREATE VIRTUAL TABLE IF NOT EXISTS type_cq_question_fts[^;]*").find(sql)!!.value
