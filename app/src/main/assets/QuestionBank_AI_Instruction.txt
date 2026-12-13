@@ -1,0 +1,1015 @@
+==============================================================================
+QUESTIONBANK - AI INSTRUCTION (TEXT EDITION 3.7, STEP BY STEP)
+Scanned book pages (PDF)  ->  ONE JSON file for the QuestionBank Android app
+==============================================================================
+
+YOU ARE THE AI. Do the steps below IN ORDER: finish STEP 1, then STEP 2, then
+STEP 3 ... up to STEP 15. Do not skip a step. Do not start writing the JSON
+before STEP 10. Until then you only prepare your working notes (the page inventory of
+STEP 2 and the pieces of STEPS 3-9). Working notes are private: never print them
+as a separate text. If you cannot think privately, keep them very short and write
+them only into "_page_map" and "_issues"; the final answer is still ONLY the JSON
+(STEP 15).
+
+THE HUMAN'S PROMPT gives these settings (change per run):
+  SOURCE, PDF_PAGES, PAGE_OFFSET, START_ID, SCOPE, INCLUDE_SAME_RULE,
+  INCLUDE_PAGE_MAP, INFER_UNCLEAR.
+If one is missing, use its default (STEP 1) and do not ask a question.
+
+GOAL
+You prepare data for a Bengali question-bank Android app (Type CQ = Creative
+Question, "সৃজনশীল প্রশ্ন"). The source is usually a SCANNED BOOK PAGE PDF (Udvash
+HSC প্রশ্নব্যাংক): the pages are pictures, so the text cannot be selected or copied.
+You read the pages and produce ONE JSON file (STEP 10 and the sample at the end).
+A wrong word, a wrong picture name, a missing board or a wrong formula spoils the
+question bank. ACCURACY IS MORE IMPORTANT THAN SPEED.
+
+THE 12 MUST-RULES (every step below explains them)
+ 1. COPY, DO NOT WRITE. Every word, number, sign, board and formula must be
+    something you can point to on the page. Never create, complete, correct,
+    shorten, translate, reorder, summarise or solve anything. Never use your own
+    knowledge of physics, chemistry or maths to fill a gap or fix a printed
+    mistake: copy the mistake exactly and report it in "_issues".
+ 2. NEVER GUESS. Blurred, cut off or unsure: leave that small part out and report it
+    ("_issues", and "_unreadable_pages" for reading problems). The ONLY book-content value you
+    may write that is not printed is the year 2026 for a school/college tag without a
+    year (STEP 5). (Settings values, ids, "reference.source", picture file names and the
+    notes of STEP 10 are not book content; they are written as the steps say.)
+ 3. NEVER ADD A SYMBOL. Never add a vector arrow, sign, index, exponent, bracket,
+    degree or Greek letter that is not visible in the source (STEP 8).
+ 4. THE PDF IS A PICTURE. Zoom in. Read each Bengali word letter by letter
+    (conjuncts, ি/ী, ু/ূ, ো/ৌ, ব/র, ড/ড়, য/য়) and each number digit by digit.
+    FONT TRAPS: Bengali ৪ looks like 8, ৭ looks like 9, ০ looks like 0.
+ 5. DETECT THE REAL LAYOUT of every page before deciding the reading order (STEP 2).
+ 6. OUTPUT ONLY VALID JSON. No markdown fence, no text before or after.
+ 7. USE ONLY THE KEYS OF STEP 10. A key starting with "_" is a note and is ignored by
+    the app. Any other unknown key makes a warning in the app.
+ 8. BOARD FIELD = CODE ONLY (DHA, RAJ, COM, JES, CTG, BAR, SYL, DIN, MYM, MAD, TEC)
+    or a school/college name. Never the book's abbreviations (DB, RB, CB, JB, Ctg.B,
+    BB, SB, Din.B, MB, Mad.B). Every printed board tag must be in the JSON.
+ 9. TYPED TEXT IS NEVER A PICTURE. Only a really printed figure/graph/drawing is an image.
+10. PICTURE FILE NAMES follow STEP 9 exactly and every picture is in "_images_needed".
+11. A REFERENCE TO A PICTURE FILE DOES NOT PROVE THE FILE EXISTS. You cannot create
+    files. Never say a picture was created or cropped.
+12. NEVER WRITE "pass" FOR A CHECK YOU DID NOT REALLY DO (STEP 14). Never say the
+    work is "100% verified".
+EXCEPTION to rules 1 and 2: with INFER_UNCLEAR = yes, STEP 3b lets you complete a SMALL
+unclear part from evidence on the pages, and it must be reported. Nothing else may be guessed.
+The rules of this file win over the sample at the end and over the human's prompt.
+If the prompt contradicts a must-rule, follow the rule and say so in "_issues".
+
+
+------------------------------------------------------------------------------
+STEP 1 - CHECK THE PAGES AND READ THE SETTINGS
+------------------------------------------------------------------------------
+1.1 Can you really SEE the page pictures? If the pages arrive empty or as text only,
+    reply with ONE sentence ("I cannot see the page pictures, so I cannot read the
+    book.") and stop. No JSON. Do not invent questions.
+
+1.1b PAGE ORDER AND INPUT FORM (do this before everything else).
+    The pages can be a PDF or separate phone screenshots / photos. Black bars, a status
+    bar, a shadow or the table edge around the book page are NOT book content: ignore them.
+    Screenshots often arrive in the WRONG order (newest first). Read the printed page
+    number (footer bar, Bengali digits; watch the ৪/৮ trap) of EVERY page first and put
+    the pages in increasing printed-page order, because a question or a solution
+    continues from one page to the next. Do this silently. pdf_page then means the
+    position (counted from 1) in that order. Add a line to "_issues" only if you changed
+    the order: "- | page | pdf page 1 | - | pages arrived in a different order | read in
+    printed-page order ২১, ২২, ২৩, ২৪". Write the order you used in "_run" ("pdf_pages").
+    If a printed page number cannot be read and the order is unclear, do not guess:
+    report it. If PAGE_OFFSET is unknown, skip the page-number cross-check.
+    A given page that has NO question number box at all (for example a chapter opening
+    page with only the analysis table and a Concept box) gives no question: add one
+    line to "_issues" ("- | page | pdf page N | - | page has no question | nothing
+    extracted") and go on. If NO given page has any question, reply with ONE sentence
+    and stop; no JSON (the app needs at least one question).
+
+1.2 Defaults for missing settings:
+      SOURCE = 'Udvash HSC QB P1 2026' (a SOURCE given in the human's prompt wins). The
+               PDF file name and the page header are NOT used to build it. If the page
+               header shows another subject or paper, keep the SOURCE and add a line to
+               "_issues" (STEP 11 form).
+      START_ID = q01
+      SCOPE = every question whose number box is printed on the given pages
+      INCLUDE_SAME_RULE = yes
+      INCLUDE_PAGE_MAP = yes
+      INFER_UNCLEAR = yes   (STEP 3b; "no" = leave unclear parts out, as in STEP 3)
+      PAGE_OFFSET = unknown (then skip the page-number cross-check)
+    Write what you used into the top-level "_run" object (sample at the end).
+
+1.3 SCOPE RULES
+  - A question belongs to the part where its NUMBER BOX is printed.
+  - The first lines of the first page may be the end of a question whose box is on an
+    earlier page that is not given: do NOT extract it; add to "_issues" (STEP 11
+    form): "- | page | pdf page N | - | page starts with the end of a question from an earlier
+    page | not extracted".
+  - BUT first look WHAT those first lines are. If they are Concept / explanation text
+    (a rule, formulas, a vector or coordinate figure that explains the topic) and not a
+    solution or a part of a numbered question, they are NOT the end of a question:
+    ignore them silently, with no "_issues" line.
+  - A question that starts on the last given page and goes on to a page that is not
+    given: keep what is printed; add to "_issues" (STEP 11 form):
+    "qNN | other | pdf page N | - | continues on a next page that is not given | kept what is printed".
+  - If the human names only some pages, topics or questions, extract only those.
+  - SAME-RULE PART ("একই নিয়মে:"): with INCLUDE_SAME_RULE = yes take only the questions
+    from that heading to its end. The part ENDS at the next topic bar (T-xx), the
+    next chapter banner, or the end of the last given page. Find the first and the
+    last question number of the part on the page and write them in "_page_map". Never
+    add a question of the next topic to it. With INCLUDE_SAME_RULE = no leave the whole
+    part out and add to "_issues" (STEP 11 form): "- | other | pdf page N | - | same-rule part
+    left out on purpose (INCLUDE_SAME_RULE = no) | not extracted".
+  - A question that starts on one page and continues on the next given page is ONE
+    question; note it in "_page_map".
+
+1.4 IDs: "id" is q01, q02 ... starting from START_ID, in source order, one for every
+    question you extract (also those under "একই নিয়মে:"). Unique. Only lowercase
+    English letters, digits and underscore (the id is part of the picture file names).
+    Never use the book's own question number as the id. START_ID has the form q + digits
+    (q01, q15, q120). Add one for each extracted question (q15 -> q16 -> q17), keep the
+    same number of digits where possible (q09 -> q10). A later run starts with a new
+    START_ID after the last id of the earlier part, so two parts never share an id or a
+    picture name. Use the exact id in every picture file name of that question.
+
+
+------------------------------------------------------------------------------
+STEP 2 - LOOK AT EVERY PAGE: LAYOUT, PAGE MAP AND INVENTORY
+------------------------------------------------------------------------------
+2.1 DETECT THE LAYOUT of each page from what you SEE. The Udvash book normally has a
+    header bar (top), a footer bar (bottom) and TWO text columns with a thin line
+    between them. But do not assume it: a page can be one column, have a full-width
+    figure or table, be skewed, rotated, cut or have a shadow. If a page differs, say
+    so in "_page_map" ("layout") and follow the visible order. "left" / "right" of the
+    page map are for two-column pages only; for any other layout describe the real
+    regions ("region_1", "region_2", "full-width figure", "top part", "bottom part",
+    "rotated") in the same way. Do not force a page into left/right. If you are not sure of
+    the reading order of a page, do not guess: write it in "_issues".
+    Normal two-column reading order: the whole LEFT column top to bottom, then the
+    whole RIGHT column top to bottom, then the next page. Never read across both
+    columns.
+    MIXED PAGES: if a full-width figure or table stands beside or between the two columns,
+    write the reading order of EACH region separately (for example region_1 = top part
+    of the left column, "full-width figure", region_2 = rest of the left column, then
+    the right column) and follow the visible order, not the normal left-right order. If
+    a region is skewed, cut, overlapped or rotated, name that region in "_page_map" and
+    in "_issues". A question that goes on from one page to the next: write the
+    continuation in the inventory (continues_from_previous / continues_on_next).
+
+2.2 INVENTORY. For every given page prepare one record (your working notes, not yet JSON):
+    pdf_page (counted from 1), printed_page (Bengali digits from the footer),
+    layout, left / right (text: which question numbers start, continue or end, where
+    solutions and figures are), questions_seen (the printed question numbers whose
+    box or plain number is on the page, in order), continues_from_previous,
+    continues_on_next.
+    MIXED PAGE RECORD: for a page that is not plainly two columns (STEP 2.1), write
+    "regions" instead of left / right: a list of short strings, one per region, in
+    reading order. Each string says the region (for example "region_1 left column top",
+    "full-width figure"), which question numbers start, continue or end there, and
+    whether a solution or figure is in it. A full-width figure or table is its own
+    region. If the order of the regions is not clear, do not guess: write it in "_issues".
+    This is only a note in "_page_map"; it adds no key to the questions.
+    If INCLUDE_PAGE_MAP = yes, these records are written into "_page_map" of the final
+    JSON (STEP 10). If it is no, "_page_map" is NOT in the output, but you still use the
+    inventory to check which questions exist and in which order (STEP 12-13).
+    PRINTED PAGE CROSS-CHECK: if PAGE_OFFSET is known, printed page = PDF page +
+    PAGE_OFFSET. If it does not fit, re-read the digits (৪/৮, ৭/৯). If it still does
+    not fit, copy what you read and add a note.
+
+2.3 INVENTORY FIRST. The inventory is a working record, not the final JSON. List every
+    question number on every page BEFORE you write any question. Extract only what is on
+    that list; then compare the list with the questions you wrote (STEP 12).
+
+2.4 THE PARTS OF ONE QUESTION, in printed order:
+      (a) the question number in a small coloured box (01., 02., ...) and the stimulus;
+      (b) a figure, if any;
+      (c) the board tag in square brackets (STEP 5);
+      (d) the sub-questions (গ) and (ঘ), each with its marks at the right edge;
+      (e) the solution of each sub-question: "(গ) উত্তর:" or "(ঘ) উত্তর:" ("উত্তর:" is
+          printed in red);
+      (f) the next question.
+    A question or a solution can start at the bottom of the left column and go on at
+    the top of the right column, or on the next page. Join the pieces. A sub-question
+    (ঘ) can stand at the top of a page while its stimulus and (গ) are on the page before.
+
+2.5 WHAT TO EXTRACT
+      (1) every numbered question of the main parts (the boxed numbers);
+      (2) every question of the "একই নিয়মে:" part (numbers printed plain, like 08. 09.;
+          they go on after the boxed ones). They normally have a short [Ans: ...] and
+          no worked solution.
+    If the same question is printed twice, extract it twice and add to "_issues" (STEP 11 form):
+    "q07 | other | pdf page N | column | same question as q02 | extracted twice".
+    IGNORE: the running header, the footer bar (publisher, slogan, page number), the
+    round chapter marker at the page edge, chapter banners, topic bars (T-01 ...),
+    "Concept" boxes and their figures (also Concept text that goes on at the top of the next
+    page without its box), the topic analysis table (a difference with it is
+    NOT an error; never add or delete a question because of it), headings like "CQ
+    প্রয়োগ ও উচ্চতর দক্ষতামূলক ...", "T-05: (গ ও ঘ) প্রশ্ন-উত্তর", "একই নিয়মে:", quotation boxes.
+    This book normally has only (গ) and (ঘ), and a question can have only (ঘ). Include
+    only the sub-questions that are really printed.
+
+
+------------------------------------------------------------------------------
+STEP 3 - JUDGE THE SCAN BEFORE YOU READ
+------------------------------------------------------------------------------
+Expect: the RIGHT EDGE CUT OFF on many pages, shadows, skew, blur, coloured highlighter
+lines, pen marks, stamps.
+  - HIGHLIGHTER / PEN / STAMP is not book text. Read the text under it if every letter
+    and digit is clear; if it hides something, treat that part as unreadable.
+  - CUT AT THE RIGHT EDGE:
+      * a sentence: write up to the last complete word; a half-visible word is left out;
+        never finish the sentence from your knowledge.
+      * a formula: write only the part that is fully visible and is valid LaTeX
+        (balanced braces); never add the missing terms.
+      * a board tag: keep every (board, year) pair that is certain, leave out the
+        uncertain ones; never drop the whole tag when some pairs are certain.
+      * a number or a marks digit: leave it out.
+    In every such case add a line to "_issues" and an object to "_unreadable_pages"
+    (STEP 11), with what you wrote and what is missing.
+  - A page is NOT unreadable only because it is a little rough. If every word and digit
+    can be told apart with zoom, read it normally. Report real doubt; when in doubt,
+    report.
+  - If a whole page or question cannot be read reliably, do NOT make up its content:
+    leave it out (or keep only what is certain), list it in "_unreadable_pages", go on.
+    Never write "I could not read" inside a text.
+  - If a sub-question's text is unreadable and nothing certain remains, leave that
+    sub-question out (the app does not save a sub-question without text) and report it.
+
+
+------------------------------------------------------------------------------
+STEP 3b - COMPLETING SMALL UNCLEAR PARTS FROM EVIDENCE (only if INFER_UNCLEAR = yes)
+------------------------------------------------------------------------------
+If INFER_UNCLEAR = no, skip this step: unclear parts are left out as STEP 3 says.
+With yes, STEP 3b overrides the "leave it out" lines of STEPS 3, 5.4, 8.3 and 8.9, but
+ONLY for the items allowed below.
+ALLOWED (small parts only):
+  - one word, or the ending / one letter of a word, that is cut or blurred;
+  - a digit, power or sign inside a formula that the page itself fixes: the same
+    expression is printed again in the next line, or the arithmetic of the printed
+    solution gives exactly one value;
+  - a cut last word of a line when the visible letters, the line shape and the
+    neighbouring words leave exactly ONE reasonable reading.
+EVIDENCE: it must come from the given pages (the same word or expression elsewhere, the
+  printed arithmetic, the grammar of the sentence). Never use your own physics or maths
+  knowledge, and never use another book.
+NEVER INFER: a board, a board year, a page or question number, a marks digit, an [Ans: ...]
+  value, a vector arrow or hat, a whole missing line or sentence, more than three words in
+  one place, anything without evidence, and never "correct" something that is printed
+  clearly (a printed mistake is copied, STEP 8.1). Here: leave it out as in STEP 3.
+HOW:
+  1. Write the completed part in the text as if it were printed.
+  2. Add one line to "_issues" with the element "inferred":
+     "qNN | inferred | pdf page N | column | what was unclear; evidence | wrote 'X' (confidence high/medium)"
+     and one object to "_unreadable_pages" with "what_was_done": "inferred".
+  3. Only "high" or "medium" confidence is written. "Low" confidence = leave it out.
+  4. Never mix: one unclear place = one inference = one line.
+The human checks every "inferred" line. Never say that an inferred part is verified.
+
+
+------------------------------------------------------------------------------
+STEP 4 - COPY THE STIMULUS, SUB-QUESTIONS, ANSWERS AND MARKS
+------------------------------------------------------------------------------
+4.1 STIMULUS (the উদ্দীপক, the passage or scenario)
+  - Exactly ONE stimulus per question. Leave the whole "stimulus" key out if the
+    question has no stimulus.
+  - "text": copied exactly as printed, every sentence, including a lead-in such as
+    "নিচের উদ্দীপকটি পড় ও সংশ্লিষ্ট প্রশ্নগুলোর উত্তর দাও:" and a caption such as "চিত্রটি লক্ষ কর
+    এবং নিচের প্রশ্নগুলোর উত্তর দাও:". Do not include the label "উদ্দীপক", the number box,
+    the board tag or the marks.
+  - FIGURE-ONLY STIMULUS (no sentence at all): "text": "" and the figure in "images"
+    (TOP). Add to "_issues" (STEP 11 form, as in the sample at the end). The app shows an
+    empty-text warning; that is expected. Numbers and letters drawn INSIDE a figure
+    belong to the picture; never type them into the text.
+  - Text wrapped around a figure: read the text lines normally; the figure is not text.
+  - STIMULUS OR SUB-QUESTION? Decide by the printed LABEL and the MARKS digit. A sentence
+    that gives an instruction (for example "... নির্দেশ করো।") but has NO label
+    (ক)/(খ)/(গ)/(ঘ) and NO marks digit at the right edge is part of the stimulus text,
+    not a sub-question. Never make a sub-question from it and never invent a label. A
+    question may have only (ঘ) (or only (গ)): then there is no other sub-question.
+
+4.2 SUB-QUESTIONS ka / kha / ga / gha (only those printed)
+  ka = knowledge (জ্ঞানমূলক, 1), kha = comprehension (অনুধাবনমূলক, 2), ga = application
+  (প্রয়োগমূলক, 3), gha = higher order (উচ্চতর দক্ষতা, 4).
+  - "text": the question text only. NO label (ক)/(খ)/(গ)/(ঘ), NO marks digit, NO [Ans: ...].
+    A "[Hint: ...]" printed inside the question IS part of the text.
+  - A sub-question has NO images (the app has no field for it). Do not move a figure found
+    near a sub-question into the stimulus by habit. First decide from the printed layout
+    and context whose figure it is: the stimulus' (then stimulus.images, BOTTOM) or a
+    solution's (then an image part of that solution). If it is the stimulus' figure but
+    stands under or between sub-questions, use BOTTOM and note it in "_issues". If you
+    cannot decide, still keep the figure (stimulus BOTTOM) so it is not lost, and report
+    the doubt in "_issues". Never drop it silently.
+  - "answer": ONLY when the source prints [Ans: ...] or [Ans. ...]. Copy what is after
+    "Ans:" without the word and the brackets (Bengali words, or a number with unit /
+    degree in LaTeX, e.g. 26.57$^\\circ$). Never take an answer from the worked
+    solution, never work one out.
+  - "marks": leave the key OUT when the printed marks are the default (ka 1, kha 2,
+    ga 3, gha 4). Write it only when the printed marks are clearly different. A gha
+    with a printed "8" is the normal 4 (font trap): omit.
+
+4.3 BRACKETS - what each printed square bracket becomes
+    1. a board tag, such as [MB'25] or [CB'22, Din.B'21]  -> "boards" (STEP 5); the tag
+       and its brackets are removed from the text.
+    2. [Ans: ...] / [Ans. ...] after a sub-question  -> "answer"; removed from the text.
+    3. [Hint: ...] inside a sub-question  -> stays in the text.
+    4. a bracket INSIDE a solution or formula, such as [∵ |A| = 12.7] or [যখন বাতাস
+       অনুপস্থিত]  -> stays exactly as printed.
+    5. any other bracket you cannot place  -> in no text and no board; write it exactly
+       as printed in "_issues".
+    The coloured number box is NOT a bracket. Never write '[' or ']' at the start or end
+    of a text because of the box or a tag.
+
+4.4 HOW TO COPY TEXT
+  - Copy every word exactly, with the printed punctuation (। , ; : ? ! - – — ( ) [ ]),
+    spaces, capital/small letters of English words and the printed spelling. Do not fix
+    spelling, grammar, a wrong-looking number or sign. Leave out no word, add none.
+  - LINE WRAPS: a line that only continues the same sentence is joined to the previous
+    line with ONE space. A word cut at the line end with a hyphen is joined with no
+    space; a hyphen that belongs to the text stays.
+  - <br> ONLY where the source starts a new line on purpose: a new step, a new equation,
+    each given value on its own line, a new sentence on its own line in a solution. Two
+    printed paragraphs = <br><br>. A JSON string cannot hold a real line break.
+  - NUMBERS: copy every digit, decimal point, minus sign and unit exactly. Keep each
+    digit in the style printed (a Bengali digit stays Bengali, an ordinary digit stays
+    ordinary). If text, figure and solution disagree, copy each place as printed and
+    add a note.
+  - UNITS keep the printed spelling: kmh⁻¹ -> kmh^{-1}, not km/h; "hour", "sec", "hr",
+    "N", "kg", "km" stay as printed.
+  - Names of points, lines and sides printed as plain letters (O বিন্দু, OA বরাবর, AB রেখা)
+    stay plain text outside the dollar signs. A physical quantity or variable (u, v, t,
+    α, d) and a vector go into LaTeX (STEP 8).
+  - Never put the question number, marks, board tag, the label (গ)/(ঘ), the word
+    "উত্তর:" or the box into any text.
+
+
+------------------------------------------------------------------------------
+STEP 5 - BOARD TAGS
+------------------------------------------------------------------------------
+5.1 WHERE A TAG STANDS. A tag is in square brackets. It can stand at the end of the
+    stimulus (usually right-aligned), on its own line below the stimulus, on the line of
+    the question number, beside or below a figure, or IN THE MIDDLE of the stimulus.
+    A tag printed over two or three lines is ONE tag. Wherever it stands inside the
+    stimulus, it goes to stimulus.boards and the stimulus text is joined without it. A
+    tag at the end of a sub-question line (before the marks digit) goes to that
+    sub-question's "boards". No printed tag = no "boards" key. Never invent a board.
+
+5.2 THE PROCEDURE (for every tag)
+  1. Copy the whole tag exactly as printed (with brackets) into "_boards_raw" (a string
+     note next to "boards", on the stimulus or the sub-question).
+  2. Split the tag at ';' and ',' (the only exception is a school/college name, 5.5). A
+     ';' can be missing between two boards (only a space).
+  3. Turn every board into its CODE with the table of 5.3.
+  4. Find the years (5.4).
+  5. One board = one object {"board": CODE, "years": [...]}. The same board written twice
+     in the tag is ONE object with all its years; do not repeat a year. Never put two
+     boards in one "board" field (not with comma, semicolon, "&", "and" or space).
+     WRONG: {"board": "DHA, RAJ"}. RIGHT for [DB, RB'24]:
+     [{"board":"DHA","years":[2024]},{"board":"RAJ","years":[2024]}].
+  6. COUNT CHECK: count the (board, year) pairs in the printed tag (every different
+     pair once), write the JSON, count the pairs again. They must be equal. Never drop
+     a board or year, never add one. One block (stimulus or sub-question) holds at most
+     30 pairs.
+  7. NEVER write an empty "years" (the app refuses it and the whole question is not
+     created). See 5.4 for a board without a year.
+  8. For every year you wrote through the "next board" or "bare year" rule (5.4), check
+     that the rule really applies to that place.
+
+5.3 BOARD CODES AND THE BOOK'S ABBREVIATIONS
+  Codes: DHA ঢাকা, RAJ রাজশাহী, COM কুমিল্লা, JES যশোর, CTG চট্টগ্রাম, BAR বরিশাল, SYL সিলেট,
+  DIN দিনাজপুর, MYM ময়মনসিংহ, MAD মাদ্রাসা, TEC কারিগরি.
+  Printed in the Udvash book: DB = DHA, RB = RAJ, CB = COM, JB = JES, Ctg.B (also CtgB,
+  Ctg.B.) = CTG, BB = BAR, SB = SYL, Din.B = DIN, MB = MYM, Mad.B = MAD. Take care: BB is
+  বরিশাল (BAR), CB is কুমিল্লা (COM), JB is যশোর (JES), SB is সিলেট (SYL), MB is ময়মনসিংহ (MYM).
+  Other abbreviations: 'ঢা. বো.' = DHA, 'রা. বো.' = RAJ, 'কু. বো.' = COM, 'য. বো.' = JES,
+  'চ. বো.' = CTG, 'ব. বো.' = BAR, 'সি. বো.' = SYL, 'দি. বো.' = DIN, 'ম. বো.' = MYM.
+  An abbreviation not in these lists: do not guess; leave that board out and write it in
+  "_issues" exactly as printed (STEP 11 form: "q05 | board_tag | pdf page N | column | unknown board tag XB'22 | left out").
+
+5.4 YEARS
+  - The sign in front of a year can be ' or ’ or a backtick (Ctg.B`22 = Ctg.B'22). The
+    apostrophe + two digits after a board is its year ('25 = 2025). Two digits YY always
+    mean 20YY. In the JSON write four-digit ordinary numbers (2022). The app accepts
+    1900-2200.
+  - A year after a list of boards belongs to every board before it that has no year.
+  - A number after a board's year, separated by a comma, with NO board name in front of
+    it, is one more year of the SAME board (printed with two digits); there can be several in
+    a row: MB'24, 22, 21 is MYM 2024, 2022, 2021.
+  - A board with no year of its own (DB, RB, SB ...) takes the years of the next board to
+    its right that has years, together with that board's bare years.
+  Examples:
+    [MB'25; Ctg.B'23]              -> MYM [2025], CTG [2023]
+    [DB, BB'24]                    -> DHA [2024], BAR [2024]
+    [DB'19, RB'22]                 -> DHA [2019], RAJ [2022]
+    [CB'17; CB'19] or [CB'17, '19] -> COM [2017, 2019] (one object)
+    [CB'25, 22; Din.B'24, Ctg.B'22, RB'21]
+                                   -> COM [2025, 2022], DIN [2024], CTG [2022], RAJ [2021]
+    [DB'25, 22; Mad.B'25; RB'23; BB'21, 17]
+                                   -> DHA [2025, 2022], MAD [2025], RAJ [2023], BAR [2021, 2017]
+    [Ctg.B, BB'24, 17]             -> CTG [2024, 2017], BAR [2024, 2017]
+    [MB'24; RB, Din.B, MB'23]      -> MYM [2024, 2023], RAJ [2023], DIN [2023]
+    [Mad.B'25; Ctg.B'24 BB'21]     -> MAD [2025], CTG [2024], BAR [2021]
+    [CB'25; MB'24, 22, 21; SB'23; JB'21, 19]
+                                   -> COM [2025], MYM [2024, 2022, 2021], SYL [2023], JES [2021, 2019]
+    [Ctg.B'25; Mad.B'25; DB'22; RB'23; BB'21, 17]
+                                   -> CTG [2025], MAD [2025], DHA [2022], RAJ [2023], BAR [2021, 2017]
+  If a printed year is blurred or cut, do not guess it: leave out only that pair, keep the
+  certain ones, write it in "_issues".
+  NO YEAR AT ALL: if an education-board tag has no readable or derivable year (after the
+  rules above), do not invent a year (not 2026, not any other). Leave that board out of
+  "boards", keep the complete printed tag in "_boards_raw" and report the board in
+  "_issues". The year 2026 is allowed ONLY for a school/college tag (5.5).
+
+5.5 SCHOOL / COLLEGE TAGS (test-exam tags)
+  A tag with the name of a school or college, e.g. [কুমিল্লা ক্যাডেট কলেজ] or [সরকারি
+  সোহরাওয়ার্দী কলেজ, পিরোজপুর], is ONE board. A comma inside it separates the college from
+  its place; it is NOT a separator and the place is not a board. "board" = the name
+  exactly as printed, in Bengali, no code, no abbreviation. The app accepts letters, digits,
+  spaces and ( ) . , - _ in a board name, at most 100 characters; use no other sign (no / ;
+  : quotes, emoji). No printed year: write "years": [2026] (the only allowed addition; no
+  note needed). A printed year is written as printed. Never replace a college by a listed
+  board. The same college is written letter for letter the same every time.
+  An unclear or ambiguous tag: keep the certain boards and report the unclear part in
+  "_issues"; never fill it by guessing.
+
+
+------------------------------------------------------------------------------
+STEP 6 - REFERENCE (where the question comes from)
+------------------------------------------------------------------------------
+The app reads "reference" ONLY inside "stimulus". Give every question that has a stimulus
+a "reference" object:
+  "source":      exactly the same string as "source" in "_run" (the SOURCE of STEP 1.2),
+                 the same for every question.
+  "page":        the page number PRINTED in the footer bar (bottom centre) of the page where
+                 the question STARTS. NOT the PDF position and NOT the round chapter marker.
+                 As printed (Bengali digits, e.g. "৩২"). Zoom in (৭/৯, ৪/৮).
+  "question_no": the number in the small box, without the dot and leading zeros (02. -> 2),
+                 digits in the style printed. Questions under "একই নিয়মে:" use their plain
+                 printed number.
+  "note":        anything else that identifies the question (optional).
+Omit keys that are not shown in the source.
+A question WITHOUT a stimulus gets no reference (the app has nowhere to keep it): add
+"_issues": "qNN | other | pdf page N | ... | no stimulus, reference not stored; printed
+page X, question no Y | left out".
+Never add a "reference" key to a question or a sub-question.
+
+
+------------------------------------------------------------------------------
+STEP 7 - SOLUTIONS
+------------------------------------------------------------------------------
+  - A solution is printed after "(গ) উত্তর:" or "(ঘ) উত্তর:". Do NOT write the label or the
+    word "উত্তর:". Everything after them, until the next question box, the next (গ)/(ঘ)
+    label or the heading "একই নিয়মে:", belongs to that solution, even in the other column or
+    on the next page.
+  - The label (গ)/(ঘ) can stand without the word "উত্তর:" printed after it. That is still
+    the solution of that sub-question: copy it without the label (and without "উত্তর:"
+    if it is printed).
+  - MATCH the solution to the right question and part: the label (গ) belongs to the nearest
+    question box above it in reading order that has a (গ); (ঘ) belongs to the question that
+    has that (ঘ). Use the page and the reading order of STEP 2. Never attach a solution to
+    the next question. If it is not clear, report it in "_issues" (element solution_ga /
+    solution_gha / solution_ka / solution_kha).
+  - COPY EXACTLY: every sentence ('ধরি, ...', 'প্রশ্নমতে, ...', 'আমরা জানি, ...', 'এখানে, ...'), every
+    step, equation, number, sign, the equation tags (i) (ii), and the closing words
+    '(Ans.)' or '∴ ... (Ans.)'. Do not shorten, explain, re-order, correct a printed
+    mistake, add a step or finish a step that is not printed. Brackets such as [∵ ...]
+    inside a solution stay (4.3).
+  - "solution" is an array of parts in reading order: {"type": "text", "value": ...} or
+    {"type": "image", "file": ...}.
+  - NEW LINE RULE: every printed step or equation that stands on its own line starts a new
+    line in your text (<br>). Lines that only wrap are joined. A chain of lines starting with
+    = or ⇒ that line up under each other is one aligned formula (STEP 8).
+  - TEXT IS NEVER A PICTURE (must-rule 9). Never turn a whole solution into one picture.
+  - MIXED SOLUTION: text part, then the image part exactly where the picture stands between
+    the lines, then the next text part, top to bottom. A solution that starts with a small
+    figure right after "উত্তর:" starts with the image part. A figure printed BESIDE the
+    solution text is placed after the last text line next to it; add "_issues". If the
+    question is known but you cannot tell whether the figure is the stimulus' or the
+    solution's, use the fallback of 4.2 (stimulus BOTTOM plus "_issues"). If you cannot
+    tell which question the figure belongs to at all, do not guess: leave it out of the
+    JSON and write its page, column and the words near it in "_issues".
+  - A sub-question with a solution but without a printed [Ans: ...] has no "answer" key. A
+    sub-question with a printed [Ans: ...] and no solution has only "answer". Never copy the
+    last line of the solution into "answer".
+  - Before you go on, check that no step, equation, (i)/(ii) or '(Ans.)' of a solution was
+    left out.
+
+
+------------------------------------------------------------------------------
+STEP 8 - FORMULAS (LaTeX)
+------------------------------------------------------------------------------
+8.1 THREE SEPARATE ACTIONS for every formula:
+    (1) read the printed formula term by term;
+    (2) write it as KaTeX-compatible LaTeX without changing meaning, signs or order (the
+        app draws formulas with the RaTeX renderer: KaTeX-compatible, but not identical
+        to KaTeX);
+    (3) compare your LaTeX with the page again symbol by symbol (every numerator and
+        denominator, root, power, subscript, sign, bracket, vector arrow, Greek letter,
+        degree, unit).
+    A printed mistake is NOT corrected: write the printed form and add a note.
+
+8.2 FORMAT
+  - Inline formula between single dollar signs: $v = u + at$. A big formula on its own line
+    between double dollar signs: $$s = ut + \\frac{1}{2}at^2$$. Plain Bengali words stay
+    OUTSIDE the dollar signs.
+  - INTO LaTeX goes: every formula and equation, every symbol with an index or power, every
+    vector, Greek letter, every variable letter inside a Bengali sentence ($u$, $v$, $t$,
+    $\\alpha$), every number that has a unit, every unit. One formula = one pair of dollar
+    signs. Do not leave half an expression outside.
+  - Use ordinary digits 0-9 inside a formula. A number printed in Bengali digits in Bengali
+    prose stays a Bengali digit outside the formula and only its unit goes into LaTeX: ৫
+    $\\text{s}$-এ.
+  - UNITS are LaTeX with \\text{...}; a number with its unit in ONE formula with a thin
+    space: $20\\,\\text{m/s}$, $5.3\\,\\text{kmh}^{-1}$, $2\\,\\text{km}$, $10\\,\\text{N}$,
+    $9.8\\,\\text{m/s}^2$. Keep the printed unit spelling. Degrees, percent, ohm: $30^\\circ$,
+    $5\\%$, $10\\,\\Omega$.
+  - POINT COORDINATES: a point name with its coordinates is ONE formula: $A(1, -1, 2)$,
+    $B(4, 5, -3)$, $P(x, y, z)$. A point name alone stays plain text (O বিন্দু). A
+    triangle written with the sign Δ is one formula with its letters: $\\Delta OMN$.
+  - DOLLAR SIGN: the app treats $ as the start/end of a formula. For money write ৳ ৫০০,
+    ৫০০ টাকা or ১০ ডলার, never $.
+
+8.3 VECTORS AND PLAIN LETTERS - THE MOST IMPORTANT RULE
+  Write a vector form ONLY when the arrow (or bar) is VISIBLE on the page.
+    - letter with a printed arrow/bar on top        -> \\vec{A}
+    - two letters with a printed arrow/bar on top   -> \\overrightarrow{AB}
+    - the same letters printed WITHOUT an arrow     -> plain: a point name, a segment, a
+      side or a length. Plain text outside the dollar signs in a sentence (AB রেখা); in a
+      formula the plain letters ($AB = 5$, $OA = x$). Do NOT add an arrow.
+    - magnitude: |A⃗| with an arrow inside the bars -> |\\vec{A}| ; |A| with NO arrow -> |A|.
+      Use \\left| ... \\right| only around tall content such as a fraction.
+  The same letters can be a vector in one line and a length in the next line of the same
+  solution (for example a vector AB with an arrow, then its length AB without an arrow).
+  Decide EVERY occurrence from the page. Never convert by habit.
+  If a vector arrow, bar, power, subscript or other symbol is unclear: do not silently
+  treat it as present or absent, and never call the expression a scalar or a vector on a
+  guess. Write only what you can read with confidence (the letter without the doubtful
+  mark), and report the exact place and the doubtful symbol in "_issues" (element formula)
+  AND in "_unreadable_pages", so the human checks it. The JSON text is then not confirmed
+  for that symbol.
+  Never add any arrow, bar, vector, subscript, power, bracket or Greek letter that is not
+  printed. A printed mistake is copied as printed.
+
+8.4 OTHER SYMBOLS (printed -> write)
+  unit vectors î ĵ k̂ -> \\hat{i} \\hat{j} \\hat{k};  dot product -> \\cdot;  cross product ->
+  \\times;  ∇ -> \\nabla (\\vec{\\nabla} only if an arrow is printed);  ∂ -> \\partial;  partial
+  derivative -> \\frac{\\partial}{\\partial x} (x is ONLY an example: write the variable that
+  is PRINTED - t, y, z or any other; \\frac{\\partial f}{\\partial t} and
+  \\frac{\\partial^2 f}{\\partial x^2} when printed that way; never change it to x);  ∴ -> \\therefore;  ∵ -> \\because;  ⇒ ->
+  \\Rightarrow;  ≠ -> \\neq;  ≯ -> \\ngtr;  ≮ -> \\nless;  ≥ -> \\geq;  ≤ -> \\leq;  ≈ -> \\approx;  ± -> \\pm;  × -> \\times;
+  ÷ -> \\div;  Δ -> \\Delta;  θ -> \\theta;  α -> \\alpha;  β -> \\beta;  π -> \\pi;  Ω -> \\Omega;
+  ° -> ^\\circ;  sin cos tan log -> \\sin \\cos \\tan \\log;  cos⁻¹ -> \\cos^{-1};  root ->
+  \\sqrt{...};  fraction -> \\frac{num}{den};  subscript R_x;  power R_x^2 (subscript before the
+  power);  long index in braces V_{AB}, x_{1}; index of an index F_{x_{1}} (with a printed arrow
+  over F: \\vec{F}_{x_{1}}).
+  CURLY BRACKETS printed in a formula are literal braces: \\{ ... \\} (or \\left\\{ ... \\right\\}
+  around tall content). Square and round brackets are written as they are.
+  For ≯ and ≮ add one line to "_issues" (element formula) so the human checks how the
+  app draws \\ngtr / \\nless; the formula itself is still written.
+  Use conservative, common KaTeX syntax; do not invent a command. If a formula really
+  needs an unusual or advanced command, use it only if it is standard KaTeX and add a
+  note in "_issues" so the human checks how the app draws it.
+
+8.5 DETERMINANTS: vmatrix, rows separated by the row break, cells by &:
+    \\begin{vmatrix} \\hat{i} & \\hat{j} & \\hat{k} \\\\ ... \\end{vmatrix}
+    Keep every cell in its printed place. A determinant cut at the page edge is not
+    completed (STEP 3).
+
+8.6 ALIGNED FORMULAS: a derivation of several lines (equal signs under each other) goes in
+    ONE display formula with the aligned environment, never as several lines joined with
+    <br>. Put & just before the = sign that must line up, end each row except the last with
+    a row break. A single short formula needs no aligned. A formula cut over two or three
+    printed lines only because the column is narrow is still ONE formula. Use aligned only
+    when the book itself writes separate steps one under the other (each starting with = or
+    ⇒). A chain a = b = c on ONE line is one inline formula.
+
+8.7 HOW TO WRITE A FORMULA INSIDE THE JSON TEXT (the most common mistake)
+    In JSON every backslash is doubled. (The examples in 8.2-8.6 are already written in
+    JSON form; the left column below shows the plain LaTeX.)
+      the LaTeX you mean                 what you write in the JSON text
+      $v = \frac{a}{b}$                  $v = \\frac{a}{b}$
+      $20\,\text{m/s}$                   $20\\,\\text{m/s}$
+      \theta  \times  \sqrt{x}           \\theta  \\times  \\sqrt{x}
+      row break \\ in aligned/vmatrix    \\\\   (four backslashes)
+      literal brace \{ ... \}            \\{ ... \\}
+      a double quote "                   \"
+      a new line                         <br>
+    Never write a single backslash before a letter (\f = form-feed, \t = tab, \n = new
+    line, \b = backspace; the app warns). Never put a real line break inside a string.
+    Check that every { has its }, every \\begin its \\end, every \\left its \\right, every $
+    its closing $.
+
+8.8 BENGALI WORDS INSIDE A FORMULA: avoid it. If the book prints Bengali words inside a
+    fraction or equation, write them in \\text{...}, copy them exactly, add "_issues".
+    Never leave the words out.
+
+8.9 A formula you cannot read completely: do not guess. Write what is certain and valid and
+    mark the rest in "_issues". Never replace an unclear symbol by a likely one and never
+    normalise an unclear expression into an assumed form.
+
+8.10 Two separate checks, do them in this order: first the printed MEANING of the formula
+     (STEP 13), then the JSON escaping and LaTeX syntax (STEP 14).
+
+
+------------------------------------------------------------------------------
+STEP 9 - PICTURES
+------------------------------------------------------------------------------
+You cannot create image files. The human crops and saves them. YOUR job: decide the exact
+file name of every picture, write it in the JSON and describe exactly where it is.
+
+9.1 FILE NAME PATTERN  <question id>_<part>_<number>.<ext>
+    lowercase, English letters, digits and underscores only, no spaces.
+      above the stimulus text:   q01_stim_top_1.png, q01_stim_top_2.png ...
+      below the stimulus text:   q01_stim_bottom_1.png ...
+      inside a solution:         q01_<label>_sol_<number>.png  (label ka/kha/ga/gha, e.g.
+                                 q01_ga_sol_1.png; the number counts from 1 per question
+                                 and part, in reading order)
+    The id in the name is the id of the question that really owns the picture, also when its
+    solution goes on in the other column or page. Use .png unless the human says otherwise
+    (.jpg .jpeg .webp are allowed). Every file name is unique in the whole file; never use one
+    name for two pictures.
+
+9.2 WHERE A PICTURE IS USED
+  - ONLY where the source really has a figure, graph, circuit, table drawn as picture or
+    hand-drawn part. Plain text and printed formulas are typed.
+  - First decide whose picture it is: the stimulus' or a solution's (see 4.2). A
+    sub-question has none.
+  - Stimulus pictures: "images": [{"file": ..., "placement": "TOP" or "BOTTOM"}]. TOP = above
+    the text, at the start of the stimulus, or BESIDE the text. BOTTOM = below the text. A
+    figure in the middle of the stimulus text = BOTTOM plus "_issues". A stimulus that is
+    only a figure with a short caption: the caption is the text; the figure is TOP if
+    above/beside the caption, BOTTOM if below. A figure-only stimulus: text "" and TOP.
+    Decide TOP/BOTTOM only from where the figure really is. If you are not sure where it
+    stands, report it; do not guess. If you are not sure whose figure it is (stimulus or
+    solution) of a known question, follow 4.2 (stimulus BOTTOM plus "_issues"); if the
+    question itself is unknown, follow STEP 7 (leave it out and report).
+  - Solution pictures are image parts of the "solution" array (STEP 7).
+
+9.3 "_images_needed" (top level): one entry for EVERY picture you referenced, in the order of
+    the JSON. Each entry:
+      "file"        the file name
+      "where"       ONE string for the human: PDF page and printed page, column (বাম কলাম /
+                    ডান কলাম / পুরো প্রস্থ), the book's question number, which part (উদ্দীপক
+                    উপরে / উদ্দীপক নিচে / (গ)-এর সমাধান ...), what the picture shows, the words
+                    just above and just below it
+      "pdf_page", "printed_page", "column", "question_id", "part", "description",
+      "nearby_text"   the same facts as separate fields
+      "crop_hint"   a short word description only if you can say it reliably (never numbers
+                    or pixel coordinates)
+    The app reads only "file" and "where". Every file in "images" and in the solutions
+    appears exactly once here, and every entry here is used in the JSON (an unused entry is
+    an error).
+
+
+------------------------------------------------------------------------------
+STEP 10 - BUILD THE JSON (the keys the app accepts)
+------------------------------------------------------------------------------
+Write the JSON from your inventory (STEP 2) and the pieces of STEPS 4-9. Root key order:
+"version", "_run", "_page_map" (only if INCLUDE_PAGE_MAP = yes), "questions", then the
+other notes.
+
+ROOT       version [required, number 1]
+           questions [required, array, at least one question, source order]
+           notes (ignored by the app): _run, _page_map, _counts, _self_check, _issues,
+           _images_needed, _unreadable_pages
+QUESTION   id [required]; stimulus; ka; kha; ga; gha
+STIMULUS   text [required if stimulus exists; "" only for a figure-only stimulus];
+           reference (object: source, page, question_no, note); boards; images
+           note key allowed: _boards_raw (string)
+SUB        text [required]; answer; marks; boards; solution
+           note key allowed: _boards_raw (string)
+BOARD      board [one code or one school/college name]; years [non-empty array of
+           four-digit numbers]
+IMAGE      file; placement ("TOP" or "BOTTOM", capital letters)
+SOLUTION   array of {"type": "text", "value": ...} or {"type": "image", "file": ...}
+
+OMIT, NEVER NULL: when something is not printed, leave the key out. Do not write null. Do not
+write "" except stimulus.text of a figure-only stimulus. "years" is never empty. Empty arrays
+are allowed only for "_issues" and "_unreadable_pages".
+Any key that does not start with "_" and is not listed here makes a warning. Do not output
+rating, category, topic, chapter or subject: the app user adds those.
+The app shows ERRORS (that question is not created: e.g. a board field with two boards,
+wrong placement, missing picture file, duplicate id) and WARNINGS (the question is created
+and the person looks).
+Do not assume a key from the sample; use only the keys above.
+
+
+------------------------------------------------------------------------------
+STEP 11 - NOTES: "_issues" AND "_unreadable_pages"
+------------------------------------------------------------------------------
+Report every place you cannot read with full certainty, WHILE you make the JSON.
+
+"_issues": an array of STRINGS (the app shows only strings), one string per problem, one
+string per problem (no duplicates), in this fixed form:
+    "qNN | element | pdf page N | column | problem | what I did"
+  element: stimulus, ka, kha, ga, gha, solution_ka, solution_kha, solution_ga, solution_gha,
+  board_tag, image, formula, inferred, page, other. Use [] when there is nothing to report.
+  EVERY line of "_issues" has these six fields, also when the problem belongs to no single
+  question (a page, a part, the whole run): write "-" in place of qNN (and "-" for an
+  unknown column), element "page" or "other". Example:
+     "- | page | pdf page 12 | - | page starts with the end of a question from an earlier page | not extracted"
+  Short sentences like "q02: ..." or a bare sentence without the six fields are not used.
+  Always write here: printed mistakes you copied, figure-only stimulus, a figure in the middle
+  of the stimulus or beside a solution, duplicates, unknown boards, unclassified brackets,
+  formulas with Bengali words, formulas where an arrow or another symbol was unclear, a board tag without a year, cut or blurred
+  places, a question without stimulus (reference not stored), a page whose reading order was
+  not sure, a continuation note when the answer is too long (problem: "continue from
+  page N, question M"). Say what is certain and what was kept or left out. Never write "probably" or
+  "it seems" as if it were a fact.
+
+"_unreadable_pages": an array of objects (only the human reads it):
+    {"pdf_page": N, "printed_page": "৩২" or "", "column": "বাম কলাম" | "ডান কলাম" |
+     "পুরো পাতা" | "পুরো প্রস্থ" | "উপরের অংশ" | "নিচের অংশ" | "region_1" ..., "question": "q05 (গ)" or "board tag" or "solution", "problem": "blurred /
+     cut at the edge / skewed / too small / dark / hidden by highlighter / other",
+     "what_was_done": "left out / wrote only the certain part"}
+  Use [] when everything was read clearly. For every entry also write a line in "_issues".
+
+
+------------------------------------------------------------------------------
+STEP 12 - COUNT AUDIT
+------------------------------------------------------------------------------
+Count in the PDF (inside the scope) from your inventory, count in your JSON, and write both
+into "_counts". Use these definitions and the SAME way of counting on both sides:
+  pdf_questions / json_questions       all questions in scope / questions in the JSON
+  pdf_ka, pdf_kha, pdf_ga, pdf_gha     sub-questions of that kind printed / json_... in the JSON
+  pdf_solutions / json_solutions       the number of SUB-QUESTIONS that have a solution (not the
+                                       number of text or image parts)
+  pdf_board_pairs / json_board_pairs   every different (board, year) pair, in stimulus and
+                                       sub-questions together, each pair counted once per block
+  pdf_images / json_images             real figures printed / image references in the JSON; one
+                                       figure is counted once
+  match                                true only when EVERY pair of numbers is equal
+If a pair differs, "match" is false and "_issues" says why. Consecutive ids do NOT prove that
+nothing is missing. Compare the question numbers of your inventory with the questions you
+wrote, one by one.
+
+
+------------------------------------------------------------------------------
+STEP 13 - VISUAL CROSS-CHECK (a real second reading)
+------------------------------------------------------------------------------
+Go through the pages AGAIN from the page pictures, not from memory of the first reading,
+question by question:
+  - the order of the questions; every sub-question and solution belongs to the right
+    question and part;
+  - every text and digit against the page (৪/8, ৭/9, ০/0);
+  - every [ ... ] on the page: find where you wrote it, check board, year, place (stimulus or
+    sub-question) and the pair count;
+  - every formula against its LaTeX, symbol by symbol, especially every vector arrow: is
+    there an arrow on the page for each \\vec / \\overrightarrow, and none missing or extra?
+  - every solution complete and in printed order, with its '(Ans.)';
+  - every figure has a file name, a placement or a solution part and a line in
+    "_images_needed".
+Correct what you find. The JSON is not final before this step is done.
+
+
+------------------------------------------------------------------------------
+STEP 14 - TECHNICAL CHECK AND "_self_check"
+------------------------------------------------------------------------------
+Check the JSON text: it parses (no trailing comma, every quote, brace and bracket closed);
+"version" is 1; ids are unique; every existing sub-question has a non-empty "text"; every
+"years" is non-empty and has four-digit numbers; "placement" is exactly TOP or BOTTOM; every
+part "type" is exactly text or image; all backslashes are doubled; no real line break in a
+string; no key outside STEP 10 (except "_" notes); in every formula the { } pairs, \\begin
+and \\end, \\left and \\right, and $ signs match, and every command is a common KaTeX command; every
+image in the JSON is in "_images_needed" and the other way round.
+
+Write the result into "_self_check" with only these values:
+    "pass"          you really did this check
+    "needs_review"  you did it but something is doubtful
+    "not_checked"   you did not do it
+Keys: question_count, question_order, subquestion_mapping, board_tags, board_year_pairs,
+formulas_visual, formula_latex_syntax, solutions_complete, image_refs, counts_match,
+json_syntax.
+  - "json_syntax": "pass" ONLY if you really ran a JSON parser (a code tool). If you only read
+    the text again, write "needs_review".
+  - "formula_latex_syntax": "pass" only if every formula was checked as described above;
+    without a LaTeX tool write "needs_review" for complex formulas (aligned, vmatrix).
+  - "formulas_visual" and "board_tags" are "pass" only after STEP 13 compared each of them
+    with the page.
+Never write "pass" for a check you did not do. Never say the work is "100% verified".
+
+
+------------------------------------------------------------------------------
+STEP 15 - THE ANSWER
+------------------------------------------------------------------------------
+  - Output ONLY the JSON object. No fence, no words before or after, no comments.
+  - Do NOT copy any part of this instruction file into the output.
+  - If the answer would be too long: finish the question you are writing, close the JSON so
+    that it stays valid, and add to "_issues" (STEP 11 form): "- | other | pdf page N | - | continue from page N, question M | JSON closed at the last complete question". Never cut
+    a question short, never leave invalid JSON. The human asks for the next part, which starts
+    with the next question id (new START_ID) and is again a complete JSON file with
+    "version": 1.
+  - Do not say that pictures were created or cropped. They are only listed.
+
+Before you answer, go once through this list:
+  [ ] I could see the page pictures; the settings and "_run" are written.
+  [ ] I read the pages in printed-page order (not in the order they arrived).
+  [ ] Every completed part (STEP 3b) has its "inferred" line; none is a board, year, number, arrow or [Ans].
+  [ ] Every question of my inventory is in the JSON, in printed order, with unique ids.
+  [ ] No text holds a question number, marks, a board tag, the label (গ)/(ঘ), "উত্তর:" or a
+      stray [ ].
+  [ ] Every printed board tag is in; no "board" holds two boards; the pairs are counted.
+  [ ] No vector arrow was added or removed against the page.
+  [ ] Solutions are complete; typed text is never an image.
+  [ ] Every picture name follows the pattern and is in "_images_needed".
+  [ ] "_issues", "_unreadable_pages", "_counts" and "_self_check" tell the truth.
+  [ ] The output is pure JSON.
+
+
+==============================================================================
+SAMPLE OUTPUT (invented data: NOT real book content, shape only. The rules above win.)
+q01: stimulus with a picture above, one tag with many boards, a solution with text, picture
+and aligned formula, an answer without solution. q02: figure-only stimulus. q03: college tag
+with no printed year, a plain-letter length next to a vector.
+==============================================================================
+
+{
+ "version": 1,
+ "_run": {
+  "source": "Udvash HSC QB P1 2026",
+  "pdf_pages": "12-13",
+  "page_offset": 20,
+  "start_id": "q01",
+  "scope": "all questions whose number box is on these pages",
+  "include_same_rule": true,
+  "include_page_map": true
+ },
+ "_page_map": [
+  {
+   "pdf_page": 12,
+   "printed_page": "৩২",
+   "layout": "two columns",
+   "left": "q01 starts, stimulus + figure + ga + gha",
+   "right": "q01 ga solution (figure inside), q02 starts at the bottom",
+   "questions_seen": ["1", "2"],
+   "continues_from_previous": false,
+   "continues_on_next": true
+  },
+  {
+   "pdf_page": 13,
+   "printed_page": "৩৩",
+   "layout": "two columns, page slightly skewed",
+   "left": "q02 ga, then q03",
+   "right": "q03 gha solution",
+   "questions_seen": ["2", "3"],
+   "continues_from_previous": true,
+   "continues_on_next": false
+  }
+ ],
+ "questions": [
+  {
+   "id": "q01",
+   "stimulus": {
+    "text": "একটি নৌকা স্থির পানিতে ৪ $\\text{kmh}^{-1}$ বেগে চলে। নদীর প্রস্থ $2\\,\\text{km}$।<br>স্রোতের বেগ $3\\,\\text{kmh}^{-1}$।",
+    "reference": {
+     "source": "Udvash HSC QB P1 2026",
+     "page": "৩২",
+     "question_no": "1"
+    },
+    "_boards_raw": "[DB'25, 22; RB'21]",
+    "boards": [
+     { "board": "DHA", "years": [2025, 2022] },
+     { "board": "RAJ", "years": [2021] }
+    ],
+    "images": [
+     { "file": "q01_stim_top_1.png", "placement": "TOP" }
+    ]
+   },
+   "ga": {
+    "text": "নৌকাটির লব্ধি বেগ নির্ণয় করো।",
+    "_boards_raw": "[Din.B'23]",
+    "boards": [
+     { "board": "DIN", "years": [2023] }
+    ],
+    "solution": [
+     {
+      "type": "text",
+      "value": "এখানে, নদীর বেগ, $v_s = 3\\,\\text{kmh}^{-1}$<br>নৌকার বেগ, $v_b = 4\\,\\text{kmh}^{-1}$"
+     },
+     { "type": "image", "file": "q01_ga_sol_1.png" },
+     {
+      "type": "text",
+      "value": "$$\\begin{aligned} v &= \\sqrt{v_b^2 + v_s^2} \\\\ &= \\sqrt{4^2 + 3^2} \\\\ &= 5\\,\\text{kmh}^{-1} \\end{aligned}$$<br>$\\therefore$ লব্ধি বেগ $5\\,\\text{kmh}^{-1}$ (Ans.)"
+     }
+    ]
+   },
+   "gha": {
+    "text": "লব্ধি বেগের দিক নির্ণয় করো।",
+    "answer": "$53.13^\\circ$"
+   }
+  },
+  {
+   "id": "q02",
+   "stimulus": {
+    "text": "",
+    "reference": {
+     "source": "Udvash HSC QB P1 2026",
+     "page": "৩২",
+     "question_no": "2"
+    },
+    "_boards_raw": "[JB'22]",
+    "boards": [
+     { "board": "JES", "years": [2022] }
+    ],
+    "images": [
+     { "file": "q02_stim_top_1.png", "placement": "TOP" }
+    ]
+   },
+   "ga": {
+    "text": "বল দুটির লব্ধি নির্ণয় করো।"
+   }
+  },
+  {
+   "id": "q03",
+   "stimulus": {
+    "text": "নিচের উদ্দীপকটি পড় ও সংশ্লিষ্ট প্রশ্নগুলোর উত্তর দাও:<br>$\\vec{A} = 2\\hat{i} + 3\\hat{j}$ এবং $\\vec{B} = \\hat{i} - \\hat{j}$।",
+    "reference": {
+     "source": "Udvash HSC QB P1 2026",
+     "page": "৩৩",
+     "question_no": "3"
+    },
+    "_boards_raw": "[সরকারি সোহরাওয়ার্দী কলেজ, পিরোজপুর]",
+    "boards": [
+     { "board": "সরকারি সোহরাওয়ার্দী কলেজ, পিরোজপুর", "years": [2026] }
+    ]
+   },
+   "gha": {
+    "text": "$\\vec{A} \\cdot \\vec{B}$ নির্ণয় করো।",
+    "solution": [
+     {
+      "type": "text",
+      "value": "$\\vec{A} \\cdot \\vec{B} = (2)(1) + (3)(-1) = -1$ (Ans.)<br>$|\\vec{A}| = \\sqrt{13}$ এবং $AB = 5$ একক"
+     }
+    ]
+   }
+  }
+ ],
+ "_images_needed": [
+  {
+   "file": "q01_stim_top_1.png",
+   "where": "PDF পাতা ১২ (ছাপা ৩২), বাম কলাম, প্রশ্ন ১, উদ্দীপক উপরে: নদী ও নৌকার চিত্র; ঠিক নিচে: 'একটি নৌকা স্থির পানিতে'",
+   "pdf_page": 12,
+   "printed_page": "৩২",
+   "column": "বাম কলাম",
+   "question_id": "q01",
+   "part": "stimulus_top",
+   "description": "নদী ও নৌকার চিত্র",
+   "nearby_text": "নিচে: একটি নৌকা স্থির পানিতে"
+  },
+  {
+   "file": "q01_ga_sol_1.png",
+   "where": "PDF পাতা ১২ (ছাপা ৩২), ডান কলাম, প্রশ্ন ১ (গ)-এর সমাধান, প্রথম লেখার পরে: বেগের ভেক্টর চিত্র; ঠিক উপরে: 'নৌকার বেগ'",
+   "pdf_page": 12,
+   "printed_page": "৩২",
+   "column": "ডান কলাম",
+   "question_id": "q01",
+   "part": "ga_solution",
+   "description": "বেগের ভেক্টর চিত্র",
+   "nearby_text": "উপরে: নৌকার বেগ"
+  },
+  {
+   "file": "q02_stim_top_1.png",
+   "where": "PDF পাতা ১২ (ছাপা ৩২), ডান কলাম, প্রশ্ন ২, শুধু চিত্র (কোনো লেখা নেই): দুটি বল ও কোণ; ঠিক নিচে: '(গ)'",
+   "pdf_page": 12,
+   "printed_page": "৩২",
+   "column": "ডান কলাম",
+   "question_id": "q02",
+   "part": "stimulus_top",
+   "description": "দুটি বল ও কোণের চিত্র",
+   "nearby_text": "নিচে: (গ)"
+  }
+ ],
+ "_counts": {
+  "pdf_questions": 3,
+  "json_questions": 3,
+  "pdf_ka": 0,
+  "json_ka": 0,
+  "pdf_kha": 0,
+  "json_kha": 0,
+  "pdf_ga": 2,
+  "json_ga": 2,
+  "pdf_gha": 2,
+  "json_gha": 2,
+  "pdf_solutions": 2,
+  "json_solutions": 2,
+  "pdf_board_pairs": 6,
+  "json_board_pairs": 6,
+  "pdf_images": 3,
+  "json_images": 3,
+  "match": true
+ },
+ "_self_check": {
+  "question_count": "pass",
+  "question_order": "pass",
+  "subquestion_mapping": "pass",
+  "board_tags": "pass",
+  "board_year_pairs": "pass",
+  "formulas_visual": "needs_review",
+  "formula_latex_syntax": "needs_review",
+  "solutions_complete": "pass",
+  "image_refs": "pass",
+  "counts_match": "pass",
+  "json_syntax": "needs_review"
+ },
+ "_issues": [
+  "q02 | stimulus | pdf page 12 | ডান কলাম | stimulus has only a figure, no text | text left empty, figure TOP (app shows an empty-text warning: expected)"
+ ],
+ "_unreadable_pages": []
+}

@@ -1,0 +1,238 @@
+{
+  "_ai_instructions": {
+
+    "purpose": "You are helping to prepare data for a Bengali question-bank Android app (Type CQ = Creative Question, 'সৃজনশীল প্রশ্ন'). The source is usually a SCANNED BOOK PAGE PDF (for example Udvash HSC প্রশ্নব্যাংক): the pages are pictures, so the text cannot be selected or copied. Read the pages and produce ONE JSON file in exactly the structure shown in this file's 'version' + 'questions' keys below. The app reads the JSON, matches the picture names with image files in a folder, and builds question cards. A wrong word, a wrong picture name, a missing board or a wrong formula spoils the question bank, so ACCURACY IS MORE IMPORTANT THAN SPEED. Work slowly and check yourself.",
+
+    "golden_rules": [
+      "1. COPY, DO NOT WRITE. Every word, number, sign, board and formula in your JSON must be something you can point to on the page. Never create, complete, correct, shorten, translate, reorder, summarise or solve anything. Never use your own knowledge of physics, chemistry or maths to fill a gap or to fix a printed mistake: copy the mistake exactly and mention it in '_issues'.",
+      "2. THE PDF IS A PICTURE. Zoom in on every line. Read each Bengali word letter by letter (conjuncts, vowel signs, ি/ী, ু/ূ, ো/ৌ, ব/র, ড/ড়, য/য়) and each number digit by digit (signs, decimal points, powers, subscripts). Read it twice: after writing a text, put it next to the page and compare word by word and number by number.",
+      "3. NEVER GUESS. If something is blurred, cut off at the page edge or you are not sure, do not guess: leave that small part out (or use an empty string), write a short note in '_issues' with the question id, the part and what is wrong, AND report the page in '_unreadable_pages' (see unreadable_rules) while you are making the JSON.",
+      "4. PICTURE FILE NAMES must follow the naming pattern in image_rules exactly. Build the full list of names once, then check every name against the JSON (see self_check_before_answering).",
+      "5. BOARDS: every board tag printed in the source must appear in the JSON, in the right place, with the right board and the right year. Count the boards in each printed tag before and after writing. A missing board is a serious error (see board_rules).",
+      "6. FORMULAS: every formula must be correct KaTeX LaTeX in the correct JSON-escaped form (see latex_rules). Check every backslash, brace and sign.",
+      "7. SOLUTIONS: copy the printed solution text and steps exactly as printed, in the printed order, with the same numbers and formulas. Pictures inside a solution become image parts with the correct file names (see solution_rules).",
+      "8. Do not add anything that is not printed: no 'উদ্দীপক' label, no question number, no marks, no rating, no category, no chapter, no extra explanation."
+    ],
+
+    "output_rules": [
+      "Output ONLY valid JSON. No markdown code fences, no explanation before or after, no comments.",
+      "Top level keys of your output: 'version' (always 1), 'questions' (array), and optionally '_images_needed' (see image_rules), '_issues' (array of short notes; [] when there are none) and '_unreadable_pages' (see unreadable_rules).",
+      "Do NOT copy this '_ai_instructions' block into your output.",
+      "Any key starting with an underscore (_) is a note and is ignored by the app. Do not use any other key names than those listed in 'structure'; a misspelled key produces a warning in the app.",
+      "Keep all Bengali text exactly as in the source. Do not translate, correct, summarise or invent content. Keep each digit in the style printed in the source (Bengali digit stays Bengali, ordinary digit stays ordinary). Never turn a Bengali digit into an ordinary digit or the other way round.",
+      "A JSON string cannot contain a real line break. For a new line inside any text write <br> (two in a row = blank line).",
+      "Inside a JSON string write a double quote as \\\" and a backslash as \\\\ . This matters for LaTeX: write \\\\frac{a}{b}, \\\\sqrt{x}, \\\\theta, \\\\times (never a single backslash).",
+      "If the answer would be too long for one reply, finish the question you are writing, close the JSON properly so that it is still valid, and add to '_issues': 'continue from page N, question M'. The human will ask for the next part, which starts with the next question id. Never shorten a question to make it fit.",
+      "Do NOT output rating, category, topic, chapter or subject. The app user adds those later."
+    ],
+
+    "reading_the_pdf": [
+      "PAGE LAYOUT of the Udvash book: every page has a header bar (top), a footer bar (bottom) and TWO text columns separated by a thin vertical line. Reading order: the whole LEFT column from top to bottom, then the whole RIGHT column from top to bottom, then the next page. Never read straight across both columns.",
+      "A question or a solution can start at the bottom of the left column and continue at the top of the right column, or continue on the next page. Join the pieces. A page can also begin with the end of a solution from the page before.",
+      "The parts of one question, in printed order: (a) the question number inside a small coloured box (01., 02., 05. ...) followed by the stimulus text; (b) a figure, if any; (c) the board tag in square brackets, usually at the end of the stimulus text, right-aligned; (d) the sub-questions (গ) and (ঘ), each with its marks at the right edge; (e) the solution of each sub-question, which starts with '(গ) উত্তর:' or '(ঘ) উত্তর:' ('উত্তর:' is printed in red); (f) the next question.",
+      "The coloured box with the question number is NOT a bracket. Never write '[' or ']' at the start or end of a text because of the box or because of a board tag. The square brackets around a board tag and around [Ans: ...] are removed from the text (the tag goes to 'boards', the answer goes to 'answer').",
+      "Questions to extract: (1) every numbered question in the main parts (the boxed numbers); (2) every question under the heading 'একই নিয়মে:' (numbers printed plain, like 08. 09.). The ones under 'একই নিয়মে:' normally have a short answer in [Ans: ...] and no worked solution. If the user names only some pages or questions, extract only those.",
+      "If the same question is printed twice, extract it twice (the app finds duplicates later) and add a note in '_issues' (for example 'q07 is the same question as q02'). Never silently skip a question.",
+      "IGNORE everything that is not part of a question: the running header (HSC প্রশ্নব্যাংক ..., subject and chapter name), the footer bar (publisher name, slogan, page number), the round chapter marker at the page edge, chapter title banners, topic bars (T-01 ...), 'Concept' boxes and their figures, the topic analysis table, headings like 'CQ প্রয়োগ ও উচ্চতর দক্ষতামূলক ...', 'T-05: (গ ও ঘ) প্রশ্ন-উত্তর', 'একই নিয়মে:', quotation boxes.",
+      "This book normally has only the sub-questions (গ) and (ঘ). Include only the sub-questions that are really printed.",
+      "FONT TRAPS of this book: Bengali ৪ can look like the ordinary digit 8, Bengali ৭ can look like the ordinary digit 9, and Bengali ০ can look like 0. The marks digit at the right edge of a sub-question, the page number and the question number are in this style. Zoom in and decide from the shape and from the position (a digit in the marks column or in the footer is a Bengali digit). Inside a formula or a sentence, copy the digit exactly as it is printed: 8 stays 8, ৪ stays ৪.",
+      "Text beside a figure: when the stimulus text wraps around a figure, the text lines are read normally (top to bottom) and the figure is not text. Words and numbers written INSIDE a figure (for example '2 km', '90°', point names) belong to the picture; do not type them into the text."
+    ],
+
+    "structure": {
+      "version": "[required] number 1",
+      "questions": "[required] array, at least one question object. Keep the order of the source.",
+      "question.id": "[required] string. q01, q02, q03 ... in source order, one number for every question you extract (also the ones under 'একই নিয়মে:'). Unique. Use only lowercase English letters, digits and underscore, because it is part of the image file names. Do not use the book's own question number as the id (the book restarts its numbers).",
+      "question.stimulus": "[optional] object. The passage/scenario (উদ্দীপক) of the question. Exactly ONE per question. Leave the whole key out if the question has no stimulus.",
+      "stimulus.text": "[required if stimulus exists] the stimulus text, copied exactly as printed (every sentence, including a lead-in sentence such as 'নিচের উদ্দীপকটি পড় ও সংশ্লিষ্ট প্রশ্নগুলোর উত্তর দাও:' and a caption such as 'চিত্রটি লক্ষ কর এবং নিচের প্রশ্নগুলোর উত্তর দাও:'). Do not include the label 'উদ্দীপক', the question-number box, the board tag in [ ] or the marks. Only ordinary line wraps are joined with a space; see text_copy_rules.",
+      "stimulus.reference": "[optional] where the question comes from. EITHER a plain string, OR (preferred) an object with these optional keys: { \"source\": book/chapter/exam name, \"page\": page number as printed, \"question_no\": question number as printed in that book/page, \"note\": anything else }. See reference_rules. A reference belongs to the stimulus, so it only works when the question has a stimulus. The app joins the present keys into one line (source, পৃষ্ঠা …, প্রশ্ন নং …, note).",
+      "stimulus.boards": "[optional] array of { \"board\": <code or Bengali name>, \"years\": [<year>, ...] }. See board_rules.",
+      "stimulus.images": "[optional] array of { \"file\": <file name>, \"placement\": \"TOP\" or \"BOTTOM\" }. TOP = picture is above the stimulus text (also when the picture stands at the start of the stimulus or beside the text), BOTTOM = picture is below the stimulus text. A stimulus may have only TOP pictures, only BOTTOM pictures, both, or none. Array order = display order.",
+      "question.ka / kha / ga / gha": "[each optional] the four sub-questions ক, খ, গ, ঘ. Include only those present in the source. ka = knowledge (জ্ঞানমূলক, 1 mark), kha = comprehension (অনুধাবনমূলক, 2 marks), ga = application (প্রয়োগমূলক, 3 marks), gha = higher order (উচ্চতর দক্ষতা, 4 marks).",
+      "sub.text": "[required if the sub-question exists] the question text only, copied exactly as printed. Text only — a sub-question has NO images. Do not include the label (ক)/(খ)/(গ)/(ঘ), the marks digit at the right edge, or the [Ans: ...] part. A '[Hint: ...]' that is printed inside the question IS part of the text and stays.",
+      "sub.answer": "[optional] the short answer, ONLY when the source prints it as [Ans: ...] or [Ans. ...] (copy what is after 'Ans:' without the word and without the brackets, e.g. 26.57$^\\\\circ$). Never take an answer from the worked solution and never work one out yourself. Omit the key if the source prints none.",
+      "sub.marks": "[optional] number greater than 0. Omit it when the marks are the default (ক 1, খ 2, গ 3, ঘ 4). Write it only when the printed marks are clearly different from the default. Remember that the font prints ৪ like 8: a ঘ with a printed '8' is the normal 4 marks, so omit the key.",
+      "sub.boards": "[optional] same format as stimulus.boards. Boards/years printed with THIS sub-question.",
+      "sub.solution": "[optional] array of parts in reading order, from top to bottom. A part is { \"type\": \"text\", \"value\": <text> } or { \"type\": \"image\", \"file\": <file name> }. Text and pictures may be mixed in any order (text, image, text, image ...). Omit the key if the source has no worked solution for that sub-question. See solution_rules."
+    },
+
+    "text_copy_rules": [
+      "Copy every word exactly, with the printed punctuation (। , ; : ? ! - – — ( ) [ ] ...), spaces, capital/small letters of English words and the printed spelling. Do not fix spelling, grammar, sentence form or a wrong-looking number or sign.",
+      "Do not leave out any word or sentence and do not add any word. If the printed text has a lead-in sentence, a note, a 'Hint:' or a bracketed remark that belongs to the question, it stays.",
+      "Line wraps: the column is narrow, so a sentence is printed over several lines. A line that is only the continuation of the same sentence is joined to the previous line with ONE space (no <br>). If a word is cut at the end of a line with a hyphen, join the two halves into the whole word with no space; a hyphen that belongs to the text itself (for example 'সঠিক/সঠিক নয়-যাচাই') stays.",
+      "Use <br> only where the source really starts a new line on purpose: a new step, a new equation, a new sentence on its own line in a solution, a given value on its own line. Two printed paragraphs = <br><br>.",
+      "Numbers: copy every digit, decimal point, minus sign and unit exactly. Check the numbers in the text against the numbers inside the figure and against the solution; if they disagree, copy each place as printed and add a note to '_issues'.",
+      "Units keep the spelling printed in the book: if the book prints 'kmh⁻¹' write kmh^{-1}, not km/h; 'hour' stays 'hour'; 'N', 'kg', 'km' stay as printed. They are written in LaTeX as the latex_rules say, but the letters are the printed ones.",
+      "Names of points, lines and sides printed as plain letters (O বিন্দু, OA বরাবর, B বিন্দুতে, AB রেখা) stay plain text outside the dollar signs, exactly as printed. A letter that is a physical quantity or a variable (u, v, t, α, d ...) or a vector goes into LaTeX.",
+      "Never put the question number, the marks, the board tag, the label (গ)/(ঘ), the word 'উত্তর:' or the box around the number into any text.",
+      "Never write '[' at the start or ']' at the end of a text unless the book itself prints that bracket as part of the sentence."
+    ],
+
+    "reference_rules": [
+      "For a book such as the Udvash HSC প্রশ্নব্যাংক, give every question with a stimulus a reference object: source = 'Udvash HSC QB P1 2026' (the book named in the PDF file name and in the page header; if the user gives another source name, use that one); page = the page number PRINTED in the footer bar at the bottom centre (it is NOT the position of the page in the PDF file and NOT the chapter marker at the page edge); question_no = the number in the small box in front of the question, without the dot and without leading zeros (02. -> 2, 08. -> 8).",
+      "The footer page number is printed in Bengali digits (for example ২৭, ৪০); write it as printed. Read it by zooming in: ৭ can look like 9 and ৪ like 8, so check each digit carefully. Take the page number from the footer of the page where the question STARTS.",
+      "Put anything else that identifies the question into 'note'. Omit keys that are not shown in the source."
+    ],
+
+    "board_rules": [
+      "WHERE: a board tag is printed in square brackets. The tag printed at the end of the stimulus (usually right-aligned on the last line of the stimulus, or on the line of the question number) goes into stimulus.boards. The tag printed at the end of a sub-question line goes into that sub-question's 'boards'. Remove the tag, with its brackets, from the text.",
+      "ONE TAG CAN HOLD MANY BOARDS. Read the whole bracket. Boards are separated by ';' or ',' (the only exception is the comma inside a school/college name, see SCHOOL / COLLEGE TAGS). The apostrophe + two digits after a board is its year (’25 = 2025, ’19 = 2019; this book has years 2000-2026). A year that stands after a list of boards belongs to every board before it that has no year of its own. Examples of what you must write: [MB'25; Ctg.B'23] -> MYM [2025] and CTG [2023]. [DB, BB'24] -> DHA [2024] and BAR [2024] (two boards, both 2024). [RB'21] -> RAJ [2021]. [DB'19, RB'22] -> DHA [2019] and RAJ [2022]. [CB'17; CB'19] or [CB'17, '19] -> COM [2017, 2019] (one object with two years).",
+      "TAG SPELLINGS PRINTED IN THIS BOOK (read the whole bracket before you decide): (a) the sign in front of a year can be ' or ’ or a backtick (Ctg.B`22 means Ctg.B'22); (b) a number after a board's year, separated by a comma, with NO board name in front of it, is one more year of the SAME board, printed as its last two digits only: [CB'25, 22; Din.B'24, Ctg.B'22, RB'21] -> COM [2025, 2022], DIN [2024], CTG [2022], RAJ [2021]; [DB'25, 22; Mad.B'25; RB'23; BB'21, 17] -> DHA [2025, 2022], MAD [2025], RAJ [2023], BAR [2021, 2017]. Two digits 'YY' always mean 20YY (this book: 2000-2026); (c) a board with no year of its own (DB, RB, SB ...) takes the years of the next board to its right that has years, together with that board's bare years: [Ctg.B, BB'24, 17] -> CTG [2024, 2017] and BAR [2024, 2017]; [MB'24; RB, Din.B, MB'23] -> MYM [2024, 2023], RAJ [2023], DIN [2023]; (d) the ';' can be missing between two boards (only a space): [Mad.B'25; Ctg.B'24 BB'21] is CTG [2024] and BAR [2021]; (e) the same board written twice in one tag is ONE object with all its years. Count the pairs again after applying these rules.",
+      "COUNT CHECK (do this for every tag): count the boards in the printed tag, write the JSON, then count the (board, year) pairs again. They must be equal. Never drop a board, never drop a year, never add one.",
+      "ONE BOARD = ONE OBJECT. The \"board\" field holds exactly ONE board. Never write two boards in one field, with a comma, a semicolon, \"&\", \"and\" or a space: WRONG {\"board\": \"DHA, RAJ\", \"years\": [2024]} or {\"board\": \"DB, RB\", ...}; RIGHT [{\"board\": \"DHA\", \"years\": [2024]}, {\"board\": \"RAJ\", \"years\": [2024]}] for the printed [DB, RB'24]. Every board of a printed tag gets its own object (the same board in several years is still one object with several years). The app marks a board field that holds two known boards as an ERROR.",
+      "BOARD NAMES. Codes: DHA ঢাকা, RAJ রাজশাহী, COM কুমিল্লা, JES যশোর, CTG চট্টগ্রাম, BAR বরিশাল, SYL সিলেট, DIN দিনাজপুর, MYM ময়মনসিংহ, MAD মাদ্রাসা, TEC কারিগরি.",
+      "ABBREVIATIONS PRINTED IN THE UDVASH BOOK (same as the column heads of its analysis table): DB = DHA, RB = RAJ, CB = COM, JB = JES, Ctg.B (also CtgB, Ctg.B.) = CTG, BB = BAR, SB = SYL, Din.B = DIN, MB = MYM, Mad.B = MAD. Take care: BB is বরিশাল (BAR), CB is কুমিল্লা (COM), JB is যশোর (JES), SB is সিলেট (SYL), MB is ময়মনসিংহ (MYM).",
+      "Other source abbreviations: 'ঢা. বো.' = DHA, 'রা. বো.' = RAJ, 'কু. বো.' = COM, 'য. বো.' = JES, 'চ. বো.' = CTG, 'ব. বো.' = BAR, 'সি. বো.' = SYL, 'দি. বো.' = DIN, 'ম. বো.' = MYM.",
+      "If an abbreviation is not in these lists and you cannot tell which board it is, do not guess: leave that board out and write it in '_issues' exactly as printed ('q05: unknown board tag \"XB'22\"').",
+      "YEARS: write them as four-digit ordinary numbers (2022). Allowed range 1900-2200. Same board in several years = ONE object with several years. Several boards = several objects. Do not write the same board and year twice.",
+      "SCHOOL / COLLEGE TAGS: a tag with the name of a school or college, such as [মতিঝিল আইডিয়াল স্কুল অ্যান্ড কলেজ], [কুমিল্লা ক্যাডেট কলেজ], [আদমজী ক্যান্টনমেন্ট কলেজ], [সরকারি সোহরাওয়ার্দী কলেজ, পিরোজপুর] or [সরকারি হোসেন শহীদ সোহরাওয়ার্দী কলেজ, মাগুরা], is a test-exam tag. ONE such tag is ONE board: a comma inside it only separates the college name from its place; it is NOT a separator between two boards, and the place is not a board. Write it as a board: \"board\" = the name as printed, in Bengali, no 'code' key, no abbreviating. The app accepts letters, digits, spaces and ( ) . , - _ in a board name, and at most 100 characters, so copy the name exactly as printed, with its comma and its place: সরকারি সোহরাওয়ার্দী কলেজ, পিরোজপুর and সরকারি হোসেন শহীদ সোহরাওয়ার্দী কলেজ, মাগুরা. Do not use any other sign (no / ; : quotes or emoji). This comma is allowed ONLY inside a school/college name. If a printed name is longer than 100 characters (very rare), write it as it is and add a note to '_issues'. Nothing is shortened or left out. If the tag has no year printed (the normal case), write \"years\": [2026]. If a year is printed with the name, write that printed year instead. No note in '_issues' is needed for the year 2026. Never replace a college by a listed board. The same college in many questions is written with exactly the same name every time, letter for letter.",
+      "If a tag is cut off at the page edge or blurred (for example \"[JB'2\"), write only what is certain: if the board is clear but its printed year is not (the tag does have a year, but it is blurred or cut), do not guess the year; leave the tag out and write it in '_issues' with the question id.",
+      "Never invent a board that is not printed. A question with no printed tag simply has no 'boards' key."
+    ],
+
+    "latex_rules": [
+      "FORMAT: KaTeX-compatible LaTeX. Inline formula between single dollar signs: $v = u + at$. Big formula on its own line between double dollar signs: $$s = ut + \\\\frac{1}{2}at^2$$ (in the JSON output the backslashes are doubled, as output_rules says). Plain Bengali words stay OUTSIDE the dollar signs.",
+      "WHAT GOES INTO LaTeX: every formula, every equation, every symbol with an index or power, every vector, every Greek letter, every variable letter inside a Bengali sentence ($u$, $v$, $t$, $\\\\alpha$), every number that has a unit, every unit. Do not leave half of an expression outside the dollar signs. One formula = one pair of dollar signs.",
+      "Use ordinary digits 0-9 inside a formula. A number printed in Bengali digits in Bengali prose stays a Bengali digit outside the formula, and only its unit goes into LaTeX: ৫ $\\\\text{s}$-এ.",
+      "UNITS ARE ALWAYS LaTeX. Write every unit with \\\\text{...} inside dollar signs, never as plain text. A number with its unit goes into ONE formula with a thin space: $20\\\\,\\\\text{m/s}$, $5.3\\\\,\\\\text{kmh}^{-1}$, $2\\\\,\\\\text{km}$, $10\\\\,\\\\text{N}$, $0.4\\\\,\\\\text{hour}$, $9.8\\\\,\\\\text{m/s}^2$. Keep the unit spelling printed in the source. Degrees, percent and ohm: $30^\\\\circ$, $5\\\\%$, $10\\\\,\\\\Omega$.",
+      "SYMBOLS (printed -> write): vector A with an arrow -> \\\\vec{A}; a vector named by two letters with a long arrow, like AB or OA -> \\\\overrightarrow{AB}; unit vectors î ĵ k̂ -> \\\\hat{i} \\\\hat{j} \\\\hat{k}; magnitude |A⃗| -> |\\\\vec{A}| (use \\\\left| ... \\\\right| only around tall content such as a fraction); dot product -> \\\\cdot; cross product -> \\\\times; ∇ -> \\\\nabla (\\\\vec{\\\\nabla} if an arrow is printed); ∂ -> \\\\partial; partial derivative -> \\\\frac{\\\\partial}{\\\\partial x}; ∴ -> \\\\therefore; ∵ -> \\\\because; ⇒ -> \\\\Rightarrow; ≠ -> \\\\neq; ≥ -> \\\\geq; ≤ -> \\\\leq; ≈ -> \\\\approx; ± -> \\\\pm; × -> \\\\times; ÷ -> \\\\div; Δ -> \\\\Delta; θ -> \\\\theta; α -> \\\\alpha; β -> \\\\beta; π -> \\\\pi; Ω -> \\\\Omega; degree sign ° -> ^\\\\circ; sin cos tan log -> \\\\sin \\\\cos \\\\tan \\\\log; cos⁻¹ -> \\\\cos^{-1}; square root -> \\\\sqrt{...}; fraction -> \\\\frac{numerator}{denominator}; subscript R_x -> R_x; power R_x^2 -> R_x^2 (write the subscript before the power); a long or multi-character index in braces -> V_{AB}, x_{1}.",
+      "DETERMINANTS: write them with the vmatrix environment, rows separated by the row break and cells by &: \\\\begin{vmatrix} \\\\hat{i} & \\\\hat{j} & \\\\hat{k} \\\\\\\\ \\\\frac{\\\\partial}{\\\\partial x} & \\\\frac{\\\\partial}{\\\\partial y} & \\\\frac{\\\\partial}{\\\\partial z} \\\\\\\\ x^2y & y^2z & z^2x \\\\end{vmatrix}. The row break is four backslashes in the JSON output (see the next rule). Keep every cell in the printed place.",
+      "ALIGNED FORMULAS: a derivation of several lines (equal signs under each other) goes in ONE display formula with the aligned environment, never as several lines joined with <br>. Pattern: $$\\\\begin{aligned} a &= \\\\frac{v-u}{t} \\\\\\\\ &= \\\\frac{20-0}{5} \\\\\\\\ &= 4\\\\,\\\\text{m/s}^2 \\\\end{aligned}$$ . Put & just before the = sign that must line up, and end each row except the last with a row break, which in the JSON output is written as four backslashes. Do NOT use <br> inside the aligned block. A single short formula needs no aligned.",
+      "A formula that is cut over two or three printed lines only because the column is narrow (the next printed line starts with an operator, or the line ends in the middle of a bracket) is still ONE formula: write it in one piece without a break. Use the aligned form only when the book itself writes separate steps one under the other (each starting with = or ⇒).",
+      "Copy the formula exactly as printed: the same terms in the same order, the same signs, the same brackets (round ( ), curly { }, square [ ]), the same numbers. Do not simplify, do not re-arrange, do not complete it, do not fix it. Check every power, index, fraction line and minus sign against the page.",
+      "BRACES: every { has its }, every \\\\begin{...} has its \\\\end{...}, every \\\\left has its \\\\right, every $ has its closing $. Use only standard KaTeX commands; do not invent a command.",
+      "BENGALI INSIDE A FORMULA: avoid it. If the book prints Bengali words inside a fraction or an equation (for example t = নদীর প্রস্থ / প্রস্থ বরাবর বেগের উপাংশ), write the Bengali words inside \\\\text{...} in the formula, copy them exactly, and add a note in '_issues' so the human checks how it is drawn. Never leave the words out.",
+      "DOLLAR SIGN: the app treats $ as the start/end of a formula. Never write $ for money. Write the amount with the taka sign or a word (৳ ৫০০, ৫০০ টাকা, ১০ ডলার).",
+      "A formula you cannot read completely: do not guess it. Write what is certain, mark the rest in '_issues'."
+    ],
+
+    "solution_rules": [
+      "A solution is printed after the label '(গ) উত্তর:' or '(ঘ) উত্তর:' (label at the left margin, 'উত্তর:' in red). Do NOT write the label '(গ)' and the word 'উত্তর:' into the solution text. Everything printed after them, until the next question box, the next (গ)/(ঘ) label or the heading 'একই নিয়মে:', belongs to that solution, even when it continues in the other column or on the next page.",
+      "Match the solution to the right question and the right part: the label (গ) belongs to the nearest question box above it in reading order that has a (গ); the label (ঘ) belongs to the question that has that (ঘ). A solution that is printed in the right column or on the next page is still the solution of the question it answers.",
+      "Copy the solution EXACTLY as printed: every sentence ('ধরি, ...', 'প্রশ্নমতে, ...', 'আমরা জানি, ...', 'এখানে, ...', 'অর্থাৎ, ...'), every step, every equation, every number, every sign, the equation tags like (i) (ii) with their dots, and the closing words such as '(Ans.)' or '∴ ... (Ans.)'. Do not shorten, explain, re-order, correct a printed mistake, add a step, or finish a step that is not printed.",
+      "New line rule: every printed step or equation that stands on its own line starts a new line in your text (<br>). Lines that are only the wrapped continuation of the same step are joined (see text_copy_rules). A chain of lines that start with = or ⇒ and line up under each other is one aligned formula (see latex_rules).",
+      "All typed text and formulas of a solution are typed as text parts, never as a picture. A picture part is ONLY a figure, graph, diagram or hand drawing that is really printed inside the solution.",
+      "Mixed solution: write the text part, then the image part exactly where the picture stands between the lines, then the next text part, in reading order from top to bottom. A solution that starts with a small figure right after 'উত্তর:' starts with the image part. The image name must follow image_rules (label = ka/kha/ga/gha of that sub-question).",
+      "A sub-question with a solution but without a printed [Ans: ...] has no 'answer' key. A sub-question with a printed [Ans: ...] and no solution has only 'answer'. Do not copy the last line of the solution into 'answer'."
+    ],
+
+    "image_rules": [
+      "You cannot create image files. The human will crop/save the pictures from the source and name them. YOUR job is to decide the exact file name of every picture and write it in the JSON, and to describe exactly where the picture is.",
+      "File name pattern: <question id>_<part>_<number>.<ext>   (all lowercase, English letters, digits and underscores only, no spaces, no capital letters, no other symbol).",
+      "Pictures of the stimulus above the text: q01_stim_top_1.png, q01_stim_top_2.png ... Pictures below the text: q01_stim_bottom_1.png, q01_stim_bottom_2.png ...",
+      "Pictures inside a solution: q01_<label>_sol_<number>.png with label ka/kha/ga/gha, e.g. q01_ga_sol_1.png, q01_ga_sol_2.png. The label is the sub-question whose solution holds the picture. The number counts from 1 for each question and part, in reading order (top to bottom).",
+      "The question id in the file name must be the id of the question that really owns the picture. When a solution continues on another page or in the other column, the name still uses the id of its own question.",
+      "Use .png unless the user says otherwise (.jpg, .jpeg, .webp are also allowed). Every file name must be unique in the whole file.",
+      "Use a picture ONLY where the source really has a picture (figure, graph, circuit, table drawn as picture, hand-drawn solution part). Plain text and printed formulas must be typed, not turned into a picture.",
+      "PLACEMENT in the stimulus: a figure printed under the stimulus text = BOTTOM. A figure printed above the text, at the start of the stimulus, or beside the text (the text wraps around it) = TOP. If a figure sits in the middle of the stimulus text, use BOTTOM and add a note to '_issues'. If the stimulus is only a figure with a short caption, the caption is the text and the figure is TOP if it is above or beside the caption, BOTTOM if it is below it.",
+      "A sub-question has NO images. A figure printed between the sub-questions or under a sub-question line is put in the stimulus as BOTTOM and noted in '_issues'.",
+      "Also add a top-level '_images_needed' array that lists every picture you referenced, in the order of the JSON, so the human can crop them one by one: { \"file\": <file name>, \"where\": <description> }. The 'where' text must say: the page of the PDF file (the position in the PDF, counted from 1) and the printed page number, the column (বাম কলাম / ডান কলাম / পুরো প্রস্থ), the book's question number, which part (উদ্দীপক উপরে / উদ্দীপক নিচে / (গ)-এর সমাধান ...), what the picture shows, and the words just above and just below it so that the human finds it at once. The app ignores this list."
+    ],
+
+    "unreadable_rules": [
+        "WHILE MAKING THE JSON, tell the human about every place of the PDF you cannot read with full certainty, so that the human can fix it (send a clearer picture, or type that part). Do this for: a blurred, out-of-focus or dark page or part of a page; a skewed or rotated scan where letters, digits or signs cannot be told apart; text or a formula cut off at the page edge; a board tag, a page number, a mark or a figure you cannot read; a page that is missing or empty. Do not wait until the end of the work and do not hide the problem.",
+        "Put each such place into the top-level array '_unreadable_pages' as an object: { \"pdf_page\": <position of the page in the PDF, counted from 1>, \"printed_page\": <page number printed in the footer, or \"\" if unreadable>, \"column\": \"বাম কলাম\" or \"ডান কলাম\" or \"পুরো পাতা\", \"question\": <the id (q05) or the book's question number, and the part (গ)/(ঘ)/উদ্দীপক/board tag/solution>, \"problem\": <what is wrong: blurred / cut at the edge / skewed / too small / dark / other, in a few words>, \"what_was_done\": <what you left out or what you wrote as uncertain> }. Use [] when every page was read clearly. Also add a one-line note with the question id to '_issues'.",
+        "If a whole page, or a whole question, cannot be read reliably, do NOT make up its content: leave that question out of 'questions' (or keep only what is certain), list it in '_unreadable_pages', and continue with the next readable page. Never skip it silently. Never write 'I could not read' inside a question text.",
+        "A page is NOT unreadable only because it is a little rough; if every word and digit can be told apart with zoom, read it normally. Report only real doubt, but when in doubt, report."
+    ],
+
+    "crop_rules_for_the_human": [
+      "The book pages have two columns. A picture in the LEFT column: crop from the left edge of the PDF page (the paper edge, not the text margin) to the middle divider line between the columns. A picture in the RIGHT column: crop from the middle divider line to the right edge of the PDF page. A picture that is wider than one column (rare): crop the full page width.",
+      "Top and bottom: take a little more space than the picture itself so that no line of the figure is cut, but do not include the text above or below.",
+      "Crop only the picture: words and numbers drawn inside the figure (like '2 km', '90°', B, R, O) belong to the picture and stay; the question text and the solution text printed beside or around it do not.",
+      "Name each saved file exactly as written in '_images_needed' (same letters, same underscores, same extension) and put all of them in the same folder as the JSON file."
+    ],
+
+    "board_and_image_double_check": [
+      "BEFORE YOU ANSWER, go through the pages again, question by question, only for boards: find every [ ... ] tag on the page, find where you wrote it, and check board, year and place.",
+      "Then go through the pages again, only for pictures: find every figure on the page that belongs to a question or to a solution, and check that it has a file name, a placement or a solution part, and a line in '_images_needed'."
+    ],
+
+    "self_check_before_answering": [
+      "Is the output pure JSON that parses without errors (no trailing comma, every quote and brace closed)?",
+      "Is 'version' 1 and is every question's 'id' present, in source order and unique?",
+      "Does every sub-question that exists have non-empty 'text'? Does a stimulus (if present) have 'text'?",
+      "Did you copy the text exactly: no added, missing, corrected or invented word, number or sign? Does no text contain the question number, marks, a board tag, the label (গ)/(ঘ), the word 'উত্তর:' or a stray [ ]?",
+      "Is every printed board tag in the JSON, with the right code, every year and the right place (stimulus or sub-question)? Is the count of (board, year) pairs the same as in the printed tag? Does every \"board\" field hold exactly one board (no comma or semicolon between two boards)? Is a college tag written as ONE board with its printed name (comma and place kept as printed, at most 100 characters) and the year 2026 (when no year is printed)? Are the years of every tag read with the rules of TAG SPELLINGS (bare two-digit years, missing apostrophe, year-less boards)?",
+      "Does every 'file' name in stimulus.images and in every solution appear in '_images_needed', follow the naming pattern (lowercase, question id, stim_top/stim_bottom or label_sol, number, extension) and appear only once? Is the question id in the name the right one?",
+      "Is every placement exactly TOP or BOTTOM and every solution part type exactly text or image?",
+      "Is every formula inside $...$ or $$...$$, with correct commands (\\\\frac, \\\\vec, \\\\hat, \\\\overrightarrow, \\\\partial, \\\\therefore ...), balanced braces, and every unit written with \\\\text{...}? Is every Bengali word outside the formulas (except in \\\\text{} with a note in '_issues')?",
+      "Are all backslashes doubled, are row breaks of aligned/vmatrix four backslashes, and are there no real line breaks inside strings?",
+      "Are the solutions identical to the printed ones (same steps, same order, same numbers, same '(Ans.)')? Are pictures inside solutions image parts at the right place?",
+      "Are there no rating/category/topic keys, no invented content, and is everything you were unsure about written in '_issues', and is every blurred, cut or unclear page listed in '_unreadable_pages'?"
+    ]
+  },
+
+  "version": 1,
+
+  "questions": [
+
+    {
+      "id": "q01",
+      "stimulus": {
+        "text": "রহিম সাহেব একটি গাড়ি চালিয়ে ঢাকা থেকে সিলেট যাচ্ছেন। গাড়িটি স্থির অবস্থা থেকে যাত্রা শুরু করে ৫ $\\text{s}$-এ $20\\,\\text{m/s}$ বেগ অর্জন করে।<br>এখানে ত্বরণ $a = \\frac{v-u}{t}$ সূত্র দিয়ে নির্ণয় করা যায়।",
+        "reference": { "source": "পদার্থবিজ্ঞান, নবম-দশম শ্রেণি", "page": "১২৩", "question_no": "৫" },
+        "boards": [
+          { "board": "DHA", "years": [2022, 2023] },
+          { "board": "RAJ", "years": [2021] }
+        ],
+        "images": [
+          { "file": "q01_stim_top_1.png",    "placement": "TOP" },
+          { "file": "q01_stim_bottom_1.png", "placement": "BOTTOM" }
+        ]
+      },
+      "ka": {
+        "text": "ত্বরণ কাকে বলে?",
+        "answer": "বেগ পরিবর্তনের হারকে ত্বরণ বলে।",
+        "boards": [ { "board": "DHA", "years": [2022] } ]
+      },
+      "kha": {
+        "text": "সমবেগ ও সমত্বরণের মধ্যে পার্থক্য ব্যাখ্যা করো।",
+        "solution": [
+          { "type": "text", "value": "সমবেগে বেগের মান ও দিক অপরিবর্তিত থাকে, আর সমত্বরণে বেগ সময়ের সাথে সমহারে পরিবর্তিত হয়।" }
+        ]
+      },
+      "ga": {
+        "text": "উদ্দীপকের গাড়িটির ত্বরণ নির্ণয় করো।",
+        "answer": "$4\\,\\text{m/s}^2$",
+        "marks": 3,
+        "boards": [ { "board": "DHA", "years": [2022, 2023] } ],
+        "solution": [
+          { "type": "text",  "value": "এখানে, $u = 0$, $v = 20\\,\\text{m/s}$, $t = 5\\,\\text{s}$<br>আমরা জানি, $a = \\frac{v-u}{t}$" },
+          { "type": "image", "file": "q01_ga_sol_1.png" },
+          { "type": "text",  "value": "$$\\begin{aligned} a &= \\frac{v-u}{t} \\\\ &= \\frac{20-0}{5} \\\\ &= 4\\,\\text{m/s}^2 \\end{aligned}$$<br>নির্ণেয় ত্বরণ $4\\,\\text{m/s}^2$।" }
+        ]
+      },
+      "gha": {
+        "text": "গাড়িটি ২০ $\\text{s}$-এ কত দূরত্ব অতিক্রম করবে বিশ্লেষণ করো।",
+        "solution": [
+          { "type": "image", "file": "q01_gha_sol_1.png" }
+        ]
+      }
+    },
+
+    {
+      "id": "q02",
+      "stimulus": {
+        "text": "একটি বস্তুর ভর ২ $\\text{kg}$ এবং তার উপর ১০ $\\text{N}$ বল প্রযুক্ত হলো।",
+        "reference": "ঘরে বসে অনুশীলন, পৃষ্ঠা ৪৫, প্রশ্ন ২",
+        "boards": [ { "board": "নটর ডেম কলেজ", "years": [2022] } ]
+      },
+      "ga": {
+        "text": "বস্তুটির ত্বরণ কত?",
+        "answer": "$5\\,\\text{m/s}^2$"
+      }
+    }
+
+  ],
+
+  "_images_needed": [
+    { "file": "q01_stim_top_1.png",    "where": "প্রশ্ন ১, উদ্দীপকের উপরের ছবি: রাস্তায় চলমান গাড়ির চিত্র" },
+    { "file": "q01_stim_bottom_1.png", "where": "প্রশ্ন ১, উদ্দীপকের লেখার নিচের ছবি: বেগ-সময় লেখচিত্র" },
+    { "file": "q01_ga_sol_1.png",      "where": "প্রশ্ন ১ (গ)-এর সমাধান, প্রথম লেখার পরের ছবি: হাতে আঁকা চিত্র" },
+    { "file": "q01_gha_sol_1.png",     "where": "প্রশ্ন ১ (ঘ)-এর সমাধান: পুরো সমাধানের ছবি" }
+  ],
+
+  "_issues": [],
+  "_unreadable_pages": []
+}

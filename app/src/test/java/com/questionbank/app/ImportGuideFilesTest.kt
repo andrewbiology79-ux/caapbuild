@@ -1,0 +1,126 @@
+package com.questionbank.app
+
+import com.questionbank.app.domain.cqimport.AiInstructionFile
+import com.questionbank.app.domain.cqimport.AiInstructionSave
+import com.questionbank.app.domain.cqimport.CqImportParser
+import com.questionbank.app.domain.cqimport.ImportGuide
+import com.questionbank.app.domain.cqimport.ImportGuideFiles
+import com.questionbank.app.domain.cqimport.ImportParseResult
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+/**
+ * "AI Instruction" and "Sample Json" of the page "ফোল্ডার থেকে প্রশ্ন": the two shipped files and saving them into the Download folder.
+ * Pure JVM (the assets are on the test class path, see build.gradle.kts).
+ */
+class ImportGuideFilesTest {
+    @get:Rule val tmp = TemporaryFolder()
+
+    private fun asset(guide: ImportGuide): String =
+        javaClass.classLoader!!.getResourceAsStream(guide.assetName)!!.readBytes().toString(Charsets.UTF_8)
+
+    @Test fun theMenuHasTheTwoOptionsInThisOrderWithStableFileNames() {
+        assertEquals(listOf("AI Instruction", "Sample Json"), ImportGuide.entries.map { it.label })
+        assertEquals("QuestionBank_AI_Instruction.txt", ImportGuide.AI_INSTRUCTION.fileName)
+        assertEquals("QuestionBank_Sample.json", ImportGuide.SAMPLE_JSON.fileName)
+    }
+
+    @Test fun theInstructionIsPlainUtf8TextWithoutByteOrderMarkOrCarriageReturns() {
+        val text = asset(ImportGuide.AI_INSTRUCTION)
+        assertFalse(text.startsWith("\uFEFF"))
+        assertFalse(text.contains('\r'))
+        assertTrue(text.contains("QUESTIONBANK - AI INSTRUCTION"))
+        assertTrue(text.contains("SAMPLE OUTPUT"))
+        assertTrue(text.length > 10_000)
+    }
+
+    @Test fun theSampleJsonIsExactlyTheJsonThatEndsTheInstruction() {
+        val instruction = asset(ImportGuide.AI_INSTRUCTION)
+        val from = instruction.indexOf("SAMPLE OUTPUT")
+        assertTrue(from >= 0)
+        val start = instruction.indexOf("\n{\n", from) + 1
+        assertTrue("the sample JSON must start at the beginning of a line", start > 0)
+        assertEquals(instruction.substring(start).trim(), asset(ImportGuide.SAMPLE_JSON).trim())
+    }
+
+    @Test fun theSampleJsonIsPlainJsonObjectAndTheImporterReadsItWithoutErrors() {
+        val text = asset(ImportGuide.SAMPLE_JSON)
+        assertFalse(text.startsWith("\uFEFF"))
+        assertTrue(text.trimStart().startsWith("{"))
+        val r = CqImportParser.parse(text)
+        assertTrue(r is ImportParseResult.Success)
+        val d = (r as ImportParseResult.Success).document
+        assertTrue(d.questions.isNotEmpty())
+        assertEquals(0, d.errorCount)
+        // The sample has one figure-only stimulus, which the app answers with its "empty text" warning (the instruction says so).
+        assertTrue(d.warningCount <= 1)
+    }
+
+    @Test fun savingEachOptionCreatesTheFileInTheDownloadFolderWithExactUtf8Bytes() {
+        val download = File(tmp.root, "Download")
+        ImportGuide.entries.forEach { guide ->
+            val text = asset(guide)
+            val r = ImportGuideFiles.saveTo(download, guide, text)
+            assertTrue(r is AiInstructionSave.Created)
+            val file = File(download, guide.fileName)
+            assertEquals(file.path, (r as AiInstructionSave.Created).file.path)
+            assertArrayEquals(text.toByteArray(Charsets.UTF_8), file.readBytes())
+            assertTrue(AiInstructionFile.isOk(r))
+            assertTrue(AiInstructionFile.message(r).contains(guide.fileName))
+        }
+        assertEquals(ImportGuide.entries.map { it.fileName }.sorted(), download.list()!!.sorted())
+    }
+
+    @Test fun savingTwiceWritesNothingTheSecondTimeAndTheMessageNamesTheFile() {
+        val download = tmp.newFolder("Download")
+        val guide = ImportGuide.SAMPLE_JSON
+        val text = asset(guide)
+        ImportGuideFiles.saveTo(download, guide, text)
+        val file = File(download, guide.fileName)
+        file.setLastModified(1_000_000_000L)
+        val before = file.lastModified()
+        val r = ImportGuideFiles.saveTo(download, guide, text)
+        assertTrue(r is AiInstructionSave.Unchanged)
+        assertEquals(before, file.lastModified())
+        assertTrue(AiInstructionFile.message(r).startsWith(guide.fileName))
+    }
+
+    @Test fun anOlderFileOfTheSameNameIsReplacedAndOtherFilesStayUntouched() {
+        val download = tmp.newFolder("Download")
+        val mine = File(download, "my notes.txt").apply { writeText("keep me", Charsets.UTF_8) }
+        val guide = ImportGuide.AI_INSTRUCTION
+        File(download, guide.fileName).writeText("old edition", Charsets.UTF_8)
+        val text = asset(guide)
+        val r = ImportGuideFiles.saveTo(download, guide, text)
+        assertTrue(r is AiInstructionSave.Updated)
+        assertEquals(text, File(download, guide.fileName).readText(Charsets.UTF_8))
+        assertEquals("keep me", mine.readText(Charsets.UTF_8))
+        assertTrue(AiInstructionFile.message(r).contains(guide.fileName))
+        // No temporary file is left behind.
+        assertEquals(listOf(guide.fileName, "my notes.txt").sorted(), download.list()!!.sorted())
+    }
+
+    @Test fun aFolderWithTheFileNameBlocksTheSaveAndIsNotDeleted() {
+        val download = tmp.newFolder("Download")
+        File(download, ImportGuide.SAMPLE_JSON.fileName).mkdir()
+        val r = ImportGuideFiles.saveTo(download, ImportGuide.SAMPLE_JSON, asset(ImportGuide.SAMPLE_JSON))
+        assertTrue(r is AiInstructionSave.Failed)
+        assertTrue(File(download, ImportGuide.SAMPLE_JSON.fileName).isDirectory)
+    }
+
+    @Test fun aFileNameWithAPathIsRefusedAndNothingIsWritten() {
+        val download = tmp.newFolder("Download")
+        listOf("../evil.txt", "a/b.txt", "a\\b.txt", "", "  ").forEach { name ->
+            val r = AiInstructionFile.saveTo(download, name, "x")
+            assertTrue("name '$name' must be refused", r is AiInstructionSave.Failed)
+        }
+        assertTrue(download.list()!!.isEmpty())
+        assertFalse(File(tmp.root, "evil.txt").exists())
+    }
+}
