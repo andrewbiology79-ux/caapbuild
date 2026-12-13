@@ -1,3 +1,15 @@
+## v0.2.136 (versionCode 141) - concept feature, step C3-ক: concept editor core, no screen yet (plan v13)
+- Previous ZIP (C2): CI and instrumented run both green (owner report; run number and test counts not given). The phone check of card scrolling was not reported yet.
+- C3 (concept editor) is split in four parts. This is the first: the editor's logic, draft and ViewModel. Nothing new is visible in the app.
+- New pure `ConceptEditorState` (boxes, heading / body / picture, add, edit, remove, category, mode, "unsaved changes" = differs from what is stored; blank boxes never count) and `ConceptEditorDraft` + `ConceptEditorDraftCodec` (versioned JSON, unreadable draft = ignored).
+- New `ConceptDraftRepository` per scope (`ConceptDraftRepositoryImpl`, container.typeCqConceptDrafts / chapterCqConceptDrafts): stored in app_metadata under `draft:<scope>:concept:<groupKey>` (never under `...:editor:...`); a late write for a deleted card is removed again.
+- New `ConceptEditorViewModel`: opens from the stored concept or from a draft; archived category stays shown as chosen but is not offered; a draft category that is gone is dropped; typing is written to the draft after a short pause (an edit typed back to the stored text removes the draft); save through `ConceptRepository.save` (kept boxes keep their part ids), draft removed after a save; discard removes the draft; messages in Bengali for every failed save.
+- `ConceptRepository.cardExists(groupKey)` added (used by the draft store).
+- Not yet (later parts): the screen and hooking the window's "যোগ করুন"/"এডিট" buttons (C3-খ); pictures, incl. counting concept-draft pictures in `ImageReferenceResolver` and clearing concept drafts when a single Type CQ card is deleted (C3-গ); category dropdown, "＋ নতুন ক্যাটাগরি" and the category management page (C3-ঘ).
+- No schema change (Room stays 4), no backup change.
+- Tests: new JVM `ConceptEditorStateTest`; new instrumented `ConceptEditorTest` (draft codec, draft store per scope and card, new concept typed / drafted / saved, reopening from a draft, discard, stored concept edited with kept part ids, empty save message, archived category, missing card), both scopes.
+- `AppSourceInfo`: ZIP `QuestionBank_v0_2_136_Concept_C3a_Editor_Core.zip`, PLAN_TEXT = `Concept_Feature_Plan_v13.txt` (v12 removed from the root). CI NOT RUN for this ZIP (no Gradle here).
+
 ## v0.2.135 (versionCode 140) - concept feature, step C2: card button and concept window (plan v12)
 - Previous ZIP (C1-গ): CI NOT RUN when it was delivered; this step builds on it. If its CI/instrumented run is not green yet, fix that first.
 - Every saved question card now has a "কনসেপ্ট" button in the bottom-right corner (`ConceptButton`): grey without a concept; the category colour with one (black text on yellow and olive, white on the other ten); grey with a small filled dot for a concept without a category. A colour outside the 12-colour palette reads as grey.

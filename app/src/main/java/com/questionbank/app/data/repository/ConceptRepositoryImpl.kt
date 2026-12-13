@@ -51,6 +51,11 @@ class ConceptRepositoryImpl private constructor(
         return Concept(row.id, groupKey, row.categoryId, parts, row.createdAt, row.updatedAt)
     }
 
+    override suspend fun cardExists(groupKey: String): Boolean {
+        val card = QuestionGroupKey.parse(groupKey) ?: return false
+        return store.cardExists(card)
+    }
+
     override suspend fun save(groupKey: String, parts: List<ConceptPart>, categoryId: String?): ConceptSaveResult = try {
         val card = QuestionGroupKey.parse(groupKey)
         val clean = ConceptRules.normalizeParts(parts)

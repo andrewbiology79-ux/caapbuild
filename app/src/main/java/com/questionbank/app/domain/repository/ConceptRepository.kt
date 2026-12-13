@@ -18,6 +18,9 @@ interface ConceptRepository {
 
     suspend fun load(groupKey: String): Concept?
 
+    /** True while the card (stimulus or stand-alone question) of [groupKey] exists in this scope. */
+    suspend fun cardExists(groupKey: String): Boolean
+
     /** Creates or replaces the concept of a card. */
     suspend fun save(groupKey: String, parts: List<ConceptPart>, categoryId: String?): ConceptSaveResult
 

@@ -1,6 +1,6 @@
-## Latest source delivery - 0.2.135 (concept feature, step C2: card button and concept window)
+## Latest source delivery - 0.2.136 (concept feature, step C3-ক: concept editor core, no screen yet)
 
-Every saved question card (Type CQ and Chapter CQ) now has a "কনসেপ্ট" button in its bottom-right corner: grey without a concept, the category colour with one, grey with a small dot for a concept without a category. Tapping it opens a full-screen concept window (read only: empty state, preview, heading index that scrolls). Add / edit / JSON-paste are shown grey until steps C3 and C6. No schema change. Gradle compile, JVM tests and Android tests were NOT RUN here (no Gradle or Kotlin compiler). ZIP: `QuestionBank_v0_2_135_Concept_C2_Button_Window.zip` · Plan: `Concept_Feature_Plan_v12.txt` · versionCode 140.
+Logic only, nothing new is visible: the concept editor state, the per-scope concept drafts (app_metadata, `draft:<scope>:concept:<groupKey>`) and `ConceptEditorViewModel` (open / type / draft / save / discard). The screen, pictures and category tools follow in C3-খ, C3-গ, C3-ঘ. No schema change. Gradle compile, JVM tests and Android tests were NOT RUN here (no Gradle or Kotlin compiler). ZIP: `QuestionBank_v0_2_136_Concept_C3a_Editor_Core.zip` · Plan: `Concept_Feature_Plan_v13.txt` · versionCode 141.
 
 ## Latest source delivery - 0.2.134 (concept feature, step C1-গ: copy / cut carry the concept, backup test)
 

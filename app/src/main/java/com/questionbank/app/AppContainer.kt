@@ -213,6 +213,23 @@ class AppContainer(private val appContext: Context) {
             },
         )
     }
+    /** Unsaved concept-editor drafts, one store per scope (step C3-ক). The picture release is wired in step C3-গ. */
+    val typeCqConceptDrafts: com.questionbank.app.domain.repository.ConceptDraftRepository by lazy {
+        com.questionbank.app.data.repository.ConceptDraftRepositoryImpl(
+            dao = database.sharedDataDao(),
+            scope = com.questionbank.app.domain.cq.CqScopeSpec.TYPE,
+            cardExists = { groupKey -> typeCqConcepts.cardExists(groupKey) },
+            beforeWrite = { database.forceFullSync() },
+        )
+    }
+    val chapterCqConceptDrafts: com.questionbank.app.domain.repository.ConceptDraftRepository by lazy {
+        com.questionbank.app.data.repository.ConceptDraftRepositoryImpl(
+            dao = database.sharedDataDao(),
+            scope = com.questionbank.app.domain.cq.CqScopeSpec.CHAPTER,
+            cardExists = { groupKey -> chapterCqConcepts.cardExists(groupKey) },
+            beforeWrite = { database.forceFullSync() },
+        )
+    }
     val categories: CategoryRepository by lazy { CategoryRepositoryImpl(database.categoryDataDao()) { database.forceFullSync() } }
     val media: MediaRepository by lazy { MediaRepositoryImpl(database.mediaDataDao()) { database.forceFullSync() } }
 
