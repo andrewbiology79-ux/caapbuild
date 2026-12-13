@@ -1,3 +1,14 @@
+## v0.2.142 (versionCode 147) - concept feature, step C3-গ-খ১: picture logic of the concept editor (plan v19)
+- Previous ZIP (C3-গ-ক, 0.2.141): CI and instrumented run both green (owner report; run number and test counts not given).
+- C3-গ-খ (pictures in the editor screen) is split in two. This ZIP is part গ-খ১, logic only: no screen change, the picture buttons stay grey. Part গ-খ২ (picker button, real pictures in the boxes and the preview, replace) follows once this one is green.
+- `ConceptEditorState.replaceImage(key, imageId)`: a picture box keeps its place but becomes a new part when saved; same picture, a non-picture box or an unknown key change nothing.
+- `ConceptEditorViewModel`: new `importing` / `imageError`, `addPicture(uri)` and `replacePicture(key, uri)` (constructor parameters `importImage` and `dropImage`, default none, so old callers are unchanged). One import at a time; none while saving or finished. A failed import shows "ছবি যোগ করা যায়নি: <reason>" and changes nothing; the next change clears it.
+- Session pictures the editor no longer holds (box removed, replaced, discarded, left out by a save, box gone while importing) go to `dropImage` (ImagePipeline.deleteImage); the image reference check from 0.2.141 still refuses any picture a saved concept or a draft uses. Adding a picture to the editor and to the session list is one step under `imageLock`, and the cleanup reads the editor under the same lock, so a fresh picture cannot be deleted by a concurrent cleanup. Cleanup runs after each draft write, after a successful save (kept pictures excepted) and after a discard.
+- `AppNavHost`: each editor route gives its ViewModel `importImage` / `dropImage` of its OWN scope only (Type: `ImageScope.TYPE_CQ`, Chapter: `ImageScope.CHAPTER_CQ`).
+- No schema change (Room stays 4), no backup change.
+- Tests: `ConceptEditorStateTest` +3 (JVM); new instrumented `ConceptEditorPictureTest` (7 tests, both scopes; import and delete are fakes). `scripts/check_concept_editor_wiring.py` rule 10 (importer and dropper present and of the route's own scope; `imageLock` / `dropSessionImages` in the ViewModel), checked with a planted scope mix-up. All static gates pass here.
+- `AppSourceInfo`: ZIP `QuestionBank_v0_2_142_Concept_C3g_B1_Picture_Logic.zip`, PLAN_TEXT = `Concept_Feature_Plan_v19.txt` (v18 removed from the root). CI NOT RUN for this ZIP (no Gradle here).
+
 ## v0.2.141 (versionCode 146) - concept feature, step C3-গ-ক: picture safety of concept drafts (plan v18)
 - Previous ZIP (C3-খ, 0.2.140): CI and instrumented run both green (owner report; run number and test counts not given).
 - C3-গ (pictures in the concept editor) is split in two. This ZIP is part গ-ক, bookkeeping only; no screen changes. Part গ-খ (add / show / replace / remove pictures) follows after this one is green.

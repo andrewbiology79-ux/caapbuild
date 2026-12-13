@@ -147,10 +147,26 @@ for fn in ("deleteQuestionGroups", "deleteGroup"):
     if not m or 'deleteConceptDraft("s-' not in m.group(0) or 'deleteConceptDraft("q-' not in m.group(0):
         fail(f"TypeCqQuestionDao.{fn} must remove the concept draft of a stimulus card (s-) and of a stand-alone question (q-) inside its transaction")
 
+# 10. Pictures in the editor (step C3-গ-খ): each editor route gives the ViewModel an importer and a dropper of ITS OWN scope only
+# (a Type concept picture stored in the Chapter catalogue, or the other way round, would break the picture references).
+for name, text, own, other in (
+    ("Type CQ concept editor route", block(nav, "route = Routes.QUESTION_CONCEPT_EDIT,"), "ImageScope.TYPE_CQ", "ImageScope.CHAPTER_CQ"),
+    ("Chapter CQ concept editor route", block(nav, "route = Routes.CHAPTER_CQ_CONCEPT_EDIT,"), "ImageScope.CHAPTER_CQ", "ImageScope.TYPE_CQ"),
+):
+    if "importImage =" not in text or "dropImage =" not in text:
+        fail(f"{name} must give the editor importImage and dropImage")
+    if own not in text:
+        fail(f"{name} must import and drop pictures in {own}")
+    if other in text:
+        fail(f"{name} must not use {other}")
+vm_code = read("ui/concept/ConceptEditorViewModel.kt")
+if "imageLock" not in vm_code or "dropSessionImages" not in vm_code:
+    fail("ConceptEditorViewModel must clean up its session pictures under imageLock (dropSessionImages)")
+
 if failures:
     for f in failures:
         print("FAIL:", f)
     print(f"RESULT: concept editor wiring gate FAILED ({len(failures)} problem(s))")
     sys.exit(1)
-print("PASS: concept editor routes (both scopes), bottom bar, window refresh, editor screen safety, concept draft picture safety")
+print("PASS: concept editor routes (both scopes), bottom bar, window refresh, editor screen safety, concept draft picture safety, editor picture wiring")
 print("RESULT: concept editor wiring static gate passed (no compile/test claim)")

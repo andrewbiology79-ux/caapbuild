@@ -1,5 +1,6 @@
 package com.questionbank.app.ui.concept
 
+import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -42,6 +43,10 @@ class ConceptEditorViewModel(
     private val draftDelayMs: Long = 400L,
     /** Tests give their own scope; the app uses viewModelScope. */
     uiScope: CoroutineScope? = null,
+    /** Stores a picked picture and returns its id (ImagePipeline.importImage of the card's own scope). Null: pictures cannot be added. */
+    private val importImage: (suspend (Uri) -> String)? = null,
+    /** Deletes a picture of this editor that nothing uses any more; the image reference check refuses a picture still in use. */
+    private val dropImage: suspend (imageId: String) -> Unit = {},
 ) : ViewModel() {
     private val scope: CoroutineScope = uiScope ?: viewModelScope
 
@@ -74,6 +79,17 @@ class ConceptEditorViewModel(
     var saved by mutableStateOf(false)
         private set
 
+    /** True while a picked picture is being stored (the picture buttons wait). */
+    var importing by mutableStateOf(false)
+        private set
+
+    /** Why the last picture could not be added or replaced; cleared by the next change. */
+    var imageError by mutableStateOf<String?>(null)
+        private set
+
+    /** Pictures stored by this editor session; the ones the editor no longer holds are cleaned up (never one still in use). */
+    private val imageLock = Mutex()
+    private val sessionImages = java.util.Collections.synchronizedSet(mutableSetOf<String>())
     private var baseUpdatedAt: Long? = null
     private var allCategories: List<ConceptCategory> = emptyList()
     private var writeJob: Job? = null
@@ -139,6 +155,7 @@ class ConceptEditorViewModel(
         if (next == current) return
         editor = next
         saveError = null
+        imageError = null
         restoredFromDraft = false
         currentCategory = categoryOf(next.categoryId)
         scheduleDraftWrite(next)
@@ -147,6 +164,55 @@ class ConceptEditorViewModel(
     fun addText() = change { it.addText(newKey()) }
     fun addHeading() = change { it.addHeading(newKey()) }
     fun addImage(imageId: String) = change { it.addImage(newKey(), imageId) }
+    /** Stores the picked picture and adds it as a new picture box at the end. */
+    fun addPicture(uri: Uri) = pickPicture(uri, replaceKey = null)
+
+    /** Stores the picked picture and puts it into the existing picture box [key]. */
+    fun replacePicture(key: String, uri: Uri) = pickPicture(uri, replaceKey = key)
+
+    private fun pickPicture(uri: Uri, replaceKey: String?) {
+        val importer = importImage ?: return
+        if (editor == null || finished || saving || importing) return
+        importing = true
+        imageError = null
+        scope.launch {
+            try {
+                val imageId = importer(uri)
+                // Putting the picture into the editor and into the session list is ONE step under the lock, so a cleanup
+                // running at the same time on another thread sees both or neither (never "in the list but not in the editor").
+                imageLock.withLock {
+                    if (!finished) {
+                        if (replaceKey == null) addImage(imageId) else change { it.replaceImage(replaceKey, imageId) }
+                    }
+                    sessionImages.add(imageId)
+                }
+                // Not used after all (the box was removed meanwhile, or the editor is finished or saving): it goes again.
+                dropSessionImages { editor?.imageIds().orEmpty() }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                imageError = imageMessage(error)
+            } finally {
+                importing = false
+            }
+        }
+    }
+
+    /**
+     * Deletes the pictures of this session that [keep] (read under the lock, right before) does not hold. A picture that
+     * is still referenced anywhere (a saved concept, a draft) is refused by the image check and stays.
+     */
+    private suspend fun dropSessionImages(keep: () -> Set<String>) {
+        imageLock.withLock {
+            val holding = keep()
+            val candidates = synchronized(sessionImages) { sessionImages.filterNot { it in holding } }
+            for (imageId in candidates) {
+                safely { dropImage(imageId) }
+                sessionImages.remove(imageId)
+            }
+        }
+    }
+
     fun editText(key: String, text: String) = change { it.editText(key, text) }
     fun remove(key: String) = change { it.remove(key, newKey()) }
     fun setCategory(id: String?) = change { it.setCategory(id) }
@@ -195,6 +261,7 @@ class ConceptEditorViewModel(
                 }
             }
             lastWritten = mine
+            safely { dropSessionImages { editor?.imageIds().orEmpty() } }
         }
     }
 
@@ -216,7 +283,13 @@ class ConceptEditorViewModel(
                 finished = true
                 saved = true
                 // The draft must go even if the screen closes now, so it runs in the longer-lived scope.
-                draftScope.launch { writeLock.withLock { safely { drafts.discard(groupKey) } } }.join()
+                draftScope.launch {
+                    writeLock.withLock {
+                        safely { drafts.discard(groupKey) }
+                        // Saved pictures are referenced by the concept now (the check refuses them); replaced or removed ones go.
+                        safely { dropSessionImages { state.imageIds() } }
+                    }
+                }.join()
             } else {
                 saveError = messageOf(result)
             }
@@ -230,7 +303,12 @@ class ConceptEditorViewModel(
         finished = true
         writeJob?.cancel()
         scope.launch {
-            draftScope.launch { writeLock.withLock { safely { drafts.discard(groupKey) } } }.join()
+            draftScope.launch {
+                writeLock.withLock {
+                    safely { drafts.discard(groupKey) }
+                    safely { dropSessionImages { emptySet() } }
+                }
+            }.join()
         }
     }
 
@@ -262,6 +340,11 @@ class ConceptEditorViewModel(
             ConceptSaveResult.CategoryMissing -> "বাছা ক্যাটাগরিটি আর পাওয়া যাচ্ছে না। অন্য ক্যাটাগরি বাছুন বা ক্যাটাগরি বাদ দিন।"
             ConceptSaveResult.ImageMissing -> "একটি ছবি খুঁজে পাওয়া যাচ্ছে না। ছবিটি মুছে আবার যোগ করুন।"
             is ConceptSaveResult.Failed -> "সংরক্ষণ করা যায়নি: ${result.message}"
+        }
+
+        fun imageMessage(error: Exception): String {
+            val reason = error.message?.takeIf { it.isNotBlank() }
+            return if (reason == null) "ছবি যোগ করা যায়নি।" else "ছবি যোগ করা যায়নি: $reason"
         }
 
         fun factory(create: () -> ConceptEditorViewModel) = viewModelFactory { initializer { create() } }

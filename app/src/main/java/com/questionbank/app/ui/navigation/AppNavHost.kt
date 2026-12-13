@@ -773,7 +773,11 @@ fun AppNavHost() {
                     val vm: ConceptEditorViewModel = viewModel(
                         key = "concept-editor-type_cq-$groupKey",
                         factory = ConceptEditorViewModel.factory {
-                            ConceptEditorViewModel(container.typeCqConcepts, container.typeCqConceptDrafts, groupKey, container.appScope)
+                            ConceptEditorViewModel(
+                                container.typeCqConcepts, container.typeCqConceptDrafts, groupKey, container.appScope,
+                                importImage = { uri -> container.imagePipeline.importImage(uri, com.questionbank.app.media.ImageScope.TYPE_CQ) },
+                                dropImage = { imageId -> container.imagePipeline.deleteImage(imageId, com.questionbank.app.media.ImageScope.TYPE_CQ) },
+                            )
                         },
                     )
                     ConceptEditorScreen(
@@ -1300,7 +1304,11 @@ fun AppNavHost() {
                     val vm: ConceptEditorViewModel = viewModel(
                         key = "concept-editor-chapter_cq-$groupKey",
                         factory = ConceptEditorViewModel.factory {
-                            ConceptEditorViewModel(container.chapterCqConcepts, container.chapterCqConceptDrafts, groupKey, container.appScope)
+                            ConceptEditorViewModel(
+                                container.chapterCqConcepts, container.chapterCqConceptDrafts, groupKey, container.appScope,
+                                importImage = { uri -> container.imagePipeline.importImage(uri, com.questionbank.app.media.ImageScope.CHAPTER_CQ) },
+                                dropImage = { imageId -> container.imagePipeline.deleteImage(imageId, com.questionbank.app.media.ImageScope.CHAPTER_CQ) },
+                            )
                         },
                     )
                     ConceptEditorScreen(

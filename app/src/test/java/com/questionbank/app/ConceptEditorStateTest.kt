@@ -110,4 +110,41 @@ class ConceptEditorStateTest {
         assertEquals(EditorMode.FULL, full.mode)
         assertFalse(full.isDirty)
     }
+
+    // ---- step C3-গ-খ: replacing a picture ----
+
+    @Test
+    fun replacingAPictureKeepsItsPlaceAndMakesItANewPart() {
+        val opened = ConceptEditorState.open("s-st", stored(), ::key)
+        val box = opened.parts.last { it.kind == ConceptPartKind.IMAGE }
+        val replaced = opened.replaceImage(box.key, "img2")
+        assertEquals(opened.parts.map { it.key }, replaced.parts.map { it.key })
+        val now = replaced.parts.last()
+        assertEquals("img2", now.imageId)
+        assertEquals("", now.savedId)
+        assertEquals(setOf("img2"), replaced.imageIds())
+        assertTrue(replaced.isDirty)
+    }
+
+    @Test
+    fun replacingWithTheSamePictureOrOnAnotherKindOfBoxChangesNothing() {
+        val opened = ConceptEditorState.open("s-st", stored(), ::key)
+        val picture = opened.parts.last { it.kind == ConceptPartKind.IMAGE }
+        val text = opened.parts.first { it.kind == ConceptPartKind.TEXT }
+        assertEquals(opened, opened.replaceImage(picture.key, "img"))
+        assertEquals(opened, opened.replaceImage(text.key, "img2"))
+        assertEquals(opened, opened.replaceImage("no-such-key", "img2"))
+        assertFalse(opened.isDirty)
+    }
+
+    @Test
+    fun addingAPictureThenRemovingItIsNoChange() {
+        val opened = ConceptEditorState.open("s-st", null, ::key)
+        val added = opened.addImage("pic", "img")
+        assertTrue(added.isDirty)
+        assertEquals(setOf("img"), added.imageIds())
+        val removed = added.remove("pic", key())
+        assertFalse(removed.isDirty)
+        assertTrue(removed.imageIds().isEmpty())
+    }
 }

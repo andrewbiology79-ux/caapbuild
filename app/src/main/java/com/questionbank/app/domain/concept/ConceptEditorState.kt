@@ -59,9 +59,19 @@ data class ConceptEditorState(
     fun addHeading(newKey: String): ConceptEditorState =
         copy(parts = parts + ConceptEditorPart(newKey, ConceptPartKind.HEADING))
 
-    /** Adds a picture box at the end (used from step C3-গ). */
+    /** Adds a picture box at the end (step C3-গ). */
     fun addImage(newKey: String, imageId: String): ConceptEditorState =
         copy(parts = parts + ConceptEditorPart(newKey, ConceptPartKind.IMAGE, imageId = imageId))
+
+    /**
+     * Puts [imageId] into the picture box [key] (step C3-গ-খ). The box keeps its place but counts as a NEW part when saved
+     * (its stored id is cleared), so a replaced picture never keeps the stored row of the old one. Anything but a picture box: unchanged.
+     */
+    fun replaceImage(key: String, imageId: String): ConceptEditorState = copy(
+        parts = parts.map {
+            if (it.key == key && it.kind == ConceptPartKind.IMAGE && it.imageId != imageId) it.copy(imageId = imageId, savedId = "") else it
+        },
+    )
 
     fun editText(key: String, text: String): ConceptEditorState = copy(
         parts = parts.map { if (it.key == key && it.kind != ConceptPartKind.IMAGE) it.copy(text = text) else it },
