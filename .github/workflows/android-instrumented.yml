@@ -41,6 +41,7 @@ jobs:
           python3 scripts/check_chapter_cq_data_integrity.py
           python3 scripts/check_chapter_cq_draft_owner_guard.py
           python3 scripts/check_chapter_cq_part3a.py
+          python3 scripts/check_concept_editor_wiring.py
 
       - name: Enable KVM
         run: |
@@ -75,6 +76,12 @@ jobs:
           target: google_apis
           disable-animations: true
           script: bash .github/scripts/run-instrumented.sh
+
+      # v0.2.138: how many emulator tests ran (non-blocking), so a green run can be written into the plan with real numbers.
+      - name: Summarize instrumented test results (non-blocking)
+        if: always()
+        continue-on-error: true
+        run: python3 scripts/summarize_test_results.py "Instrumented tests" app/build/outputs/androidTest-results
 
       - name: Upload instrumented report
         if: always()

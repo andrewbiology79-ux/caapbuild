@@ -13,8 +13,8 @@ android {
         applicationId = "com.questionbank.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 142
-        versionName = "0.2.137-concept-editor-screen"
+        versionCode = 143
+        versionName = "0.2.138-concept-editor-screen-reviewed"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

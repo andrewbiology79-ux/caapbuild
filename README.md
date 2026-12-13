@@ -1,3 +1,7 @@
+## Latest source delivery - 0.2.138 (concept feature, step C3-খ reviewed; CI gate and test counts)
+
+The C3-খ ZIP (0.2.137) was checked against the plan and found correct by reading; the app code is unchanged. CI got a new static gate for the concept editor wiring (the two scopes must never mix), a test-count summary in both workflows, and a 60-minute timeout on the build job. Gradle compile, JVM tests and Android tests were NOT RUN here (no Gradle or Kotlin compiler). ZIP: `QuestionBank_v0_2_138_Concept_C3b_Editor_Screen_Reviewed.zip` · Plan: `Concept_Feature_Plan_v15.txt` · versionCode 143.
+
 ## Latest source delivery - 0.2.137 (concept feature, step C3-খ: the concept editor screen)
 
 The concept window's "যোগ করুন" / "এডিট" buttons now open the concept editor (Type CQ and Chapter CQ): Minimum / Full tabs, heading and body boxes, the Σ formula bar (Full, body text only), the eye (preview of what a save stores), add-box buttons (heading and body, top right and bottom row), a corner "x" on each box when there is more than one, save, and cancel with a confirmation when there are unsaved changes (the draft survives closing the app). After a save the window reads the concept again without a spinner. Picture buttons are shown grey (step C3-গ) and the category is shown but not changed here (step C3-ঘ). No schema change (Room stays 4). Gradle compile, JVM tests and Android tests were NOT RUN here (no Gradle or Kotlin compiler). ZIP: `QuestionBank_v0_2_137_Concept_C3b_Editor_Screen.zip` · Plan: `Concept_Feature_Plan_v14.txt` · versionCode 142.

@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""Static gate for the concept editor wiring (plan step C3-kha onwards). No Gradle, no Kotlin compiler: text checks only.
+
+It guards the mistakes that a compile cannot see:
+  * the Type CQ editor route must hand the editor ONLY Type CQ repositories, the Chapter CQ route ONLY Chapter CQ ones
+    (a mix-up would save a Type concept into the Chapter tables, or the other way round);
+  * both editor routes hide the bottom bar;
+  * both concept windows open the editor and read again after a save;
+  * the editor screen asks before leaving with unsaved changes, writes the draft when it stops, and never pops by itself
+    (the only way out is through `finished`, so it cannot pop twice).
+"""
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+MAIN = ROOT / "app/src/main/java/com/questionbank/app"
+failures = []
+
+
+def fail(msg):
+    failures.append(msg)
+
+
+def read(rel):
+    p = MAIN / rel
+    if not p.is_file():
+        fail(f"missing file: {p.relative_to(ROOT)}")
+        return ""
+    return p.read_text(encoding="utf-8")
+
+
+def block(code, route_marker):
+    """Text of one composable(...) block: from its route line to the next composable( call (or end of file)."""
+    start = code.find(route_marker)
+    if start < 0:
+        fail(f"AppNavHost has no composable for {route_marker}")
+        return ""
+    nxt = code.find("composable(", start + len(route_marker))
+    return code[start: nxt if nxt > 0 else len(code)]
+
+
+nav = read("ui/navigation/AppNavHost.kt")
+helpers = read("ui/navigation/ConceptNavHelpers.kt")
+screen = read("ui/concept/ConceptEditorScreen.kt")
+window_vm = read("ui/concept/ConceptWindowViewModel.kt")
+window_screen = read("ui/concept/ConceptWindowScreen.kt")
+
+# 1. Routes exist, with the expected shape, in both scopes.
+for const, shape in (
+    ("QUESTION_CONCEPT_EDIT", "type_cq/topics/{topicId}/questions/concept/{groupKey}/edit"),
+    ("CHAPTER_CQ_CONCEPT_EDIT", "chapter_cq/subjects/{subjectId}/chapters/{chapterId}/questions/concept/{groupKey}/edit"),
+):
+    if f'const val {const} = "{shape}"' not in nav:
+        fail(f"Routes.{const} is missing or has a different shape (expected {shape})")
+    if f"Routes.{const}" not in re.sub(r"const val .*", "", nav):
+        fail(f"Routes.{const} is never used")
+
+# 2. The bottom bar is hidden on both editor routes.
+bar = re.search(r"val showBottomBar = .*", nav)
+if not bar:
+    fail("showBottomBar line not found")
+else:
+    for const in ("QUESTION_CONCEPT_EDIT", "CHAPTER_CQ_CONCEPT_EDIT", "QUESTION_CONCEPT", "CHAPTER_CQ_CONCEPT"):
+        if not re.search(rf"Routes\.{const}\b(?!_)", bar.group(0)):
+            fail(f"showBottomBar does not hide the bottom bar on Routes.{const}")
+
+# 3. Scope isolation of the editor routes.
+type_edit = block(nav, "route = Routes.QUESTION_CONCEPT_EDIT")
+chapter_edit = block(nav, "route = Routes.CHAPTER_CQ_CONCEPT_EDIT")
+for name, text, want, forbid in (
+    ("Type CQ editor route", type_edit, ("typeCqConcepts", "typeCqConceptDrafts"), ("chapterCq",)),
+    ("Chapter CQ editor route", chapter_edit, ("chapterCqConcepts", "chapterCqConceptDrafts"), ("typeCq",)),
+):
+    for w in want:
+        if f"container.{w}" not in text:
+            fail(f"{name} does not use container.{w}")
+    for f in forbid:
+        if f"container.{f}" in text:
+            fail(f"{name} touches container.{f}*: scopes must not mix")
+    if "container.appScope" not in text:
+        fail(f"{name} does not give the editor container.appScope as its draft scope")
+    if "finishConceptEditor(navController)" not in text:
+        fail(f"{name} does not leave through finishConceptEditor")
+
+# 4. Both concept windows open the editor and refresh after a save.
+type_win = block(nav, "route = Routes.QUESTION_CONCEPT,")
+chapter_win = block(nav, "route = Routes.CHAPTER_CQ_CONCEPT,")
+for name, text, edit_fn in (
+    ("Type CQ concept window", type_win, "Routes.questionConceptEdit("),
+    ("Chapter CQ concept window", chapter_win, "Routes.chapterCqConceptEdit("),
+):
+    if "ConceptWindowRefreshOnSave(entry, vm)" not in text:
+        fail(f"{name} does not read the concept again after a save")
+    if edit_fn not in text:
+        fail(f"{name} does not open the editor ({edit_fn}...)")
+    if "onAdd =" not in text or "onEdit =" not in text:
+        fail(f"{name} does not pass onAdd / onEdit")
+
+# 5. The saved-state flag handshake.
+if "CONCEPT_CHANGED_KEY" not in helpers or "viewModel.refresh()" not in helpers:
+    fail("ConceptNavHelpers must set and consume CONCEPT_CHANGED_KEY and call refresh()")
+if not re.search(r"fun refresh\(\)", window_vm):
+    fail("ConceptWindowViewModel.refresh() is missing")
+if "load = ConceptEditorLoad" in window_vm:
+    fail("ConceptWindowViewModel must not use the editor's load state")
+
+# 6. Editor screen safety.
+if "BackHandler(enabled = needsAsk)" not in screen:
+    fail("ConceptEditorScreen must ask before leaving with unsaved changes (BackHandler(enabled = needsAsk))")
+if "Lifecycle.Event.ON_STOP" not in screen or "flushDraft()" not in screen:
+    fail("ConceptEditorScreen must write the last typing to the draft when it stops (ON_STOP -> flushDraft)")
+if "popBackStack" in screen or "NavController" in screen:
+    fail("ConceptEditorScreen must not navigate by itself: leaving goes through onBack / onSaved only")
+if len(re.findall(r"onSaved\(\)", screen)) != 1 or len(re.findall(r"onBack\(\)", screen)) < 1:
+    fail("ConceptEditorScreen must call onSaved() in exactly one place")
+if "viewModel.finished" not in screen:
+    fail("ConceptEditorScreen must leave only when viewModel.finished is set")
+
+# 7. A concept window still works without the editor (the callbacks have defaults).
+if not re.search(r"onAdd: \(\) -> Unit = \{\}", window_screen) or not re.search(r"onEdit: \(\) -> Unit = \{\}", window_screen):
+    fail("ConceptWindowScreen onAdd / onEdit must keep default values (older tests call it without them)")
+
+if failures:
+    for f in failures:
+        print("FAIL:", f)
+    print(f"RESULT: concept editor wiring gate FAILED ({len(failures)} problem(s))")
+    sys.exit(1)
+print("PASS: concept editor routes (both scopes), bottom bar, window refresh, editor screen safety")
+print("RESULT: concept editor wiring static gate passed (no compile/test claim)")
