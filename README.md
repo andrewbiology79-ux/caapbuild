@@ -1,3 +1,9 @@
+## Latest source delivery - 0.2.134 (concept feature, step C1-গ: copy / cut carry the concept, backup test)
+
+A copied or cut card now takes its concept with it, written by the same database transaction as the card (Type CQ and Chapter CQ). New instrumented tests `ConceptCopyTest` and `BackupRestoreConceptTest`. No screen changes and no schema change. Gradle compile, JVM tests and Android tests were NOT RUN here (no Gradle or Kotlin compiler). ZIP: `QuestionBank_v0_2_134_Concept_C1c_Copy_Backup.zip` · Plan: `Concept_Feature_Plan_v11.txt` · versionCode 139.
+
+---
+
 ## Latest source delivery - 0.2.133 (concept feature, step C1-খ: repository and delete rules)
 
 Concept repository for Type CQ and Chapter CQ, concept pictures in the usage count, and concept cleanup in the delete paths. No screen changes and no schema change. Gradle compile, JVM tests and Android tests were NOT RUN here (no Gradle or Kotlin compiler). ZIP: `QuestionBank_v0_2_133_Concept_C1b_Repository.zip` · Plan: `Concept_Feature_Plan_v10.txt` · versionCode 138.

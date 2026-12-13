@@ -1045,6 +1045,26 @@ abstract class ChapterCqDataDao {
     @Query("SELECT * FROM chapter_cq_stimulus_images WHERE stimulus_id = :stimulusId ORDER BY position, image_id")
     abstract suspend fun stimulusImages(stimulusId: String): List<ChapterCqStimulusImagesEntity>
 
+    // ---- concept travelling with a copied card (plan C1-গ) -------------------------------------------------
+
+    @Query("SELECT * FROM chapter_cq_concepts WHERE stimulus_id = :stimulusId")
+    abstract suspend fun conceptOfStimulus(stimulusId: String): ChapterCqConceptsEntity?
+
+    @Query("SELECT * FROM chapter_cq_concepts WHERE question_id = :questionId")
+    abstract suspend fun conceptOfQuestion(questionId: String): ChapterCqConceptsEntity?
+
+    @Query("SELECT * FROM chapter_cq_concept_parts WHERE concept_id = :conceptId ORDER BY position")
+    abstract suspend fun conceptPartsOf(conceptId: String): List<ChapterCqConceptPartsEntity>
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    abstract suspend fun insertCopiedConcept(row: ChapterCqConceptsEntity)
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    abstract suspend fun insertCopiedConceptParts(rows: List<ChapterCqConceptPartsEntity>)
+
+    @Query("SELECT COUNT(*) FROM chapter_cq_concept_parts WHERE concept_id = :conceptId")
+    abstract suspend fun conceptPartCount(conceptId: String): Int
+
     /** Creates a complete one- or multi-label card atomically, including all parent/child metadata. */
     @Transaction
     open suspend fun saveChapterGroup(
@@ -1058,6 +1078,7 @@ abstract class ChapterCqDataDao {
         allowArchivedBoardCodes: Set<String> = emptySet(),
         allowArchivedQuestionCategoryIds: Set<String> = emptySet(),
         allowArchivedStimulusCategoryIds: Set<String> = emptySet(),
+        conceptCopy: NewConceptCopy? = null,
     ): Boolean {
         if (chapterId.isBlank() || chapterExists(chapterId) != 1 || questionRows.isEmpty()) return false
         if (questionRows.map { it.question.subquestionLabel }.distinct().size != questionRows.size) return false
@@ -1129,6 +1150,17 @@ abstract class ChapterCqDataDao {
                 "Chapter_CQ question read-back mismatch"
             }
             check(solutionParts(q.questionId).size == bundle.solutionParts.size) { "Chapter_CQ solution read-back mismatch" }
+        }
+        if (conceptCopy != null && conceptCopy.parts.isNotEmpty()) {
+            // Same rule as Type CQ: the concept is written with its card, and any failure rolls back both.
+            val ownerQuestionId = if (stimulusRow == null) questionRows.singleOrNull()?.question?.questionId else null
+            check(stimulusRow != null || ownerQuestionId != null) { "Chapter_CQ concept copy needs a stimulus or one question" }
+            val conceptNow = (stimulusRow?.updatedAt ?: questionRows.first().question.updatedAt)
+            insertCopiedConcept(ChapterCqConceptsEntity(conceptCopy.conceptId, stimulusRow?.stimulusId, ownerQuestionId, conceptCopy.categoryId, conceptNow, conceptNow))
+            insertCopiedConceptParts(conceptCopy.parts.mapIndexed { index, part ->
+                ChapterCqConceptPartsEntity(part.partId, conceptCopy.conceptId, index.toLong(), part.partType, part.textContent, part.imageId, conceptNow)
+            })
+            check(conceptPartCount(conceptCopy.conceptId) == conceptCopy.parts.size) { "Chapter_CQ concept copy read-back mismatch" }
         }
         if (draftKey != null) check(deleteEditorDraftMetadata(draftKey) >= 0) { "Chapter_CQ draft cleanup failed" }
         return true

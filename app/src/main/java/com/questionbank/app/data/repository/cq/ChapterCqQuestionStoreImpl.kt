@@ -1,6 +1,8 @@
 package com.questionbank.app.data.repository.cq
 
 import com.questionbank.app.data.local.dao.ChapterCqDataDao
+import com.questionbank.app.data.local.dao.NewConceptCopy
+import com.questionbank.app.data.local.dao.NewConceptPartCopy
 import com.questionbank.app.data.local.dao.SharedDataDao
 import com.questionbank.app.data.local.entity.BoardCatalogEntity
 import com.questionbank.app.domain.cq.CqCategory
@@ -22,6 +24,7 @@ import com.questionbank.app.domain.question.QuestionSolutionPart
 import com.questionbank.app.domain.question.CqLabel
 import com.questionbank.app.data.local.entity.*
 import com.questionbank.app.data.local.dao.ChapterCqQuestionWriteBundle
+import com.questionbank.app.domain.cq.CqScopeSpec
 import com.questionbank.app.domain.question.QuestionGroupKey
 import com.questionbank.app.domain.question.SubQuestionInput
 import com.questionbank.app.domain.question.BoardItem
@@ -207,6 +210,7 @@ class ChapterCqQuestionStoreImpl(
         input: QuestionGroupInput,
         allowArchivedQuestionCategoryIds: Set<String>,
         allowArchivedStimulusCategoryIds: Set<String>,
+        conceptCopy: NewConceptCopy? = null,
     ): SaveResult {
         if (containerId.isBlank() || dao.chapterExists(containerId) != 1) return SaveResult.TopicMissing
         val snapshot = input.copy(topicId = containerId)
@@ -308,6 +312,7 @@ class ChapterCqQuestionStoreImpl(
                         allowArchivedBoardCodes = preservedArchived,
                         allowArchivedQuestionCategoryIds = allowArchivedQuestionCategoryIds,
                         allowArchivedStimulusCategoryIds = allowArchivedStimulusCategoryIds,
+                        conceptCopy = conceptCopy,
                     )
                 },
             )
@@ -545,6 +550,23 @@ class ChapterCqQuestionStoreImpl(
             input,
             allowArchivedQuestionCategoryIds = group.subQuestions.flatMap { it.categoryIds }.toSet(),
             allowArchivedStimulusCategoryIds = group.stimulusCategoryIds.toSet(),
+            conceptCopy = conceptCopyOf(groupKey),
+        )
+    }
+
+    /** The concept of the source card as a copy with new ids (picture rows are shared), or null when the card has none. */
+    private suspend fun conceptCopyOf(groupKey: String): NewConceptCopy? {
+        val row = when (val key = QuestionGroupKey.parse(groupKey)) {
+            null -> null
+            is QuestionGroupKey.Parsed.Stimulus -> dao.conceptOfStimulus(key.id)
+            is QuestionGroupKey.Parsed.Single -> dao.conceptOfQuestion(key.id)
+        } ?: return null
+        val parts = dao.conceptPartsOf(row.conceptId)
+        if (parts.isEmpty()) return null
+        return NewConceptCopy(
+            conceptId = newId("${CqScopeSpec.CHAPTER_CQ}_concept"),
+            categoryId = row.categoryId,
+            parts = parts.map { NewConceptPartCopy(newId("${CqScopeSpec.CHAPTER_CQ}_conceptp"), it.partType, it.textContent, it.imageId) },
         )
     }
 

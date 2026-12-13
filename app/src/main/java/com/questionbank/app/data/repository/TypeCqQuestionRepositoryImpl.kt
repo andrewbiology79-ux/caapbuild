@@ -2,6 +2,8 @@ package com.questionbank.app.data.repository
 
 import com.questionbank.app.perf.QbPerf
 import com.questionbank.app.data.local.dao.BoardRowDb
+import com.questionbank.app.data.local.dao.NewConceptCopy
+import com.questionbank.app.data.local.dao.NewConceptPartCopy
 import com.questionbank.app.data.local.dao.NewQuestionRow
 import com.questionbank.app.data.local.dao.NewTagRow
 import com.questionbank.app.data.local.dao.QuestionBoardsDb
@@ -26,6 +28,7 @@ import com.questionbank.app.domain.question.CqLabel
 import com.questionbank.app.domain.question.DraftText
 import com.questionbank.app.domain.question.GroupEditInput
 import com.questionbank.app.domain.question.QuestionEditRules
+import com.questionbank.app.domain.cq.CqScopeSpec
 import com.questionbank.app.domain.question.QuestionGroupKey
 import com.questionbank.app.domain.question.UpdateResult
 import com.questionbank.app.domain.question.QuestionGroupInput
@@ -225,7 +228,10 @@ class TypeCqQuestionRepositoryImpl(
             checked::class.simpleName ?: checked.toString()
         }
 
-    override suspend fun saveGroup(input: QuestionGroupInput): SaveResult {
+    override suspend fun saveGroup(input: QuestionGroupInput): SaveResult = saveGroupWithConcept(input, null)
+
+    /** [conceptCopy] is only given by a card copy (duplicate, paste, cut); it is written by the same transaction as the card. */
+    private suspend fun saveGroupWithConcept(input: QuestionGroupInput, conceptCopy: NewConceptCopy?): SaveResult {
         val snapshot = try {
             com.questionbank.app.domain.editor.EditorSaveCommand.typeCqCreate(input).input
         } catch (e: Exception) {
@@ -269,6 +275,7 @@ class TypeCqQuestionRepositoryImpl(
                 rows, clock(), draftKey(snapshot.topicId), snapshot.editorDraftKey,
                 snapshot.stimulusImages.map { NewStimulusImageRow(it.imageId, it.placement, it.position) },
                 snapshot.stimulusCategoryIds,
+                conceptCopy,
             )
             if (!written) return explainCreateRefusal(snapshot.topicId, rows, snapshot.stimulusImages)
             // The DAO performs all read-back checks before removing the draft, inside the same Room transaction.
@@ -457,7 +464,23 @@ class TypeCqQuestionRepositoryImpl(
             stimulusCategoryIds = original.stimulusCategoryIds,
             solutionPartsByLabel = original.subQuestions.mapNotNull { q -> q.label?.let { it to q.orderedSolutionParts.map { part -> part.copy(partId = newId()) } } }.toMap(),
         )
-        return saveGroup(input)
+        return saveGroupWithConcept(input, conceptCopyOf(groupKey))
+    }
+
+    /** The concept of the source card as a copy with new ids (picture rows are shared), or null when the card has none. */
+    private suspend fun conceptCopyOf(groupKey: String): NewConceptCopy? {
+        val row = when (val key = QuestionGroupKey.parse(groupKey)) {
+            null -> null
+            is QuestionGroupKey.Parsed.Stimulus -> dao.conceptOfStimulus(key.id)
+            is QuestionGroupKey.Parsed.Single -> dao.conceptOfQuestion(key.id)
+        } ?: return null
+        val parts = dao.conceptPartsOf(row.conceptId)
+        if (parts.isEmpty()) return null
+        return NewConceptCopy(
+            conceptId = "${CqScopeSpec.TYPE_CQ}_concept_${UUID.randomUUID()}",
+            categoryId = row.categoryId,
+            parts = parts.map { NewConceptPartCopy("${CqScopeSpec.TYPE_CQ}_conceptp_${UUID.randomUUID()}", it.partType, it.textContent, it.imageId) },
+        )
     }
 
     private suspend fun loadOriginal(topicId: String, groupKey: String): SavedGroup? {

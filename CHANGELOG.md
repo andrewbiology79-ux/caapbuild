@@ -1,3 +1,12 @@
+## v0.2.134 (versionCode 139) - concept feature, step C1-গ: copy / cut carry the concept, backup-restore test (plan v11)
+- Previous ZIP: CI and instrumented run both green (owner report).
+- Card copy (duplicate, paste, cut) now copies the card's concept in the SAME Room transaction as the card, in both scopes: `TypeCqQuestionDao.insertGroup` and `ChapterCqDataDao.saveChapterGroup` take an optional `NewConceptCopy`. The copy gets a new concept id and new part ids, the same category and the same picture rows (no picture file is duplicated). If the concept write fails, the whole copy is rolled back (no card without its concept).
+- Cut = copy + delete of the old card (unchanged flow); the old concept goes with the old card by ON DELETE CASCADE, the pictures stay because the new concept still uses them.
+- A category archived after the concept was made stays on the copy.
+- No schema change (Room stays 4). Plain `saveGroup` (editor, import) is unchanged: `conceptCopy` defaults to null.
+- Tests: new instrumented `ConceptCopyTest` (both scopes: duplicate of a stimulus card and of a stand-alone question, paste into another topic/chapter, no-concept card, cut, archived category, rollback when the concept write is blocked by a test trigger) and `BackupRestoreConceptTest` (concepts, parts with picture, active and archived categories, badges, integrity and foreign-key check after restore; empty backup restores to empty concept tables).
+- `AppSourceInfo`: ZIP `QuestionBank_v0_2_134_Concept_C1c_Copy_Backup.zip`, PLAN_TEXT = `Concept_Feature_Plan_v11.txt`. CI NOT RUN for this ZIP (no Gradle here).
+
 ## v0.2.133 (versionCode 138) - concept feature, step C1-খ: repository, picture counting, delete paths (plan v10)
 - Previous ZIP: CI run #207 green (821 JVM, 377 instrumented).
 - New `ConceptRepository` (one instance per scope): load / save / delete a card's concept; category add, rename, recolour, reorder, archive, delete; badges of a topic or chapter in one query. No screen uses it yet.
