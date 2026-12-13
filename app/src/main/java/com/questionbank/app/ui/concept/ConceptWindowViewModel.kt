@@ -24,7 +24,7 @@ sealed interface ConceptWindowState {
 }
 
 /**
- * The concept window of ONE card (step C2: read only). [repository] is the repository of the card's own scope, so a Type CQ
+ * The concept window of ONE card (step C2: read only; the editor of step C3-খ asks it to read again after a save). [repository] is the repository of the card's own scope, so a Type CQ
  * window never reads a Chapter CQ concept and the other way round (plan §1.8).
  */
 class ConceptWindowViewModel(
@@ -38,10 +38,23 @@ class ConceptWindowViewModel(
         load()
     }
 
-    /** Reads the concept again (also used by "আবার চেষ্টা করুন"; the editor of step C3 will call it after a save). */
+    /** Reads the concept again and shows a spinner meanwhile (also used by "আবার চেষ্টা করুন"). */
     fun load() {
         state = ConceptWindowState.Loading
+        read(keepOnFailure = false)
+    }
+
+    /**
+     * Reads the concept again without a spinner: the window keeps showing what it has, so its scroll place stays. The concept
+     * editor (step C3-খ) asks for this after a save. A failed read leaves the old picture of the concept on screen.
+     */
+    fun refresh() {
+        read(keepOnFailure = true)
+    }
+
+    private fun read(keepOnFailure: Boolean) {
         viewModelScope.launch {
+            val before = state
             state = try {
                 val concept = repository.load(groupKey)
                 // allCategories includes archived ones: an archived category keeps its colour on the concept (plan §1.6).
@@ -50,7 +63,7 @@ class ConceptWindowViewModel(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                ConceptWindowState.Failed
+                if (keepOnFailure && before is ConceptWindowState.Ready) before else ConceptWindowState.Failed
             }
         }
     }

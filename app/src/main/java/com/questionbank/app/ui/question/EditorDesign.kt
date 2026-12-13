@@ -111,7 +111,7 @@ import kotlinx.coroutines.launch
  * button, and a segmented Minimum / Full Editor switch. No icon library is used; the few icons are drawn on a Canvas.
  * ------------------------------------------------------------------------------------------------------------------- */
 
-enum class EdIcon { EYE, IMAGE_ADD, PLUS, PLUS_BOX, TRASH, CHECK, CLOSE, CHEVRON, LAYERS, REFRESH, SORT, EDIT, DOWNLOAD, MAXIMIZE }
+enum class EdIcon { EYE, IMAGE_ADD, PLUS, PLUS_BOX, TRASH, CHECK, CLOSE, CHEVRON, LAYERS, REFRESH, SORT, EDIT, DOWNLOAD, MAXIMIZE, HEADING }
 
 @Composable
 fun EdIconGlyph(icon: EdIcon, tint: Color, modifier: Modifier = Modifier.size(22.dp)) {
@@ -252,6 +252,12 @@ fun EdIconGlyph(icon: EdIcon, tint: Color, modifier: Modifier = Modifier.size(22
                 drawLine(tint, Offset(w * 0.25f, h * 0.47f), Offset(w * 0.5f, h * 0.72f), strokeWidth = stroke.width, cap = StrokeCap.Round)
                 drawLine(tint, Offset(w * 0.75f, h * 0.47f), Offset(w * 0.5f, h * 0.72f), strokeWidth = stroke.width, cap = StrokeCap.Round)
                 drawLine(tint, Offset(w * 0.18f, h * 0.86f), Offset(w * 0.82f, h * 0.86f), strokeWidth = stroke.width, cap = StrokeCap.Round)
+            }
+            EdIcon.HEADING -> {
+                // A plain "H": two uprights and a crossbar (the concept editor's heading button, step C3-খ).
+                drawLine(tint, Offset(w * 0.26f, h * 0.18f), Offset(w * 0.26f, h * 0.82f), strokeWidth = stroke.width * 1.15f, cap = StrokeCap.Round)
+                drawLine(tint, Offset(w * 0.74f, h * 0.18f), Offset(w * 0.74f, h * 0.82f), strokeWidth = stroke.width * 1.15f, cap = StrokeCap.Round)
+                drawLine(tint, Offset(w * 0.26f, h * 0.5f), Offset(w * 0.74f, h * 0.5f), strokeWidth = stroke.width * 1.15f, cap = StrokeCap.Round)
             }
             EdIcon.MAXIMIZE -> {
                 drawLine(tint, Offset(w * 0.14f, h * 0.36f), Offset(w * 0.14f, h * 0.14f), strokeWidth = stroke.width, cap = StrokeCap.Round)
@@ -437,6 +443,8 @@ fun EditorTopBar(
     /** Import-only editor ("ফোল্ডার থেকে প্রশ্ন"): the title text is left out and the AI notes of this question sit behind a red "i" button. */
     importMode: Boolean = false,
     aiNotes: List<String> = emptyList(),
+    /** False for editors without an undo history (the concept editor): the two arrows are left out. */
+    showHistory: Boolean = true,
 ) {
     val container = if (LocalDarkTheme.current) HeaderDark else HeaderLight
     val primary = MaterialTheme.colorScheme.primary
@@ -479,24 +487,26 @@ fun EditorTopBar(
                         .padding(horizontal = 6.dp, vertical = 2.dp),
                 )
             }
-            Box(
-                Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .clickable(enabled = canUndo, onClick = onUndo)
-                    .alpha(if (canUndo) 1f else 0.4f)
-                    .semantics { contentDescription = "পূর্বাবস্থা" },
-                contentAlignment = Alignment.Center,
-            ) { Text("↶", color = Color.White, fontSize = 20.sp) }
-            Box(
-                Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .clickable(enabled = canRedo, onClick = onRedo)
-                    .alpha(if (canRedo) 1f else 0.4f)
-                    .semantics { contentDescription = "আবার করুন" },
-                contentAlignment = Alignment.Center,
-            ) { Text("↷", color = Color.White, fontSize = 20.sp) }
+            if (showHistory) {
+                Box(
+                    Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .clickable(enabled = canUndo, onClick = onUndo)
+                        .alpha(if (canUndo) 1f else 0.4f)
+                        .semantics { contentDescription = "পূর্বাবস্থা" },
+                    contentAlignment = Alignment.Center,
+                ) { Text("↶", color = Color.White, fontSize = 20.sp) }
+                Box(
+                    Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .clickable(enabled = canRedo, onClick = onRedo)
+                        .alpha(if (canRedo) 1f else 0.4f)
+                        .semantics { contentDescription = "আবার করুন" },
+                    contentAlignment = Alignment.Center,
+                ) { Text("↷", color = Color.White, fontSize = 20.sp) }
+            }
             Box(
                 Modifier
                     .padding(start = 4.dp)

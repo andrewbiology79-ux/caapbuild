@@ -2,6 +2,7 @@ package com.questionbank.app
 
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -63,15 +64,21 @@ class ConceptWindowScreenTest {
         ApplicationProvider.getApplicationContext<Context>().deleteDatabase(dbName)
     }
 
-    private fun show(repository: ConceptRepository, groupKey: String) {
+    private fun show(
+        repository: ConceptRepository,
+        groupKey: String,
+        onAdd: () -> Unit = {},
+        onEdit: () -> Unit = {},
+    ): ConceptWindowViewModel {
         lateinit var viewModel: ConceptWindowViewModel
         composeRule.runOnUiThread { viewModel = ConceptWindowViewModel(repository, groupKey) }
         composeRule.setContent {
             QuestionBankTheme(darkTheme = false, textSize = 16) {
-                ConceptWindowScreen(viewModel = viewModel, onBack = {})
+                ConceptWindowScreen(viewModel = viewModel, onBack = {}, onAdd = onAdd, onEdit = onEdit)
             }
         }
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("concept_window").fetchSemanticsNodes().isNotEmpty() }
+        return viewModel
     }
 
     private fun conceptParts(fillerLines: Int): List<ConceptPart> =
@@ -83,16 +90,17 @@ class ConceptWindowScreenTest {
             )
 
     @Test
-    fun aCardWithoutAConceptShowsTheEmptyWindowWithGreyButtons() {
+    fun aCardWithoutAConceptShowsTheEmptyWindowWithAnAddButtonAndAGreyJsonButton() {
         show(type, "s-st")
         composeRule.onNodeWithTag("concept_empty").assertIsDisplayed()
-        composeRule.onNodeWithTag("concept_add").assertIsDisplayed().assertIsNotEnabled()
+        // Step C3-খ: "যোগ করুন" opens the editor; the JSON button stays grey until step C6.
+        composeRule.onNodeWithTag("concept_add").assertIsDisplayed().assertIsEnabled()
         composeRule.onNodeWithTag("concept_json").assertIsDisplayed().assertIsNotEnabled()
         assertTrue(composeRule.onAllNodesWithTag("concept_index").fetchSemanticsNodes().isEmpty())
     }
 
     @Test
-    fun aConceptIsShownWithItsCategoryAndTheEditButtonIsGrey() = runBlocking<Unit> {
+    fun aConceptIsShownWithItsCategoryAndAnEditButton() = runBlocking<Unit> {
         val category = (type.addCategory("কঠিন", "#C62828") as ConceptCategoryResult.Done).category
         val saved = type.save("s-st", listOf(ConceptPart(ConceptPartKind.TEXT, "কনসেপ্টের লেখা")), category.id)
         assertTrue(saved is ConceptSaveResult.Saved)
@@ -100,7 +108,39 @@ class ConceptWindowScreenTest {
         composeRule.onNodeWithText("কনসেপ্টের লেখা", substring = true).assertIsDisplayed()
         composeRule.onNodeWithTag("concept_category").assertIsDisplayed()
         composeRule.onNodeWithText("কঠিন").assertIsDisplayed()
-        composeRule.onNodeWithTag("concept_edit").assertIsDisplayed().assertIsNotEnabled()
+        composeRule.onNodeWithTag("concept_edit").assertIsDisplayed().assertIsEnabled()
+        assertTrue(composeRule.onAllNodesWithTag("concept_empty").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun addAndEditOpenTheEditorThroughTheirCallbacks() = runBlocking<Unit> {
+        var adds = 0
+        var edits = 0
+        show(type, "s-st", onAdd = { adds++ }, onEdit = { edits++ })
+        composeRule.onNodeWithTag("concept_add").performClick()
+        assertEquals(1, adds)
+        assertEquals(0, edits)
+    }
+
+    @Test
+    fun editOpensTheEditorWhenTheCardHasAConcept() = runBlocking<Unit> {
+        assertTrue(type.save("s-st", listOf(ConceptPart(ConceptPartKind.TEXT, "আছে")), null) is ConceptSaveResult.Saved)
+        var adds = 0
+        var edits = 0
+        show(type, "s-st", onAdd = { adds++ }, onEdit = { edits++ })
+        composeRule.onNodeWithTag("concept_edit").performClick()
+        assertEquals(0, adds)
+        assertEquals(1, edits)
+    }
+
+    @Test
+    fun refreshShowsAConceptSavedMeanwhileWithoutGoingBackToTheSpinner() = runBlocking<Unit> {
+        val viewModel = show(type, "s-st")
+        composeRule.onNodeWithTag("concept_empty").assertIsDisplayed()
+        assertTrue(type.save("s-st", listOf(ConceptPart(ConceptPartKind.TEXT, "পরে সংরক্ষিত")), null) is ConceptSaveResult.Saved)
+        composeRule.runOnUiThread { viewModel.refresh() }
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithText("পরে সংরক্ষিত", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("concept_edit").assertIsDisplayed()
         assertTrue(composeRule.onAllNodesWithTag("concept_empty").fetchSemanticsNodes().isEmpty())
     }
 

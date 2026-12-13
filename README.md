@@ -1,3 +1,7 @@
+## Latest source delivery - 0.2.137 (concept feature, step C3-খ: the concept editor screen)
+
+The concept window's "যোগ করুন" / "এডিট" buttons now open the concept editor (Type CQ and Chapter CQ): Minimum / Full tabs, heading and body boxes, the Σ formula bar (Full, body text only), the eye (preview of what a save stores), add-box buttons (heading and body, top right and bottom row), a corner "x" on each box when there is more than one, save, and cancel with a confirmation when there are unsaved changes (the draft survives closing the app). After a save the window reads the concept again without a spinner. Picture buttons are shown grey (step C3-গ) and the category is shown but not changed here (step C3-ঘ). No schema change (Room stays 4). Gradle compile, JVM tests and Android tests were NOT RUN here (no Gradle or Kotlin compiler). ZIP: `QuestionBank_v0_2_137_Concept_C3b_Editor_Screen.zip` · Plan: `Concept_Feature_Plan_v14.txt` · versionCode 142.
+
 ## Latest source delivery - 0.2.136 (concept feature, step C3-ক: concept editor core, no screen yet)
 
 Logic only, nothing new is visible: the concept editor state, the per-scope concept drafts (app_metadata, `draft:<scope>:concept:<groupKey>`) and `ConceptEditorViewModel` (open / type / draft / save / discard). The screen, pictures and category tools follow in C3-খ, C3-গ, C3-ঘ. No schema change. Gradle compile, JVM tests and Android tests were NOT RUN here (no Gradle or Kotlin compiler). ZIP: `QuestionBank_v0_2_136_Concept_C3a_Editor_Core.zip` · Plan: `Concept_Feature_Plan_v13.txt` · versionCode 141.

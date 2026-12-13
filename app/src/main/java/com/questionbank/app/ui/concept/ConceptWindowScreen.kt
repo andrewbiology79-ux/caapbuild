@@ -56,13 +56,17 @@ import kotlinx.coroutines.launch
 internal const val CONCEPT_LEADING_ITEMS = 1
 
 /**
- * The full-screen concept window of one card (plan §1.2, step C2). Read only: the buttons that need the editor (add, edit)
- * or the JSON window are shown grey and do nothing yet (steps C3 and C6).
+ * The full-screen concept window of one card (plan §1.2, step C2). It only shows the concept; "যোগ করুন" / "এডিট" open the
+ * concept editor (step C3-খ, through [onAdd] / [onEdit]). The JSON button stays grey until step C6.
  */
 @Composable
 fun ConceptWindowScreen(
     viewModel: ConceptWindowViewModel,
     onBack: () -> Unit,
+    /** Opens the concept editor for a card without a concept (step C3-খ). */
+    onAdd: () -> Unit = {},
+    /** Opens the concept editor for the stored concept (step C3-খ). */
+    onEdit: () -> Unit = {},
 ) {
     val state = viewModel.state
     Scaffold(topBar = { AppHeader(title = "কনসেপ্ট", onBack = onBack) }) { padding ->
@@ -76,14 +80,14 @@ fun ConceptWindowScreen(
                     Text("কনসেপ্ট লোড করা যায়নি।", color = MaterialTheme.colorScheme.error)
                     TextButton(onClick = viewModel::load) { Text("আবার চেষ্টা করুন") }
                 }
-                is ConceptWindowState.Ready -> ConceptWindowBody(state.concept, state.category)
+                is ConceptWindowState.Ready -> ConceptWindowBody(state.concept, state.category, onAdd, onEdit)
             }
         }
     }
 }
 
 @Composable
-private fun ConceptWindowBody(concept: Concept?, category: ConceptCategory?) {
+private fun ConceptWindowBody(concept: Concept?, category: ConceptCategory?, onAdd: () -> Unit, onEdit: () -> Unit) {
     val dark = LocalDarkTheme.current
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -102,6 +106,8 @@ private fun ConceptWindowBody(concept: Concept?, category: ConceptCategory?) {
                 hasConcept = concept != null,
                 category = category,
                 headings = headings,
+                onAdd = onAdd,
+                onEdit = onEdit,
                 onHeadingClick = { partIndex ->
                     // The heading index: tap a heading and the concept scrolls to exactly that place.
                     scope.launch { listState.animateScrollToItem(CONCEPT_LEADING_ITEMS + partIndex) }
@@ -119,6 +125,8 @@ private fun ConceptTopBlock(
     hasConcept: Boolean,
     category: ConceptCategory?,
     headings: List<ConceptHeading>,
+    onAdd: () -> Unit,
+    onEdit: () -> Unit,
     onHeadingClick: (Int) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -131,26 +139,21 @@ private fun ConceptTopBlock(
         } else if (category != null) {
             CategoryChip(category)
         }
-        // Add / edit need the concept editor (step C3), so both stay grey for now.
+        // Add / edit open the concept editor (step C3-খ). The JSON button below stays grey until step C6.
         if (hasConcept) {
-            Button(onClick = {}, enabled = false, modifier = Modifier.testTag("concept_edit")) { Text("এডিট") }
+            Button(onClick = onEdit, modifier = Modifier.testTag("concept_edit")) { Text("এডিট") }
         } else {
-            Button(onClick = {}, enabled = false, modifier = Modifier.testTag("concept_add")) { Text("যোগ করুন") }
+            Button(onClick = onAdd, modifier = Modifier.testTag("concept_add")) { Text("যোগ করুন") }
         }
         OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.testTag("concept_json")) {
             Text("JSON পেস্ট করে কনসেপ্ট যোগ — শীঘ্রই")
         }
-        Text(
-            "কনসেপ্ট এডিটর পরের ধাপে আসবে; তখন এই বোতামগুলো চালু হবে।",
-            fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
         if (headings.isNotEmpty()) HeadingIndex(headings, onHeadingClick)
     }
 }
 
 @Composable
-private fun CategoryChip(category: ConceptCategory) {
+internal fun CategoryChip(category: ConceptCategory) {
     val rgb = ConceptView.parseRgb(category.color)
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("concept_category")) {
         Box(

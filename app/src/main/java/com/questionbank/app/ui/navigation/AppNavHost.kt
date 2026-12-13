@@ -84,6 +84,8 @@ import com.questionbank.app.ui.media.ImageLibraryScreen
 import com.questionbank.app.domain.paper.SelectedQuestionRef
 import com.questionbank.app.domain.paper.SelectedQuestions
 import com.questionbank.app.domain.question.QuestionGroupKey
+import com.questionbank.app.ui.concept.ConceptEditorScreen
+import com.questionbank.app.ui.concept.ConceptEditorViewModel
 import com.questionbank.app.ui.concept.ConceptWindowScreen
 import com.questionbank.app.ui.concept.ConceptWindowViewModel
 import com.questionbank.app.ui.question.FilterDesignScreen
@@ -137,6 +139,8 @@ object Routes {
     const val CHAPTER_CQ_EDIT = "chapter_cq/subjects/{subjectId}/chapters/{chapterId}/questions/edit/{groupKey}"
     const val CHAPTER_CQ_DETAIL = "chapter_cq/subjects/{subjectId}/chapters/{chapterId}/questions/detail/{groupKey}"
     const val CHAPTER_CQ_CONCEPT = "chapter_cq/subjects/{subjectId}/chapters/{chapterId}/questions/concept/{groupKey}"
+    /** The concept editor of one card (step C3-খ), opened from the concept window. */
+    const val CHAPTER_CQ_CONCEPT_EDIT = "chapter_cq/subjects/{subjectId}/chapters/{chapterId}/questions/concept/{groupKey}/edit"
     const val CHAPTER_CQ_IMPORT = "chapter_cq/subjects/{subjectId}/chapters/{chapterId}/questions/import"
     const val CHAPTER_CQ_IMPORT_EDIT = "chapter_cq/subjects/{subjectId}/chapters/{chapterId}/questions/import/edit/{index}"
     const val FILTER_HOME = "filter/home"
@@ -157,6 +161,8 @@ object Routes {
     const val QUESTION_DETAIL = "type_cq/topics/{topicId}/questions/detail/{groupKey}"
     /** The concept window of one card (step C2); full screen, read only for now. */
     const val QUESTION_CONCEPT = "type_cq/topics/{topicId}/questions/concept/{groupKey}"
+    /** The concept editor of one card (step C3-খ), opened from the concept window. */
+    const val QUESTION_CONCEPT_EDIT = "type_cq/topics/{topicId}/questions/concept/{groupKey}/edit"
     const val QUESTION_IMPORT = "type_cq/topics/{topicId}/questions/import"
     const val QUESTION_IMPORT_EDIT = "type_cq/topics/{topicId}/questions/import/edit/{index}"
     /** "ফোল্ডার থেকে একাধিক টপিকে প্রশ্ন তৈরি কর": opened from the ⋮ menu of the topic list; adds questions to many topics of one chapter. */
@@ -183,12 +189,14 @@ object Routes {
     fun multiImportEdit(chapterId: String, topicId: String, index: Int) = "type_cq/chapters/$chapterId/topics/multi_import/edit/$topicId/$index"
     fun questionDetail(topicId: String, groupKey: String) = "type_cq/topics/$topicId/questions/detail/$groupKey"
     fun questionConcept(topicId: String, groupKey: String) = "type_cq/topics/$topicId/questions/concept/$groupKey"
+    fun questionConceptEdit(topicId: String, groupKey: String) = "type_cq/topics/$topicId/questions/concept/$groupKey/edit"
     fun chapterCqChapters(subjectId: String) = "chapter_cq/subjects/$subjectId/chapters"
     fun chapterCqQuestions(subjectId: String, chapterId: String) = "chapter_cq/subjects/$subjectId/chapters/$chapterId/questions"
     fun chapterCqEditor(subjectId: String, chapterId: String) = "chapter_cq/subjects/$subjectId/chapters/$chapterId/questions/new"
     fun chapterCqEdit(subjectId: String, chapterId: String, groupKey: String) = "chapter_cq/subjects/$subjectId/chapters/$chapterId/questions/edit/$groupKey"
     fun chapterCqDetail(subjectId: String, chapterId: String, groupKey: String) = "chapter_cq/subjects/$subjectId/chapters/$chapterId/questions/detail/$groupKey"
     fun chapterCqConcept(subjectId: String, chapterId: String, groupKey: String) = "chapter_cq/subjects/$subjectId/chapters/$chapterId/questions/concept/$groupKey"
+    fun chapterCqConceptEdit(subjectId: String, chapterId: String, groupKey: String) = "chapter_cq/subjects/$subjectId/chapters/$chapterId/questions/concept/$groupKey/edit"
     fun chapterCqImport(subjectId: String, chapterId: String) = "chapter_cq/subjects/$subjectId/chapters/$chapterId/questions/import"
     fun chapterCqImportEdit(subjectId: String, chapterId: String, index: Int) = "chapter_cq/subjects/$subjectId/chapters/$chapterId/questions/import/edit/$index"
 }
@@ -247,7 +255,7 @@ fun AppNavHost() {
     val currentDestination = backStackEntry?.destination
     val currentRoute = currentDestination?.route
     // The editor is full screen: more room for typing, and no tab switch in the middle of a question.
-    val showBottomBar = currentRoute != Routes.QUESTION_EDITOR && currentRoute != Routes.QUESTION_EDIT && currentRoute != Routes.QUESTION_IMPORT && currentRoute != Routes.QUESTION_IMPORT_EDIT && currentRoute != Routes.CHAPTER_CQ_EDITOR && currentRoute != Routes.CHAPTER_CQ_EDIT && currentRoute != Routes.CHAPTER_CQ_DETAIL && currentRoute != Routes.CHAPTER_CQ_IMPORT && currentRoute != Routes.CHAPTER_CQ_IMPORT_EDIT && currentRoute != Routes.QUESTION_CONCEPT && currentRoute != Routes.CHAPTER_CQ_CONCEPT
+    val showBottomBar = currentRoute != Routes.QUESTION_EDITOR && currentRoute != Routes.QUESTION_EDIT && currentRoute != Routes.QUESTION_IMPORT && currentRoute != Routes.QUESTION_IMPORT_EDIT && currentRoute != Routes.CHAPTER_CQ_EDITOR && currentRoute != Routes.CHAPTER_CQ_EDIT && currentRoute != Routes.CHAPTER_CQ_DETAIL && currentRoute != Routes.CHAPTER_CQ_IMPORT && currentRoute != Routes.CHAPTER_CQ_IMPORT_EDIT && currentRoute != Routes.QUESTION_CONCEPT && currentRoute != Routes.CHAPTER_CQ_CONCEPT && currentRoute != Routes.QUESTION_CONCEPT_EDIT && currentRoute != Routes.CHAPTER_CQ_CONCEPT_EDIT
 
     // Back at the very first screen asks before leaving (design 39.3).
     var showExitDialog by rememberSaveable { mutableStateOf(false) }
@@ -744,13 +752,35 @@ fun AppNavHost() {
                     route = Routes.QUESTION_CONCEPT,
                     arguments = listOf(navArgument("topicId") { type = NavType.StringType }, navArgument("groupKey") { type = NavType.StringType }),
                 ) { entry ->
+                    val topicId = entry.arguments?.getString("topicId").orEmpty()
                     val groupKey = entry.arguments?.getString("groupKey").orEmpty()
                     // Step C2: one window for both scopes (ConceptWindowScreen); only the repository differs (plan §1.8).
                     val vm: ConceptWindowViewModel = viewModel(
                         key = "concept-type_cq-$groupKey",
                         factory = ConceptWindowViewModel.factory { ConceptWindowViewModel(container.typeCqConcepts, groupKey) },
                     )
-                    ConceptWindowScreen(viewModel = vm, onBack = { navController.popBackStack() })
+                    ConceptWindowRefreshOnSave(entry, vm)
+                    val openEditor = { navController.navigate(Routes.questionConceptEdit(topicId, groupKey)) }
+                    ConceptWindowScreen(viewModel = vm, onBack = { navController.popBackStack() }, onAdd = openEditor, onEdit = openEditor)
+                }
+
+                composable(
+                    route = Routes.QUESTION_CONCEPT_EDIT,
+                    arguments = listOf(navArgument("topicId") { type = NavType.StringType }, navArgument("groupKey") { type = NavType.StringType }),
+                ) { entry ->
+                    val groupKey = entry.arguments?.getString("groupKey").orEmpty()
+                    // Step C3-খ: the editor of the Type CQ concept; only the Type repository and Type draft store are given to it.
+                    val vm: ConceptEditorViewModel = viewModel(
+                        key = "concept-editor-type_cq-$groupKey",
+                        factory = ConceptEditorViewModel.factory {
+                            ConceptEditorViewModel(container.typeCqConcepts, container.typeCqConceptDrafts, groupKey, container.appScope)
+                        },
+                    )
+                    ConceptEditorScreen(
+                        viewModel = vm,
+                        onBack = { navController.popBackStack() },
+                        onSaved = { finishConceptEditor(navController) },
+                    )
                 }
 
                 composable(
@@ -1247,12 +1277,37 @@ fun AppNavHost() {
                         navArgument("groupKey") { type = NavType.StringType },
                     ),
                 ) { entry ->
+                    val subjectId = entry.arguments?.getString("subjectId").orEmpty()
+                    val chapterId = entry.arguments?.getString("chapterId").orEmpty()
                     val groupKey = entry.arguments?.getString("groupKey").orEmpty()
                     val vm: ConceptWindowViewModel = viewModel(
                         key = "concept-chapter_cq-$groupKey",
                         factory = ConceptWindowViewModel.factory { ConceptWindowViewModel(container.chapterCqConcepts, groupKey) },
                     )
-                    ConceptWindowScreen(viewModel = vm, onBack = { navController.popBackStack() })
+                    ConceptWindowRefreshOnSave(entry, vm)
+                    val openEditor = { navController.navigate(Routes.chapterCqConceptEdit(subjectId, chapterId, groupKey)) }
+                    ConceptWindowScreen(viewModel = vm, onBack = { navController.popBackStack() }, onAdd = openEditor, onEdit = openEditor)
+                }
+                composable(
+                    route = Routes.CHAPTER_CQ_CONCEPT_EDIT,
+                    arguments = listOf(
+                        navArgument("subjectId") { type = NavType.StringType },
+                        navArgument("chapterId") { type = NavType.StringType },
+                        navArgument("groupKey") { type = NavType.StringType },
+                    ),
+                ) { entry ->
+                    val groupKey = entry.arguments?.getString("groupKey").orEmpty()
+                    val vm: ConceptEditorViewModel = viewModel(
+                        key = "concept-editor-chapter_cq-$groupKey",
+                        factory = ConceptEditorViewModel.factory {
+                            ConceptEditorViewModel(container.chapterCqConcepts, container.chapterCqConceptDrafts, groupKey, container.appScope)
+                        },
+                    )
+                    ConceptEditorScreen(
+                        viewModel = vm,
+                        onBack = { navController.popBackStack() },
+                        onSaved = { finishConceptEditor(navController) },
+                    )
                 }
             }
 
