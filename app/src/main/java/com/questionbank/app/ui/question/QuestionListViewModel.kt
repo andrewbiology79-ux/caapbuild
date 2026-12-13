@@ -1,6 +1,8 @@
 package com.questionbank.app.ui.question
 
 import com.questionbank.app.domain.cq.CqScopeSpec
+import com.questionbank.app.domain.concept.ConceptBadge
+import com.questionbank.app.domain.repository.ConceptRepository
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -27,6 +29,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -71,6 +74,8 @@ class QuestionListViewModel(
     val profile: CqListProfile = CqListProfile.TYPE,
     /** The shared copy/cut clipboard. Only used when [CqListProfile.keepClipboardInSync] is on: deleted cards leave it (K1). */
     private val clipboard: CardClipboard? = null,
+    /** Concepts of this scope (step C2): only the button colours of the cards are read here. Null = no concept button. */
+    private val concepts: ConceptRepository? = null,
 ) : ViewModel() {
 
     val groups: StateFlow<List<SavedGroup>?> = repository.observeGroups(topicId)
@@ -81,6 +86,14 @@ class QuestionListViewModel(
     val crumbs: StateFlow<List<CqCrumb>?> = crumbsFlow
         .map<List<CqCrumb>, List<CqCrumb>?> { it }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /**
+     * Card key ("s-..." / "q-...") -> concept button colour, for every card of this topic / chapter, read by one query.
+     * Cards without a concept are simply absent. A read failure leaves the buttons grey instead of breaking the list.
+     */
+    val conceptBadges: StateFlow<Map<String, ConceptBadge>> = (concepts?.observeBadges(topicId) ?: flowOf<Map<String, ConceptBadge>>(emptyMap()))
+        .catch { emit(emptyMap()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     /** v0.2.30c-2: the board names for the chips on the cards. */
     val boardCatalog: StateFlow<List<BoardItem>> = repository.observeBoards()

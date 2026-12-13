@@ -64,6 +64,7 @@ import com.questionbank.app.domain.question.BoardItem
 import com.questionbank.app.domain.question.CardSortRules
 import com.questionbank.app.domain.question.SavedGroup
 import com.questionbank.app.domain.question.QuestionGroupKey
+import com.questionbank.app.domain.concept.ConceptBadge
 import com.questionbank.app.domain.cq.CqCategory
 import com.questionbank.app.domain.cq.CqScopeSpec
 import com.questionbank.app.domain.cq.CqQuestionTypeOption
@@ -113,6 +114,8 @@ fun QuestionListScreen(
     clipboard: CardClipboard? = null,
     /** Which CQ container this list shows. Default = Type CQ (today's behaviour). Chapter CQ passes CqScopeSpec.CHAPTER (plan P2b). */
     scopeSpec: CqScopeSpec = CqScopeSpec.TYPE,
+    /** Step C2: opens the concept window of a card. Null = no concept button on the cards. */
+    onConcept: ((SavedGroup) -> Unit)? = null,
 ) {
     val actions = scopeSpec.enabledMenuActions
     val profile = viewModel.profile
@@ -133,6 +136,7 @@ fun QuestionListScreen(
     val crumbs by viewModel.crumbs.collectAsStateWithLifecycle()
     val searchState by viewModel.searchState.collectAsStateWithLifecycle()
     val boardCatalog by viewModel.boardCatalog.collectAsStateWithLifecycle()
+    val conceptBadges by viewModel.conceptBadges.collectAsStateWithLifecycle()
     val categoryCatalog by viewModel.categoryCatalog.collectAsStateWithLifecycle()
     val questionTypeCatalog by viewModel.questionTypeCatalog.collectAsStateWithLifecycle()
     val neutralCategories = remember(categoryCatalog) {
@@ -313,10 +317,12 @@ fun QuestionListScreen(
                 if (showSearch) SearchBody(
                     searchState, boardCatalog, neutralCategories, onEdit, onDelete, copyAction,
                     selectedKeys, toggleSelection, visibleGroups, imagePipeline, saveCategories, imageScope,
+                    conceptBadges = conceptBadges, onConcept = onConcept,
                 ) else ListBody(
                     sortedGroups, boardCatalog, neutralCategories, onEdit, onDelete, copyAction,
                     selectedKeys, toggleSelection, imagePipeline, saveCategories, imageScope,
                     emptyText = "এই ${profile.containerLocative} এখনো কোনো প্রশ্ন নেই।",
+                    conceptBadges = conceptBadges, onConcept = onConcept,
                 )
             }
         }
@@ -364,13 +370,15 @@ private fun ListBody(
     onSetCategories: (SavedGroup, List<String>, (Boolean) -> Unit) -> Unit,
     imageScope: ImageScope,
     emptyText: String,
+    conceptBadges: Map<String, ConceptBadge>,
+    onConcept: ((SavedGroup) -> Unit)?,
 ) {
     when {
         current == null -> Box(Modifier.fillMaxSize()) { CircularProgressIndicator(modifier = Modifier.align(Alignment.Center)) }
         current.isEmpty() -> Box(Modifier.fillMaxSize()) {
             Text(emptyText, modifier = Modifier.align(Alignment.Center).padding(24.dp), style = MaterialTheme.typography.bodyLarge)
         }
-        else -> CqCardList(current, boards, categories, onEdit, onDelete, onCopy, selectedKeys, onToggle, imagePipeline, onSetCategories, imageScope)
+        else -> CqCardList(current, boards, categories, onEdit, onDelete, onCopy, selectedKeys, onToggle, imagePipeline, onSetCategories, imageScope, conceptBadges = conceptBadges, onConcept = onConcept)
     }
 }
 
@@ -382,13 +390,15 @@ private fun SearchBody(
     imagePipeline: ImagePipeline,
     onSetCategories: (SavedGroup, List<String>, (Boolean) -> Unit) -> Unit,
     imageScope: ImageScope,
+    conceptBadges: Map<String, ConceptBadge>,
+    onConcept: ((SavedGroup) -> Unit)?,
 ) {
     when (state) {
         SearchUiState.Idle -> Unit
         SearchUiState.NoTerms -> Message("খোঁজার জন্য অক্ষর বা সংখ্যা লিখুন।")
         is SearchUiState.Failed -> Message("খোঁজা যায়নি। আবার চেষ্টা করুন।", isError = true)
         is SearchUiState.Results -> if (visibleResults.isEmpty()) Message("কোনো প্রশ্ন পাওয়া যায়নি.") else
-            CqCardList(visibleResults, boards, categories, onEdit, onDelete, onCopy, selectedKeys, onToggle, imagePipeline, onSetCategories, imageScope)
+            CqCardList(visibleResults, boards, categories, onEdit, onDelete, onCopy, selectedKeys, onToggle, imagePipeline, onSetCategories, imageScope, conceptBadges = conceptBadges, onConcept = onConcept)
     }
 }
 
@@ -407,6 +417,8 @@ internal fun CqCardList(
     onSetCategories: (SavedGroup, List<String>, (Boolean) -> Unit) -> Unit,
     imageScope: ImageScope,
     onDetail: ((SavedGroup) -> Unit)? = null,
+    conceptBadges: Map<String, ConceptBadge> = emptyMap(),
+    onConcept: ((SavedGroup) -> Unit)? = null,
 ) {
     val pageSize = 40
     var shown by rememberSaveable { mutableStateOf(pageSize) }
@@ -461,6 +473,8 @@ internal fun CqCardList(
                 onDelete = onDelete?.let { action -> { action(group) } },
                 onCopy = onCopy?.let { action -> { action(group) } },
                 onDetail = onDetail?.let { action -> { action(group) } },
+                conceptBadge = conceptBadges[key],
+                onConcept = onConcept?.let { action -> { action(group) } },
             )
         }
         if (shown < groups.size) item(key = "load-more", contentType = "load-more") {

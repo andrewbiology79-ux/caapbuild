@@ -1,3 +1,7 @@
+## Latest source delivery - 0.2.135 (concept feature, step C2: card button and concept window)
+
+Every saved question card (Type CQ and Chapter CQ) now has a "কনসেপ্ট" button in its bottom-right corner: grey without a concept, the category colour with one, grey with a small dot for a concept without a category. Tapping it opens a full-screen concept window (read only: empty state, preview, heading index that scrolls). Add / edit / JSON-paste are shown grey until steps C3 and C6. No schema change. Gradle compile, JVM tests and Android tests were NOT RUN here (no Gradle or Kotlin compiler). ZIP: `QuestionBank_v0_2_135_Concept_C2_Button_Window.zip` · Plan: `Concept_Feature_Plan_v12.txt` · versionCode 140.
+
 ## Latest source delivery - 0.2.134 (concept feature, step C1-গ: copy / cut carry the concept, backup test)
 
 A copied or cut card now takes its concept with it, written by the same database transaction as the card (Type CQ and Chapter CQ). New instrumented tests `ConceptCopyTest` and `BackupRestoreConceptTest`. No screen changes and no schema change. Gradle compile, JVM tests and Android tests were NOT RUN here (no Gradle or Kotlin compiler). ZIP: `QuestionBank_v0_2_134_Concept_C1c_Copy_Backup.zip` · Plan: `Concept_Feature_Plan_v11.txt` · versionCode 139.

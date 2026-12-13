@@ -58,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.questionbank.app.domain.concept.ConceptBadge
 import com.questionbank.app.domain.cq.CqCategory
 import com.questionbank.app.domain.question.BoardItem
 import com.questionbank.app.domain.question.QuestionCardRules
@@ -65,6 +66,7 @@ import com.questionbank.app.domain.question.SavedGroup
 import com.questionbank.app.media.ImagePipeline
 import com.questionbank.app.media.ImageScope
 import com.questionbank.app.ui.components.NotYetMenuItem
+import com.questionbank.app.ui.concept.ConceptButton
 import com.questionbank.app.ui.format.toBengali
 import com.questionbank.app.ui.theme.LocalDarkTheme
 import com.questionbank.app.ui.theme.QuestionCardPalette
@@ -85,6 +87,10 @@ fun QuestionCard(
     onDetail: (() -> Unit)? = null,
     categories: List<CqCategory> = emptyList(),
     onSetStimulusCategories: ((List<String>, (Boolean) -> Unit) -> Unit)? = null,
+    /** The card's concept button colour (step C2). Null = the card has no concept (grey button). */
+    conceptBadge: ConceptBadge? = null,
+    /** Opens the concept window. Null = no concept button on this card (import previews). */
+    onConcept: (() -> Unit)? = null,
 ) {
     val dark = LocalDarkTheme.current
     var menuOpen by remember { mutableStateOf(false) }
@@ -338,6 +344,15 @@ fun QuestionCard(
                             )
                         }
                     }
+                }
+            }
+            // Step C2: the concept button sits in the bottom-right corner of every saved card.
+            if (onConcept != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    ConceptButton(conceptBadge, onConcept)
                 }
             }
         }
