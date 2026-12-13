@@ -42,8 +42,11 @@ data class CqScopeSpec(
     /** Unsaved concept-editor draft of one card (written from step C3; the delete paths already remove it). */
     fun conceptDraftKey(groupKey: String): String {
         require(QuestionGroupKey.parse(groupKey) != null)
-        return "draft:$draftOwnerType:concept:$groupKey"
+        return conceptDraftPrefix() + groupKey
     }
+
+    /** Every concept draft of this scope starts with this text; the picture-safety check reads drafts by it (step C3-গ). */
+    fun conceptDraftPrefix(): String = "draft:$draftOwnerType:concept:"
 
     companion object {
         const val TYPE_CQ = "type_cq"

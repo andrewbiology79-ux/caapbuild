@@ -131,10 +131,26 @@ if ANDROID_TEST.is_dir():
             if line.strip() in tuple("import " + b for b in bad_imports):
                 fail(f"{f.relative_to(ROOT)}:{n} imports a name that does not exist top-level: {line.strip()}")
 
+# 9. Picture safety of concept drafts (step C3-গ-ক): a picture that only an unsaved concept draft holds must count as used,
+# both concept draft stores must hand released pictures back for cleanup, and a Type CQ card delete removes its concept draft.
+resolver = read("media/recovery/ImageReferenceResolver.kt")
+if "conceptDraftPrefix()" not in resolver or "ConceptEditorDraftCodec" not in resolver:
+    fail("ImageReferenceResolver must count the pictures of concept drafts (conceptDraftPrefix + ConceptEditorDraftCodec)")
+container = read("AppContainer.kt")
+if container.count("releaseDraftImages = conceptDraftImageRelease(") != 2:
+    fail("AppContainer must wire releaseDraftImages = conceptDraftImageRelease(...) for BOTH concept draft stores")
+if "conceptDraftImageRelease(ImageScope.TYPE_CQ)" not in container or "conceptDraftImageRelease(ImageScope.CHAPTER_CQ)" not in container:
+    fail("AppContainer: the Type CQ concept drafts must release into ImageScope.TYPE_CQ and the Chapter CQ ones into ImageScope.CHAPTER_CQ")
+type_dao = read("data/local/dao/TypeCqQuestionDao.kt")
+for fn in ("deleteQuestionGroups", "deleteGroup"):
+    m = re.search(r"open suspend fun " + fn + r"\(.*?\n    }\n", type_dao, re.S)
+    if not m or 'deleteConceptDraft("s-' not in m.group(0) or 'deleteConceptDraft("q-' not in m.group(0):
+        fail(f"TypeCqQuestionDao.{fn} must remove the concept draft of a stimulus card (s-) and of a stand-alone question (q-) inside its transaction")
+
 if failures:
     for f in failures:
         print("FAIL:", f)
     print(f"RESULT: concept editor wiring gate FAILED ({len(failures)} problem(s))")
     sys.exit(1)
-print("PASS: concept editor routes (both scopes), bottom bar, window refresh, editor screen safety")
+print("PASS: concept editor routes (both scopes), bottom bar, window refresh, editor screen safety, concept draft picture safety")
 print("RESULT: concept editor wiring static gate passed (no compile/test claim)")

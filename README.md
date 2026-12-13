@@ -1,3 +1,7 @@
+## Latest source delivery - 0.2.141 (concept feature, step C3-গ-ক: picture safety of concept drafts)
+
+C3-খ is green (owner report). C3-গ (pictures) is split in two; this is the first part and changes no screen: a picture held only by an unsaved concept draft now counts as used and is not deleted, pictures a draft lets go of are handed back for cleanup, and a Type CQ card delete removes the card's concept draft. Gradle compile, JVM and Android tests were NOT RUN here (no Gradle). ZIP: `QuestionBank_v0_2_141_Concept_C3g_A_Draft_Picture_Safety.zip` · Plan: `Concept_Feature_Plan_v18.txt` · versionCode 146.
+
 ## Latest source delivery - 0.2.140 (test fix: 3 flaky instrumented tests of the concept editor screen)
 
 CI is green; 3 of 423 instrumented tests failed on a timeout. The test ViewModel now runs on the Main dispatcher like in the app and reports its state on a timeout. Main code unchanged. NOT RUN here. ZIP: `QuestionBank_v0_2_140_Concept_C3b_Editor_Screen_Test_Fix.zip` · Plan: `Concept_Feature_Plan_v17.txt` · versionCode 145.

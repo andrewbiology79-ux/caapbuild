@@ -1,3 +1,14 @@
+## v0.2.141 (versionCode 146) - concept feature, step C3-গ-ক: picture safety of concept drafts (plan v18)
+- Previous ZIP (C3-খ, 0.2.140): CI and instrumented run both green (owner report; run number and test counts not given).
+- C3-গ (pictures in the concept editor) is split in two. This ZIP is part গ-ক, bookkeeping only; no screen changes. Part গ-খ (add / show / replace / remove pictures) follows after this one is green.
+- `ImageReferenceResolver` now also counts the pictures of unsaved concept-editor drafts (keys `draft:<scope>:concept:`, same scope only, unreadable drafts hold nothing), so `ImagePipeline.deleteImage` / `deleteIfUnreferenced` never delete a picture a draft still holds. New `CqScopeSpec.conceptDraftPrefix()` (`conceptDraftKey` builds on it; key shape unchanged).
+- `AppContainer`: both concept draft stores get `releaseDraftImages` (`conceptDraftImageRelease`): a picture that a draft lets go of (replaced, draft discarded, draft of a card that is gone) is passed to `imagePipeline.deleteImage`, which still refuses while anything else uses it.
+- `TypeCqQuestionDao.deleteGroup` and `deleteQuestionGroups` remove the concept draft of the deleted card(s) in the same transaction (`s-<stimulusId>` / `q-<questionId>`; a stimulus card in a bulk delete only when the stimulus is really gone). Chapter CQ and subject deletes already did this.
+- Known limit: a card delete leaves the picture files / rows of its concept draft unused (no data loss), as for solution and stimulus pictures.
+- No schema change (Room stays 4), no backup change.
+- Tests: new instrumented `ConceptDraftImageSafetyTest` (8 tests, both scopes). `scripts/check_concept_editor_wiring.py` rule 9 (resolver counts concept drafts, both stores wired to the right scope, Type DAO deletes remove s- and q- drafts); checked with planted mistakes. All static gates pass here.
+- `AppSourceInfo`: ZIP `QuestionBank_v0_2_141_Concept_C3g_A_Draft_Picture_Safety.zip`, PLAN_TEXT = `Concept_Feature_Plan_v18.txt` (v17 removed from the root). CI NOT RUN for this ZIP (no Gradle here).
+
 ## v0.2.140 (versionCode 145) - fix 3 flaky instrumented tests of the concept editor screen (plan v17)
 - CI run #214 (0.2.139): CI green (848 JVM tests, androidTest compiles). Instrumented: 423 tests, 3 failed, all in `ConceptEditorScreenTest` (`theTopRightHeadingButtonAddsAHeadingBoxToo`, `leavingWithoutChangesGoesBackWithoutAsking`, `aStoredConceptOpensFilledAndEditingKeepsItsPartIds`), each timing out in `show()` waiting for a text box; the other 10 tests of the class passed through the same `show()`.
 - Likely cause (a guess: the log had no reason): the test ViewModel ran on `Dispatchers.Default`, so its Compose state was written from another thread, racing the first draw. The app's ViewModel runs on `viewModelScope` (Main).

@@ -431,6 +431,9 @@ abstract class TypeCqQuestionDao {
         val deleted = deleteQuestionRowsByIds(questionIds, topicId)
         if (deleted != questionIds.size || countQuestionIds(questionIds) != 0) error("Bulk question delete read-back failed")
         stimulusIds.forEach { deleteStimulusIfUnused(it, topicId) }
+        // Concept drafts of the removed cards (a stimulus card only when the stimulus itself is gone now).
+        questionIds.forEach { deleteConceptDraft("q-$it") }
+        stimulusIds.forEach { if (countStimulus(it, topicId) == 0) deleteConceptDraft("s-$it") }
         return true
     }
 
@@ -442,7 +445,14 @@ abstract class TypeCqQuestionDao {
         val deleted = deleteQuestionsInGroup(questionIds, topicId, stimulusId)
         if (deleted != questionIds.size || countQuestionIds(questionIds) != 0) error("Question group delete read-back failed")
         if (stimulusId != null) deleteStimulusIfUnused(stimulusId, topicId)
+        // The concept rows went with the card (ON DELETE CASCADE); an unsaved concept draft of the card must go too.
+        if (stimulusId != null) deleteConceptDraft("s-$stimulusId") else questionIds.forEach { deleteConceptDraft("q-$it") }
         return true
+    }
+
+    /** Removes the unsaved concept-editor draft of one card (group key s-<stimulusId> or q-<questionId>), in the caller's transaction. */
+    open suspend fun deleteConceptDraft(groupKey: String) {
+        deleteMeta(com.questionbank.app.domain.cq.CqScopeSpec.TYPE.conceptDraftKey(groupKey))
     }
 
     @Query("SELECT COALESCE(MAX(sort_order), 0) FROM type_cq_questions WHERE stimulus_id = :stimulusId")

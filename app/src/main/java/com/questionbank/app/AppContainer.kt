@@ -213,13 +213,26 @@ class AppContainer(private val appContext: Context) {
             },
         )
     }
-    /** Unsaved concept-editor drafts, one store per scope (step C3-ক). The picture release is wired in step C3-গ. */
+    /**
+     * Pictures a concept draft no longer holds are deleted when nothing else uses them: ImagePipeline.deleteImage asks the
+     * reference resolver (saved concepts, question drafts and concept drafts) and refuses while any reference is left.
+     */
+    private fun conceptDraftImageRelease(imageScope: ImageScope): suspend (Set<String>) -> Unit = { imageIds ->
+        imageIds.forEach { imageId ->
+            try { imagePipeline.deleteImage(imageId, imageScope) }
+            catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+            catch (_: Exception) { /* the resolver keeps a still-used picture; a failed cleanup only leaves an unused row */ }
+        }
+    }
+
+    /** Unsaved concept-editor drafts, one store per scope (step C3-ক); the picture release is wired in step C3-গ-ক. */
     val typeCqConceptDrafts: com.questionbank.app.domain.repository.ConceptDraftRepository by lazy {
         com.questionbank.app.data.repository.ConceptDraftRepositoryImpl(
             dao = database.sharedDataDao(),
             scope = com.questionbank.app.domain.cq.CqScopeSpec.TYPE,
             cardExists = { groupKey -> typeCqConcepts.cardExists(groupKey) },
             beforeWrite = { database.forceFullSync() },
+            releaseDraftImages = conceptDraftImageRelease(ImageScope.TYPE_CQ),
         )
     }
     val chapterCqConceptDrafts: com.questionbank.app.domain.repository.ConceptDraftRepository by lazy {
@@ -228,6 +241,7 @@ class AppContainer(private val appContext: Context) {
             scope = com.questionbank.app.domain.cq.CqScopeSpec.CHAPTER,
             cardExists = { groupKey -> chapterCqConcepts.cardExists(groupKey) },
             beforeWrite = { database.forceFullSync() },
+            releaseDraftImages = conceptDraftImageRelease(ImageScope.CHAPTER_CQ),
         )
     }
     val categories: CategoryRepository by lazy { CategoryRepositoryImpl(database.categoryDataDao()) { database.forceFullSync() } }

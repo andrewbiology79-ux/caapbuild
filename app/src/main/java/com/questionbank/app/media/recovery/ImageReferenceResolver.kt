@@ -2,6 +2,8 @@ package com.questionbank.app.media.recovery
 
 import com.questionbank.app.data.local.dao.MediaDataDao
 import com.questionbank.app.data.local.dao.SharedDataDao
+import com.questionbank.app.domain.concept.ConceptEditorDraftCodec
+import com.questionbank.app.domain.cq.CqScopeSpec
 import com.questionbank.app.domain.editor.EditorScope
 import com.questionbank.app.domain.editor.EditorSessionDraftCodec
 import com.questionbank.app.media.ImageScope
@@ -17,7 +19,8 @@ class ImageReferenceResolver(
             ImageScope.CHAPTER_CQ -> dao.chapterImageReferenceCount(imageId)
         }
         val draftRefs = draftReferenceCount(imageId, scope)
-        return databaseRefs + draftRefs
+        val conceptDraftRefs = conceptDraftReferenceCount(imageId, scope)
+        return databaseRefs + draftRefs + conceptDraftRefs
     }
 
     suspend fun deleteIfUnreferenced(imageId: String, scope: ImageScope): Boolean {
@@ -42,6 +45,20 @@ class ImageReferenceResolver(
                 draft.stimulus.images.any { it.imageId == imageId } ||
                     draft.questionBlocks.any { block -> block.solutionParts.any { it.imageId == imageId } }
                 )
+        }
+    }
+
+    /**
+     * Pictures that only an unsaved concept-editor draft holds (step C3-গ). Without this count such a picture would look
+     * unused and could be deleted while the person is still editing. Only drafts of the SAME scope are read, by key prefix.
+     */
+    private suspend fun conceptDraftReferenceCount(imageId: String, scope: ImageScope): Int {
+        val spec = when (scope) {
+            ImageScope.TYPE_CQ -> CqScopeSpec.TYPE
+            ImageScope.CHAPTER_CQ -> CqScopeSpec.CHAPTER
+        }
+        return sharedDao.editorDraftJsonByPrefix(spec.conceptDraftPrefix()).count { raw ->
+            ConceptEditorDraftCodec.decode(raw)?.imageIds()?.contains(imageId) == true
         }
     }
 }
