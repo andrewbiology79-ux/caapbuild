@@ -1,3 +1,9 @@
+## v0.2.140 (versionCode 145) - fix 3 flaky instrumented tests of the concept editor screen (plan v17)
+- CI run #214 (0.2.139): CI green (848 JVM tests, androidTest compiles). Instrumented: 423 tests, 3 failed, all in `ConceptEditorScreenTest` (`theTopRightHeadingButtonAddsAHeadingBoxToo`, `leavingWithoutChangesGoesBackWithoutAsking`, `aStoredConceptOpensFilledAndEditingKeepsItsPartIds`), each timing out in `show()` waiting for a text box; the other 10 tests of the class passed through the same `show()`.
+- Likely cause (a guess: the log had no reason): the test ViewModel ran on `Dispatchers.Default`, so its Compose state was written from another thread, racing the first draw. The app's ViewModel runs on `viewModelScope` (Main).
+- Test-only fix: `ConceptEditorScreenTest` gives the ViewModel a `Dispatchers.Main.immediate` scope (like the app) and, on a timeout, reports `load state` and `saveError`. Main code unchanged.
+- `AppSourceInfo`: ZIP `QuestionBank_v0_2_140_Concept_C3b_Editor_Screen_Test_Fix.zip`, PLAN_TEXT = `Concept_Feature_Plan_v17.txt`. CI NOT RUN for this ZIP.
+
 ## v0.2.139 (versionCode 144) - fix the CI failure of 0.2.138 (plan v16)
 - CI run #213 and the instrumented run of 0.2.138 both failed on ONE compile error: `ConceptEditorScreenTest.kt:9` imported `androidx.compose.ui.test.onAllNodes`, which does not exist (it is a method of the compose rule). The import line is removed; the uses are all `composeRule.onAllNodes(...)`. JVM tests of that run: 848 tests, 0 failed; debug APK and release assemble succeeded.
 - `scripts/check_concept_editor_wiring.py` now also fails on `import androidx.compose.ui.test.onAllNodes` / `onNode` in androidTest (checked with a planted import).

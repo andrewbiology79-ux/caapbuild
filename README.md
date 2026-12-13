@@ -1,3 +1,7 @@
+## Latest source delivery - 0.2.140 (test fix: 3 flaky instrumented tests of the concept editor screen)
+
+CI is green; 3 of 423 instrumented tests failed on a timeout. The test ViewModel now runs on the Main dispatcher like in the app and reports its state on a timeout. Main code unchanged. NOT RUN here. ZIP: `QuestionBank_v0_2_140_Concept_C3b_Editor_Screen_Test_Fix.zip` · Plan: `Concept_Feature_Plan_v17.txt` · versionCode 145.
+
 ## Latest source delivery - 0.2.139 (fix: androidTest compile error of 0.2.138)
 
 One wrong import in `ConceptEditorScreenTest` (`onAllNodes` is not a top-level function) failed both CI workflows; removed, and the static gate now catches it. Main code unchanged. NOT RUN here. ZIP: `QuestionBank_v0_2_139_Concept_C3b_Editor_Screen_Fix.zip` · Plan: `Concept_Feature_Plan_v16.txt` · versionCode 144.

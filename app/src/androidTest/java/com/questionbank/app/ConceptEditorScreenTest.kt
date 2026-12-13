@@ -58,6 +58,9 @@ class ConceptEditorScreenTest {
     private val dbName = "concept_editor_screen_test.db"
     private lateinit var db: QuestionBankDatabase
     private lateinit var scope: CoroutineScope
+
+    /** The ViewModel's own scope, as in the app (viewModelScope is Main.immediate): its Compose state is written on the main thread. */
+    private lateinit var uiScope: CoroutineScope
     private lateinit var type: ConceptRepository
     private lateinit var chapter: ConceptRepository
     private lateinit var typeDrafts: ConceptDraftRepository
@@ -69,6 +72,7 @@ class ConceptEditorScreenTest {
     fun setUp() {
         db = TestDb.open(ApplicationProvider.getApplicationContext<Context>(), dbName)
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         type = ConceptRepositoryImpl.typeCq(db.typeCqConceptDao(), db.mediaDataDao())
         chapter = ConceptRepositoryImpl.chapterCq(db.chapterCqConceptDao(), db.mediaDataDao())
         typeDrafts = ConceptDraftRepositoryImpl(db.sharedDataDao(), CqScopeSpec.TYPE, { type.cardExists(it) })
@@ -78,6 +82,7 @@ class ConceptEditorScreenTest {
 
     @After
     fun tearDown() {
+        uiScope.cancel()
         scope.cancel()
         db.close()
         ApplicationProvider.getApplicationContext<Context>().deleteDatabase(dbName)
@@ -92,7 +97,7 @@ class ConceptEditorScreenTest {
         composeRule.runOnUiThread {
             viewModel = ConceptEditorViewModel(
                 repository = repository, drafts = drafts, groupKey = groupKey, draftScope = scope,
-                draftDelayMs = 20L, uiScope = scope,
+                draftDelayMs = 20L, uiScope = uiScope,
             )
         }
         composeRule.setContent {
@@ -100,7 +105,12 @@ class ConceptEditorScreenTest {
                 ConceptEditorScreen(viewModel = viewModel, onBack = { backs.incrementAndGet() }, onSaved = { saves.incrementAndGet() })
             }
         }
-        composeRule.waitUntil(10_000) { composeRule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+        try {
+            composeRule.waitUntil(10_000) { composeRule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+        } catch (timeout: Throwable) {
+            // Say what state the editor was in, so a CI log shows whether it never opened or just never drew.
+            throw AssertionError("The editor showed no text box in 10 s; load state = ${viewModel.load}, saveError = ${viewModel.saveError}", timeout)
+        }
         return viewModel
     }
 
@@ -275,7 +285,7 @@ class ConceptEditorScreenTest {
     fun aMissingCardShowsTheMessageAndNoEditor() {
         lateinit var viewModel: ConceptEditorViewModel
         composeRule.runOnUiThread {
-            viewModel = ConceptEditorViewModel(type, typeDrafts, "s-gone", scope, draftDelayMs = 20L, uiScope = scope)
+            viewModel = ConceptEditorViewModel(type, typeDrafts, "s-gone", scope, draftDelayMs = 20L, uiScope = uiScope)
         }
         composeRule.setContent {
             QuestionBankTheme(darkTheme = false, textSize = 16) {
