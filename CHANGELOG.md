@@ -1,3 +1,8 @@
+## v0.2.132 (versionCode 137) - CI static-gate fix (plan v6)
+- The first CI run of C1-ক would have stopped before compiling: `scripts/check_chapter_cq_data_integrity.py` (a blocking gate in both workflows) hard-coded Room `version = 3` and only accepted a plan file named `Chapter_CQ_Like_Type_CQ_Plan_v3_N.txt`. It now expects `version = 4` and also accepts `Concept_Feature_Plan_vN.txt`. Workflow files unchanged; all three gates in `scripts/` now exit 0.
+- Stale comments corrected (`CanonicalDatabaseObjects`: v1.4, 43 tables, 58 triggers; `ScaleBenchmarkTest`; `BackupFutureAndCorruptRejectedTest`). No behaviour change, no app version change.
+- `AppSourceInfo`: ZIP `QuestionBank_v0_2_132_Concept_C1a_Data_CI_Fix.zip`, PLAN_TEXT = `Concept_Feature_Plan_v6.txt` (v5 removed from the root). CI NOT RUN. Reminder: the gate's `version = 4` line must be bumped whenever the Room schema version changes again.
+
 ## v0.2.132 (versionCode 137) - concept feature, step C1-ক: data tables (plan v5)
 - First third of plan step C1 (data, categories, copy/cut/delete rules). No screen changes; the app looks and works as v0.2.131.
 - Room schema 3 -> 4: six new tables, three per scope (`type_cq_` and `chapter_cq_`): `*_concept_categories` (name, colour, order, archived; separate from the question categories, no shared row or foreign key), `*_concepts` (one per card: `stimulus_id` or `question_id`, ON DELETE CASCADE; `category_id` ON DELETE SET NULL), `*_concept_parts` (TEXT / HEADING / IMAGE, ordered; image RESTRICT). No seed categories.

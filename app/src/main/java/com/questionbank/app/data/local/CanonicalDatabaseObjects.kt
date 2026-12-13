@@ -1,9 +1,9 @@
 package com.questionbank.app.data.local
 
 /**
- * Idempotent non-entity database objects copied from the canonical SQLite schema v1.3.
- * Room creates the 37 ordinary tables; this list installs both FTS5 virtual tables,
- * all 17 canonical triggers, 46 CHECK-emulation triggers (see CheckEmulationTriggers), and the canonical system paper-category seed.
+ * Idempotent non-entity database objects copied from the canonical SQLite schema v1.4.
+ * Room creates the 43 ordinary tables; this list installs both FTS5 virtual tables,
+ * all 17 canonical triggers, 58 CHECK-emulation triggers (see CheckEmulationTriggers), and the canonical system paper-category seed.
  */
 internal object CanonicalDatabaseObjects {
     private val baseStatements: List<String> = listOf(

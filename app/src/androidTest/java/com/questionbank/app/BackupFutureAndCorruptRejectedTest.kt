@@ -22,7 +22,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * T7-2 (plan v3.45, step P5b): a backup from a NEWER app (database version 4+) and a damaged file must be refused with a message,
+ * T7-2 (plan v3.45, step P5b): a backup from a NEWER app (database version 5+; version 4 is the current schema since 0.2.132) and a damaged file must be refused with a message,
  * and the file the owner picked must stay byte-for-byte untouched (SHA-256 compared before and after). Goes through the real
  * BackupService.prepareRestore, so the version dispatch and the inspector are both covered.
  */

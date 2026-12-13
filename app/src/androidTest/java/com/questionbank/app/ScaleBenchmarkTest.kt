@@ -23,7 +23,7 @@ import java.util.Random
 import kotlin.math.min
 
 /**
- * Scale benchmark for the real Room database with ALL triggers active (17 canonical + 46 CHECK emulation,
+ * Scale benchmark for the real Room database with ALL triggers active (17 canonical + 58 CHECK emulation,
  * including FTS sync). Row count comes from the instrumentation argument `benchmarkRows`
  * (default 20000; use 300000 for the real target). Results go to logcat, tag QB_BENCH.
  * This test measures; its only assertions are sanity checks (row counts), not speed thresholds.
