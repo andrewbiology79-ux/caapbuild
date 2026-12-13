@@ -1,3 +1,11 @@
+## v0.2.133 (versionCode 138) - concept feature, step C1-খ: repository, picture counting, delete paths (plan v10)
+- Previous ZIP: CI run #207 green (821 JVM, 377 instrumented).
+- New `ConceptRepository` (one instance per scope): load / save / delete a card's concept; category add, rename, recolour, reorder, archive, delete; badges of a topic or chapter in one query. No screen uses it yet.
+- Picture usage count now includes concept parts (`MediaDataDao`), so a picture used by a concept is never removed.
+- Subject delete (both scopes) and Chapter CQ card / empty-chapter delete collect concept pictures and remove concept drafts. Concepts and parts themselves go by ON DELETE CASCADE.
+- No schema change (Room stays 4). Tests: new JVM `ConceptRulesTest`; new instrumented `ConceptRepositoryTest`, `ConceptDeleteCascadeTest`.
+- `AppSourceInfo`: ZIP `QuestionBank_v0_2_133_Concept_C1b_Repository.zip`, PLAN_TEXT = `Concept_Feature_Plan_v10.txt`. CI NOT RUN (no Gradle here); changed queries were run on SQLite.
+
 ## v0.2.132 (versionCode 137) - second CI result, same test fixed properly (plan v8)
 - CI of the previous ZIP: identical to the first run - gates, compile (main, androidTest, release) OK, 820 of 821 JVM tests, instrumented 377 of 377 OK; only `ConceptSchemaTest.checkEmulationTriggersEnforceConceptRulesWithoutInlineChecks` failed again (now at line 147).
 - Cause of the miss: the `PRAGMA foreign_keys = OFF` was placed BEFORE the canonical schema script, whose line 2 is `PRAGMA foreign_keys = ON`, so foreign keys were on again. The pragma now runs after the schema and the canonical objects are loaded. Reproduced with the real `QuestionBank_SQLite_Schema_v1_4.sql` (OFF before: fails; OFF after: passes).

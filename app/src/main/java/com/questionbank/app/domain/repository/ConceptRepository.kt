@@ -1,0 +1,45 @@
+package com.questionbank.app.domain.repository
+
+import com.questionbank.app.domain.concept.Concept
+import com.questionbank.app.domain.concept.ConceptBadge
+import com.questionbank.app.domain.concept.ConceptCategory
+import com.questionbank.app.domain.concept.ConceptCategoryResult
+import com.questionbank.app.domain.concept.ConceptPart
+import com.questionbank.app.domain.concept.ConceptSaveResult
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * Concepts and concept categories of ONE scope (Type CQ or Chapter CQ); there is one instance per scope and they share
+ * no row. Nothing here reads or writes question categories (plan §1.8).
+ */
+interface ConceptRepository {
+    /** Card key -> badge for every card of a topic (Type CQ) or chapter (Chapter CQ), read by one query. */
+    fun observeBadges(containerId: String): Flow<Map<String, ConceptBadge>>
+
+    suspend fun load(groupKey: String): Concept?
+
+    /** Creates or replaces the concept of a card. */
+    suspend fun save(groupKey: String, parts: List<ConceptPart>, categoryId: String?): ConceptSaveResult
+
+    /** Removes the concept of a card, and its pictures when nothing else uses them. */
+    suspend fun delete(groupKey: String): Boolean
+
+    /** For pickers and filters: archived categories are not included. */
+    suspend fun activeCategories(): List<ConceptCategory>
+
+    /** For the management page only: archived categories included. */
+    suspend fun allCategories(): List<ConceptCategory>
+
+    suspend fun addCategory(name: String, color: String): ConceptCategoryResult
+    suspend fun updateCategory(id: String, name: String, color: String): ConceptCategoryResult
+    suspend fun setCategoryArchived(id: String, archived: Boolean): Boolean
+
+    /** [orderedIds] must be exactly the active categories. */
+    suspend fun reorderCategories(orderedIds: List<String>): Boolean
+
+    /** How many concepts would lose their category (for the delete confirmation). */
+    suspend fun conceptCountInCategory(id: String): Int
+
+    /** The concepts stay, without a category. */
+    suspend fun deleteCategory(id: String): Boolean
+}

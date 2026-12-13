@@ -8,6 +8,7 @@ import androidx.room.Transaction
 import com.questionbank.app.data.local.entity.TypeCqConceptCategoriesEntity
 import com.questionbank.app.data.local.entity.TypeCqConceptPartsEntity
 import com.questionbank.app.data.local.entity.TypeCqConceptsEntity
+import kotlinx.coroutines.flow.Flow
 
 /**
  * Concept storage for Type CQ only (plan v4 C1-ক). Plain row access: validation (trimmed unique names,
@@ -97,5 +98,42 @@ abstract class TypeCqConceptDao {
     open suspend fun replaceParts(conceptId: String, rows: List<TypeCqConceptPartsEntity>) {
         deleteParts(conceptId)
         if (rows.isNotEmpty()) insertParts(rows)
+    }
+
+    // ---- used by ConceptRepository (step C1-খ) -------------------------------------------------------------
+
+    @Query("SELECT COUNT(*) FROM type_cq_stimuli WHERE stimulus_id = :stimulusId")
+    abstract suspend fun stimulusCount(stimulusId: String): Int
+
+    /** A question below a stimulus is part of that stimulus card and has no card of its own. */
+    @Query("SELECT COUNT(*) FROM type_cq_questions WHERE question_id = :questionId AND stimulus_id IS NULL")
+    abstract suspend fun standAloneQuestionCount(questionId: String): Int
+
+    /** All badges of one container in one query (never one query per card). */
+    @Query(
+        "SELECT c.concept_id, c.stimulus_id, c.question_id, c.category_id, k.color " +
+            "FROM type_cq_concepts c LEFT JOIN type_cq_concept_categories k ON k.category_id = c.category_id " +
+            "WHERE c.stimulus_id IN (SELECT stimulus_id FROM type_cq_stimuli WHERE topic_id = :containerId) " +
+            "OR c.question_id IN (SELECT question_id FROM type_cq_questions WHERE topic_id = :containerId)"
+    )
+    abstract fun observeBadges(containerId: String): Flow<List<ConceptBadgeDb>>
+
+    /** The concept row and all its parts, or nothing. Foreign keys and unique indexes refuse a bad or second concept. */
+    @Transaction
+    open suspend fun writeConcept(row: TypeCqConceptsEntity, isNew: Boolean, parts: List<TypeCqConceptPartsEntity>) {
+        if (isNew) {
+            insertConcept(row)
+        } else {
+            check(setConceptCategory(row.conceptId, row.categoryId, row.updatedAt) == 1) { "Concept is gone" }
+        }
+        replaceParts(row.conceptId, parts)
+    }
+
+    @Transaction
+    open suspend fun reorderCategories(orderedIds: List<String>, now: Long): Boolean {
+        val current = activeCategories().map { it.categoryId }
+        if (orderedIds.size != current.size || orderedIds.toSet() != current.toSet()) return false
+        orderedIds.forEachIndexed { index, id -> setCategorySortOrder(id, index.toLong(), now) }
+        return true
     }
 }

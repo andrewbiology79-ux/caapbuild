@@ -15,7 +15,7 @@ import java.util.UUID
 private const val TOPICS_OF_SUBJECTS =
     "(SELECT t.topic_id FROM type_cq_topics t JOIN type_cq_chapters c ON c.chapter_id = t.chapter_id WHERE c.subject_id IN (:ids))"
 
-/** Subject ids per delete-with-contents statement; the draft statement repeats `:ids` six times, so this stays far below SQLite's variable limit. */
+/** Subject ids per delete-with-contents statement; the draft statement repeats `:ids` eight times, so this stays far below SQLite's variable limit. */
 private const val CASCADE_CHUNK = 100
 
 /** Result of [TypeCqSubjectDao.deleteWithContents]: what went, and the pictures that were used below (to clean up after the commit). */
@@ -153,18 +153,22 @@ abstract class TypeCqSubjectDao {
     @Query("SELECT COUNT(*) FROM type_cq_questions WHERE topic_id IN ($TOPICS_OF_SUBJECTS)")
     abstract suspend fun countQuestionsIn(ids: List<String>): Int
 
-    /** Pictures used by a solution part or a stimulus below these subjects (type scope only). */
+    /** Pictures used by a solution part, a stimulus or a concept below these subjects (type scope only). */
     @Query(
         "SELECT sp.image_id FROM type_cq_solution_parts sp JOIN type_cq_questions q ON q.question_id = sp.question_id " +
             "WHERE sp.image_id IS NOT NULL AND q.topic_id IN ($TOPICS_OF_SUBJECTS) " +
             "UNION " +
             "SELECT si.image_id FROM type_cq_stimulus_images si JOIN type_cq_stimuli st ON st.stimulus_id = si.stimulus_id " +
-            "WHERE st.topic_id IN ($TOPICS_OF_SUBJECTS)"
+            "WHERE st.topic_id IN ($TOPICS_OF_SUBJECTS) " +
+            "UNION " +
+            "SELECT cp.image_id FROM type_cq_concept_parts cp JOIN type_cq_concepts co ON co.concept_id = cp.concept_id " +
+            "WHERE cp.image_id IS NOT NULL AND (co.stimulus_id IN (SELECT stimulus_id FROM type_cq_stimuli WHERE topic_id IN ($TOPICS_OF_SUBJECTS)) " +
+            "OR co.question_id IN (SELECT question_id FROM type_cq_questions WHERE topic_id IN ($TOPICS_OF_SUBJECTS)))"
     )
     abstract suspend fun imageIdsIn(ids: List<String>): List<String>
 
     /**
-     * Unsaved drafts of the topics, stimuli and questions that are going: topic draft, editor draft, and the card edit drafts
+     * Unsaved drafts of the topics, stimuli and questions that are going: topic draft, editor draft, the card edit drafts and concept drafts
      * (`draft:type_cq:edit:<groupKey>` and `draft:type_cq:editor:edit:<groupKey>`, groupKey = "s-<id>" / "q-<id>"). Must run BEFORE the rows go.
      */
     @Query(
@@ -174,7 +178,9 @@ abstract class TypeCqSubjectDao {
             "UNION ALL SELECT 'draft:type_cq:edit:s-' || stimulus_id FROM type_cq_stimuli WHERE topic_id IN ($TOPICS_OF_SUBJECTS) " +
             "UNION ALL SELECT 'draft:type_cq:editor:edit:s-' || stimulus_id FROM type_cq_stimuli WHERE topic_id IN ($TOPICS_OF_SUBJECTS) " +
             "UNION ALL SELECT 'draft:type_cq:edit:q-' || question_id FROM type_cq_questions WHERE topic_id IN ($TOPICS_OF_SUBJECTS) " +
-            "UNION ALL SELECT 'draft:type_cq:editor:edit:q-' || question_id FROM type_cq_questions WHERE topic_id IN ($TOPICS_OF_SUBJECTS))"
+            "UNION ALL SELECT 'draft:type_cq:editor:edit:q-' || question_id FROM type_cq_questions WHERE topic_id IN ($TOPICS_OF_SUBJECTS) " +
+            "UNION ALL SELECT 'draft:type_cq:concept:s-' || stimulus_id FROM type_cq_stimuli WHERE topic_id IN ($TOPICS_OF_SUBJECTS) " +
+            "UNION ALL SELECT 'draft:type_cq:concept:q-' || question_id FROM type_cq_questions WHERE topic_id IN ($TOPICS_OF_SUBJECTS))"
     )
     abstract suspend fun deleteDraftsIn(ids: List<String>): Int
 
@@ -223,7 +229,7 @@ abstract class TypeCqSubjectDao {
     }
 
     /**
-     * Deletes the subjects with everything inside, in ONE transaction (an exception, or a count that does not add up, rolls everything
+     * Deletes the subjects with everything inside (concepts and their parts go by ON DELETE CASCADE), in ONE transaction (an exception, or a count that does not add up, rolls everything
      * back). Order, inside to outside: drafts, solution-part and stimulus picture links, questions, stimuli, topics, chapters, subjects.
      * The picture rows and files are NOT touched here (the file work stays outside Room transactions); the ids to look at afterwards are returned.
      */

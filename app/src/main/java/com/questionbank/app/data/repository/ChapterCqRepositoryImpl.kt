@@ -145,7 +145,7 @@ class ChapterCqRepositoryImpl(
         beforeWrite()
         var outcome: DeleteOutcome? = null
         withCascadeMediaJournal(
-            { dao.editorDraftJsonForChapter(chapterId).flatMap(::draftImageIds) + dao.stimulusImagesForChapter(chapterId).map { it.imageId } },
+            { dao.editorDraftJsonForChapter(chapterId).flatMap(::draftImageIds) + dao.stimulusImagesForChapter(chapterId).map { it.imageId } + dao.conceptImageIdsForChapter(chapterId) },
             {
                 outcome = dao.deleteChapterIfEmpty(chapterId)
                 val deleted = outcome == DeleteOutcome.Deleted

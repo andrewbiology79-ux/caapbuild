@@ -1,0 +1,163 @@
+package com.questionbank.app.data.repository
+
+import com.questionbank.app.data.local.dao.ChapterCqConceptDao
+import com.questionbank.app.data.local.dao.ConceptBadgeDb
+import com.questionbank.app.data.local.dao.MediaDataDao
+import com.questionbank.app.data.local.dao.TypeCqConceptDao
+import com.questionbank.app.data.local.entity.ChapterCqConceptCategoriesEntity
+import com.questionbank.app.data.local.entity.ChapterCqConceptPartsEntity
+import com.questionbank.app.data.local.entity.ChapterCqConceptsEntity
+import com.questionbank.app.data.local.entity.TypeCqConceptCategoriesEntity
+import com.questionbank.app.data.local.entity.TypeCqConceptPartsEntity
+import com.questionbank.app.data.local.entity.TypeCqConceptsEntity
+import com.questionbank.app.domain.concept.ConceptCategory
+import com.questionbank.app.domain.question.QuestionGroupKey
+import kotlinx.coroutines.flow.Flow
+
+internal data class ConceptRow(
+    val id: String,
+    val card: QuestionGroupKey.Parsed,
+    val categoryId: String?,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
+internal data class ConceptPartRow(
+    val id: String,
+    val type: String,
+    val text: String?,
+    val imageId: String?,
+    val createdAt: Long,
+)
+
+/** The only difference between the two scopes: which tables are used. All rules are in ConceptRepositoryImpl. */
+internal interface ConceptStore {
+    fun observeBadges(containerId: String): Flow<List<ConceptBadgeDb>>
+    suspend fun cardExists(card: QuestionGroupKey.Parsed): Boolean
+    suspend fun imageExists(imageId: String): Boolean
+    suspend fun concept(card: QuestionGroupKey.Parsed): ConceptRow?
+    suspend fun parts(conceptId: String): List<ConceptPartRow>
+    suspend fun write(concept: ConceptRow, isNew: Boolean, parts: List<ConceptPartRow>)
+    suspend fun deleteConcept(conceptId: String): Int
+
+    suspend fun activeCategories(): List<ConceptCategory>
+    suspend fun allCategories(): List<ConceptCategory>
+    suspend fun category(id: String): ConceptCategory?
+    suspend fun nextSortOrder(): Long
+    suspend fun insertCategory(category: ConceptCategory, now: Long)
+    suspend fun updateCategory(id: String, name: String, color: String, now: Long): Int
+    suspend fun setArchived(id: String, archived: Boolean, now: Long): Int
+    suspend fun reorder(orderedIds: List<String>, now: Long): Boolean
+    suspend fun conceptCountInCategory(id: String): Int
+    suspend fun deleteCategory(id: String): Int
+}
+
+internal class TypeCqConceptStore(
+    private val dao: TypeCqConceptDao,
+    private val media: MediaDataDao,
+) : ConceptStore {
+    override fun observeBadges(containerId: String) = dao.observeBadges(containerId)
+
+    override suspend fun cardExists(card: QuestionGroupKey.Parsed): Boolean = when (card) {
+        is QuestionGroupKey.Parsed.Stimulus -> dao.stimulusCount(card.id) == 1
+        is QuestionGroupKey.Parsed.Single -> dao.standAloneQuestionCount(card.id) == 1
+    }
+
+    override suspend fun imageExists(imageId: String) = media.typeImage(imageId) != null
+
+    override suspend fun concept(card: QuestionGroupKey.Parsed): ConceptRow? = when (card) {
+        is QuestionGroupKey.Parsed.Stimulus -> dao.conceptByStimulus(card.id)
+        is QuestionGroupKey.Parsed.Single -> dao.conceptByQuestion(card.id)
+    }?.let { ConceptRow(it.conceptId, card, it.categoryId, it.createdAt, it.updatedAt) }
+
+    override suspend fun parts(conceptId: String) =
+        dao.partsOf(conceptId).map { ConceptPartRow(it.partId, it.partType, it.textContent, it.imageId, it.createdAt) }
+
+    override suspend fun write(concept: ConceptRow, isNew: Boolean, parts: List<ConceptPartRow>) = dao.writeConcept(
+        TypeCqConceptsEntity(
+            concept.id,
+            (concept.card as? QuestionGroupKey.Parsed.Stimulus)?.id,
+            (concept.card as? QuestionGroupKey.Parsed.Single)?.id,
+            concept.categoryId,
+            concept.createdAt,
+            concept.updatedAt,
+        ),
+        isNew,
+        parts.mapIndexed { index, part ->
+            TypeCqConceptPartsEntity(part.id, concept.id, index.toLong(), part.type, part.text, part.imageId, part.createdAt)
+        },
+    )
+
+    override suspend fun deleteConcept(conceptId: String) = dao.deleteConcept(conceptId)
+
+    override suspend fun activeCategories() = dao.activeCategories().map { it.toDomain() }
+    override suspend fun allCategories() = dao.allCategories().map { it.toDomain() }
+    override suspend fun category(id: String) = dao.categoryById(id)?.toDomain()
+    override suspend fun nextSortOrder() = dao.nextCategorySortOrder()
+    override suspend fun insertCategory(category: ConceptCategory, now: Long) = dao.insertCategory(
+        TypeCqConceptCategoriesEntity(category.id, category.name, category.color, category.sortOrder, 0, now, now),
+    )
+    override suspend fun updateCategory(id: String, name: String, color: String, now: Long) = dao.updateCategory(id, name, color, now)
+    override suspend fun setArchived(id: String, archived: Boolean, now: Long) =
+        dao.setCategoryArchived(id, if (archived) 1L else 0L, now)
+    override suspend fun reorder(orderedIds: List<String>, now: Long) = dao.reorderCategories(orderedIds, now)
+    override suspend fun conceptCountInCategory(id: String) = dao.conceptCountInCategory(id)
+    override suspend fun deleteCategory(id: String) = dao.deleteCategory(id)
+
+    private fun TypeCqConceptCategoriesEntity.toDomain() = ConceptCategory(categoryId, name, color, sortOrder, isArchived != 0L)
+}
+
+internal class ChapterCqConceptStore(
+    private val dao: ChapterCqConceptDao,
+    private val media: MediaDataDao,
+) : ConceptStore {
+    override fun observeBadges(containerId: String) = dao.observeBadges(containerId)
+
+    override suspend fun cardExists(card: QuestionGroupKey.Parsed): Boolean = when (card) {
+        is QuestionGroupKey.Parsed.Stimulus -> dao.stimulusCount(card.id) == 1
+        is QuestionGroupKey.Parsed.Single -> dao.standAloneQuestionCount(card.id) == 1
+    }
+
+    override suspend fun imageExists(imageId: String) = media.chapterImage(imageId) != null
+
+    override suspend fun concept(card: QuestionGroupKey.Parsed): ConceptRow? = when (card) {
+        is QuestionGroupKey.Parsed.Stimulus -> dao.conceptByStimulus(card.id)
+        is QuestionGroupKey.Parsed.Single -> dao.conceptByQuestion(card.id)
+    }?.let { ConceptRow(it.conceptId, card, it.categoryId, it.createdAt, it.updatedAt) }
+
+    override suspend fun parts(conceptId: String) =
+        dao.partsOf(conceptId).map { ConceptPartRow(it.partId, it.partType, it.textContent, it.imageId, it.createdAt) }
+
+    override suspend fun write(concept: ConceptRow, isNew: Boolean, parts: List<ConceptPartRow>) = dao.writeConcept(
+        ChapterCqConceptsEntity(
+            concept.id,
+            (concept.card as? QuestionGroupKey.Parsed.Stimulus)?.id,
+            (concept.card as? QuestionGroupKey.Parsed.Single)?.id,
+            concept.categoryId,
+            concept.createdAt,
+            concept.updatedAt,
+        ),
+        isNew,
+        parts.mapIndexed { index, part ->
+            ChapterCqConceptPartsEntity(part.id, concept.id, index.toLong(), part.type, part.text, part.imageId, part.createdAt)
+        },
+    )
+
+    override suspend fun deleteConcept(conceptId: String) = dao.deleteConcept(conceptId)
+
+    override suspend fun activeCategories() = dao.activeCategories().map { it.toDomain() }
+    override suspend fun allCategories() = dao.allCategories().map { it.toDomain() }
+    override suspend fun category(id: String) = dao.categoryById(id)?.toDomain()
+    override suspend fun nextSortOrder() = dao.nextCategorySortOrder()
+    override suspend fun insertCategory(category: ConceptCategory, now: Long) = dao.insertCategory(
+        ChapterCqConceptCategoriesEntity(category.id, category.name, category.color, category.sortOrder, 0, now, now),
+    )
+    override suspend fun updateCategory(id: String, name: String, color: String, now: Long) = dao.updateCategory(id, name, color, now)
+    override suspend fun setArchived(id: String, archived: Boolean, now: Long) =
+        dao.setCategoryArchived(id, if (archived) 1L else 0L, now)
+    override suspend fun reorder(orderedIds: List<String>, now: Long) = dao.reorderCategories(orderedIds, now)
+    override suspend fun conceptCountInCategory(id: String) = dao.conceptCountInCategory(id)
+    override suspend fun deleteCategory(id: String) = dao.deleteCategory(id)
+
+    private fun ChapterCqConceptCategoriesEntity.toDomain() = ConceptCategory(categoryId, name, color, sortOrder, isArchived != 0L)
+}

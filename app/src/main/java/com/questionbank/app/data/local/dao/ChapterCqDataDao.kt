@@ -28,7 +28,7 @@ private fun chapterCqSqlIdChunks(ids: List<String>): List<List<String>> =
  */
 private const val CHAPTER_CQ_GROUP_DRAFT_CHUNK_SIZE = 100
 
-/** A subject chunk repeats :ids up to 11 times in deleteDraftsInSubjects: 11*50 = 550 variables. */
+/** A subject chunk repeats :ids up to 13 times in deleteDraftsInSubjects: 13*50 = 650 variables. */
 internal const val CHAPTER_CQ_SUBJECT_CASCADE_CHUNK_SIZE = 50
 
 data class ChapterCqQuestionCardDb(
@@ -388,6 +388,21 @@ abstract class ChapterCqDataDao {
         stimulusIds: List<String>,
     ): List<String>
 
+    /** Concept pictures of the same groups; a separate statement so each id list is bound only once. */
+    @Query("""
+        SELECT DISTINCT cp.image_id FROM chapter_cq_concept_parts cp
+        JOIN chapter_cq_concepts co ON co.concept_id=cp.concept_id
+        WHERE cp.image_id IS NOT NULL AND (
+          co.question_id IN (SELECT question_id FROM chapter_cq_questions WHERE chapter_id=:chapterId AND question_id IN (:singleQuestionIds))
+          OR co.stimulus_id IN (SELECT stimulus_id FROM chapter_cq_stimuli WHERE chapter_id=:chapterId AND stimulus_id IN (:stimulusIds))
+        )
+    """)
+    abstract suspend fun conceptImageIdsForQuestionGroupsChunk(
+        chapterId: String,
+        singleQuestionIds: List<String>,
+        stimulusIds: List<String>,
+    ): List<String>
+
     /** Chunked: each list appears twice in the SQL, so 400 ids per statement stay below 999 variables. */
     open suspend fun imageIdsForQuestionGroupsInChapter(
         chapterId: String,
@@ -395,8 +410,14 @@ abstract class ChapterCqDataDao {
         stimulusIds: List<String>,
     ): List<String> {
         val result = LinkedHashSet<String>()
-        for (chunk in chapterCqSqlIdChunks(singleQuestionIds)) result.addAll(imageIdsForQuestionGroupsInChapterChunk(chapterId, chunk, emptyList()))
-        for (chunk in chapterCqSqlIdChunks(stimulusIds)) result.addAll(imageIdsForQuestionGroupsInChapterChunk(chapterId, emptyList(), chunk))
+        for (chunk in chapterCqSqlIdChunks(singleQuestionIds)) {
+            result.addAll(imageIdsForQuestionGroupsInChapterChunk(chapterId, chunk, emptyList()))
+            result.addAll(conceptImageIdsForQuestionGroupsChunk(chapterId, chunk, emptyList()))
+        }
+        for (chunk in chapterCqSqlIdChunks(stimulusIds)) {
+            result.addAll(imageIdsForQuestionGroupsInChapterChunk(chapterId, emptyList(), chunk))
+            result.addAll(conceptImageIdsForQuestionGroupsChunk(chapterId, emptyList(), chunk))
+        }
         return result.toList()
     }
 
@@ -538,6 +559,13 @@ abstract class ChapterCqDataDao {
         JOIN chapter_cq_stimuli st ON st.stimulus_id=si.stimulus_id
         JOIN chapter_cq_chapters c ON c.chapter_id=st.chapter_id
         WHERE c.subject_id IN (:ids)
+        UNION
+        SELECT DISTINCT cp.image_id FROM chapter_cq_concept_parts cp
+        JOIN chapter_cq_concepts co ON co.concept_id=cp.concept_id
+        WHERE cp.image_id IS NOT NULL AND (
+          co.stimulus_id IN (SELECT st.stimulus_id FROM chapter_cq_stimuli st JOIN chapter_cq_chapters c ON c.chapter_id=st.chapter_id WHERE c.subject_id IN (:ids))
+          OR co.question_id IN (SELECT q.question_id FROM chapter_cq_questions q JOIN chapter_cq_chapters c ON c.chapter_id=q.chapter_id WHERE c.subject_id IN (:ids))
+        )
     """)
     abstract suspend fun imageIdsInSubjects(ids: List<String>): List<String>
 
@@ -635,6 +663,10 @@ abstract class ChapterCqDataDao {
             WHERE chapter_id=:chapterId AND stimulus_id IN (:stimulusIds)
           UNION SELECT 'draft:chapter_cq:editor:legacy:edit:' || stimulus_id FROM chapter_cq_stimuli
             WHERE chapter_id=:chapterId AND stimulus_id IN (:stimulusIds)
+          UNION SELECT 'draft:chapter_cq:concept:s-' || stimulus_id FROM chapter_cq_stimuli
+            WHERE chapter_id=:chapterId AND stimulus_id IN (:stimulusIds)
+          UNION SELECT 'draft:chapter_cq:concept:q-' || question_id FROM chapter_cq_questions
+            WHERE chapter_id=:chapterId AND question_id IN (:singleQuestionIds)
         )
     """)
     abstract suspend fun deleteEditorDraftsForGroupsChunk(
@@ -678,6 +710,10 @@ abstract class ChapterCqDataDao {
           UNION SELECT 'draft:chapter_cq:editor:legacy:edit:' || st.stimulus_id
             FROM chapter_cq_stimuli st JOIN chapter_cq_chapters c ON c.chapter_id=st.chapter_id WHERE c.subject_id IN (:ids)
           UNION SELECT 'draft:chapter_cq:editor:legacy:edit:' || q.question_id
+            FROM chapter_cq_questions q JOIN chapter_cq_chapters c ON c.chapter_id=q.chapter_id WHERE c.subject_id IN (:ids)
+          UNION SELECT 'draft:chapter_cq:concept:s-' || st.stimulus_id
+            FROM chapter_cq_stimuli st JOIN chapter_cq_chapters c ON c.chapter_id=st.chapter_id WHERE c.subject_id IN (:ids)
+          UNION SELECT 'draft:chapter_cq:concept:q-' || q.question_id
             FROM chapter_cq_questions q JOIN chapter_cq_chapters c ON c.chapter_id=q.chapter_id WHERE c.subject_id IN (:ids)
         )
     """)
@@ -798,8 +834,18 @@ abstract class ChapterCqDataDao {
            OR `key` = 'draft:chapter_cq:editor:legacy:new:' || :chapterId
            OR substr(`key`, 1, length('draft:chapter_cq:editor:legacy:new:' || :chapterId || ':group:')) = 'draft:chapter_cq:editor:legacy:new:' || :chapterId || ':group:'
            OR substr(`key`, 1, length('draft:chapter_cq:editor:new:' || :chapterId || ':group:')) = 'draft:chapter_cq:editor:new:' || :chapterId || ':group:'
+           OR `key` IN (SELECT 'draft:chapter_cq:concept:s-' || stimulus_id FROM chapter_cq_stimuli WHERE chapter_id = :chapterId)
     """)
     abstract suspend fun deleteNewDraftsForChapter(chapterId: String): Int
+
+    /** Concept pictures of a chapter, read before the empty-chapter delete removes its question-less stimuli. */
+    @Query("""
+        SELECT DISTINCT cp.image_id FROM chapter_cq_concept_parts cp
+        JOIN chapter_cq_concepts co ON co.concept_id=cp.concept_id
+        JOIN chapter_cq_stimuli st ON st.stimulus_id=co.stimulus_id
+        WHERE cp.image_id IS NOT NULL AND st.chapter_id=:chapterId
+    """)
+    abstract suspend fun conceptImageIdsForChapter(chapterId: String): List<String>
 
     @Query("""
         DELETE FROM chapter_cq_stimuli

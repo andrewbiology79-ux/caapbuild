@@ -29,6 +29,8 @@ import com.questionbank.app.domain.repository.MediaRepository
 import com.questionbank.app.domain.repository.TypeCqRepository
 import com.questionbank.app.domain.repository.EditorDraftRepository
 import com.questionbank.app.domain.hierarchy.TypeCqHierarchyRepository
+import com.questionbank.app.data.repository.ConceptRepositoryImpl
+import com.questionbank.app.domain.repository.ConceptRepository
 import com.questionbank.app.domain.question.TypeCqQuestionRepository
 import com.questionbank.app.domain.search.GlobalQuestionSearchUseCase
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -187,6 +189,27 @@ class AppContainer(private val appContext: Context) {
                     catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
                     catch (_: Exception) { /* image reference resolver prevents destructive cleanup */ }
                 }
+            },
+        )
+    }
+    /** Concepts, one repository per scope (step C1-খ). No screen uses them yet. */
+    val typeCqConcepts: ConceptRepository by lazy {
+        ConceptRepositoryImpl.typeCq(
+            dao = database.typeCqConceptDao(),
+            media = database.mediaDataDao(),
+            beforeWrite = { database.forceFullSync() },
+            withImageCleanup = { collect, commit ->
+                imagePipeline.runMutationWithImageCleanup(ImageScope.TYPE_CQ, collect, commit)
+            },
+        )
+    }
+    val chapterCqConcepts: ConceptRepository by lazy {
+        ConceptRepositoryImpl.chapterCq(
+            dao = database.chapterCqConceptDao(),
+            media = database.mediaDataDao(),
+            beforeWrite = { database.forceFullSync() },
+            withImageCleanup = { collect, commit ->
+                imagePipeline.runMutationWithImageCleanup(ImageScope.CHAPTER_CQ, collect, commit)
             },
         )
     }
