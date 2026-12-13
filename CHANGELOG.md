@@ -1,3 +1,8 @@
+## v0.2.132 (versionCode 137) - second CI result, same test fixed properly (plan v8)
+- CI of the previous ZIP: identical to the first run - gates, compile (main, androidTest, release) OK, 820 of 821 JVM tests, instrumented 377 of 377 OK; only `ConceptSchemaTest.checkEmulationTriggersEnforceConceptRulesWithoutInlineChecks` failed again (now at line 147).
+- Cause of the miss: the `PRAGMA foreign_keys = OFF` was placed BEFORE the canonical schema script, whose line 2 is `PRAGMA foreign_keys = ON`, so foreign keys were on again. The pragma now runs after the schema and the canonical objects are loaded. Reproduced with the real `QuestionBank_SQLite_Schema_v1_4.sql` (OFF before: fails; OFF after: passes).
+- `AppSourceInfo`: ZIP `QuestionBank_v0_2_132_Concept_C1a_Data_CI_Fix3.zip`, PLAN_TEXT = `Concept_Feature_Plan_v8.txt`. CI NOT RUN for this ZIP.
+
 ## v0.2.132 (versionCode 137) - first CI result, one test fixed (plan v7)
 - CI result for the previous ZIP: static gates pass; Kotlin compile OK (main, unit tests, androidTest, release); 820 of 821 JVM tests pass; instrumented run 377 of 377 pass (incl. `RoomMigration3To4Test`, `ConceptDaoTest`, backup tests); `RoomSchemaParityTest` passes with the generated `4.json`.
 - The one failure was a wrong test, not wrong data code: `ConceptSchemaTest.checkEmulationTriggersEnforceConceptRulesWithoutInlineChecks` inserts sample concepts without parent cards while the sqlite-jdbc connection enforces foreign keys by default. The test now runs `PRAGMA foreign_keys = OFF` first (its own comment already assumed it).

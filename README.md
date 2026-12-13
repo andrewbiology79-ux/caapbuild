@@ -1,8 +1,8 @@
 ## Latest source delivery - 0.2.132 (concept feature, step C1-ক: data tables) + CI static-gate fix
 
-This ZIP also fixes `scripts/check_chapter_cq_data_integrity.py` (it expected Room version 3 and the old plan file name, which would have failed both workflows at the first gate). Plan: `Concept_Feature_Plan_v7.txt`. ZIP: `QuestionBank_v0_2_132_Concept_C1a_Data_CI_Fix2.zip`.
+This ZIP also fixes `scripts/check_chapter_cq_data_integrity.py` (it expected Room version 3 and the old plan file name, which would have failed both workflows at the first gate). Plan: `Concept_Feature_Plan_v8.txt`. ZIP: `QuestionBank_v0_2_132_Concept_C1a_Data_CI_Fix3.zip`.
 
-Room schema 3 -> 4: six concept tables (Type CQ and Chapter CQ: categories, concepts, parts), `MIGRATION_3_4`, canonical SQL v1_4, 12 CHECK-emulation triggers, entities and DAOs, restore accepts schema 4. No screen changes. The new tables are not written by any code yet. `schemas/4.json` (CI-generated, not hand-written) is committed. Gradle compile, JVM tests and Android tests were NOT RUN here (no Gradle or Kotlin compiler); the SQL was executed on SQLite only. ZIP: `QuestionBank_v0_2_132_Concept_C1a_Data_CI_Fix2.zip` · Plan: `Concept_Feature_Plan_v7.txt` · versionCode 137.
+Room schema 3 -> 4: six concept tables (Type CQ and Chapter CQ: categories, concepts, parts), `MIGRATION_3_4`, canonical SQL v1_4, 12 CHECK-emulation triggers, entities and DAOs, restore accepts schema 4. No screen changes. The new tables are not written by any code yet. `schemas/4.json` (CI-generated, not hand-written) is committed. Gradle compile, JVM tests and Android tests were NOT RUN here (no Gradle or Kotlin compiler); the SQL was executed on SQLite only. ZIP: `QuestionBank_v0_2_132_Concept_C1a_Data_CI_Fix3.zip` · Plan: `Concept_Feature_Plan_v8.txt` · versionCode 137.
 
 ---
 

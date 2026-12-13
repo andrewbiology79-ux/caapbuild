@@ -115,9 +115,6 @@ class ConceptSchemaTest {
     fun checkEmulationTriggersEnforceConceptRulesWithoutInlineChecks() {
         // Room creates tables WITHOUT CHECK clauses: strip them and rely on the emulation triggers only.
         DriverManager.getConnection("jdbc:sqlite::memory:").use { c ->
-            // This test only checks the CHECK emulation; its sample rows have no parent cards, so foreign keys must be off
-            // (the sqlite-jdbc connection enforces them by default: CI run of 0.2.132 failed here with FOREIGN KEY constraint failed).
-            c.run("PRAGMA foreign_keys = OFF")
             splitSql(stripChecks(resource("QuestionBank_SQLite_Schema_v1_4.sql")))
                 .filterNot {
                     it.startsWith("CREATE VIRTUAL TABLE", ignoreCase = true) ||
@@ -126,6 +123,10 @@ class ConceptSchemaTest {
                 }
                 .forEach { c.run(it) }
             CanonicalDatabaseObjects.statements.forEach { c.run(it) }
+            // This test only checks the CHECK emulation; its sample rows have no parent cards, so foreign keys must be off.
+            // It has to come AFTER the schema script: that script starts with "PRAGMA foreign_keys = ON" (line 2) and would
+            // switch them on again (the first fix put this line before it, and CI failed the same way).
+            c.run("PRAGMA foreign_keys = OFF")
 
             for (prefix in prefixes) {
                 val badRows = listOf(
