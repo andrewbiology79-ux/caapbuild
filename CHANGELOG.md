@@ -1,3 +1,8 @@
+## v0.2.139 (versionCode 144) - fix the CI failure of 0.2.138 (plan v16)
+- CI run #213 and the instrumented run of 0.2.138 both failed on ONE compile error: `ConceptEditorScreenTest.kt:9` imported `androidx.compose.ui.test.onAllNodes`, which does not exist (it is a method of the compose rule). The import line is removed; the uses are all `composeRule.onAllNodes(...)`. JVM tests of that run: 848 tests, 0 failed; debug APK and release assemble succeeded.
+- `scripts/check_concept_editor_wiring.py` now also fails on `import androidx.compose.ui.test.onAllNodes` / `onNode` in androidTest (checked with a planted import).
+- Main code unchanged. `AppSourceInfo`: ZIP `QuestionBank_v0_2_139_Concept_C3b_Editor_Screen_Fix.zip`, PLAN_TEXT = `Concept_Feature_Plan_v16.txt`. CI NOT RUN for this ZIP.
+
 ## v0.2.138 (versionCode 143) - concept feature, step C3-খ reviewed; CI gate and test counts (plan v15)
 - The v0.2.137 ZIP (C3-খ) was compared file by file with v0.2.136 and its new code was read line by line against plan v14 (§1.4, C3-খ). No compile or logic error was found, so the app's Kotlin code is unchanged.
 - New static gate `scripts/check_concept_editor_wiring.py`, run in the "Static source gates" step of both workflows: the Type CQ editor route may only get Type CQ repositories (and the Chapter route only Chapter ones), both editor routes hide the bottom bar, both concept windows open the editor and read again after a save, and the editor screen asks before leaving with unsaved changes, writes the draft on `ON_STOP` and never pops by itself. Checked with a planted scope mix-up: the gate fails on it.

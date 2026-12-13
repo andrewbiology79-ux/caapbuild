@@ -1,3 +1,7 @@
+## Latest source delivery - 0.2.139 (fix: androidTest compile error of 0.2.138)
+
+One wrong import in `ConceptEditorScreenTest` (`onAllNodes` is not a top-level function) failed both CI workflows; removed, and the static gate now catches it. Main code unchanged. NOT RUN here. ZIP: `QuestionBank_v0_2_139_Concept_C3b_Editor_Screen_Fix.zip` · Plan: `Concept_Feature_Plan_v16.txt` · versionCode 144.
+
 ## Latest source delivery - 0.2.138 (concept feature, step C3-খ reviewed; CI gate and test counts)
 
 The C3-খ ZIP (0.2.137) was checked against the plan and found correct by reading; the app code is unchanged. CI got a new static gate for the concept editor wiring (the two scopes must never mix), a test-count summary in both workflows, and a 60-minute timeout on the build job. Gradle compile, JVM tests and Android tests were NOT RUN here (no Gradle or Kotlin compiler). ZIP: `QuestionBank_v0_2_138_Concept_C3b_Editor_Screen_Reviewed.zip` · Plan: `Concept_Feature_Plan_v15.txt` · versionCode 143.

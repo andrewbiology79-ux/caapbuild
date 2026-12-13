@@ -121,6 +121,16 @@ if "viewModel.finished" not in screen:
 if not re.search(r"onAdd: \(\) -> Unit = \{\}", window_screen) or not re.search(r"onEdit: \(\) -> Unit = \{\}", window_screen):
     fail("ConceptWindowScreen onAdd / onEdit must keep default values (older tests call it without them)")
 
+# 8. androidTest imports that do not exist (a compile error CI found in C3-khô): onAllNodes / onNode / onAllNodes are
+# methods of the compose rule (composeRule.onAllNodes(...)), never top-level imports.
+ANDROID_TEST = ROOT / "app/src/androidTest"
+bad_imports = ("androidx.compose.ui.test.onAllNodes", "androidx.compose.ui.test.onNode")
+if ANDROID_TEST.is_dir():
+    for f in ANDROID_TEST.rglob("*.kt"):
+        for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+            if line.strip() in tuple("import " + b for b in bad_imports):
+                fail(f"{f.relative_to(ROOT)}:{n} imports a name that does not exist top-level: {line.strip()}")
+
 if failures:
     for f in failures:
         print("FAIL:", f)
