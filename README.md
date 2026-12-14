@@ -1,3 +1,7 @@
+## Latest source delivery - 0.2.143 (concept feature, step C3-গ-খ২: picture screen of the concept editor)
+
+Not compiled here; CI and instrumented tests decide. See CHANGELOG.md.
+
 ## Latest source delivery - 0.2.142 (concept feature, step C3-গ-খ১: picture logic of the concept editor)
 
 C3-গ-ক is green (owner report). The picture work of the editor screen is split in two; this is the first part and changes no screen: the editor ViewModel can store a picked picture, add or replace a picture box, and cleans up the pictures it no longer holds (never one still used by a saved concept or a draft). Each editor route is wired to its own scope's image import. The picture buttons stay grey until the next part. Gradle compile, JVM and Android tests were NOT RUN here (no Gradle). ZIP: `QuestionBank_v0_2_142_Concept_C3g_B1_Picture_Logic.zip` · Plan: `Concept_Feature_Plan_v19.txt` · versionCode 147.

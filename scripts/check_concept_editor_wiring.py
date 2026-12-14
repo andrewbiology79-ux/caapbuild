@@ -160,6 +160,18 @@ for name, text, own, other in (
     if other in text:
         fail(f"{name} must not use {other}")
 vm_code = read("ui/concept/ConceptEditorViewModel.kt")
+# 11. Every concept window and editor route shows pictures from its own scope only.
+for route, own, other in (
+    ("QUESTION_CONCEPT", "TYPE_CQ", "CHAPTER_CQ"),
+    ("CHAPTER_CQ_CONCEPT", "CHAPTER_CQ", "TYPE_CQ"),
+):
+    for marker in (f"route = Routes.{route},", f"route = Routes.{route}_EDIT,"):
+        text = block(nav, marker)
+        if f"ConceptImages(container.imagePipeline, com.questionbank.app.media.ImageScope.{own})" not in text:
+            fail(f"{marker} must give the screen ConceptImages of ImageScope.{own}")
+        if f"ImageScope.{other}" in text:
+            fail(f"{marker} must not use ImageScope.{other}")
+
 if "imageLock" not in vm_code or "dropSessionImages" not in vm_code:
     fail("ConceptEditorViewModel must clean up its session pictures under imageLock (dropSessionImages)")
 

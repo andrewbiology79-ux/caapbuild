@@ -724,6 +724,11 @@ suspend fun deletePaperStorageAsset(relativePath: String): Boolean {
 
 
 /** Resolve a scoped image ID to its app-private file without exposing database metadata to the UI. */
+    /** Stored width and height of a picture, or null when there is no such picture. */
+    suspend fun imageSize(id: String, scope: ImageScope): Pair<Long, Long>? = withContext(Dispatchers.IO) {
+        metadata(scope, id)?.let { it.width to it.height }
+    }
+
     suspend fun fileForImage(id: String, scope: ImageScope): File? = withContext(Dispatchers.IO) {
         recoveryGate.await()
         val row = metadata(scope, id) ?: return@withContext null

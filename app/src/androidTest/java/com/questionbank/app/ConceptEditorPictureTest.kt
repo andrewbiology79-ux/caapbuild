@@ -243,4 +243,41 @@ class ConceptEditorPictureTest {
             assertTrue(side.spec.scopeId, plain.editor!!.imageIds().isEmpty())
         }
     }
+
+    @Test
+    fun anEditedCopyTakesTheBoxAndTheCopyBeforeItGoes() = runBlocking {
+        for (side in sides) {
+            side.nextIds = ArrayDeque(listOf("img"))
+            val vm = vm(side)
+            ready(vm)
+            vm.addPicture(uri)
+            waitFor("first picture") { vm.editor?.imageIds() == setOf("img") && !vm.importing }
+            val key = vm.editor!!.parts.last { it.kind == ConceptPartKind.IMAGE }.key
+            vm.usePictureEdit(key, "img2")
+            waitFor("edited copy") { vm.editor?.imageIds() == setOf("img2") }
+            waitFor("old one dropped") { synchronized(side.dropped) { "img" in side.dropped } }
+        }
+    }
+
+    @Test
+    fun aStoredPictureRemovedAndSavedIsHandedToTheCleanup() = runBlocking {
+        for (side in sides) {
+            side.nextIds = ArrayDeque(listOf("img3"))
+            val first = vm(side)
+            ready(first)
+            first.addPicture(uri)
+            waitFor("added") { first.editor?.imageIds() == setOf("img3") && !first.importing }
+            first.save()
+            waitFor("saved") { first.saved }
+
+            val second = vm(side)
+            ready(second)
+            second.remove(second.editor!!.parts.last { it.kind == ConceptPartKind.IMAGE }.key)
+            second.addText()
+            second.editText(second.editor!!.parts.last().key, "লেখা")
+            assertFalse(side.spec.scopeId, synchronized(side.dropped) { "img3" in side.dropped })
+            second.save()
+            waitFor("dropped after save") { synchronized(side.dropped) { "img3" in side.dropped } }
+        }
+    }
 }

@@ -186,6 +186,7 @@ internal fun MediaFullWidthImage(
     imageScope: ImageScope,
     originalWidth: Long = 0L,
     originalHeight: Long = 0L,
+    description: String = "উদ্দীপকের ছবি",
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val targetWidthPx = with(LocalDensity.current) { maxWidth.roundToPx().coerceAtLeast(1) }
@@ -251,7 +252,7 @@ internal fun MediaFullWidthImage(
                 val ratio = stimulusImageFrameRatio(originalWidth, originalHeight, current.bitmap.width.toLong(), current.bitmap.height.toLong()) ?: 1f
                 Image(
                     current.bitmap.asImageBitmap(),
-                    contentDescription = "উদ্দীপকের ছবি",
+                    contentDescription = description,
                     modifier = Modifier.fillMaxWidth().aspectRatio(ratio),
                     contentScale = ContentScale.Fit,
                 )

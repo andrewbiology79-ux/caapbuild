@@ -13,8 +13,8 @@ android {
         applicationId = "com.questionbank.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 147
-        versionName = "0.2.142-concept-c3g-b1-picture-logic"
+        versionCode = 148
+        versionName = "0.2.143-concept-c3g-b2-picture-screen"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

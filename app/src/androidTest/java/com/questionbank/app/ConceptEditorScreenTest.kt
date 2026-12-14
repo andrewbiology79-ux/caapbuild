@@ -217,7 +217,7 @@ class ConceptEditorScreenTest {
     }
 
     @Test
-    fun thePictureButtonsAreGreyUntilThePictureStep() {
+    fun thePictureButtonsAreGreyWithoutAPictureStore() {
         show()
         composeRule.onNodeWithTag("concept_ed_image_top").assertIsNotEnabled()
         composeRule.onNodeWithTag("concept_ed_image_bottom").assertIsNotEnabled()

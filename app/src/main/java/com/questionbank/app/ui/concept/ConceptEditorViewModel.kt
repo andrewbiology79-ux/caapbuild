@@ -90,6 +90,8 @@ class ConceptEditorViewModel(
     /** Pictures stored by this editor session; the ones the editor no longer holds are cleaned up (never one still in use). */
     private val imageLock = Mutex()
     private val sessionImages = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+    /** Pictures of the stored concept as opened; the ones a save leaves out are cleaned up after that save. */
+    private var savedImages: Set<String> = emptySet()
     private var baseUpdatedAt: Long? = null
     private var allCategories: List<ConceptCategory> = emptyList()
     private var writeJob: Job? = null
@@ -119,6 +121,7 @@ class ConceptEditorViewModel(
             allCategories = repository.allCategories()
             categories = allCategories.filterNot { it.archived }
             baseUpdatedAt = concept?.updatedAt
+            savedImages = concept?.parts?.mapNotNull { it.imageId }?.toSet().orEmpty()
             val draft = ConceptEditorDraftCodec.decode(drafts.load(groupKey))?.takeIf { it.groupKey == groupKey }
             val opened = if (draft != null) fromDraft(draft, concept) else ConceptEditorState.open(groupKey, concept, newKey)
             restoredFromDraft = draft != null
@@ -169,6 +172,17 @@ class ConceptEditorViewModel(
 
     /** Stores the picked picture and puts it into the existing picture box [key]. */
     fun replacePicture(key: String, uri: Uri) = pickPicture(uri, replaceKey = key)
+
+    /** The picture editor stored an edited copy [imageId]; it goes into the picture box [key]. */
+    fun usePictureEdit(key: String, imageId: String) {
+        scope.launch {
+            imageLock.withLock {
+                if (!finished) change { it.replaceImage(key, imageId) }
+                sessionImages.add(imageId)
+            }
+            dropSessionImages { editor?.imageIds().orEmpty() }
+        }
+    }
 
     private fun pickPicture(uri: Uri, replaceKey: String?) {
         val importer = importImage ?: return
@@ -288,6 +302,8 @@ class ConceptEditorViewModel(
                         safely { drafts.discard(groupKey) }
                         // Saved pictures are referenced by the concept now (the check refuses them); replaced or removed ones go.
                         safely { dropSessionImages { state.imageIds() } }
+                        // The image check refuses a picture that another concept or card still uses.
+                        (savedImages - state.imageIds()).forEach { imageId -> safely { dropImage(imageId) } }
                     }
                 }.join()
             } else {

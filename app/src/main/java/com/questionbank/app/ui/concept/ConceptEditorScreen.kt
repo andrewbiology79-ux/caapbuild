@@ -1,6 +1,8 @@
 package com.questionbank.app.ui.concept
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -58,6 +60,7 @@ import com.questionbank.app.ui.question.EdIcon
 import com.questionbank.app.ui.question.EdIconButton
 import com.questionbank.app.ui.question.EdIconGlyph
 import com.questionbank.app.ui.question.EdTextArea
+import com.questionbank.app.ui.question.EdThumbnail
 import com.questionbank.app.ui.question.EditorModeTabs
 import com.questionbank.app.ui.question.EditorTopBar
 import com.questionbank.app.ui.question.RichLatexText
@@ -65,8 +68,8 @@ import kotlinx.coroutines.delay
 
 /**
  * The full-screen concept editor of one card (plan §1.4, step C3-খ): heading and body boxes, Minimum / Full, the Σ menu
- * (Full only), the eye, add-box buttons, a corner "x" per box, save and cancel with a confirmation. Pictures (C3-গ) and
- * the category dropdown (C3-ঘ) come later: the picture buttons are shown grey, and the concept's category is shown but not changed here.
+ * (Full only), the eye, add-box and add-picture buttons, a corner "x" per box, save and cancel with a confirmation.
+ * The category dropdown (C3-ঘ) comes later: the concept's category is shown but not changed here.
  *
  * [onSaved] runs once after a successful save (the caller tells the concept window to read again and goes back);
  * [onBack] runs when the editor is left without saving.
@@ -76,6 +79,8 @@ fun ConceptEditorScreen(
     viewModel: ConceptEditorViewModel,
     onBack: () -> Unit,
     onSaved: () -> Unit,
+    /** The pictures of the card's own scope. Null: the picture buttons stay grey. */
+    images: ConceptImages? = null,
 ) {
     var askDiscard by rememberSaveable { mutableStateOf(false) }
     var previewOpen by rememberSaveable { mutableStateOf(false) }
@@ -127,7 +132,8 @@ fun ConceptEditorScreen(
                 canUndo = false,
                 canRedo = false,
                 saving = saving,
-                saveEnabled = ConceptEditorUiRules.canSave(loaded, dirty, saving),
+                // A save while a picture is still being stored would leave that picture out.
+                saveEnabled = ConceptEditorUiRules.canSave(loaded, dirty, saving) && !viewModel.importing,
                 onClose = {
                     if (!saving) {
                         if (needsAsk) {
@@ -168,6 +174,7 @@ fun ConceptEditorScreen(
                             state = editor,
                             previewOpen = previewOpen,
                             onTogglePreview = { previewOpen = !previewOpen },
+                            images = images,
                         )
                     }
                 }
@@ -182,10 +189,25 @@ private fun ConceptEditorBody(
     state: ConceptEditorState,
     previewOpen: Boolean,
     onTogglePreview: () -> Unit,
+    images: ConceptImages?,
 ) {
     val cs = MaterialTheme.colorScheme
     val busy = viewModel.saving
     val scroll = rememberScrollState()
+    // Which picture box the file picker was opened for (null: a new box). Saveable: the activity may be recreated meanwhile.
+    var replaceKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val target = replaceKey
+        replaceKey = null
+        if (uri != null) {
+            if (target == null) viewModel.addPicture(uri) else viewModel.replacePicture(target, uri)
+        }
+    }
+    val pickImage: (String?) -> Unit = { target ->
+        replaceKey = target
+        picker.launch(arrayOf("image/*"))
+    }
+    val canPick = images != null && !busy && !viewModel.importing
     var lastCount by remember { mutableIntStateOf(state.parts.size) }
     // A box added by the top-right button lands at the end, possibly off screen: scroll down to it.
     LaunchedEffect(state.parts.size) {
@@ -232,14 +254,23 @@ private fun ConceptEditorBody(
                 modifier = Modifier.testTag("concept_ed_eye"), enabled = !busy, selected = previewOpen,
             )
             EdIconButton(
-                EdIcon.IMAGE_ADD, "ছবি যোগ করুন (পরের ধাপে চালু হবে)", {},
-                modifier = Modifier.testTag("concept_ed_image_top"), enabled = false, dashed = true,
+                EdIcon.IMAGE_ADD, "ছবি যোগ করুন", { pickImage(null) },
+                modifier = Modifier.testTag("concept_ed_image_top"), enabled = canPick, dashed = true,
             )
         }
         state.parts.forEachIndexed { index, part ->
-            key(part.key) { ConceptEditorBox(viewModel, state, part, index, busy) }
+            key(part.key) { ConceptEditorBox(viewModel, state, part, index, busy, images, canPick, pickImage) }
         }
-        if (previewOpen) ConceptEditorPreview(ConceptEditorUiRules.previewParts(state))
+        if (viewModel.importing) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("concept_ed_importing")) {
+                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                Text("ছবি যোগ হচ্ছে…", fontSize = 12.sp, color = cs.onSurfaceVariant)
+            }
+        }
+        viewModel.imageError?.let { message ->
+            Text(message, color = cs.error, modifier = Modifier.testTag("concept_ed_image_error"))
+        }
+        if (previewOpen) ConceptEditorPreview(ConceptEditorUiRules.previewParts(state), images)
         viewModel.saveError?.let { message ->
             Text(message, color = cs.error, modifier = Modifier.testTag("concept_ed_error"))
         }
@@ -250,8 +281,8 @@ private fun ConceptEditorBody(
                 modifier = Modifier.testTag("concept_ed_heading_bottom"), enabled = !busy, dashed = true,
             )
             EdIconButton(
-                EdIcon.IMAGE_ADD, "ছবি যোগ করুন (পরের ধাপে চালু হবে)", {},
-                modifier = Modifier.testTag("concept_ed_image_bottom"), enabled = false, dashed = true,
+                EdIcon.IMAGE_ADD, "ছবি যোগ করুন", { pickImage(null) },
+                modifier = Modifier.testTag("concept_ed_image_bottom"), enabled = canPick, dashed = true,
             )
             EdIconButton(
                 EdIcon.PLUS_BOX, "আরেকটি লেখার ঘর যোগ করুন", viewModel::addText,
@@ -269,6 +300,9 @@ private fun ConceptEditorBox(
     part: ConceptEditorPart,
     index: Int,
     busy: Boolean,
+    images: ConceptImages?,
+    canPick: Boolean,
+    pickImage: (String?) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     val canRemove = ConceptEditorUiRules.canRemove(state.parts.size, part.kind)
@@ -303,15 +337,25 @@ private fun ConceptEditorBox(
                 }
             }
         }
-        ConceptPartKind.IMAGE -> Box(
-            modifier = Modifier.fillMaxWidth().height(72.dp)
-                .border(1.dp, cs.outlineVariant, RoundedCornerShape(10.dp))
-                .testTag("concept_ed_box_$index"),
-            contentAlignment = Alignment.Center,
-        ) {
-            // Picture editing arrives in step C3-গ; an existing picture box is kept as it is and can be removed.
-            Text("ছবি — ছবির সম্পাদনা পরের ধাপে আসবে", fontSize = 12.sp, color = cs.onSurfaceVariant)
-            if (canRemove) {
+        ConceptPartKind.IMAGE -> Box(Modifier.fillMaxWidth().testTag("concept_ed_box_$index"), contentAlignment = Alignment.Center) {
+            val imageId = part.imageId
+            if (images != null && imageId != null) {
+                // The same picture box as the solution editor: replace / export / edit / large preview in Full mode.
+                val pictures = state.parts.filter { it.kind == ConceptPartKind.IMAGE && it.imageId != null }
+                EdThumbnail(
+                    pipeline = images.pipeline,
+                    imageId = imageId,
+                    imageScope = images.scope,
+                    enabled = canPick,
+                    onReplace = { pickImage(part.key) },
+                    onRemove = { if (canRemove) viewModel.remove(part.key) },
+                    fullFeatures = ConceptEditorUiRules.toUiMode(state.mode) == com.questionbank.app.ui.question.EditorMode.FULL,
+                    onImageEdited = { newId -> viewModel.usePictureEdit(part.key, newId) },
+                    previewImageIds = pictures.mapNotNull { it.imageId },
+                    previewIndex = pictures.indexOfFirst { it.key == part.key }.coerceAtLeast(0),
+                )
+            } else {
+                Text("ছবি অনুপলব্ধ", fontSize = 12.sp, color = cs.onSurfaceVariant, modifier = Modifier.padding(24.dp))
                 ConceptBoxRemoveButton(
                     onClick = { viewModel.remove(part.key) },
                     enabled = !busy,
@@ -348,7 +392,7 @@ private fun NoticeBox(text: String, container: Color, content: Color, tag: Strin
 
 /** The eye: the concept as a save would store it (the same look as the solution preview card of the question editor). */
 @Composable
-private fun ConceptEditorPreview(parts: List<ConceptPart>) {
+private fun ConceptEditorPreview(parts: List<ConceptPart>, images: ConceptImages?) {
     val cs = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth().testTag("concept_ed_preview"),
@@ -372,7 +416,11 @@ private fun ConceptEditorPreview(parts: List<ConceptPart>) {
                             color = Color(0xFF1B1F2A), fontWeight = FontWeight.Bold,
                         )
                         ConceptPartKind.TEXT -> RichLatexText(part.text.orEmpty(), Modifier.fillMaxWidth(), color = Color(0xFF1B1F2A))
-                        ConceptPartKind.IMAGE -> Text("[ছবি]", color = cs.onSurfaceVariant, fontSize = 12.sp)
+                        ConceptPartKind.IMAGE -> {
+                            val imageId = part.imageId
+                            if (images != null && imageId != null) ConceptPicture(images, imageId)
+                            else Text("[ছবি]", color = cs.onSurfaceVariant, fontSize = 12.sp)
+                        }
                     }
                 }
             }

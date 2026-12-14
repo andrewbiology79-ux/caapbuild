@@ -67,6 +67,8 @@ fun ConceptWindowScreen(
     onAdd: () -> Unit = {},
     /** Opens the concept editor for the stored concept (step C3-খ). */
     onEdit: () -> Unit = {},
+    /** The pictures of the card's own scope. */
+    images: ConceptImages? = null,
 ) {
     val state = viewModel.state
     Scaffold(topBar = { AppHeader(title = "কনসেপ্ট", onBack = onBack) }) { padding ->
@@ -80,14 +82,14 @@ fun ConceptWindowScreen(
                     Text("কনসেপ্ট লোড করা যায়নি।", color = MaterialTheme.colorScheme.error)
                     TextButton(onClick = viewModel::load) { Text("আবার চেষ্টা করুন") }
                 }
-                is ConceptWindowState.Ready -> ConceptWindowBody(state.concept, state.category, onAdd, onEdit)
+                is ConceptWindowState.Ready -> ConceptWindowBody(state.concept, state.category, onAdd, onEdit, images)
             }
         }
     }
 }
 
 @Composable
-private fun ConceptWindowBody(concept: Concept?, category: ConceptCategory?, onAdd: () -> Unit, onEdit: () -> Unit) {
+private fun ConceptWindowBody(concept: Concept?, category: ConceptCategory?, onAdd: () -> Unit, onEdit: () -> Unit, images: ConceptImages?) {
     val dark = LocalDarkTheme.current
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -115,7 +117,7 @@ private fun ConceptWindowBody(concept: Concept?, category: ConceptCategory?, onA
             )
         }
         itemsIndexed(parts, key = { index, _ -> "part-$index" }) { index, part ->
-            ConceptPartView(part, bodyColor, headingColor, Modifier.testTag("concept_part_$index"))
+            ConceptPartView(part, bodyColor, headingColor, Modifier.testTag("concept_part_$index"), images)
         }
     }
 }
@@ -203,6 +205,7 @@ private fun ConceptPartView(
     bodyColor: androidx.compose.ui.graphics.Color,
     headingColor: androidx.compose.ui.graphics.Color,
     modifier: Modifier,
+    images: ConceptImages?,
 ) {
     when (part.kind) {
         ConceptPartKind.HEADING -> RichLatexText(
@@ -212,13 +215,10 @@ private fun ConceptPartView(
             fontWeight = FontWeight.Bold,
         )
         ConceptPartKind.TEXT -> RichLatexText(part.text.orEmpty(), modifier.fillMaxWidth(), color = bodyColor)
-        ConceptPartKind.IMAGE -> Box(
-            modifier = modifier.fillMaxWidth().height(72.dp)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(10.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            // Pictures are shown from step C3 on (plan step C2: text and formulas only).
-            Text("ছবি — পরের ধাপে এখানে দেখা যাবে", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        ConceptPartKind.IMAGE -> Box(modifier.fillMaxWidth()) {
+            val imageId = part.imageId
+            if (images != null && imageId != null) ConceptPicture(images, imageId)
+            else Text("ছবি অনুপলব্ধ", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

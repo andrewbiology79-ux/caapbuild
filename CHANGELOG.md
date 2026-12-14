@@ -1,3 +1,9 @@
+## v0.2.143 (versionCode 148) - concept feature, step C3-গ-খ২: picture screen of the concept editor (plan v20)
+- Picture buttons pick a file; the picture box reuses the solution editor's thumbnail (Full: replace, export, edit, preview).
+- Editor preview and concept window show the real pictures; busy and error messages; save waits for an import.
+- A stored picture that a save leaves out is now cleaned up (only if nothing else uses it).
+- No schema or backup change. Not compiled here.
+
 ## v0.2.142 (versionCode 147) - concept feature, step C3-গ-খ১: picture logic of the concept editor (plan v19)
 - Previous ZIP (C3-গ-ক, 0.2.141): CI and instrumented run both green (owner report; run number and test counts not given).
 - C3-গ-খ (pictures in the editor screen) is split in two. This ZIP is part গ-খ১, logic only: no screen change, the picture buttons stay grey. Part গ-খ২ (picker button, real pictures in the boxes and the preview, replace) follows once this one is green.

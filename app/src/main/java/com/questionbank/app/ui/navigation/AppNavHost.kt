@@ -761,7 +761,7 @@ fun AppNavHost() {
                     )
                     ConceptWindowRefreshOnSave(entry, vm)
                     val openEditor = { navController.navigate(Routes.questionConceptEdit(topicId, groupKey)) }
-                    ConceptWindowScreen(viewModel = vm, onBack = { navController.popBackStack() }, onAdd = openEditor, onEdit = openEditor)
+                    ConceptWindowScreen(viewModel = vm, onBack = { navController.popBackStack() }, onAdd = openEditor, onEdit = openEditor, images = com.questionbank.app.ui.concept.ConceptImages(container.imagePipeline, com.questionbank.app.media.ImageScope.TYPE_CQ))
                 }
 
                 composable(
@@ -784,6 +784,7 @@ fun AppNavHost() {
                         viewModel = vm,
                         onBack = { navController.popBackStack() },
                         onSaved = { finishConceptEditor(navController) },
+                        images = com.questionbank.app.ui.concept.ConceptImages(container.imagePipeline, com.questionbank.app.media.ImageScope.TYPE_CQ),
                     )
                 }
 
@@ -1290,7 +1291,7 @@ fun AppNavHost() {
                     )
                     ConceptWindowRefreshOnSave(entry, vm)
                     val openEditor = { navController.navigate(Routes.chapterCqConceptEdit(subjectId, chapterId, groupKey)) }
-                    ConceptWindowScreen(viewModel = vm, onBack = { navController.popBackStack() }, onAdd = openEditor, onEdit = openEditor)
+                    ConceptWindowScreen(viewModel = vm, onBack = { navController.popBackStack() }, onAdd = openEditor, onEdit = openEditor, images = com.questionbank.app.ui.concept.ConceptImages(container.imagePipeline, com.questionbank.app.media.ImageScope.CHAPTER_CQ))
                 }
                 composable(
                     route = Routes.CHAPTER_CQ_CONCEPT_EDIT,
@@ -1315,6 +1316,7 @@ fun AppNavHost() {
                         viewModel = vm,
                         onBack = { navController.popBackStack() },
                         onSaved = { finishConceptEditor(navController) },
+                        images = com.questionbank.app.ui.concept.ConceptImages(container.imagePipeline, com.questionbank.app.media.ImageScope.CHAPTER_CQ),
                     )
                 }
             }
