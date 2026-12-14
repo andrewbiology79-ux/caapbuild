@@ -21,6 +21,7 @@ import com.questionbank.app.domain.cqimport.BoardResolution
 import com.questionbank.app.domain.cqimport.CqImportDuplicates
 import com.questionbank.app.domain.cqimport.CqImportPreview
 import com.questionbank.app.domain.cqimport.CqImportSaver
+import com.questionbank.app.domain.cqimport.PlainCqImportConceptSaver
 import com.questionbank.app.domain.cqimport.DuplicateKind
 import com.questionbank.app.domain.cqimport.FolderImageMatcher
 import com.questionbank.app.domain.cqimport.ImagePlacement
@@ -127,7 +128,7 @@ class ChapterCqImportSaveTest {
             val file = files[key] ?: error("ছবি নেই: $key")
             pipeline.importImage(Uri.fromFile(file), CqScopeSpec.CHAPTER.imageScope, reuseSameDigest = true)
         },
-        save = { store.saveGroup(it.topicId, it) },
+        conceptSaver = PlainCqImportConceptSaver(save = { store.saveGroup(it.topicId, it) }),
         containerMissingText = "অধ্যায়টি আর পাওয়া যাচ্ছে না।",
     )
 

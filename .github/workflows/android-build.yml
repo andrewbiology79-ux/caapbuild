@@ -67,6 +67,7 @@ jobs:
           python3 scripts/check_chapter_cq_draft_owner_guard.py
           python3 scripts/check_chapter_cq_part3a.py
           python3 scripts/check_concept_editor_wiring.py
+          python3 scripts/check_import_scope_folders.py
 
       # Keep the complete Gradle output even when KAPT, tests, or APK assembly fails.
       - name: Run tests and build debug APK (capture full log)

@@ -4,6 +4,7 @@ import com.questionbank.app.perf.QbPerf
 import com.questionbank.app.data.local.dao.BoardRowDb
 import com.questionbank.app.data.local.dao.NewConceptCopy
 import com.questionbank.app.data.local.dao.NewConceptPartCopy
+import com.questionbank.app.data.local.dao.GroupInsertResult
 import com.questionbank.app.data.local.dao.NewQuestionRow
 import com.questionbank.app.data.local.dao.NewTagRow
 import com.questionbank.app.data.local.dao.QuestionBoardsDb
@@ -29,6 +30,11 @@ import com.questionbank.app.domain.question.DraftText
 import com.questionbank.app.domain.question.GroupEditInput
 import com.questionbank.app.domain.question.QuestionEditRules
 import com.questionbank.app.domain.cq.CqScopeSpec
+import com.questionbank.app.domain.concept.ConceptPartKind
+import com.questionbank.app.domain.cqimport.ConceptSaveOutcome
+import com.questionbank.app.domain.cqimport.ConceptWrite
+import com.questionbank.app.domain.cqimport.CqImportConceptSaver
+import com.questionbank.app.domain.cqimport.ImportConceptDraft
 import com.questionbank.app.domain.question.QuestionGroupKey
 import com.questionbank.app.domain.question.UpdateResult
 import com.questionbank.app.domain.question.QuestionGroupInput
@@ -73,7 +79,7 @@ class TypeCqQuestionRepositoryImpl(
     private val newId: () -> String = { UUID.randomUUID().toString() },
     private val ftsMatch: suspend (topicId: String, match: String) -> List<String> =
         { _, _ -> throw IllegalStateException("ftsMatch is not wired") },
-) : TypeCqQuestionRepository {
+) : TypeCqQuestionRepository, CqImportConceptSaver {
 
     override fun observeTopicName(topicId: String): Flow<String?> = dao.observeTopicName(topicId)
 
@@ -230,8 +236,51 @@ class TypeCqQuestionRepositoryImpl(
 
     override suspend fun saveGroup(input: QuestionGroupInput): SaveResult = saveGroupWithConcept(input, null)
 
-    /** [conceptCopy] is only given by a card copy (duplicate, paste, cut); it is written by the same transaction as the card. */
-    private suspend fun saveGroupWithConcept(input: QuestionGroupInput, conceptCopy: NewConceptCopy?): SaveResult {
+    /** Plan ফ৪-ক: what the soft import door of the DAO answered, so [saveWithConcept] can tell the concept's fate. */
+    private class ImportTrace { var written: GroupInsertResult.Written? = null }
+
+    /**
+     * Plan ফ৪-ক: the folder import's door. The card and its concept are written by ONE Room transaction; a concept that is not
+     * acceptable is dropped whole ([ConceptWrite.Skipped]) and the card is still stored. [SaveResult.Failed] = nothing was written
+     * (every exception inside the DAO rolls the whole card back, and no step after the DAO call can throw).
+     */
+    override suspend fun saveWithConcept(input: QuestionGroupInput, concept: ImportConceptDraft?): ConceptSaveOutcome {
+        val copy = concept?.takeIf { it.parts.isNotEmpty() }?.let { draft ->
+            NewConceptCopy(
+                conceptId = "${CqScopeSpec.TYPE_CQ}_concept_${UUID.randomUUID()}",
+                categoryId = null,
+                parts = draft.parts.map { part ->
+                    NewConceptPartCopy(
+                        partId = "${CqScopeSpec.TYPE_CQ}_conceptp_${UUID.randomUUID()}",
+                        partType = when (part.kind) {
+                            ConceptPartKind.TEXT -> "TEXT"
+                            ConceptPartKind.HEADING -> "HEADING"
+                            ConceptPartKind.IMAGE -> "IMAGE"
+                        },
+                        textContent = if (part.kind == ConceptPartKind.IMAGE) null else part.text,
+                        imageId = if (part.kind == ConceptPartKind.IMAGE) part.imageId else null,
+                    )
+                },
+            )
+        }
+        val trace = ImportTrace()
+        val result = saveGroupWithConcept(input, copy, trace)
+        if (result !is SaveResult.Saved) return ConceptSaveOutcome(result, ConceptWrite.None)
+        val written = trace.written
+        val fate = when {
+            concept == null || concept.parts.isEmpty() -> ConceptWrite.None
+            written == null -> ConceptWrite.Skipped("কনসেপ্ট লেখার ফল জানা যায়নি")
+            written.conceptSkipped != null -> ConceptWrite.Skipped(written.conceptSkipped)
+            else -> ConceptWrite.Written(written.conceptParts, concept.imageCount)
+        }
+        return ConceptSaveOutcome(result, fate)
+    }
+
+    /**
+     * [conceptCopy] is given by a card copy (duplicate, paste, cut: strict, [trace] = null) or by the folder import
+     * ([saveWithConcept]: soft, [trace] given). Either way it is written by the same transaction as the card.
+     */
+    private suspend fun saveGroupWithConcept(input: QuestionGroupInput, conceptCopy: NewConceptCopy?, trace: ImportTrace? = null): SaveResult {
         val snapshot = try {
             com.questionbank.app.domain.editor.EditorSaveCommand.typeCqCreate(input).input
         } catch (e: Exception) {
@@ -270,13 +319,22 @@ class TypeCqQuestionRepositoryImpl(
             )
             val stimulusRating = if (stimulusId != null) ok.stimulusRating else null
             val stimulusTags = if (stimulusId != null) tagRows(ok.stimulusBoards) else emptyList()
-            val written = dao.insertGroup(
-                snapshot.topicId, stimulusId, ok.stimulusText, ok.referenceText, stimulusRating, stimulusTags,
-                rows, clock(), draftKey(snapshot.topicId), snapshot.editorDraftKey,
-                snapshot.stimulusImages.map { NewStimulusImageRow(it.imageId, it.placement, it.position) },
-                snapshot.stimulusCategoryIds,
-                conceptCopy,
-            )
+            val stimulusImageRows = snapshot.stimulusImages.map { NewStimulusImageRow(it.imageId, it.placement, it.position) }
+            val written: Boolean = if (trace == null) {
+                dao.insertGroup(
+                    snapshot.topicId, stimulusId, ok.stimulusText, ok.referenceText, stimulusRating, stimulusTags,
+                    rows, clock(), draftKey(snapshot.topicId), snapshot.editorDraftKey,
+                    stimulusImageRows, snapshot.stimulusCategoryIds, conceptCopy,
+                )
+            } else {
+                val outcome = dao.insertGroupForImport(
+                    snapshot.topicId, stimulusId, ok.stimulusText, ok.referenceText, stimulusRating, stimulusTags,
+                    rows, clock(), draftKey(snapshot.topicId), snapshot.editorDraftKey,
+                    stimulusImageRows, snapshot.stimulusCategoryIds, conceptCopy,
+                )
+                trace.written = outcome as? GroupInsertResult.Written
+                trace.written != null
+            }
             if (!written) return explainCreateRefusal(snapshot.topicId, rows, snapshot.stimulusImages)
             // The DAO performs all read-back checks before removing the draft, inside the same Room transaction.
             SaveResult.Saved(stimulusId, rows.map { it.id })

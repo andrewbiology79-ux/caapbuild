@@ -4,6 +4,7 @@ import com.questionbank.app.domain.cqimport.BoardResolution
 import com.questionbank.app.domain.cqimport.CqImportDraftAdapter
 import com.questionbank.app.domain.cqimport.CqImportDuplicates
 import com.questionbank.app.domain.cqimport.CqImportPreview
+import com.questionbank.app.domain.cqimport.PlainCqImportConceptSaver
 import com.questionbank.app.domain.cqimport.CqImportSaver
 import com.questionbank.app.domain.cqimport.DuplicateKind
 import com.questionbank.app.domain.cqimport.FolderImageMatcher
@@ -67,7 +68,7 @@ class CqImportSaverTest {
                 imported += key
                 "img_$key"
             },
-            save = { input -> saved += input; saveResult(input) },
+            conceptSaver = PlainCqImportConceptSaver(save = { input -> saved += input; saveResult(input) }),
         )
 
         /** Plan P4: the saver with the Chapter wording for a container that is gone. */
@@ -75,7 +76,7 @@ class CqImportSaverTest {
             topicId = "chapter-1",
             catalogCodes = { catalog },
             importImage = { key -> imported += key; "img_$key" },
-            save = { input -> saved += input; saveResult(input) },
+            conceptSaver = PlainCqImportConceptSaver(save = { input -> saved += input; saveResult(input) }),
             containerMissingText = "অধ্যায়টি আর পাওয়া যাচ্ছে না।",
         )
     }
@@ -210,7 +211,7 @@ class CqImportSaverTest {
     }
 
     @Test fun cancellationIsNotSwallowed() {
-        val saver = CqImportSaver("t", { setOf("DHA") }, { throw CancellationException("stop") }, { SaveResult.Saved("s", listOf("q")) })
+        val saver = CqImportSaver("t", { setOf("DHA") }, { throw CancellationException("stop") }, PlainCqImportConceptSaver(save = { SaveResult.Saved("s", listOf("q")) }))
         try {
             runBlocking { saver.run(listOf(item(1, listOf(sub(CqLabel.KA)), stim(images = listOf(top("a.png")))))) }
             fail("cancellation must propagate")

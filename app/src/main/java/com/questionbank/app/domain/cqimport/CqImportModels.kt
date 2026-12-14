@@ -42,6 +42,28 @@ data class ImportSub(
     val solution: List<ImportSolutionPart>,
 )
 
+/** One part of a concept as written in the file. A picture is still only a file NAME. */
+sealed interface ImportConceptPart {
+    data class Heading(val text: String) : ImportConceptPart
+    data class Text(val value: String) : ImportConceptPart
+    data class Image(val file: String) : ImportConceptPart
+}
+
+/**
+ * The "concept" of one question (plan ফ২). A concept is taken whole or not at all: when anything is wrong, [parts] is empty and
+ * [issues] says why. A concept problem is never a reason to block the question.
+ *
+ * @property mentionedFiles every picture name written in the concept, also of a dropped one, so those pictures are not
+ *   reported as "used by nobody".
+ */
+data class ImportConcept(
+    val parts: List<ImportConceptPart>,
+    val issues: List<String> = emptyList(),
+    val mentionedFiles: List<String> = emptyList(),
+) {
+    val dropped: Boolean get() = issues.isNotEmpty()
+}
+
 data class ImportQuestion(
     /** 1-based position in the file (shown when the id is blank). */
     val index: Int,
@@ -50,12 +72,18 @@ data class ImportQuestion(
     /** Only the labels present in the file, in the order ক খ গ ঘ. */
     val subs: List<ImportSub>,
     val issues: List<ImportIssue>,
+    /** Null = the file gives no concept (missing, null, [] or only empty parts). */
+    val concept: ImportConcept? = null,
 ) {
     val hasErrors: Boolean get() = issues.any { it.severity == ImportSeverity.ERROR }
     val hasWarnings: Boolean get() = issues.any { it.severity == ImportSeverity.WARNING }
 
     /** The name used in messages: the id, or "প্রশ্ন ৩" when the id is blank. */
     val displayName: String get() = id.ifBlank { "প্রশ্ন #$index" }
+
+    /** Picture names of the concept that will be used; kept apart from [imageFiles], whose problems block the question. */
+    val conceptImageFiles: List<String>
+        get() = concept?.parts.orEmpty().filterIsInstance<ImportConceptPart.Image>().map { it.file }
 
     /** Every image file name this question uses (stimulus and solutions), in reading order, duplicates kept. */
     val imageFiles: List<String>

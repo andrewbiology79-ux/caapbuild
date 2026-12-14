@@ -16,7 +16,7 @@ object CqImportParser {
     const val SUPPORTED_VERSION = 1L
 
     private val ROOT_KEYS = setOf("version", "questions")
-    private val QUESTION_KEYS = setOf("id", "stimulus", "ka", "kha", "ga", "gha")
+    private val QUESTION_KEYS = setOf("id", "stimulus", "ka", "kha", "ga", "gha", "concept")
     private val STIMULUS_KEYS = setOf("text", "reference", "boards", "images")
     private val SUB_KEYS = setOf("text", "answer", "marks", "boards", "solution")
     private val REFERENCE_KEYS = setOf("source", "page", "question_no", "note")
@@ -58,13 +58,19 @@ object CqImportParser {
             val file = (m["file"] as? String)?.trim().orEmpty()
             if (file.isNotEmpty()) needed[file] = (m["where"] as? String).orEmpty()
         }
-        val used = questions.flatMap { it.imageFiles }.map { it.lowercase() }.toSet()
-        needed.keys.filter { it.lowercase() !in used }.forEach {
+        val used = questions.flatMap { it.imageFiles + it.conceptImageFiles }.map { it.lowercase() }.toSet()
+        // A dropped concept already has its own warning; its pictures are not reported again as unused.
+        val mentioned = questions.flatMap { it.concept?.mentionedFiles.orEmpty() }.map { it.lowercase() }.toSet()
+        needed.keys.filter { it.lowercase() !in used && it.lowercase() !in mentioned }.forEach {
             fileIssues += warning("\"_images_needed\"-এ ছবি আছে কিন্তু কোনো প্রশ্ন সেটা ব্যবহার করে না: $it")
         }
         used.filter { u -> needed.isNotEmpty() && needed.keys.none { it.lowercase() == u } }.forEach {
             fileIssues += warning("ছবি ব্যবহার হয়েছে কিন্তু \"_images_needed\"-এ নেই: $it")
         }
+        questions.flatMap { q -> q.conceptImageFiles.map { FolderImageMatcher.key(it) }.distinct() }
+            .groupingBy { it }.eachCount().filter { it.value > 1 }.keys.forEach {
+                fileIssues += warning("একই কনসেপ্টের ছবির নাম একাধিক প্রশ্নে আছে: $it")
+            }
         return ImportParseResult.Success(ImportDocument(questions, fileIssues, aiNotes, needed))
     }
 
@@ -123,7 +129,11 @@ object CqImportParser {
         files.groupBy { it.lowercase() }.filter { it.value.size > 1 }.keys.forEach {
             issues += warning("একই ছবি একাধিক জায়গায় ব্যবহার হয়েছে: $it")
         }
-        return ImportQuestion(index, id, stimulus, subs, issues)
+        // Concept problems are WARNINGs only (plan §0: the question always comes first).
+        val concept = ConceptImportParser.parse(map["concept"], name)
+        concept.textWarnings.forEach { issues += warning(it) }
+        concept.concept?.issues?.forEach { issues += warning(it) }
+        return ImportQuestion(index, id, stimulus, subs, issues, concept.concept)
     }
 
     /** A second (or later) question with an id that is already used: every question with that id gets an ERROR (plan part 5). */

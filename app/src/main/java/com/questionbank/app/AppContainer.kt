@@ -108,13 +108,19 @@ class AppContainer(private val appContext: Context) {
         GlobalQuestionSearchUseCase(GlobalQuestionSearchRepositoryImpl(database))
     }
 
-    val typeCqQuestions: TypeCqQuestionRepository by lazy {
+    /** One instance serves both doors below, so the question list and the import see the same repository. */
+    private val typeCqQuestionsImpl: TypeCqQuestionRepositoryImpl by lazy {
         TypeCqQuestionRepositoryImpl(
             dao = database.typeCqQuestionDao(),
             beforeWrite = { database.forceFullSync() },
             ftsMatch = { topicId, match -> database.typeCqFtsMatch(topicId, match) },
         )
     }
+
+    val typeCqQuestions: TypeCqQuestionRepository by lazy { typeCqQuestionsImpl }
+
+    /** Plan ফ৪-ক: the folder import stores a Type CQ question and its concept through this door. */
+    val typeCqImportConceptSaver: com.questionbank.app.domain.cqimport.CqImportConceptSaver by lazy { typeCqQuestionsImpl }
 
     /** Scope-neutral ports are introduced in Part 1; existing navigation still uses its legacy ViewModels until Part 2. */
     val typeCqQuestionStore by lazy { TypeCqQuestionStoreAdapter(typeCqQuestions, typeCqData) }

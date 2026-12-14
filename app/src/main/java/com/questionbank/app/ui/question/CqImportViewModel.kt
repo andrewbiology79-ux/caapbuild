@@ -9,6 +9,8 @@ import com.questionbank.app.domain.cqimport.CqImportBoards
 import com.questionbank.app.domain.cqimport.NewBoard
 import com.questionbank.app.domain.cqimport.CqImportDuplicates
 import com.questionbank.app.domain.cqimport.CqImportFolder
+import com.questionbank.app.domain.cqimport.LegacyImportNotice
+import com.questionbank.app.domain.cqimport.CqImportConceptSaver
 import com.questionbank.app.domain.cqimport.CqImportSaver
 import com.questionbank.app.domain.cqimport.DuplicateKind
 import com.questionbank.app.domain.cqimport.ImportSaveReport
@@ -83,11 +85,14 @@ data class RemovedItem(val index: Int, val name: String)
  */
 class CqImportViewModel(
     private val repository: TypeCqQuestionRepository,
+    /** Plan ফ৪: stores a question together with its concept in one transaction (Type CQ: the repository; Chapter CQ: see AppNavHost). No default. */
+    private val conceptSaver: CqImportConceptSaver,
     /** The topic (Type CQ) or chapter (Chapter CQ, plan P4) the page was opened from (plan 1.4): every question is added there. */
     private val topicId: String,
     /** Imports one folder picture into the app's image store and returns its image id ([ImagePipeline.importImage] with sha256 reuse in the app). */
     private val importPicture: suspend (File) -> String = { error("ছবি আমদানির ব্যবস্থা দেওয়া হয়নি") },
-    private val folder: File = CqImportFolder.defaultFolder(),
+    /** The scope's own import folder ([CqImportFolder.folderFor]); no default, so Type and Chapter can never read the same one by accident (plan ফ১). */
+    private val folder: File,
     private val isReadable: (File) -> Boolean = { it.length() > 0L },
     private val io: CoroutineDispatcher = Dispatchers.IO,
     /** Plan P4: the failure text for a container that is gone (Type: topic, default; Chapter: "অধ্যায়টি আর পাওয়া যাচ্ছে না।"). */
@@ -103,6 +108,14 @@ class CqImportViewModel(
     }
 
     private val read = MutableStateFlow<Read>(Read.Idle)
+
+    /**
+     * Plan ফ১-খ: old JSON files, pictures or the old "Multi Create" folder lying directly in the parent of the scope folders (null = none).
+     * Only looked at, never moved or deleted; read again with every folder read, so it goes away once the person moved the files.
+     */
+    private val legacyNote = MutableStateFlow<String?>(null)
+    val legacyNotice: StateFlow<String?> = legacyNote
+
     private var chosenJson: String? = null
     private var job: Job? = null
 
@@ -263,7 +276,7 @@ class CqImportViewModel(
                     val file = ready.imageFiles[key] ?: error("ছবির ফাইল ফোল্ডারে পাওয়া যায়নি")
                     withContext(io) { importPicture(file) }
                 },
-                save = { input -> repository.saveGroup(input) },
+                conceptSaver = conceptSaver,
                 containerMissingText = containerMissingText,
             )
             var report: ImportSaveReport? = null
@@ -314,6 +327,7 @@ class CqImportViewModel(
         if (read.value is Read.Idle) read.value = Read.Loading
         job = viewModelScope.launch {
             val result = withContext(io) { CqImportFolder.load(folder, isReadable, jsonName, createIfMissing = true) }
+            legacyNote.value = withContext(io) { folder.parentFile?.let { LegacyImportNotice.messageFor(it) } }
             read.value = when (result) {
                 is FolderLoadResult.Problem -> Read.Problem(result.message)
                 is FolderLoadResult.ChooseJson -> Read.Choose(result.jsonNames)

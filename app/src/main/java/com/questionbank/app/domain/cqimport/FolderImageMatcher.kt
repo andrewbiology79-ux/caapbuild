@@ -10,6 +10,7 @@ import java.text.Normalizer
  * keyboard still matches); two folder files that match one JSON name = ERROR; the type must be png, jpg, jpeg or webp.
  * ERRORs go on the question that uses the picture (that question is not created); a folder picture no question uses is a
  * file-level WARNING.
+ * Concept pictures (plan ফ২) are judged apart: their problems are WARNINGs and only drop the concept.
  */
 object FolderImageMatcher {
     val SUPPORTED_EXTENSIONS: Set<String> = setOf("png", "jpg", "jpeg", "webp")
@@ -60,10 +61,33 @@ object FolderImageMatcher {
                     }
                 }
             }
-            if (extra.isEmpty()) q else q.copy(issues = q.issues + extra)
+            // Concept pictures: any problem drops the whole concept with a WARNING; the question stays as it is.
+            var concept = q.concept
+            val faults = ArrayList<String>()
+            val found = LinkedHashMap<String, String>()
+            for (file in q.conceptImageFiles.distinctBy { key(it) }) {
+                val k = key(file)
+                val matches = byKey[k].orEmpty()
+                when {
+                    !isImageName(file) -> faults += "ছবির ধরন সমর্থিত নয়: $file"
+                    matches.isEmpty() -> faults += "ছবি ফোল্ডারে নেই: $file"
+                    matches.size > 1 -> faults += "এই নামে একাধিক ছবি: ${matches.sorted().joinToString(", ")}"
+                    isReadable(matches.single()) -> found[k] = matches.single()
+                    else -> faults += "ছবির ফাইল নষ্ট বা পড়া যায় না: ${matches.single()}"
+                }
+            }
+            if (faults.isEmpty()) {
+                resolved.putAll(found)
+            } else {
+                val message = ConceptImportParser.droppedMessage(q.displayName, faults)
+                concept = concept?.copy(parts = emptyList(), issues = concept.issues + message)
+                extra += warn(message)
+            }
+            if (extra.isEmpty()) q else q.copy(issues = q.issues + extra, concept = concept)
         }
 
-        val usedKeys = document.questions.flatMap { it.imageFiles }.map { key(it) }.toSet()
+        val usedKeys = document.questions
+            .flatMap { it.imageFiles + it.concept?.mentionedFiles.orEmpty() }.map { key(it) }.toSet()
         val unused = byKey.filterKeys { it !in usedKeys }.values.flatten().sorted()
         val fileIssues = document.fileIssues +
             unused.map { warn("ফোল্ডারে ছবি আছে কিন্তু কোনো প্রশ্ন সেটা ব্যবহার করেনি: $it") }

@@ -1,5 +1,6 @@
 package com.questionbank.app.domain.cqimport
 
+import com.questionbank.app.domain.cq.CqScopeSpec
 import java.io.File
 import java.io.IOException
 
@@ -24,10 +25,17 @@ sealed interface FolderLoadResult {
  * the caller (the window of step 5), because that needs Android; here a folder that cannot be listed is reported as a problem.
  */
 object CqImportFolder {
-    /** The one place that holds the folder path (plan part 8), so it is easy to change later. */
+    /**
+     * The parent of the two import folders (plan part 8, plan ফ১). It is NOT an import folder itself any more: nothing is read from
+     * it directly. Use [folderFor] to get the folder of one scope.
+     */
     const val DEFAULT_PATH = "/storage/emulated/0/Download/00. QB Collection SQL/00. Create QA"
 
-    fun defaultFolder(): File = File(DEFAULT_PATH)
+    /**
+     * The folder one scope reads: `<root>/Type CQ` or `<root>/Chapter CQ` (plan ফ১). The two never share a file, so a picture
+     * with the same name in both folders stays two independent pictures. Multi Create lives inside the Type CQ folder.
+     */
+    fun folderFor(scope: CqScopeSpec, root: File = File(DEFAULT_PATH)): File = File(root, scope.importFolderName)
 
     /**
      * @param isReadable decides whether a matched picture is a good image file (the Android window passes a bounds-only decode);
@@ -36,7 +44,7 @@ object CqImportFolder {
      *   and no name the result is [FolderLoadResult.ChooseJson]).
      */
     fun load(
-        folder: File = defaultFolder(),
+        folder: File,
         isReadable: (File) -> Boolean = { it.length() > 0L },
         jsonName: String? = null,
         createIfMissing: Boolean = false,

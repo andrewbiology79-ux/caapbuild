@@ -1,3 +1,31 @@
+## Latest source delivery - 0.2.164 (step ফ৪-ক-১: Type CQ folder import stores the concept with the question)
+
+The question and its concept are written by ONE database transaction; any concept problem leaves the concept out whole and the question is still added. Chapter CQ is unchanged (it reports the concept as left out until ফ৪-খ). Plan: `Concept_Folder_Import_Plan_v10.txt`. CI and instrumented not run for this version yet.
+
+## Previous source delivery - 0.2.163 (fix of the androidTest compile error of step ফ৩)
+
+One test call fixed; app behaviour unchanged. Plan: `Concept_Folder_Import_Plan_v9.txt`.
+
+## Previous source delivery - 0.2.162 (step ফ৩: concept shown in the import preview)
+
+Concepts are shown but not yet saved (ফ৪). Plan then: v8. Not compiled or run here.
+
+## Previous source delivery - 0.2.161 (step ফ২: "concept" in the import JSON)
+
+The importer reads and checks `concept` but does not yet show (ফ৩) or save (ফ৪) it. Plan then: v7. Not compiled or run here.
+
+## Previous source delivery - 0.2.160 (fix of the one failed JVM test of step ফ১-খ)
+
+Version 0.2.159 passed the instrumented run; its CI run failed on one wrong assertion in `LegacyImportNoticeTest` (the folder name "00. Create QA" has ASCII digits). Only that test changed, plus the version. Plan then: v6. CI not run for this version yet.
+
+## Previous source delivery - 0.2.159 (folder import, step ফ১-খ: message about old files in "00. Create QA")
+
+If an old version of the app left `.json` files, pictures or the old "Multi Create" folder directly in `00. Create QA`, the import windows (Type CQ, Chapter CQ and Multi Create) now show a slim message asking you to move them into `Type CQ` or `Chapter CQ`. The app only looks: it moves and deletes nothing, and the message goes away after you move the files and refresh. Plan then: v5 (the concept part of the import starts at step ফ২). Not compiled or run here (no Gradle or Kotlin compiler); the five static gates pass.
+
+## Earlier delivery - 0.2.158
+
+"ফোল্ডার থেকে প্রশ্ন তৈরি" now reads `00. Create QA/Type CQ` (single import) and `00. Create QA/Chapter CQ` (Chapter import); "Multi Create" is inside `Type CQ`. Files still sitting directly in `00. Create QA` are no longer read: move them by hand (the app moves and deletes nothing; a message about this comes in part ফ১-খ). Plan: `Concept_Folder_Import_Plan_v4.txt` (the concept part of the import starts at step ফ২). Not compiled or run here (no Gradle or Kotlin compiler); the five static gates pass.
+
 ## Latest source delivery - 0.2.150 (concept feature, step C5-খ revised: the Profile concept window shows a whole level)
 
 The filter is now one horizontally scrolling line, and nothing has to be chosen first: the window lists every concept of the chosen side (Chapter CQ or Type CQ) and each choice of subject, chapter, topic or category narrows it. Not compiled or run here (no Gradle); CI is the check.

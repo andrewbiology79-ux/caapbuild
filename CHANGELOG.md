@@ -1,3 +1,68 @@
+## v0.2.164 (versionCode 169) - concept in folder import, step ফ৪-ক-১: Type CQ saves the concept with the question (plan v10)
+
+- Owner reported 0.2.163: CI and instrumented both successful (step ফ৩, preview).
+- New narrow door `CqImportConceptSaver` (`domain/cqimport/CqImportConceptSaver.kt`): stores a question and, in the same Room transaction, its concept. `TypeCqQuestionRepositoryImpl` implements it; `TypeCqQuestionRepository` and `CqQuestionEditorStore` are untouched.
+- `TypeCqQuestionDao`: the body of `insertGroup` is now `insertGroupInternal(soft)`. `insertGroup` (strict, card copy, same behaviour as before) and the new `insertGroupForImport` (soft) are thin doors over it. The soft door checks the concept BEFORE the first write (`ImportConceptCheck`: part types, text/picture exclusive, pictures exist, a card owner exists) and leaves a refused concept out whole, with the reason; the card is still written. A concept that passed the check but fails its read-back throws, and the whole card rolls back.
+- `CqImportSaver`: new required parameter `conceptSaver` (replaces `save`). Concept pictures are imported after the question's own; one failed picture drops the whole concept, never the question. If storing question + concept fails as a whole, the question is tried ONCE more without the concept (nothing of the first try is stored, so it cannot be added twice).
+- `ImportItemOutcome.Added` carries the concept result (`None` / `Written` / `Skipped(reason)`); `ImportSaveReport.conceptsWritten` / `conceptsSkipped`.
+- Wiring: Type single import and Multi import use `AppContainer.typeCqImportConceptSaver`. Chapter CQ uses `PlainCqImportConceptSaver` until ফ৪-খ: a concept is not stored and not even its pictures are imported; the report says why. Chapter behaviour for the question is unchanged.
+- Existing tests: the saver construction changed in seven test files (`save =` became `conceptSaver = PlainCqImportConceptSaver(save = ...)`); their assertions are unchanged.
+- New tests: JVM `CqImportConceptSaverTest` (12), instrumented `TypeCqConceptImportSaveTest` (7).
+- NOT YET (ফ৪-ক-২): report/screen wording for the concept, the "question is always added" matrix, the golden concept test, Multi instrumented test. CI and instrumented NOT RUN (no Gradle or Kotlin compiler here).
+
+## v0.2.163 (versionCode 168) - fix of the androidTest compile error of step ফ৩ (plan v9)
+
+- 0.2.162: CI run 19 and the instrumented run failed at `compileDebugAndroidTestKotlin`: `ImportConceptRowTest` called `QuestionBankTheme` without `darkTheme` and `textSize`. No instrumented test ran. JVM tests: 941, 0 failed.
+- Only that test call changed, plus the version and `AppSourceInfo`. CI and instrumented NOT RUN for this ZIP.
+
+## v0.2.162 (versionCode 167) - concept in folder import, step ফ৩: preview (plan v8)
+
+- Owner reported 0.2.161: CI and instrumented both successful.
+- Every preview question (Type, Chapter, Multi) has a concept line: closed it lists the headings, a tap opens text and folder pictures; "কনসেপ্ট নেই" / "কনসেপ্ট ছাড়া যোগ হবে" otherwise. The summary counts dropped concepts.
+- Several blocks without a stimulus: the concept is dropped with a warning (no single card for it).
+- "যুক্ত করুন" never depends on the concept. NOT SAVED yet (ফ৪); the line says so.
+- Tests: new JVM `CqImportConceptPreviewTest` (4), instrumented `ImportConceptRowTest` (3). CI NOT RUN (no Gradle or Kotlin compiler here).
+
+## v0.2.161 (versionCode 166) - concept in folder import, step ফ২: parser, model, picture check (plan v7)
+
+- The JSON question may now carry `"concept"`: a list of `{"heading"}`, `{"text"}` or `{"image"}` parts. New `domain/cqimport/ConceptImportParser.kt`; `ImportQuestion.concept` (default null).
+- A concept problem is only ever a WARNING and drops the whole concept; the question is still created. Question pictures block the question as before; concept pictures are checked apart.
+- `_images_needed` and the unused-picture check know concept pictures; one concept picture name in two questions is a file warning.
+- NOT YET: no preview of the concept (ফ৩) and it is NOT SAVED (ফ৪). No screen code, schema or AI instruction change.
+- Tests: new JVM `CqImportConceptParseTest` (8). CI NOT RUN (no Gradle or Kotlin compiler here). CI result of 0.2.160 was not reported when this step was made.
+
+## v0.2.160 (versionCode 165) - fix of the one failed JVM test of step ফ১-খ (plan v6)
+
+- Owner's results for 0.2.159: instrumented successful (471 tests, 0 failures, 0 skipped); CI run 17 failed: 929 JVM tests, 1 failed (`LegacyImportNoticeTest.theMessageNamesWhatLiesThereInBengaliDigits`).
+- Cause: a wrong assertion. It expected no ASCII digit anywhere in the message, but the message names the real folder "00. Create QA". The test now requires that exact name and checks for ASCII digits only outside it.
+- No behaviour change: the only app-code edits are the version and `AppSourceInfo` (ZIP name, PLAN_TEXT = `Concept_Folder_Import_Plan_v6.txt`; v5 removed from the root).
+- CI NOT RUN for this ZIP (no Gradle or Kotlin compiler here).
+
+## v0.2.159 (versionCode 164) - folder import, step ফ১-খ: message about old files left in "00. Create QA" (plan v5)
+
+- Previous ZIP (ফ১-ক, 0.2.158): owner reported CI and instrumented both successful (run numbers and test counts not given). So step ফ১ is complete with this ZIP.
+- New `domain/cqimport/LegacyImportNotice.kt` (pure `java.io.File`): `scan(root)` counts what an old app version left DIRECTLY in `00. Create QA`: `.json` files, picture files (png, jpg, jpeg, webp, gif, bmp) and a folder named "Multi Create" (any letter case). `message(found)` gives the Bengali text: "আগের ফাইল/ফোল্ডার নতুন ফোল্ডারে (Type CQ বা Chapter CQ) সরান। ... পড়ে আছে: ২টি JSON ফাইল, ১২টি ছবি, পুরোনো "Multi Create" ফোল্ডার। এগুলো এখন আর পড়া হয় না। অ্যাপ কিছু সরায় বা মোছে না।" Only the kinds that are present are named; the digits are Bengali.
+- Not counted (the person's own things): hidden names (".nomedia"), other files (PDF, txt), other folders, and the two scope folders with everything inside them. A root that is missing or cannot be listed gives no message.
+- It only looks: nothing is moved, copied, renamed, written or deleted. The folder names come from `CqScopeSpec` and `MultiImportNames` (not spelled again).
+- `CqImportViewModel` and `CqMultiImportViewModel` expose `legacyNotice` (StateFlow<String?>), computed from the PARENT of their scope folder on every folder read, so the message disappears after the person moves the files and refreshes. New `ui/question/LegacyImportNoticeBar.kt` shows it as a slim bar above the page in `CqImportPreviewScreen` (Type and Chapter) and under the folder buttons in `CqMultiImportScreen`, in every page state (also "no JSON" and errors), only when the all-files permission is given. It does not block anything and has no button.
+- Behaviour that stays: the old files are still not read (ফ১-ক); the app still only creates empty scope folders.
+- Tests: new JVM `LegacyImportNoticeTest` (11: empty root, missing root, scope folders never counted also in another letter case, JSON and pictures counted, old Multi Create found in any letter case, the person's own files and hidden names ignored, Bengali message text and digits, only present kinds named, nothing moved or deleted and the same answer twice, message gone after the files are moved by hand). Gate `scripts/check_import_scope_folders.py` rule 5: the notice code has no delete/rename/copy/move/write/mkdir call, takes folder names from the spec, both view models scan the parent folder, both screens show the bar; checked with a planted `delete()`: the gate fails.
+- No schema change (Room stays 4), no backup change, no concept code yet (the concept part starts at step ফ২).
+- `AppSourceInfo`: ZIP `QuestionBank_v0_2_159_Import_Folders_F1b.zip`, PLAN_TEXT = `Concept_Folder_Import_Plan_v5.txt` (v4 removed from the root). CI NOT RUN for this ZIP (no Gradle or Kotlin compiler here); the five static gates pass.
+
+## v0.2.158 (versionCode 163) - folder import, step ফ১-ক: separate "Type CQ" and "Chapter CQ" folders (plan v4)
+
+- Base: the delivered ZIP `QuestionBank_v0_2_157_Category_Colors.zip` (its code and CHANGELOG still said 0.2.150 / versionCode 155; versionCode 163 is higher than both numbers, so the APK installs over either). Owner's CI and instrumented results for that ZIP were not given.
+- Step ফ১ of the plan is split in two. This ZIP is part ক (the folders and their wiring). Part খ (the "old files are still in 00. Create QA" message) comes next. Nothing in the concept feature is started yet.
+- `CqScopeSpec.importFolderName`: "Type CQ" / "Chapter CQ" (the only place the names are written).
+- `CqImportFolder.folderFor(scope)` = `00. Create QA/<scope folder>`. `DEFAULT_PATH` stays as the parent only. `defaultFolder()` is removed; the `folder` / `base` parameters of `CqImportFolder.load`, `CqMultiImportFolder` (all four functions), `CqImportViewModel` and `CqMultiImportViewModel` have no default any more, so the compiler stops anyone from reading a folder without naming its scope.
+- `AppNavHost`: Type single import = Type CQ folder; Multi Create base = Type CQ folder (so "Multi Create" is now `Type CQ/Multi Create/...`); Chapter import = Chapter CQ folder. The app still only makes empty folders (the existing `createIfMissing`); it moves and deletes nothing.
+- Behaviour change to expect on the phone: files that were directly in `00. Create QA` (and the old `Multi Create` folder) are no longer read. Move them into `Type CQ` (or `Chapter CQ`) by hand. Part খ will show a message about this.
+- Tests: updated `CqImportFolderTest` (path test); new JVM `CqImportScopeFoldersTest` (10: names, paths, one scope never sees the other's file or picture, same file name in both folders, the Multi Create sub-folder is not read as an import folder, Multi Create inside Type CQ, only the asked folder is created, root files untouched and unread). New gate `scripts/check_import_scope_folders.py`, added to the blocking static gates of `android-build.yml`.
+- No schema change (Room stays 4), no backup change.
+- `AppSourceInfo`: ZIP `QuestionBank_v0_2_158_Import_Folders_F1a.zip`, PLAN_TEXT = `Concept_Folder_Import_Plan_v4.txt` (v3 removed from the root). CI NOT RUN for this ZIP (no Gradle or Kotlin compiler here); the static gates were run and pass.
+
+
 ## v0.2.150 (versionCode 155) - concept feature, step C5-খ revised: the Profile concept window shows a whole level at once (plan v27)
 - Owner's request on 0.2.149: (1) the filter options must sit in ONE line, left to right, scrollable; (2) nothing has to be chosen first: with Type CQ selected the window shows every Type CQ concept, and each further choice only narrows the list.
 - The dropdowns (side, subject, chapter, topic for Type CQ, category) are one horizontally scrolling row of fixed-width fields. Subject, chapter and topic have a first item "সব বিষয় / সব অধ্যায় / সব টপিক" that clears that choice (and the ones below). Chapter stays disabled until a subject is chosen, topic until a chapter is chosen.

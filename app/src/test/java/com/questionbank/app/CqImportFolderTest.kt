@@ -1,5 +1,6 @@
 package com.questionbank.app
 
+import com.questionbank.app.domain.cq.CqScopeSpec
 import com.questionbank.app.domain.cqimport.CqImportFolder
 import com.questionbank.app.domain.cqimport.FolderImageMatcher
 import com.questionbank.app.domain.cqimport.FolderLoadResult
@@ -22,9 +23,10 @@ class CqImportFolderTest {
         return (r as FolderLoadResult.Problem).message
     }
 
-    @Test fun theDefaultFolderPathIsKeptInOnePlace() {
+    @Test fun theRootFolderPathIsKeptInOnePlaceAndTheScopeFoldersSitInsideIt() {
         assertEquals("/storage/emulated/0/Download/00. QB Collection SQL/00. Create QA", CqImportFolder.DEFAULT_PATH)
-        assertEquals(CqImportFolder.DEFAULT_PATH, CqImportFolder.defaultFolder().path)
+        assertEquals(CqImportFolder.DEFAULT_PATH + "/Type CQ", CqImportFolder.folderFor(CqScopeSpec.TYPE).path)
+        assertEquals(CqImportFolder.DEFAULT_PATH + "/Chapter CQ", CqImportFolder.folderFor(CqScopeSpec.CHAPTER).path)
     }
 
     @Test fun aMissingFolderIsReportedWithThePathSearched() {

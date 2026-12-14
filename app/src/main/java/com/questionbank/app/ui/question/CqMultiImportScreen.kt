@@ -1,5 +1,6 @@
 package com.questionbank.app.ui.question
 
+import com.questionbank.app.domain.cqimport.CqImportDraftAdapter
 import com.questionbank.app.media.ImageScope
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
@@ -77,6 +78,7 @@ fun CqMultiImportScreen(
     val context = LocalContext.current
     val state by viewModel.state.collectAsState()
     val folderMessage by viewModel.folderMessage.collectAsState()
+    val legacyNotice by viewModel.legacyNotice.collectAsState()
 
     // Coming back from the Settings screen (or the file manager) reads the folders once if nothing is shown yet; a page that is shown stays until "রিফ্রেশ".
     var resumeTick by remember { mutableIntStateOf(0) }
@@ -98,6 +100,7 @@ fun CqMultiImportScreen(
         Column(Modifier.fillMaxSize().padding(innerPadding)) {
             if (hasAccess) {
                 FolderBar(folderMessage, busy = saving, onCreate = viewModel::createFolders, onRefresh = viewModel::refresh)
+                legacyNotice?.let { LegacyImportNoticeBar(it) }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
@@ -367,6 +370,11 @@ private fun MultiPreviewItemBlock(
                 boards = boards,
                 imagePipeline = imagePipeline,
                 imageScope = ImageScope.TYPE_CQ, // multi-topic import exists only in Type CQ
+            )
+        }
+        ImportConceptRow(item.concept, item.canAdd) { file ->
+            MediaFullWidthImage(
+                imagePipeline, CqImportDraftAdapter.pendingImageId(file), ImageScope.TYPE_CQ, description = "কনসেপ্টের ছবি",
             )
         }
         item.errors.forEach { MultiIssueLine(true, it) }

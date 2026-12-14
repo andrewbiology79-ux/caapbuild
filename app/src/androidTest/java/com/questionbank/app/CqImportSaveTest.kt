@@ -14,6 +14,7 @@ import com.questionbank.app.domain.cqimport.BoardResolution
 import com.questionbank.app.domain.cqimport.CqImportDuplicates
 import com.questionbank.app.domain.cqimport.CqImportPreview
 import com.questionbank.app.domain.cqimport.CqImportSaver
+import com.questionbank.app.domain.cqimport.PlainCqImportConceptSaver
 import com.questionbank.app.domain.cqimport.DuplicateKind
 import com.questionbank.app.domain.cqimport.FolderImageMatcher
 import com.questionbank.app.domain.cqimport.ImagePlacement
@@ -113,7 +114,7 @@ class CqImportSaveTest {
             val file = files[key] ?: error("ছবি নেই: $key")
             pipeline.importImage(Uri.fromFile(file), ImageScope.TYPE_CQ, reuseSameDigest = true)
         },
-        save = { repo.saveGroup(it) },
+        conceptSaver = PlainCqImportConceptSaver(save = { repo.saveGroup(it) }),
     )
 
     private fun files(vararg f: File): Map<String, File> = f.associateBy { FolderImageMatcher.key(it.name) }

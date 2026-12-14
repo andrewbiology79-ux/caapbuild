@@ -750,7 +750,7 @@ abstract class TypeCqQuestionDao {
     @Query("SELECT COUNT(*) FROM type_cq_concept_parts WHERE concept_id = :conceptId")
     abstract suspend fun conceptPartCount(conceptId: String): Int
 
-    /** Returns false (and writes nothing) when the topic no longer exists. */
+    /** Returns false (and writes nothing) when the topic no longer exists. The concept of a card copy is strict: an unacceptable one throws and rolls the card back. */
     @Transaction
     open suspend fun insertGroup(
         topicId: String,
@@ -766,19 +766,70 @@ abstract class TypeCqQuestionDao {
         stimulusImageRows: List<NewStimulusImageRow> = emptyList(),
         stimulusCategoryIds: List<String> = emptyList(),
         conceptCopy: NewConceptCopy? = null,
-    ): Boolean {
-        if (topicId.isBlank() || countTopic(topicId) == 0) return false
-        if (items.map { it.label }.distinct().size != items.size) return false
-        if (items.any { activeQuestionTypeExists(it.typeId) == 0 }) return false
-        if (items.any { item -> item.categoryIds.any(String::isBlank) || item.categoryIds.distinct().size != item.categoryIds.size || item.categoryIds.any { activeCategory(it) == 0 } }) return false
-        if (stimulusId == null && (stimulusImageRows.isNotEmpty() || stimulusCategoryIds.isNotEmpty())) return false
-        if (stimulusCategoryIds.any(String::isBlank) || stimulusCategoryIds.distinct().size != stimulusCategoryIds.size || stimulusCategoryIds.any { categoryExists(it) == 0 }) return false
-        if (stimulusImageRows.any { it.imageId.isBlank() || it.placement !in setOf("TOP", "BOTTOM") || imageExistsForQuestion(it.imageId) == 0 }) return false
+    ): Boolean = insertGroupInternal(
+        topicId, stimulusId, stimulusText, referenceText, stimulusRating, stimulusTags, items, now, draftKey, editorDraftKey,
+        stimulusImageRows, stimulusCategoryIds, conceptCopy, soft = false,
+    ) is GroupInsertResult.Written
+
+    /**
+     * Plan ফ৪: the "soft" door for the folder import. Same card writes and read-back checks as [insertGroup]; the difference is the
+     * concept: it is checked first ([ImportConceptCheck]) and an unacceptable one is left out whole, with the reason, while the card is
+     * still written. A concept that passed the check but fails its read-back throws (serious database trouble): the whole card rolls back.
+     */
+    @Transaction
+    open suspend fun insertGroupForImport(
+        topicId: String,
+        stimulusId: String?,
+        stimulusText: String,
+        referenceText: String,
+        stimulusRating: Int?,
+        stimulusTags: List<NewTagRow>,
+        items: List<NewQuestionRow>,
+        now: Long,
+        draftKey: String,
+        editorDraftKey: String? = null,
+        stimulusImageRows: List<NewStimulusImageRow> = emptyList(),
+        stimulusCategoryIds: List<String> = emptyList(),
+        conceptCopy: NewConceptCopy? = null,
+    ): GroupInsertResult = insertGroupInternal(
+        topicId, stimulusId, stimulusText, referenceText, stimulusRating, stimulusTags, items, now, draftKey, editorDraftKey,
+        stimulusImageRows, stimulusCategoryIds, conceptCopy, soft = true,
+    )
+
+    /** Not a DAO query: runs inside the transaction of the public door that called it. */
+    protected open suspend fun insertGroupInternal(
+        topicId: String,
+        stimulusId: String?,
+        stimulusText: String,
+        referenceText: String,
+        stimulusRating: Int?,
+        stimulusTags: List<NewTagRow>,
+        items: List<NewQuestionRow>,
+        now: Long,
+        draftKey: String,
+        editorDraftKey: String? = null,
+        stimulusImageRows: List<NewStimulusImageRow> = emptyList(),
+        stimulusCategoryIds: List<String> = emptyList(),
+        conceptCopy: NewConceptCopy? = null,
+        soft: Boolean,
+    ): GroupInsertResult {
+        if (topicId.isBlank() || countTopic(topicId) == 0) return GroupInsertResult.NotWritten
+        // Plan ফ৪: the import door judges the concept BEFORE the first write; a refused concept is left out whole and the card is still written.
+        val conceptSkipped: String? = if (soft && conceptCopy != null && conceptCopy.parts.isNotEmpty()) {
+            ImportConceptCheck.refusal(conceptCopy, hasOwner = stimulusId != null || items.size == 1) { imageExistsForQuestion(it) > 0 }
+        } else null
+        val conceptToWrite = if (conceptSkipped == null) conceptCopy?.takeIf { it.parts.isNotEmpty() } else null
+        if (items.map { it.label }.distinct().size != items.size) return GroupInsertResult.NotWritten
+        if (items.any { activeQuestionTypeExists(it.typeId) == 0 }) return GroupInsertResult.NotWritten
+        if (items.any { item -> item.categoryIds.any(String::isBlank) || item.categoryIds.distinct().size != item.categoryIds.size || item.categoryIds.any { activeCategory(it) == 0 } }) return GroupInsertResult.NotWritten
+        if (stimulusId == null && (stimulusImageRows.isNotEmpty() || stimulusCategoryIds.isNotEmpty())) return GroupInsertResult.NotWritten
+        if (stimulusCategoryIds.any(String::isBlank) || stimulusCategoryIds.distinct().size != stimulusCategoryIds.size || stimulusCategoryIds.any { categoryExists(it) == 0 }) return GroupInsertResult.NotWritten
+        if (stimulusImageRows.any { it.imageId.isBlank() || it.placement !in setOf("TOP", "BOTTOM") || imageExistsForQuestion(it.imageId) == 0 }) return GroupInsertResult.NotWritten
         if (items.any { item -> item.orderedSolutionParts.any { part ->
                 part.partType !in setOf("TEXT", "IMAGE") ||
                     (part.partType == "TEXT" && (part.textContent == null || part.imageId != null)) ||
                     (part.partType == "IMAGE" && (part.imageId.isNullOrBlank() || part.textContent != null || (part.imageId?.let { imageExistsForQuestion(it) } ?: 0) == 0))
-            } }) return false
+            } }) return GroupInsertResult.NotWritten
         if (stimulusId != null) {
             insertStimulus(TypeCqStimuliEntity(stimulusId, topicId, stimulusText, stimulusRating?.toLong(), referenceText, now, now))
             writeStimulusTags(stimulusId, stimulusTags)
@@ -878,20 +929,20 @@ abstract class TypeCqQuestionDao {
         check(questionsMatch && solutionsMatch && stimulusMatch && boardsMatch && categoriesMatch && stimulusCategoriesMatch && stimulusImagesMatch) {
             "Type_CQ insert read-back mismatch; transaction rolled back"
         }
-        if (conceptCopy != null && conceptCopy.parts.isNotEmpty()) {
+        if (conceptToWrite != null) {
             // The concept belongs to the card: the stimulus, or the one stand-alone question. Any failure here throws and
             // rolls back the whole card, so a copy never exists without its concept.
             val ownerQuestionId = if (stimulusId == null) items.singleOrNull()?.id else null
             check(stimulusId != null || ownerQuestionId != null) { "Type_CQ concept copy needs a stimulus or one question" }
-            insertCopiedConcept(TypeCqConceptsEntity(conceptCopy.conceptId, stimulusId, ownerQuestionId, conceptCopy.categoryId, now, now))
-            insertCopiedConceptParts(conceptCopy.parts.mapIndexed { index, part ->
-                TypeCqConceptPartsEntity(part.partId, conceptCopy.conceptId, index.toLong(), part.partType, part.textContent, part.imageId, now)
+            insertCopiedConcept(TypeCqConceptsEntity(conceptToWrite.conceptId, stimulusId, ownerQuestionId, conceptToWrite.categoryId, now, now))
+            insertCopiedConceptParts(conceptToWrite.parts.mapIndexed { index, part ->
+                TypeCqConceptPartsEntity(part.partId, conceptToWrite.conceptId, index.toLong(), part.partType, part.textContent, part.imageId, now)
             })
-            check(conceptPartCount(conceptCopy.conceptId) == conceptCopy.parts.size) { "Type_CQ concept copy read-back mismatch; transaction rolled back" }
+            check(conceptPartCount(conceptToWrite.conceptId) == conceptToWrite.parts.size) { "Type_CQ concept copy read-back mismatch; transaction rolled back" }
         }
         deleteMeta(draftKey)
         editorDraftKey?.let { deleteMeta(it) }
-        return true
+        return GroupInsertResult.Written(conceptToWrite?.parts?.size ?: 0, conceptSkipped)
     }
     /**
      * Changes an existing group in ONE transaction (v0.2.28). Returns false, having written nothing, when the topic, the stimulus

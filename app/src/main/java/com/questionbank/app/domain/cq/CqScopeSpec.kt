@@ -7,6 +7,8 @@ import com.questionbank.app.media.ImageScope
 /** Immutable rules that describe the differences between the two CQ containers. */
 data class CqScopeSpec(
     val scopeId: String,
+    /** Plan ফ১: the folder inside "00. Create QA" this scope's folder-import reads (the only place the names live). */
+    val importFolderName: String,
     val imageScope: ImageScope,
     val draftOwnerType: String,
     val editorScope: EditorScope,
@@ -21,6 +23,7 @@ data class CqScopeSpec(
         require(draftOwnerType == scopeId)
         require((scopeId == "type_cq") == (editorScope == EditorScope.TYPE_CQ))
         require((scopeId == "type_cq") == (imageScope == ImageScope.TYPE_CQ))
+        require(importFolderName.isNotBlank() && '/' !in importFolderName && '\\' !in importFolderName)
     }
 
     /** Type CQ's legacy new-draft owner is the topic id; Chapter CQ namespaces it as new:<chapterId>. */
@@ -52,8 +55,12 @@ data class CqScopeSpec(
         const val TYPE_CQ = "type_cq"
         const val CHAPTER_CQ = "chapter_cq"
 
+        const val TYPE_IMPORT_FOLDER = "Type CQ"
+        const val CHAPTER_IMPORT_FOLDER = "Chapter CQ"
+
         val TYPE = CqScopeSpec(
             scopeId = TYPE_CQ,
+            importFolderName = TYPE_IMPORT_FOLDER,
             imageScope = ImageScope.TYPE_CQ,
             draftOwnerType = TYPE_CQ,
             editorScope = EditorScope.TYPE_CQ,
@@ -66,6 +73,7 @@ data class CqScopeSpec(
 
         val CHAPTER = CqScopeSpec(
             scopeId = CHAPTER_CQ,
+            importFolderName = CHAPTER_IMPORT_FOLDER,
             imageScope = ImageScope.CHAPTER_CQ,
             draftOwnerType = CHAPTER_CQ,
             editorScope = EditorScope.CHAPTER_CQ,

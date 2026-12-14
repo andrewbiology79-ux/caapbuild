@@ -100,24 +100,25 @@ data class MultiCreateResult(
 
 /**
  * The multi-topic import's folders (java.io.File only, so a JVM test can use a temporary folder):
- * `<base>/Multi Create/<chapter name>/<topic name>/` holds one JSON and its pictures per topic.
+ * `<base>/Multi Create/<chapter name>/<topic name>/` holds one JSON and its pictures per topic; [base] is the Type CQ folder
+ * (`CqImportFolder.folderFor(CqScopeSpec.TYPE)`, plan ফ১) and has no default, so a caller must say which scope's folder it means.
  * The all-files permission is checked by the caller (the window), like in [CqImportFolder].
  * The current "ফোল্ডার থেকে প্রশ্ন" ([CqImportFolder]) is used for every topic folder and is not changed.
  */
 object CqMultiImportFolder {
-    fun rootFolder(base: File = CqImportFolder.defaultFolder()): File = File(base, MultiImportNames.ROOT_FOLDER_NAME)
+    fun rootFolder(base: File): File = File(base, MultiImportNames.ROOT_FOLDER_NAME)
 
-    fun chapterFolder(chapterName: String, base: File = CqImportFolder.defaultFolder()): File =
+    fun chapterFolder(chapterName: String, base: File): File =
         File(rootFolder(base), MultiImportNames.safeName(chapterName))
 
     /** Every topic with the folder it reads from, in the order of the topic list. */
-    fun topicFolders(chapter: MultiChapter, base: File = CqImportFolder.defaultFolder()): List<Pair<MultiTopic, File>> {
+    fun topicFolders(chapter: MultiChapter, base: File): List<Pair<MultiTopic, File>> {
         val parent = chapterFolder(chapter.name, base)
         return chapter.topics.zip(MultiImportNames.folderNames(chapter.topics)).map { (topic, name) -> topic to File(parent, name) }
     }
 
     /** Makes "Multi Create / অধ্যায় / টপিক" for every topic. A folder that is already there is left as it is (nothing inside it is ever touched). */
-    fun createFolders(chapter: MultiChapter, base: File = CqImportFolder.defaultFolder()): MultiCreateResult {
+    fun createFolders(chapter: MultiChapter, base: File): MultiCreateResult {
         val parent = chapterFolder(chapter.name, base)
         var created = 0
         var existed = 0
@@ -142,7 +143,7 @@ object CqMultiImportFolder {
      */
     fun load(
         chapter: MultiChapter,
-        base: File = CqImportFolder.defaultFolder(),
+        base: File,
         isReadable: (File) -> Boolean = { it.length() > 0L },
     ): MultiLoadResult {
         if (chapter.topics.isEmpty()) return MultiLoadResult.Problem("এই অধ্যায়ে কোনো টপিক নেই। আগে টপিক যোগ করুন।")

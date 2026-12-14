@@ -106,6 +106,7 @@ import com.questionbank.app.ui.question.CqImportViewModel
 import com.questionbank.app.ui.question.CqMultiImportScreen
 import com.questionbank.app.ui.question.CqMultiImportViewModel
 import com.questionbank.app.ui.question.MultiPageState
+import com.questionbank.app.domain.cqimport.CqImportFolder
 import com.questionbank.app.domain.cqimport.MultiChapter
 import com.questionbank.app.domain.cqimport.MultiTopic
 import com.questionbank.app.ui.question.ImportEditSession
@@ -602,7 +603,9 @@ fun AppNavHost() {
                         factory = CqImportViewModel.factory {
                             CqImportViewModel(
                                 repository = questionRepo,
+                                conceptSaver = container.typeCqImportConceptSaver,
                                 topicId = topicId,
+                                folder = CqImportFolder.folderFor(CqScopeSpec.TYPE),
                                 // Step 7-2: a folder picture goes through the normal image import; the same picture (same sha256) is stored once.
                                 importPicture = { file ->
                                     container.imagePipeline.importImage(
@@ -683,6 +686,8 @@ fun AppNavHost() {
                         factory = CqMultiImportViewModel.factory {
                             CqMultiImportViewModel(
                                 repository = questionRepo,
+                                conceptSaver = container.typeCqImportConceptSaver,
+                                base = CqImportFolder.folderFor(CqScopeSpec.TYPE),
                                 // Read again at every refresh, so a topic added (or renamed) later is found.
                                 chapterInfo = {
                                     val path = repo.observeChapterPath(chapterId).first()
@@ -1184,6 +1189,12 @@ fun AppNavHost() {
                             CqImportViewModel(
                                 repository = repository,
                                 topicId = chapterId,
+                                // Chapter CQ stores no concept from the folder until plan ফ৪-খ; a concept in the file is reported as left out.
+                                conceptSaver = com.questionbank.app.domain.cqimport.PlainCqImportConceptSaver(
+                                    save = { input -> repository.saveGroup(input) },
+                                    reason = "Chapter CQ-তে ফোল্ডার থেকে কনসেপ্ট সংরক্ষণ এখনো চালু হয়নি।",
+                                ),
+                                folder = CqImportFolder.folderFor(CqScopeSpec.CHAPTER),
                                 // A folder picture goes through the normal image import into the CHAPTER namespace; the same picture (same sha256) is stored once.
                                 importPicture = { file ->
                                     container.imagePipeline.importImage(

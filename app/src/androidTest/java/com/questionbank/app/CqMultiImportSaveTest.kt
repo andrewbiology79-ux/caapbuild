@@ -13,6 +13,7 @@ import com.questionbank.app.data.repository.TypeCqQuestionRepositoryImpl
 import com.questionbank.app.domain.cqimport.CqMultiImportFolder
 import com.questionbank.app.domain.cqimport.CqMultiImportPreview
 import com.questionbank.app.domain.cqimport.CqMultiImportSaver
+import com.questionbank.app.domain.cqimport.PlainCqImportConceptSaver
 import com.questionbank.app.domain.cqimport.DuplicateKind
 import com.questionbank.app.domain.cqimport.MultiChapter
 import com.questionbank.app.domain.cqimport.MultiChoices
@@ -116,7 +117,7 @@ class CqMultiImportSaveTest {
                 val file = files[topicId]?.get(key) ?: error("ছবি নেই: $topicId/$key")
                 pipeline.importImage(Uri.fromFile(file), ImageScope.TYPE_CQ, reuseSameDigest = true)
             },
-            save = { repo.saveGroup(it) },
+            conceptSaver = PlainCqImportConceptSaver(save = { repo.saveGroup(it) }),
         )
     }
 

@@ -4,6 +4,7 @@ import com.questionbank.app.domain.cqimport.BoardDecision
 import com.questionbank.app.domain.cqimport.CqImportParser
 import com.questionbank.app.domain.cqimport.CqMultiImportPreview
 import com.questionbank.app.domain.cqimport.CqMultiImportSaver
+import com.questionbank.app.domain.cqimport.PlainCqImportConceptSaver
 import com.questionbank.app.domain.cqimport.DuplicateKind
 import com.questionbank.app.domain.cqimport.FolderImageMatcher
 import com.questionbank.app.domain.cqimport.ImportParseResult
@@ -171,11 +172,11 @@ class CqMultiImportPreviewTest {
                 imported += topicId to key
                 "img_${topicId}_$key"
             },
-            save = { input ->
+            conceptSaver = PlainCqImportConceptSaver(save = { input ->
                 calls += input.topicId
                 if (input.topicId in failTopics) SaveResult.Failed("ডেটাবেস ব্যর্থ")
                 else { saved += input; SaveResult.Saved("s", listOf("q")) }
-            },
+            }),
         )
     }
 

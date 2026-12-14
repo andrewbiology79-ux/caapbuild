@@ -4,6 +4,7 @@ import com.questionbank.app.domain.cqimport.CqImportParser
 import com.questionbank.app.domain.cqimport.CqMultiImportFolder
 import com.questionbank.app.domain.cqimport.CqMultiImportPreview
 import com.questionbank.app.domain.cqimport.CqMultiImportSaver
+import com.questionbank.app.domain.cqimport.PlainCqImportConceptSaver
 import com.questionbank.app.domain.cqimport.FolderImageMatcher
 import com.questionbank.app.domain.cqimport.ImportParseResult
 import com.questionbank.app.domain.cqimport.MultiChapter
@@ -252,7 +253,7 @@ class CqMultiImportEdgeCasesTest {
     private fun saver() = CqMultiImportSaver(
         catalogCodes = { setOf("DHA") },
         importImage = { topicId, key -> "img_${topicId}_$key" },
-        save = { SaveResult.Saved("s", listOf("q")) },
+        conceptSaver = PlainCqImportConceptSaver(save = { SaveResult.Saved("s", listOf("q")) }),
     )
 
     @Test fun theProgressTotalCountsOnlyTheQuestionsThatCanBeAdded() {

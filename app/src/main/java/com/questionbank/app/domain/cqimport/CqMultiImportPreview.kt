@@ -93,6 +93,7 @@ object CqMultiImportPreview {
         blocked = sections.sumOf { it.counts.blocked },
         warned = sections.sumOf { it.counts.warned },
         fileWarnings = sections.sumOf { it.counts.fileWarnings },
+        conceptDropped = sections.sumOf { it.counts.conceptDropped },
     )
 
     /** How many questions "যুক্ত করুন" would try now. */
@@ -124,7 +125,7 @@ data class MultiSaveSection(val topic: MultiTopic, val items: List<PreviewItem>)
 class CqMultiImportSaver(
     private val catalogCodes: suspend () -> Set<String>,
     private val importImage: suspend (topicId: String, key: String) -> String,
-    private val save: suspend (QuestionGroupInput) -> SaveResult,
+    private val conceptSaver: CqImportConceptSaver,
 ) {
     suspend fun run(sections: List<MultiSaveSection>, onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }): MultiSaveReport {
         val total = sections.sumOf { s -> s.items.count { it.canAdd } }
@@ -136,7 +137,7 @@ class CqMultiImportSaver(
                 topicId = section.topic.id,
                 catalogCodes = catalogCodes,
                 importImage = { key -> importImage(section.topic.id, key) },
-                save = save,
+                conceptSaver = conceptSaver,
             )
             val base = finished
             val report = saver.run(section.items) { done, _ -> onProgress(base + done, total) }

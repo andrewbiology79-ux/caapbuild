@@ -4,6 +4,17 @@ import com.questionbank.app.domain.question.CqLabel
 import com.questionbank.app.domain.question.SavedGroup
 import com.questionbank.app.domain.question.SavedSubQuestion
 
+/** What the preview says about the concept of one question (plan ফ৩). It never decides whether the question can be added. */
+sealed interface PreviewConcept {
+    /** The file gives no concept for this question. */
+    data object None : PreviewConcept
+
+    data class Ready(val parts: List<ImportConceptPart>) : PreviewConcept
+
+    /** A concept was written but will not be used; the reason is among [PreviewItem.warnings]. */
+    data object Dropped : PreviewConcept
+}
+
 /**
  * One imported question as the preview page shows it (step 5 of the plan 2026-11-29, part 6.4).
  *
@@ -25,13 +36,23 @@ data class PreviewItem(
 ) {
     val canAdd: Boolean get() = draft.canAdd
     val displayName: String get() = draft.source.displayName
+
+    /** Worked out from the draft every time, so editing, removing and restoring a question need nothing extra. */
+    val concept: PreviewConcept get() = CqImportPreview.conceptOf(draft.source, cards.size)
 }
 
 /** Step 6 of the plan 2026-11-29 (6.6): the cards the person left out of the import, kept apart so "ফিরিয়ে আনুন" can bring them back. */
 data class PreviewSplit(val kept: List<PreviewItem>, val removed: List<PreviewItem>)
 
 /** Numbers for the one-line summary above the preview (the page formats them in Bengali). */
-data class PreviewCounts(val total: Int, val blocked: Int, val warned: Int, val fileWarnings: Int = 0)
+data class PreviewCounts(
+    val total: Int,
+    val blocked: Int,
+    val warned: Int,
+    val fileWarnings: Int = 0,
+    /** Questions that can be added but whose written concept will not be used. */
+    val conceptDropped: Int = 0,
+)
 
 /**
  * Step 5 of the plan 2026-11-29: turns the drafts of step 4 / 4ক into what the preview page draws. Pure Kotlin; no Android.
@@ -40,6 +61,14 @@ data class PreviewCounts(val total: Int, val blocked: Int, val warned: Int, val 
 object CqImportPreview {
     /** Marker inside preview ids so a preview card can never be mistaken for a saved one. */
     const val ID_PREFIX = "import:"
+
+    /** Plan §2.8: without a stimulus every block is its own card, so there is no single card for the question's concept. */
+    const val CONCEPT_NO_SINGLE_CARD = "কনসেপ্ট যোগ হবে না (প্রশ্ন আটকাবে না) — উদ্দীপক ছাড়া একাধিক দাগ; কনসেপ্ট কোন কার্ডে যাবে ঠিক নেই।"
+
+    fun conceptOf(question: ImportQuestion, cardCount: Int): PreviewConcept {
+        val concept = question.concept ?: return PreviewConcept.None
+        return if (concept.dropped || cardCount > 1) PreviewConcept.Dropped else PreviewConcept.Ready(concept.parts)
+    }
 
     fun build(question: ImportQuestion, resolution: (String) -> BoardResolution): PreviewItem {
         val draft = CqImportDraftAdapter.toDraftWith(question, resolution)
@@ -96,6 +125,7 @@ object CqImportPreview {
         blocked = items.count { !it.canAdd },
         warned = items.count { it.canAdd && it.warnings.isNotEmpty() },
         fileWarnings = fileWarnings,
+        conceptDropped = items.count { it.canAdd && it.concept == PreviewConcept.Dropped },
     )
 
     fun errorsOf(draft: ImportDraft): List<String> = buildList {
@@ -109,6 +139,7 @@ object CqImportPreview {
     fun warningsOf(draft: ImportDraft): List<String> = buildList {
         draft.source.issues.filter { it.severity == ImportSeverity.WARNING }.forEach { add(it.message) }
         draft.notes.filter { it.severity == ImportSeverity.WARNING }.forEach { add(it.message) }
+        if (draft.source.concept?.dropped == false && cardsOf(draft).size > 1) add(CONCEPT_NO_SINGLE_CARD)
     }
 
     /** The existing card shape of [draft] (see [PreviewItem.cards]). */

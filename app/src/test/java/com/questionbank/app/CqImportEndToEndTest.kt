@@ -4,6 +4,7 @@ import com.questionbank.app.domain.cqimport.AiInstructionFile
 import com.questionbank.app.domain.cqimport.BoardDecision
 import com.questionbank.app.domain.cqimport.CqImportBoards
 import com.questionbank.app.domain.cqimport.CqImportFolder
+import com.questionbank.app.domain.cqimport.PlainCqImportConceptSaver
 import com.questionbank.app.domain.cqimport.CqImportPreview
 import com.questionbank.app.domain.cqimport.CqImportSaver
 import com.questionbank.app.domain.cqimport.FolderLoadResult
@@ -59,7 +60,7 @@ class CqImportEndToEndTest {
             topicId = "topic-1",
             catalogCodes = { setOf("DHA", "RAJ") },
             importImage = { key -> imported += key; "img_$key" },
-            save = { input -> saved += input; SaveResult.Saved("s${saved.size}", listOf("q${saved.size}")) },
+            conceptSaver = PlainCqImportConceptSaver(save = { input -> saved += input; SaveResult.Saved("s${saved.size}", listOf("q${saved.size}")) }),
         )
     }
 
