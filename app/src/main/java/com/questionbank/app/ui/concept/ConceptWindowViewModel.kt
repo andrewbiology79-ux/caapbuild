@@ -34,8 +34,42 @@ class ConceptWindowViewModel(
     var state by mutableStateOf<ConceptWindowState>(ConceptWindowState.Loading)
         private set
 
+    /** True while a delete is running (the buttons wait). */
+    var deleting by mutableStateOf(false)
+        private set
+
+    /** Set when the last delete did not go through; cleared by the next try or [dismissDeleteError]. */
+    var deleteFailed by mutableStateOf(false)
+        private set
+
     init {
         load()
+    }
+
+    fun dismissDeleteError() {
+        deleteFailed = false
+    }
+
+    /** Deletes the concept of this card (the card itself is untouched) and shows the empty window. */
+    fun delete() {
+        if (deleting) return
+        deleting = true
+        deleteFailed = false
+        viewModelScope.launch {
+            try {
+                if (repository.delete(groupKey)) {
+                    state = ConceptWindowState.Ready(null, null)
+                } else {
+                    deleteFailed = true
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                deleteFailed = true
+            } finally {
+                deleting = false
+            }
+        }
     }
 
     /** Reads the concept again and shows a spinner meanwhile (also used by "আবার চেষ্টা করুন"). */

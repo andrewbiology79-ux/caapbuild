@@ -134,6 +134,29 @@ class ConceptWindowScreenTest {
     }
 
     @Test
+    fun deleteAsksFirstThenRemovesTheConceptAndShowsTheEmptyWindow() = runBlocking<Unit> {
+        assertTrue(type.save("s-st", listOf(ConceptPart(ConceptPartKind.TEXT, "মোছার লেখা")), null) is ConceptSaveResult.Saved)
+        show(type, "s-st")
+        composeRule.onNodeWithTag("concept_delete").assertIsDisplayed().assertIsEnabled()
+        // Cancel keeps the concept.
+        composeRule.onNodeWithTag("concept_delete").performClick()
+        composeRule.onNodeWithTag("concept_delete_cancel").performClick()
+        assertEquals(1, runBlocking { type.load("s-st") }?.parts?.size)
+        // Confirm removes it and the window shows the empty state.
+        composeRule.onNodeWithTag("concept_delete").performClick()
+        composeRule.onNodeWithTag("concept_delete_confirm").performClick()
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("concept_empty").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(null, runBlocking { type.load("s-st") })
+        assertTrue(composeRule.onAllNodesWithTag("concept_delete").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun aCardWithoutAConceptHasNoDeleteButton() {
+        show(type, "s-st")
+        assertTrue(composeRule.onAllNodesWithTag("concept_delete").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
     fun refreshShowsAConceptSavedMeanwhileWithoutGoingBackToTheSpinner() = runBlocking<Unit> {
         val viewModel = show(type, "s-st")
         composeRule.onNodeWithTag("concept_empty").assertIsDisplayed()

@@ -245,6 +245,7 @@ private val TABS = listOf(
 @Composable
 fun AppNavHost() {
     val navController = rememberNavController()
+    val listFocus = remember { ListFocus() }
     val navScope = rememberCoroutineScope()
     // Diagnostic: every screen change (and its arguments) goes to the activity log.
     DisposableEffect(navController) {
@@ -583,6 +584,8 @@ fun AppNavHost() {
                             QuestionGroupKey.of(group)?.let { navController.navigate(Routes.questionConcept(topicId, it)) }
                         },
                         onAllConcepts = { navController.navigate(Routes.questionConcepts(topicId)) },
+                        focusKey = listFocus.keyFor(topicId),
+                        onFocusHandled = { listFocus.clear(topicId) },
                     )
                 }
 
@@ -778,7 +781,11 @@ fun AppNavHost() {
                     ConceptPageScreen(
                         viewModel = vm,
                         onBack = { navController.popBackStack() },
-                        onOpenCard = { groupKey -> navController.navigate(Routes.questionDetail(topicId, groupKey)) },
+                        onOpenCard = { groupKey ->
+                            // Back to this topic's question list, scrolled to the card (the list is under this page; open it if it is not).
+                            listFocus.request(topicId, groupKey)
+                            if (!navController.popBackStack(Routes.QUESTIONS, false)) navController.navigate(Routes.questions(topicId))
+                        },
                         images = com.questionbank.app.ui.concept.ConceptImages(container.imagePipeline, com.questionbank.app.media.ImageScope.TYPE_CQ),
                     )
                 }
@@ -1017,6 +1024,8 @@ fun AppNavHost() {
                             QuestionGroupKey.of(group)?.let { navController.navigate(Routes.chapterCqConcept(subjectId, chapterId, it)) }
                         },
                         onAllConcepts = { navController.navigate(Routes.chapterCqConcepts(subjectId, chapterId)) },
+                        focusKey = listFocus.keyFor(chapterId),
+                        onFocusHandled = { listFocus.clear(chapterId) },
                     )
                 }
                 composable(
@@ -1327,7 +1336,10 @@ fun AppNavHost() {
                     ConceptPageScreen(
                         viewModel = vm,
                         onBack = { navController.popBackStack() },
-                        onOpenCard = { groupKey -> navController.navigate(Routes.chapterCqDetail(subjectId, chapterId, groupKey)) },
+                        onOpenCard = { groupKey ->
+                            listFocus.request(chapterId, groupKey)
+                            if (!navController.popBackStack(Routes.CHAPTER_CQ_QUESTIONS, false)) navController.navigate(Routes.chapterCqQuestions(subjectId, chapterId))
+                        },
                         images = com.questionbank.app.ui.concept.ConceptImages(container.imagePipeline, com.questionbank.app.media.ImageScope.CHAPTER_CQ),
                     )
                 }
@@ -1428,14 +1440,22 @@ fun AppNavHost() {
                     ConceptFilterScreen(
                         viewModel = vm,
                         onBack = { navController.popBackStack() },
+                        onManageTypeCategories = { navController.navigate(Routes.TYPE_CONCEPT_CATEGORIES) },
+                        onManageChapterCategories = { navController.navigate(Routes.CHAPTER_CONCEPT_CATEGORIES) },
                         onOpenCard = { scope, card ->
                             val containerId = card.containerId
                             val subjectId = card.subjectId
                             when (scope) {
                                 com.questionbank.app.domain.concept.ConceptFilterScope.TYPE_CQ ->
-                                    if (containerId != null) navController.navigate(Routes.questionDetail(containerId, card.groupKey))
+                                    if (containerId != null) {
+                                        listFocus.request(containerId, card.groupKey)
+                                        navController.navigate(Routes.questions(containerId))
+                                    }
                                 com.questionbank.app.domain.concept.ConceptFilterScope.CHAPTER_CQ ->
-                                    if (containerId != null && subjectId != null) navController.navigate(Routes.chapterCqDetail(subjectId, containerId, card.groupKey))
+                                    if (containerId != null && subjectId != null) {
+                                        listFocus.request(containerId, card.groupKey)
+                                        navController.navigate(Routes.chapterCqQuestions(subjectId, containerId))
+                                    }
                             }
                         },
                         imagesFor = { scope ->
@@ -1471,8 +1491,6 @@ fun AppNavHost() {
                         onOpenCategories = { navController.navigate(Routes.PROFILE_CATEGORIES) },
                         onOpenReferences = { navController.navigate(Routes.REFERENCE_HOME) },
                         onOpenConcepts = { navController.navigate(Routes.PROFILE_CONCEPTS) },
-                        onOpenTypeConceptCategories = { navController.navigate(Routes.TYPE_CONCEPT_CATEGORIES) },
-                        onOpenChapterConceptCategories = { navController.navigate(Routes.CHAPTER_CONCEPT_CATEGORIES) },
                         onOpenBackup = { navController.navigate(Routes.BACKUP) },
                         onOpenMedia = { navController.navigate(Routes.MEDIA_LIBRARY) },
                         onOpenSettings = { navController.navigate(Routes.SETTINGS) },

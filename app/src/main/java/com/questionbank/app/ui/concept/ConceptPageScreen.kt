@@ -109,8 +109,12 @@ fun ConceptPageScreen(
     }
 }
 
+/** One extra line of the ⋮ menu of a concept page. */
+internal class PageMenuItem(val text: String, val tag: String, val onClick: () -> Unit)
+
+/** The ⋮ menu: "সব খুলুন / সব বন্ধ করুন" (only when [onToggleAll] is given) and any [extraItems]. */
 @Composable
-internal fun PageMenu(allOpen: Boolean, onToggleAll: () -> Unit) {
+internal fun PageMenu(allOpen: Boolean, onToggleAll: (() -> Unit)?, extraItems: List<PageMenuItem> = emptyList()) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         IconButton(
@@ -120,14 +124,26 @@ internal fun PageMenu(allOpen: Boolean, onToggleAll: () -> Unit) {
             Text("⋮", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(
-                text = { Text(if (allOpen) "সব বন্ধ করুন" else "সব খুলুন") },
-                onClick = {
-                    expanded = false
-                    onToggleAll()
-                },
-                modifier = Modifier.testTag("concept_page_toggle_all"),
-            )
+            if (onToggleAll != null) {
+                DropdownMenuItem(
+                    text = { Text(if (allOpen) "সব বন্ধ করুন" else "সব খুলুন") },
+                    onClick = {
+                        expanded = false
+                        onToggleAll()
+                    },
+                    modifier = Modifier.testTag("concept_page_toggle_all"),
+                )
+            }
+            extraItems.forEach { item ->
+                DropdownMenuItem(
+                    text = { Text(item.text) },
+                    onClick = {
+                        expanded = false
+                        item.onClick()
+                    },
+                    modifier = Modifier.testTag(item.tag),
+                )
+            }
         }
     }
 }

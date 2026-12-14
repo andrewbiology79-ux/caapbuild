@@ -118,6 +118,9 @@ fun QuestionListScreen(
     onConcept: ((SavedGroup) -> Unit)? = null,
     /** Step C4-খ: opens the all-concepts page of this topic / chapter (the menu option stays grey while null). */
     onAllConcepts: (() -> Unit)? = null,
+    /** The card to scroll to when the list opens (from a concept page); [onFocusHandled] is called once it was scrolled to, or is not in the list. */
+    focusKey: String? = null,
+    onFocusHandled: () -> Unit = {},
 ) {
     val actions = scopeSpec.enabledMenuActions
     val profile = viewModel.profile
@@ -326,6 +329,7 @@ fun QuestionListScreen(
                     selectedKeys, toggleSelection, imagePipeline, saveCategories, imageScope,
                     emptyText = "এই ${profile.containerLocative} এখনো কোনো প্রশ্ন নেই।",
                     conceptBadges = conceptBadges, onConcept = onConcept,
+                    focusKey = focusKey, onFocusHandled = onFocusHandled,
                 )
             }
         }
@@ -375,13 +379,18 @@ private fun ListBody(
     emptyText: String,
     conceptBadges: Map<String, ConceptBadge>,
     onConcept: ((SavedGroup) -> Unit)?,
+    focusKey: String? = null,
+    onFocusHandled: () -> Unit = {},
 ) {
     when {
         current == null -> Box(Modifier.fillMaxSize()) { CircularProgressIndicator(modifier = Modifier.align(Alignment.Center)) }
         current.isEmpty() -> Box(Modifier.fillMaxSize()) {
             Text(emptyText, modifier = Modifier.align(Alignment.Center).padding(24.dp), style = MaterialTheme.typography.bodyLarge)
         }
-        else -> CqCardList(current, boards, categories, onEdit, onDelete, onCopy, selectedKeys, onToggle, imagePipeline, onSetCategories, imageScope, conceptBadges = conceptBadges, onConcept = onConcept)
+        else -> CqCardList(
+            current, boards, categories, onEdit, onDelete, onCopy, selectedKeys, onToggle, imagePipeline, onSetCategories, imageScope,
+            conceptBadges = conceptBadges, onConcept = onConcept, focusKey = focusKey, onFocusHandled = onFocusHandled,
+        )
     }
 }
 
@@ -422,6 +431,8 @@ internal fun CqCardList(
     onDetail: ((SavedGroup) -> Unit)? = null,
     conceptBadges: Map<String, ConceptBadge> = emptyMap(),
     onConcept: ((SavedGroup) -> Unit)? = null,
+    focusKey: String? = null,
+    onFocusHandled: () -> Unit = {},
 ) {
     val pageSize = 40
     var shown by rememberSaveable { mutableStateOf(pageSize) }
@@ -450,6 +461,20 @@ internal fun CqCardList(
                 }
                 prefetchFormulas(context, texts, bodySizeSp, formulaColor, density.density, density.fontScale) { listState.isScrollInProgress }
             }
+    }
+    // A concept page asked for one card: show enough cards to hold it, scroll to it once, then say it was handled. A card that is
+    // not in this list (filtered out, deleted) is simply dropped from the request.
+    LaunchedEffect(focusKey, groups, page.size) {
+        val wanted = focusKey ?: return@LaunchedEffect
+        val index = groups.indexOfFirst { (QuestionGroupKey.of(it) ?: it.subQuestions.first().id) == wanted }
+        when {
+            index < 0 -> onFocusHandled()
+            index >= page.size -> shown = index + 1
+            else -> {
+                listState.scrollToItem(index)
+                onFocusHandled()
+            }
+        }
     }
     LazyColumn(
         state = listState,

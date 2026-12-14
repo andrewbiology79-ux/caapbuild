@@ -1,6 +1,10 @@
 package com.questionbank.app.ui.concept
 
 import androidx.compose.foundation.border
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,6 +60,9 @@ fun ConceptFilterScreen(
     /** The side and the row whose number was tapped (the row knows its subject and container). */
     onOpenCard: (ConceptFilterScope, ConceptPageCard) -> Unit = { _, _ -> },
     imagesFor: (ConceptFilterScope) -> ConceptImages? = { null },
+    /** The category pages of the two sides (they live in the ⋮ menu now). */
+    onManageTypeCategories: () -> Unit = {},
+    onManageChapterCategories: () -> Unit = {},
 ) {
     val filter by viewModel.filter.collectAsState()
     val page = viewModel.page
@@ -66,7 +73,14 @@ fun ConceptFilterScreen(
                 title = "কনসেপ্ট দেখুন",
                 onBack = onBack,
                 actions = {
-                    if (cards.isNotEmpty()) PageMenu(allOpen = viewModel.open.allOpen(cards), onToggleAll = viewModel::toggleAll)
+                    PageMenu(
+                        allOpen = viewModel.open.allOpen(cards),
+                        onToggleAll = if (cards.isNotEmpty()) viewModel::toggleAll else null,
+                        extraItems = listOf(
+                            PageMenuItem("ক্যাটাগরি পরিচালনা — Chapter CQ", "concept_menu_categories_chapter", onManageChapterCategories),
+                            PageMenuItem("ক্যাটাগরি পরিচালনা — Type CQ", "concept_menu_categories_type", onManageTypeCategories),
+                        ),
+                    )
                 },
             )
         },
@@ -113,8 +127,8 @@ private fun FilterPanel(viewModel: ConceptFilterViewModel, filter: ConceptFilter
     val type = filter.scope == ConceptFilterScope.TYPE_CQ
     // One line, left to right, scrolled sideways when it does not fit.
     Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         FilterDropdown(
             tag = "concept_filter_scope",
@@ -176,32 +190,45 @@ private fun nameOf(list: List<ConceptFilterOption>, id: String?, placeholder: St
 
 private class FilterItem(val id: String, val text: String, val onSelect: () -> Unit)
 
-/** One dropdown of the filter; with no items it is a plain, non-clickable field (its text says why). */
+/**
+ * One dropdown of the filter, drawn as a compact field: a tiny caption, the chosen value on one line and a chevron on the right.
+ * With no items it is a plain, non-clickable field, faded, and its text says why.
+ */
 @Composable
 private fun FilterDropdown(tag: String, label: String, valueText: String, items: List<FilterItem>) {
     var expanded by remember { mutableStateOf(false) }
     val enabled = items.isNotEmpty()
-    Box(Modifier.width(150.dp)) {
-        Column(
+    val cs = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(8.dp)
+    Box(Modifier.width(112.dp)) {
+        Row(
             modifier = Modifier.fillMaxWidth()
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
+                .clip(shape)
+                .background(if (enabled) cs.surface else cs.surfaceVariant.copy(alpha = 0.5f), shape)
+                .border(1.dp, cs.outlineVariant, shape)
                 .then(if (enabled) Modifier.clickable { expanded = true }.semantics { role = Role.DropdownList } else Modifier)
-                .padding(horizontal = 10.dp, vertical = 6.dp)
+                .padding(start = 9.dp, end = 6.dp, top = 4.dp, bottom = 4.dp)
                 .testTag(tag),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(
-                if (enabled) "$valueText ▾" else valueText,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Column(Modifier.weight(1f)) {
+                Text(label, fontSize = 10.sp, lineHeight = 12.sp, color = cs.onSurfaceVariant, maxLines = 1)
+                Text(
+                    valueText,
+                    fontSize = 13.sp,
+                    lineHeight = 17.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = if (enabled) cs.onSurface else cs.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (enabled) Text("▾", fontSize = 11.sp, color = cs.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp))
         }
         DropdownMenu(expanded = expanded && enabled, onDismissRequest = { expanded = false }) {
             items.forEach { item ->
                 DropdownMenuItem(
-                    text = { Text(item.text) },
+                    text = { Text(item.text, fontSize = 14.sp) },
                     onClick = {
                         expanded = false
                         item.onSelect()

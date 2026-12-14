@@ -27,6 +27,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -77,6 +82,34 @@ fun ConceptWindowScreen(
     // Edit (or add, when the card has no concept yet) and JSON paste live in the blue ribbon as icons only.
     val hasConcept = (state as? ConceptWindowState.Ready)?.concept != null
     val ready = state is ConceptWindowState.Ready
+    var askDelete by rememberSaveable { mutableStateOf(false) }
+    if (askDelete) {
+        AlertDialog(
+            onDismissRequest = { askDelete = false },
+            title = { Text("কনসেপ্ট মুছবেন?") },
+            text = { Text("এই কার্ডের কনসেপ্ট (লেখা, হেডিং ও ছবিসহ) মুছে যাবে। প্রশ্ন কার্ডটি যেমন আছে তেমনই থাকবে। এটি ফেরানো যাবে না।") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        askDelete = false
+                        viewModel.delete()
+                    },
+                    modifier = Modifier.testTag("concept_delete_confirm"),
+                ) { Text("মুছুন", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { askDelete = false }, modifier = Modifier.testTag("concept_delete_cancel")) { Text("বাতিল") }
+            },
+        )
+    }
+    if (viewModel.deleteFailed) {
+        AlertDialog(
+            onDismissRequest = viewModel::dismissDeleteError,
+            title = { Text("মোছা যায়নি") },
+            text = { Text("কনসেপ্টটি মোছা যায়নি। আবার চেষ্টা করুন।") },
+            confirmButton = { TextButton(onClick = viewModel::dismissDeleteError) { Text("ঠিক আছে") } },
+        )
+    }
     Scaffold(
         topBar = {
             AppHeader(
@@ -90,6 +123,15 @@ fun ConceptWindowScreen(
                             onClick = if (hasConcept) onEdit else onAdd,
                             tag = if (hasConcept) "concept_edit" else "concept_add",
                         )
+                        if (hasConcept) {
+                            ConceptRibbonButton(
+                                icon = EdIcon.TRASH,
+                                description = "কনসেপ্ট মুছুন",
+                                onClick = { askDelete = true },
+                                tag = "concept_delete",
+                                enabled = !viewModel.deleting,
+                            )
+                        }
                         // Grey until step C6 (JSON paste).
                         ConceptRibbonButton(
                             icon = EdIcon.JSON,
