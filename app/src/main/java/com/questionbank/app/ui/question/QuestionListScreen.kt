@@ -116,6 +116,8 @@ fun QuestionListScreen(
     scopeSpec: CqScopeSpec = CqScopeSpec.TYPE,
     /** Step C2: opens the concept window of a card. Null = no concept button on the cards. */
     onConcept: ((SavedGroup) -> Unit)? = null,
+    /** Step C4-খ: opens the all-concepts page of this topic / chapter (the menu option stays grey while null). */
+    onAllConcepts: (() -> Unit)? = null,
 ) {
     val actions = scopeSpec.enabledMenuActions
     val profile = viewModel.profile
@@ -270,6 +272,7 @@ fun QuestionListScreen(
                                 { viewModel.pasteCards(c) { clear -> if (clear) clipboard?.clear() } }
                             },
                             pasteCount = clip?.entries?.size ?: 0,
+                            onAllConcepts = if ("concepts" in actions) onAllConcepts else null,
                         )
                     },
                 )

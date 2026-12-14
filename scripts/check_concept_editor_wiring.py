@@ -202,6 +202,42 @@ store_text = read("data/repository/ConceptStores.kt")
 if "fun observePage(" not in repo_text or store_text.count("override fun observePageRows(") != 2 or store_text.count("override fun observeCardOrder(") != 2:
     fail("ConceptRepository.observePage and both stores' observePageRows / observeCardOrder must exist")
 
+# 14. The all-concepts page (step C4-kha): each scope's page route reads only its OWN repository and pictures, opens the full
+# card of its OWN scope, hides the bottom bar, and the list menu option is wired in both list routes.
+for route, own_repo, other_repo, own_scope, other_scope, detail in (
+    ("QUESTION_CONCEPTS", "container.typeCqConcepts", "container.chapterCqConcepts", "TYPE_CQ", "CHAPTER_CQ", "Routes.questionDetail("),
+    ("CHAPTER_CQ_CONCEPTS", "container.chapterCqConcepts", "container.typeCqConcepts", "CHAPTER_CQ", "TYPE_CQ", "Routes.chapterCqDetail("),
+):
+    text = block(nav, f"route = Routes.{route},")
+    if "ConceptPageViewModel(" not in text or own_repo not in text:
+        fail(f"Routes.{route} must build ConceptPageViewModel with {own_repo}")
+    if other_repo in text:
+        fail(f"Routes.{route} must not use {other_repo}")
+    if f"ConceptImages(container.imagePipeline, com.questionbank.app.media.ImageScope.{own_scope})" not in text:
+        fail(f"Routes.{route} must give the page ConceptImages of ImageScope.{own_scope}")
+    if f"ImageScope.{other_scope}" in text:
+        fail(f"Routes.{route} must not use ImageScope.{other_scope}")
+    if detail not in text:
+        fail(f"Routes.{route} must open the full card with {detail}...")
+    if f"currentRoute != Routes.{route}" not in nav:
+        fail(f"the bottom bar must be hidden on Routes.{route}")
+for list_route, helper in (("QUESTIONS", "Routes.questionConcepts("), ("CHAPTER_CQ_QUESTIONS", "Routes.chapterCqConcepts(")):
+    text = block(nav, f"route = Routes.{list_route},")
+    if "onAllConcepts" not in text or helper not in text:
+        fail(f"the question list route Routes.{list_route} must pass onAllConcepts = navigate({helper}...)")
+for spec in ("CqScopeSpec.kt",):
+    if read("domain/cq/" + spec).count('"concepts"') != 2:
+        fail("CqScopeSpec: both scopes must list the \"concepts\" menu action")
+menu = read("ui/question/TypeCqHeaderMenu.kt")
+if "ALL_CONCEPTS_MENU_INDEX -> onAllConcepts" not in menu or '"সব কনসেপ্ট দেখুন"' not in menu:
+    fail("TypeCqHeaderMenu must list \"সব কনসেপ্ট দেখুন\" and call onAllConcepts for it")
+page_vm = read("ui/concept/ConceptPageViewModel.kt")
+if "repository.observePage(containerId)" not in page_vm or "keepOnly(" not in page_vm:
+    fail("ConceptPageViewModel must follow repository.observePage(containerId) and drop vanished rows from the open set (keepOnly)")
+page_screen = read("ui/concept/ConceptPageScreen.kt")
+if "ConceptPageList.flatten(" not in page_screen or "items(rows, key" not in page_screen:
+    fail("ConceptPageScreen must draw the flat lazy list from ConceptPageList.flatten with stable keys")
+
 if "imageLock" not in vm_code or "dropSessionImages" not in vm_code:
     fail("ConceptEditorViewModel must clean up its session pictures under imageLock (dropSessionImages)")
 
@@ -210,5 +246,5 @@ if failures:
         print("FAIL:", f)
     print(f"RESULT: concept editor wiring gate FAILED ({len(failures)} problem(s))")
     sys.exit(1)
-print("PASS: concept editor routes (both scopes), bottom bar, window refresh, editor screen safety, concept draft picture safety, editor picture wiring, all-concepts page queries")
+print("PASS: concept editor routes (both scopes), bottom bar, window refresh, editor screen safety, concept draft picture safety, editor picture wiring, all-concepts page queries, all-concepts page routes and menu")
 print("RESULT: concept editor wiring static gate passed (no compile/test claim)")

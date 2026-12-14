@@ -16,13 +16,16 @@ class CqScopeSpecTest {
         assertEquals(com.questionbank.app.media.ImageScope.TYPE_CQ, CqScopeSpec.TYPE.imageScope)
         assertEquals(com.questionbank.app.media.ImageScope.CHAPTER_CQ, CqScopeSpec.CHAPTER.imageScope)
         // Plan P3 + P4: Chapter has copy, cut, paste, duplicate and folder import like Type: the same full menu.
-        assertEquals(setOf("select", "delete", "duplicate", "copy", "cut", "paste", "folder_import"), CqScopeSpec.CHAPTER.enabledMenuActions)
+        assertEquals(setOf("select", "delete", "duplicate", "copy", "cut", "paste", "folder_import", "concepts"), CqScopeSpec.CHAPTER.enabledMenuActions)
         assertEquals(CqScopeSpec.TYPE.enabledMenuActions, CqScopeSpec.CHAPTER.enabledMenuActions)
         assertEquals(true, "copy" in CqScopeSpec.CHAPTER.enabledMenuActions)
         assertEquals(true, "cut" in CqScopeSpec.CHAPTER.enabledMenuActions)
         assertEquals(true, "paste" in CqScopeSpec.CHAPTER.enabledMenuActions)
         assertEquals(true, "duplicate" in CqScopeSpec.CHAPTER.enabledMenuActions)
         assertEquals(true, "folder_import" in CqScopeSpec.CHAPTER.enabledMenuActions)
+        // Step C4-খ: both scopes have the "সব কনসেপ্ট দেখুন" menu option.
+        assertEquals(true, "concepts" in CqScopeSpec.CHAPTER.enabledMenuActions)
+        assertEquals(true, "concepts" in CqScopeSpec.TYPE.enabledMenuActions)
         // The only thing Chapter does not have is the topic level, so no multi-topic import.
         assertEquals(false, CqScopeSpec.CHAPTER.hasMultiTopicImport)
         assertEquals("topic-7", CqScopeSpec.TYPE.newDraftOwnerId("topic-7"))
@@ -36,7 +39,7 @@ class CqScopeSpecTest {
     @Test
     fun `Type CQ keeps its full menu including duplicate (plan P2a, G15)`() {
         assertEquals(
-            setOf("select", "delete", "duplicate", "copy", "cut", "paste", "folder_import"),
+            setOf("select", "delete", "duplicate", "copy", "cut", "paste", "folder_import", "concepts"),
             CqScopeSpec.TYPE.enabledMenuActions,
         )
     }

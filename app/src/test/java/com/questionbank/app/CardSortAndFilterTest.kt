@@ -114,15 +114,17 @@ class CardSortAndFilterTest {
     }
 
     @Test
-    fun headerMenuListsEightOptionsWithTheSelectedCount() {
+    fun headerMenuListsNineOptionsWithTheSelectedCount() {
         val labels = typeCqHeaderMenuLabels(2)
-        assertEquals(8, labels.size)
+        assertEquals(9, labels.size)
         assertEquals("JSON পেস্ট করে প্রশ্ন যোগ", labels[0])
         assertEquals("নির্বাচিত কপি করুন (২টি)", labels[2])
         assertEquals("নির্বাচিত কাট করুন (২টি)", labels[3])
         assertEquals("নির্বাচিত ডিলিট করুন (২টি)", labels[5])
         assertEquals("ফোল্ডার থেকে প্রশ্ন তৈরি কর", labels[com.questionbank.app.ui.question.CREATE_FROM_FOLDER_MENU_INDEX])
         assertEquals("অ্যাপ থেকে ফোল্ডারে সিঙ্ক করুন", labels[7])
+        // Step C4-খ: the all-concepts option is last, so every older index is unchanged.
+        assertEquals("সব কনসেপ্ট দেখুন", labels[com.questionbank.app.ui.question.ALL_CONCEPTS_MENU_INDEX])
         assertEquals("নির্বাচিত কপি করুন (০টি)", typeCqHeaderMenuLabels(0)[2])
     }
 

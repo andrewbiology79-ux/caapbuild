@@ -88,6 +88,8 @@ import com.questionbank.app.ui.concept.ConceptCategoryManageScreen
 import com.questionbank.app.ui.concept.ConceptCategoryManageViewModel
 import com.questionbank.app.ui.concept.ConceptEditorScreen
 import com.questionbank.app.ui.concept.ConceptEditorViewModel
+import com.questionbank.app.ui.concept.ConceptPageScreen
+import com.questionbank.app.ui.concept.ConceptPageViewModel
 import com.questionbank.app.ui.concept.ConceptWindowScreen
 import com.questionbank.app.ui.concept.ConceptWindowViewModel
 import com.questionbank.app.ui.question.FilterDesignScreen
@@ -143,6 +145,8 @@ object Routes {
     const val CHAPTER_CQ_CONCEPT = "chapter_cq/subjects/{subjectId}/chapters/{chapterId}/questions/concept/{groupKey}"
     /** The concept editor of one card (step C3-খ), opened from the concept window. */
     const val CHAPTER_CQ_CONCEPT_EDIT = "chapter_cq/subjects/{subjectId}/chapters/{chapterId}/questions/concept/{groupKey}/edit"
+    /** The all-concepts page of one chapter (step C4-খ), opened from the ⋮ menu of the chapter's question list. */
+    const val CHAPTER_CQ_CONCEPTS = "chapter_cq/subjects/{subjectId}/chapters/{chapterId}/questions/concepts"
     const val CHAPTER_CQ_IMPORT = "chapter_cq/subjects/{subjectId}/chapters/{chapterId}/questions/import"
     const val CHAPTER_CQ_IMPORT_EDIT = "chapter_cq/subjects/{subjectId}/chapters/{chapterId}/questions/import/edit/{index}"
     const val FILTER_HOME = "filter/home"
@@ -167,6 +171,8 @@ object Routes {
     const val QUESTION_CONCEPT = "type_cq/topics/{topicId}/questions/concept/{groupKey}"
     /** The concept editor of one card (step C3-খ), opened from the concept window. */
     const val QUESTION_CONCEPT_EDIT = "type_cq/topics/{topicId}/questions/concept/{groupKey}/edit"
+    /** The all-concepts page of one topic (step C4-খ), opened from the ⋮ menu of the topic's question list. */
+    const val QUESTION_CONCEPTS = "type_cq/topics/{topicId}/questions/concepts"
     const val QUESTION_IMPORT = "type_cq/topics/{topicId}/questions/import"
     const val QUESTION_IMPORT_EDIT = "type_cq/topics/{topicId}/questions/import/edit/{index}"
     /** "ফোল্ডার থেকে একাধিক টপিকে প্রশ্ন তৈরি কর": opened from the ⋮ menu of the topic list; adds questions to many topics of one chapter. */
@@ -193,6 +199,7 @@ object Routes {
     fun multiImportEdit(chapterId: String, topicId: String, index: Int) = "type_cq/chapters/$chapterId/topics/multi_import/edit/$topicId/$index"
     fun questionDetail(topicId: String, groupKey: String) = "type_cq/topics/$topicId/questions/detail/$groupKey"
     fun questionConcept(topicId: String, groupKey: String) = "type_cq/topics/$topicId/questions/concept/$groupKey"
+    fun questionConcepts(topicId: String) = "type_cq/topics/$topicId/questions/concepts"
     fun questionConceptEdit(topicId: String, groupKey: String) = "type_cq/topics/$topicId/questions/concept/$groupKey/edit"
     fun chapterCqChapters(subjectId: String) = "chapter_cq/subjects/$subjectId/chapters"
     fun chapterCqQuestions(subjectId: String, chapterId: String) = "chapter_cq/subjects/$subjectId/chapters/$chapterId/questions"
@@ -200,6 +207,7 @@ object Routes {
     fun chapterCqEdit(subjectId: String, chapterId: String, groupKey: String) = "chapter_cq/subjects/$subjectId/chapters/$chapterId/questions/edit/$groupKey"
     fun chapterCqDetail(subjectId: String, chapterId: String, groupKey: String) = "chapter_cq/subjects/$subjectId/chapters/$chapterId/questions/detail/$groupKey"
     fun chapterCqConcept(subjectId: String, chapterId: String, groupKey: String) = "chapter_cq/subjects/$subjectId/chapters/$chapterId/questions/concept/$groupKey"
+    fun chapterCqConcepts(subjectId: String, chapterId: String) = "chapter_cq/subjects/$subjectId/chapters/$chapterId/questions/concepts"
     fun chapterCqConceptEdit(subjectId: String, chapterId: String, groupKey: String) = "chapter_cq/subjects/$subjectId/chapters/$chapterId/questions/concept/$groupKey/edit"
     fun chapterCqImport(subjectId: String, chapterId: String) = "chapter_cq/subjects/$subjectId/chapters/$chapterId/questions/import"
     fun chapterCqImportEdit(subjectId: String, chapterId: String, index: Int) = "chapter_cq/subjects/$subjectId/chapters/$chapterId/questions/import/edit/$index"
@@ -259,7 +267,7 @@ fun AppNavHost() {
     val currentDestination = backStackEntry?.destination
     val currentRoute = currentDestination?.route
     // The editor is full screen: more room for typing, and no tab switch in the middle of a question.
-    val showBottomBar = currentRoute != Routes.QUESTION_EDITOR && currentRoute != Routes.QUESTION_EDIT && currentRoute != Routes.QUESTION_IMPORT && currentRoute != Routes.QUESTION_IMPORT_EDIT && currentRoute != Routes.CHAPTER_CQ_EDITOR && currentRoute != Routes.CHAPTER_CQ_EDIT && currentRoute != Routes.CHAPTER_CQ_DETAIL && currentRoute != Routes.CHAPTER_CQ_IMPORT && currentRoute != Routes.CHAPTER_CQ_IMPORT_EDIT && currentRoute != Routes.QUESTION_CONCEPT && currentRoute != Routes.CHAPTER_CQ_CONCEPT && currentRoute != Routes.QUESTION_CONCEPT_EDIT && currentRoute != Routes.CHAPTER_CQ_CONCEPT_EDIT && currentRoute != Routes.TYPE_CONCEPT_CATEGORIES && currentRoute != Routes.CHAPTER_CONCEPT_CATEGORIES
+    val showBottomBar = currentRoute != Routes.QUESTION_EDITOR && currentRoute != Routes.QUESTION_EDIT && currentRoute != Routes.QUESTION_IMPORT && currentRoute != Routes.QUESTION_IMPORT_EDIT && currentRoute != Routes.CHAPTER_CQ_EDITOR && currentRoute != Routes.CHAPTER_CQ_EDIT && currentRoute != Routes.CHAPTER_CQ_DETAIL && currentRoute != Routes.CHAPTER_CQ_IMPORT && currentRoute != Routes.CHAPTER_CQ_IMPORT_EDIT && currentRoute != Routes.QUESTION_CONCEPT && currentRoute != Routes.CHAPTER_CQ_CONCEPT && currentRoute != Routes.QUESTION_CONCEPT_EDIT && currentRoute != Routes.CHAPTER_CQ_CONCEPT_EDIT && currentRoute != Routes.QUESTION_CONCEPTS && currentRoute != Routes.CHAPTER_CQ_CONCEPTS && currentRoute != Routes.TYPE_CONCEPT_CATEGORIES && currentRoute != Routes.CHAPTER_CONCEPT_CATEGORIES
 
     // Back at the very first screen asks before leaving (design 39.3).
     var showExitDialog by rememberSaveable { mutableStateOf(false) }
@@ -570,6 +578,7 @@ fun AppNavHost() {
                         onConcept = { group ->
                             QuestionGroupKey.of(group)?.let { navController.navigate(Routes.questionConcept(topicId, it)) }
                         },
+                        onAllConcepts = { navController.navigate(Routes.questionConcepts(topicId)) },
                     )
                 }
 
@@ -749,6 +758,24 @@ fun AppNavHost() {
                         topicId = topicId, groupKey = groupKey, repository = questionRepo, imagePipeline = container.imagePipeline,
                         onEdit = { navController.navigate(Routes.questionEdit(topicId, groupKey)) },
                         onBack = { navController.popBackStack() },
+                    )
+                }
+
+                composable(
+                    route = Routes.QUESTION_CONCEPTS,
+                    arguments = listOf(navArgument("topicId") { type = NavType.StringType }),
+                ) { entry ->
+                    val topicId = entry.arguments?.getString("topicId").orEmpty()
+                    // Step C4-খ: the same page for both scopes (ConceptPageScreen); only the repository differs (plan §1.8).
+                    val vm: ConceptPageViewModel = viewModel(
+                        key = "concept-page-type_cq-$topicId",
+                        factory = ConceptPageViewModel.factory { ConceptPageViewModel(container.typeCqConcepts, topicId) },
+                    )
+                    ConceptPageScreen(
+                        viewModel = vm,
+                        onBack = { navController.popBackStack() },
+                        onOpenCard = { groupKey -> navController.navigate(Routes.questionDetail(topicId, groupKey)) },
+                        images = com.questionbank.app.ui.concept.ConceptImages(container.imagePipeline, com.questionbank.app.media.ImageScope.TYPE_CQ),
                     )
                 }
 
@@ -985,6 +1012,7 @@ fun AppNavHost() {
                         onConcept = { group ->
                             QuestionGroupKey.of(group)?.let { navController.navigate(Routes.chapterCqConcept(subjectId, chapterId, it)) }
                         },
+                        onAllConcepts = { navController.navigate(Routes.chapterCqConcepts(subjectId, chapterId)) },
                     )
                 }
                 composable(
@@ -1279,6 +1307,27 @@ fun AppNavHost() {
                         imageScope = CqScopeSpec.CHAPTER.imageScope,
                     )
                 }
+                composable(
+                    route = Routes.CHAPTER_CQ_CONCEPTS,
+                    arguments = listOf(
+                        navArgument("subjectId") { type = NavType.StringType },
+                        navArgument("chapterId") { type = NavType.StringType },
+                    ),
+                ) { entry ->
+                    val subjectId = entry.arguments?.getString("subjectId").orEmpty()
+                    val chapterId = entry.arguments?.getString("chapterId").orEmpty()
+                    val vm: ConceptPageViewModel = viewModel(
+                        key = "concept-page-chapter_cq-$chapterId",
+                        factory = ConceptPageViewModel.factory { ConceptPageViewModel(container.chapterCqConcepts, chapterId) },
+                    )
+                    ConceptPageScreen(
+                        viewModel = vm,
+                        onBack = { navController.popBackStack() },
+                        onOpenCard = { groupKey -> navController.navigate(Routes.chapterCqDetail(subjectId, chapterId, groupKey)) },
+                        images = com.questionbank.app.ui.concept.ConceptImages(container.imagePipeline, com.questionbank.app.media.ImageScope.CHAPTER_CQ),
+                    )
+                }
+
                 composable(
                     route = Routes.CHAPTER_CQ_CONCEPT,
                     arguments = listOf(

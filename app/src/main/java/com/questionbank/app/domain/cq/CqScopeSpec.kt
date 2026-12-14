@@ -61,7 +61,7 @@ data class CqScopeSpec(
             showQuestionTypeSelector = true,
             hasStimulusCategories = true,
             hasMultiTopicImport = true,
-            enabledMenuActions = setOf("select", "delete", "duplicate", "copy", "cut", "paste", "folder_import"),
+            enabledMenuActions = setOf("select", "delete", "duplicate", "copy", "cut", "paste", "folder_import", "concepts"),
         )
 
         val CHAPTER = CqScopeSpec(
@@ -74,7 +74,7 @@ data class CqScopeSpec(
             showQuestionTypeSelector = true,
             hasStimulusCategories = true,
             hasMultiTopicImport = false,
-            enabledMenuActions = setOf("select", "delete", "duplicate", "copy", "cut", "paste", "folder_import"),
+            enabledMenuActions = setOf("select", "delete", "duplicate", "copy", "cut", "paste", "folder_import", "concepts"),
         )
     }
 }

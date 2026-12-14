@@ -1,3 +1,7 @@
+## Latest source delivery - 0.2.147 (concept feature, step C4-খ: the all-concepts page)
+
+C4-ক is reported fine by the owner. This ZIP adds the page itself: "সব কনসেপ্ট দেখুন" (last option of the ⋮ menu of the topic / chapter question list) opens a page with one closed row per card that has a concept (colour, "প্রশ্ন N", headings); a row opens to its heading index and parts; "সব খুলুন / সব বন্ধ করুন"; a heading scrolls to its part; "প্রশ্ন N" opens the full card. No schema or backup change. Not compiled here; CI and instrumented tests decide. See CHANGELOG.md and Concept_Feature_Plan_v24.txt (§০ধ).
+
 ## Latest source delivery - 0.2.146 (concept feature, step C4-ক: data of the all-concepts page)
 
 C3-ঘ১ and C3-ঘ২ are green (owner report). The all-concepts page (C4) is split in two; this is the first part and changes no screen: the repository can now read every concept of a topic or chapter with card number, category colour, headings and parts in two queries, plus the rules for the page (numbering, which rows are open). The page itself and the menu item follow in part খ. Gradle compile, JVM and Android tests were NOT RUN here (no Gradle). ZIP: `QuestionBank_v0_2_146_Concept_C4a_All_Concepts_Data.zip` · Plan: `Concept_Feature_Plan_v23.txt` · versionCode 151.

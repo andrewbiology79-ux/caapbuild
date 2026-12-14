@@ -200,7 +200,7 @@ private fun HeadingIndex(headings: List<ConceptHeading>, onClick: (Int) -> Unit)
 }
 
 @Composable
-private fun ConceptPartView(
+internal fun ConceptPartView(
     part: ConceptPart,
     bodyColor: androidx.compose.ui.graphics.Color,
     headingColor: androidx.compose.ui.graphics.Color,

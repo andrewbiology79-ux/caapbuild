@@ -31,6 +31,7 @@ fun typeCqHeaderMenuLabels(selectedCount: Int, allSelected: Boolean = false, pas
         "নির্বাচিত ডিলিট করুন (${n}টি)",
         "ফোল্ডার থেকে প্রশ্ন তৈরি কর",
         "অ্যাপ থেকে ফোল্ডারে সিঙ্ক করুন",
+        "সব কনসেপ্ট দেখুন",
     )
 }
 
@@ -42,6 +43,9 @@ const val SELECT_ALL_MENU_INDEX = 1
 
 /** Index of "নির্বাচিত ডিলিট করুন" in [typeCqHeaderMenuLabels]. */
 const val DELETE_SELECTED_MENU_INDEX = 5
+
+/** Index of "সব কনসেপ্ট দেখুন" in [typeCqHeaderMenuLabels] (step C4-খ; added last so the older indexes stay). */
+const val ALL_CONCEPTS_MENU_INDEX = 8
 
 /** Indexes of "নির্বাচিত কপি করুন", "নির্বাচিত কাট করুন" and "পেস্ট করুন" in [typeCqHeaderMenuLabels]. */
 const val COPY_MENU_INDEX = 2
@@ -70,6 +74,8 @@ fun TypeCqHeaderMenu(
     /** "পেস্ট করুন": pastes the clipboard cards into this topic. Null (clipboard empty) = grey. [pasteCount] is shown in its label. */
     onPaste: (() -> Unit)? = null,
     pasteCount: Int = 0,
+    /** "সব কনসেপ্ট দেখুন": opens the all-concepts page of this topic / chapter (step C4-খ). Null = grey. */
+    onAllConcepts: (() -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
@@ -85,6 +91,7 @@ fun TypeCqHeaderMenu(
                     COPY_MENU_INDEX -> onCopySelected
                     CUT_MENU_INDEX -> onCutSelected
                     PASTE_MENU_INDEX -> onPaste
+                    ALL_CONCEPTS_MENU_INDEX -> onAllConcepts
                     else -> null
                 }
                 if (action != null) {
