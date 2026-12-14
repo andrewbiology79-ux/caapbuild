@@ -1,3 +1,12 @@
+## v0.2.168 (versionCode 173) - concept in folder import, step ফ৪-খ closing tests: two scopes never mix, picture life cycle (plan v14)
+
+- Owner reported 0.2.167: CI and instrumented both successful (step ফ৪-খ, Chapter CQ saves the concept).
+- No app behaviour change. Only the version, `AppSourceInfo` (ZIP name, PLAN_TEXT = `Concept_Folder_Import_Plan_v14.txt`; v13 removed from the root) and one new instrumented test file.
+- New instrumented `TwoScopeConceptImportTest` (5), the two tests that were still open in ফ৪-খ:
+  - mixing: one database, same file name (`q01_concept_1.png`, different pictures) and same concept text in the `Type CQ` and `Chapter CQ` folders -> each scope table holds only its own concept, parts, picture and id style (`type_cq_concept_` / `chapter_cq_concept_`); the picture id exists only in its own scope and file folder; importing into one scope leaves the other empty; deleting a Type card never touches a Chapter picture.
+  - life cycle (Type and Chapter): one picture under two names is ONE image row with two references; `deleteImage` refuses while a concept part points at it; deleting one card keeps picture and file; deleting both makes it an orphan that is then cleaned (row and file gone).
+- Step ফ৪-খ is complete once this ZIP is green. Next: ফ৫ (AI instruction 3.7 -> 3.8 and sample). CI and instrumented NOT RUN for this ZIP (no Gradle or Kotlin compiler here).
+
 ## v0.2.167 (versionCode 172) - concept in folder import, step ফ৪-খ: Chapter CQ saves the concept (plan v13)
 
 - Owner reported 0.2.166: CI and instrumented both successful.
