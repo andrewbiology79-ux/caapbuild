@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -111,7 +112,7 @@ import kotlinx.coroutines.launch
  * button, and a segmented Minimum / Full Editor switch. No icon library is used; the few icons are drawn on a Canvas.
  * ------------------------------------------------------------------------------------------------------------------- */
 
-enum class EdIcon { EYE, IMAGE_ADD, PLUS, PLUS_BOX, TRASH, CHECK, CLOSE, CHEVRON, LAYERS, REFRESH, SORT, EDIT, DOWNLOAD, MAXIMIZE, HEADING }
+enum class EdIcon { EYE, IMAGE_ADD, PLUS, PLUS_BOX, TRASH, CHECK, CLOSE, CHEVRON, LAYERS, REFRESH, SORT, EDIT, DOWNLOAD, MAXIMIZE, HEADING, JSON }
 
 @Composable
 fun EdIconGlyph(icon: EdIcon, tint: Color, modifier: Modifier = Modifier.size(22.dp)) {
@@ -259,6 +260,21 @@ fun EdIconGlyph(icon: EdIcon, tint: Color, modifier: Modifier = Modifier.size(22
                 drawLine(tint, Offset(w * 0.74f, h * 0.18f), Offset(w * 0.74f, h * 0.82f), strokeWidth = stroke.width * 1.15f, cap = StrokeCap.Round)
                 drawLine(tint, Offset(w * 0.26f, h * 0.5f), Offset(w * 0.74f, h * 0.5f), strokeWidth = stroke.width * 1.15f, cap = StrokeCap.Round)
             }
+            EdIcon.JSON -> {
+                // "{ }": two curly braces, each with a pointed middle (the concept window's JSON-paste button).
+                val left = Path().apply {
+                    moveTo(w * 0.40f, h * 0.14f)
+                    cubicTo(w * 0.24f, h * 0.14f, w * 0.30f, h * 0.44f, w * 0.14f, h * 0.50f)
+                    cubicTo(w * 0.30f, h * 0.56f, w * 0.24f, h * 0.86f, w * 0.40f, h * 0.86f)
+                }
+                val right = Path().apply {
+                    moveTo(w * 0.60f, h * 0.14f)
+                    cubicTo(w * 0.76f, h * 0.14f, w * 0.70f, h * 0.44f, w * 0.86f, h * 0.50f)
+                    cubicTo(w * 0.70f, h * 0.56f, w * 0.76f, h * 0.86f, w * 0.60f, h * 0.86f)
+                }
+                drawPath(left, tint, style = stroke)
+                drawPath(right, tint, style = stroke)
+            }
             EdIcon.MAXIMIZE -> {
                 drawLine(tint, Offset(w * 0.14f, h * 0.36f), Offset(w * 0.14f, h * 0.14f), strokeWidth = stroke.width, cap = StrokeCap.Round)
                 drawLine(tint, Offset(w * 0.14f, h * 0.14f), Offset(w * 0.36f, h * 0.14f), strokeWidth = stroke.width, cap = StrokeCap.Round)
@@ -301,8 +317,24 @@ fun EdIconButton(
     dashed: Boolean = false,
     tintOverride: Color? = null,
     selected: Boolean = false,
+    /** On the blue ribbon: white glyph, and a white round plate when [selected]. */
+    ribbon: Boolean = false,
 ) {
     val cs = MaterialTheme.colorScheme
+    if (ribbon) {
+        val plate = if (selected) Color.White.copy(alpha = 0.28f) else Color.Transparent
+        Box(
+            modifier = modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(plate, CircleShape)
+                .clickable(enabled = enabled, onClick = onClick)
+                .alpha(if (enabled) 1f else 0.45f)
+                .semantics { contentDescription = description },
+            contentAlignment = Alignment.Center,
+        ) { EdIconGlyph(icon, Color.White, Modifier.size(22.dp)) }
+        return
+    }
     val shape = RoundedCornerShape(6.dp)
     val base = tintOverride ?: cs.primary
     val tint = if (!enabled) cs.onSurface.copy(alpha = 0.3f) else if (selected) cs.onPrimary else base
@@ -445,6 +477,8 @@ fun EditorTopBar(
     aiNotes: List<String> = emptyList(),
     /** False for editors without an undo history (the concept editor): the two arrows are left out. */
     showHistory: Boolean = true,
+    /** Extra round buttons between the history arrows and the save button (the concept editor's whole-concept eye). */
+    extraActions: @Composable RowScope.() -> Unit = {},
 ) {
     val container = if (LocalDarkTheme.current) HeaderDark else HeaderLight
     val primary = MaterialTheme.colorScheme.primary
@@ -507,6 +541,7 @@ fun EditorTopBar(
                     contentAlignment = Alignment.Center,
                 ) { Text("↷", color = Color.White, fontSize = 20.sp) }
             }
+            extraActions()
             Box(
                 Modifier
                     .padding(start = 4.dp)

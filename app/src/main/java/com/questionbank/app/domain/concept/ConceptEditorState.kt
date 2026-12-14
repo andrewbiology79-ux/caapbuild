@@ -51,17 +51,26 @@ data class ConceptEditorState(
 
     fun savableParts(): List<ConceptPart> = ConceptRules.normalizeParts(toParts())
 
-    /** Adds an empty body box at the end (the "+" button under the boxes). */
-    fun addText(newKey: String): ConceptEditorState =
-        copy(parts = parts + ConceptEditorPart(newKey, ConceptPartKind.TEXT))
+    /**
+     * Puts [part] right before the box [beforeKey]; a null or unknown [beforeKey] puts it at the end. This is how every
+     * add button works: a new box lands exactly where the button sits, never at the bottom by force.
+     */
+    private fun insertBefore(beforeKey: String?, part: ConceptEditorPart): ConceptEditorState {
+        val at = parts.indexOfFirst { it.key == beforeKey }.let { if (beforeKey == null || it < 0) parts.size else it }
+        return copy(parts = parts.take(at) + part + parts.drop(at))
+    }
 
-    /** Adds an empty heading box at the end (the heading icon, top right or bottom row). */
-    fun addHeading(newKey: String): ConceptEditorState =
-        copy(parts = parts + ConceptEditorPart(newKey, ConceptPartKind.HEADING))
+    /** Adds an empty body box before the box [beforeKey] (null: at the end). */
+    fun addText(newKey: String, beforeKey: String? = null): ConceptEditorState =
+        insertBefore(beforeKey, ConceptEditorPart(newKey, ConceptPartKind.TEXT))
 
-    /** Adds a picture box at the end (step C3-গ). */
-    fun addImage(newKey: String, imageId: String): ConceptEditorState =
-        copy(parts = parts + ConceptEditorPart(newKey, ConceptPartKind.IMAGE, imageId = imageId))
+    /** Adds an empty heading box before the box [beforeKey] (null: at the end). */
+    fun addHeading(newKey: String, beforeKey: String? = null): ConceptEditorState =
+        insertBefore(beforeKey, ConceptEditorPart(newKey, ConceptPartKind.HEADING))
+
+    /** Adds a picture box before the box [beforeKey] (null: at the end) (step C3-গ). */
+    fun addImage(newKey: String, imageId: String, beforeKey: String? = null): ConceptEditorState =
+        insertBefore(beforeKey, ConceptEditorPart(newKey, ConceptPartKind.IMAGE, imageId = imageId))
 
     /**
      * Puts [imageId] into the picture box [key] (step C3-গ-খ). The box keeps its place but counts as a NEW part when saved

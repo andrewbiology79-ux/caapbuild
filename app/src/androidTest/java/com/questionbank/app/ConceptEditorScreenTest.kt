@@ -184,7 +184,9 @@ class ConceptEditorScreenTest {
         assertTrue(composeRule.onAllNodesWithTag("concept_ed_preview").fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithTag("concept_ed_eye").performClick()
         composeRule.onNodeWithTag("concept_ed_preview").assertIsDisplayed()
-        composeRule.onNodeWithTag("concept_ed_eye").performClick()
+        // The preview is its own full-screen window; its back arrow returns to the editor.
+        composeRule.onNodeWithTag("concept_ed_preview_part_0").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("পিছনে").performClick()
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("concept_ed_preview").fetchSemanticsNodes().isEmpty() }
     }
 

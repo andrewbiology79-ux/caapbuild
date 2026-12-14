@@ -147,4 +147,24 @@ class ConceptEditorStateTest {
         assertFalse(removed.isDirty)
         assertTrue(removed.imageIds().isEmpty())
     }
+
+    @Test
+    fun aBoxAddedBeforeAnotherLandsRightThereNotAtTheEnd() {
+        val base = ConceptEditorState.open("s-st", null, ::key).addHeading("h1").addText("t2")
+        val firstKey = base.parts[0].key
+        val withText = base.addText("new-text", beforeKey = "h1")
+        assertEquals(listOf(firstKey, "new-text", "h1", "t2"), withText.parts.map { it.key })
+        val withHeading = base.addHeading("new-heading", beforeKey = firstKey)
+        assertEquals(listOf("new-heading", firstKey, "h1", "t2"), withHeading.parts.map { it.key })
+        val withImage = base.addImage("pic", "img", beforeKey = "t2")
+        assertEquals(listOf(firstKey, "h1", "pic", "t2"), withImage.parts.map { it.key })
+    }
+
+    @Test
+    fun noKeyOrAnUnknownKeyAddsAtTheEnd() {
+        val base = ConceptEditorState.open("s-st", null, ::key).addHeading("h1")
+        assertEquals("a", base.addText("a").parts.last().key)
+        assertEquals("b", base.addText("b", beforeKey = "gone").parts.last().key)
+        assertEquals("c", base.addImage("c", "img", beforeKey = null).parts.last().key)
+    }
 }

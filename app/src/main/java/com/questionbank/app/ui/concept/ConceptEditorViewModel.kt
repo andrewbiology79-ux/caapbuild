@@ -167,14 +167,16 @@ class ConceptEditorViewModel(
         scheduleDraftWrite(next)
     }
 
-    fun addText() = change { it.addText(newKey()) }
-    fun addHeading() = change { it.addHeading(newKey()) }
-    fun addImage(imageId: String) = change { it.addImage(newKey(), imageId) }
-    /** Stores the picked picture and adds it as a new picture box at the end. */
-    fun addPicture(uri: Uri) = pickPicture(uri, replaceKey = null)
+    /** The add buttons: the new box goes right before the box [beforeKey]; null puts it at the end. */
+    fun addText(beforeKey: String? = null) = change { it.addText(newKey(), beforeKey) }
+    fun addHeading(beforeKey: String? = null) = change { it.addHeading(newKey(), beforeKey) }
+    fun addImage(imageId: String, beforeKey: String? = null) = change { it.addImage(newKey(), imageId, beforeKey) }
+
+    /** Stores the picked picture and adds it as a new picture box before the box [beforeKey] (null: at the end). */
+    fun addPicture(uri: Uri, beforeKey: String? = null) = pickPicture(uri, replaceKey = null, beforeKey = beforeKey)
 
     /** Stores the picked picture and puts it into the existing picture box [key]. */
-    fun replacePicture(key: String, uri: Uri) = pickPicture(uri, replaceKey = key)
+    fun replacePicture(key: String, uri: Uri) = pickPicture(uri, replaceKey = key, beforeKey = null)
 
     /** The picture editor stored an edited copy [imageId]; it goes into the picture box [key]. */
     fun usePictureEdit(key: String, imageId: String) {
@@ -187,7 +189,7 @@ class ConceptEditorViewModel(
         }
     }
 
-    private fun pickPicture(uri: Uri, replaceKey: String?) {
+    private fun pickPicture(uri: Uri, replaceKey: String?, beforeKey: String?) {
         val importer = importImage ?: return
         if (editor == null || finished || saving || importing) return
         importing = true
@@ -199,7 +201,7 @@ class ConceptEditorViewModel(
                 // running at the same time on another thread sees both or neither (never "in the list but not in the editor").
                 imageLock.withLock {
                     if (!finished) {
-                        if (replaceKey == null) addImage(imageId) else change { it.replaceImage(replaceKey, imageId) }
+                        if (replaceKey == null) addImage(imageId, beforeKey) else change { it.replaceImage(replaceKey, imageId) }
                     }
                     sessionImages.add(imageId)
                 }

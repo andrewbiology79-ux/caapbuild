@@ -103,4 +103,34 @@ class ConceptEditorUiRulesTest {
         // The ViewModel clears restoredFromDraft at the first change but keeps draftIsStale: the warning stays.
         assertEquals(DraftNotice.CONCEPT_CHANGED_ELSEWHERE, ConceptEditorUiRules.draftNotice(restoredFromDraft = false, draftIsStale = true))
     }
+
+    @Test
+    fun onlyABoxAddedAtTheEndScrollsTheScreenDown() {
+        assertTrue(ConceptEditorUiRules.addedAtEnd(2, 3, "b", "new"))
+        assertFalse(ConceptEditorUiRules.addedAtEnd(2, 3, "b", "b")) // added in the middle: the last box is the same
+        assertFalse(ConceptEditorUiRules.addedAtEnd(3, 2, "c", "b")) // removed
+        assertFalse(ConceptEditorUiRules.addedAtEnd(2, 2, "b", "b"))
+    }
+
+    @Test
+    fun everyButtonRowHasItsOwnTagAndTheOldTagsStayOnTheEdges() {
+        assertEquals("top", ConceptEditorUiRules.slotName(0, 3, atEnd = false))
+        assertEquals("at_2", ConceptEditorUiRules.slotName(2, 3, atEnd = false))
+        assertEquals("bottom", ConceptEditorUiRules.slotName(3, 3, atEnd = true))
+        assertEquals("concept_ed_eye_box_2", ConceptEditorUiRules.boxEyeTag(2))
+        assertEquals("concept_ed_add_text", ConceptEditorUiRules.addTextTag("bottom"))
+        assertEquals("concept_ed_add_text_top", ConceptEditorUiRules.addTextTag("top"))
+    }
+
+    @Test
+    fun aBoxEyeShowsOnlyThatBoxAsASaveWouldStoreIt() {
+        val heading = ConceptEditorPart("h", ConceptPartKind.HEADING, "  হেডিং   এক  ")
+        val blank = ConceptEditorPart("t", ConceptPartKind.TEXT, "   ")
+        val text = ConceptEditorPart("b", ConceptPartKind.TEXT, "লেখা", savedId = "p1")
+        val shownHeading = ConceptEditorUiRules.previewOfPart(heading)
+        assertEquals(1, shownHeading.size)
+        assertEquals("হেডিং এক", shownHeading[0].text)
+        assertTrue(ConceptEditorUiRules.previewOfPart(blank).isEmpty())
+        assertEquals("লেখা", ConceptEditorUiRules.previewOfPart(text).single().text)
+    }
 }

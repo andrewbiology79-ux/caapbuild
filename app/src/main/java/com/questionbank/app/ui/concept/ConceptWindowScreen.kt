@@ -20,10 +20,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -33,7 +32,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -47,6 +48,8 @@ import com.questionbank.app.domain.concept.ConceptPartKind
 import com.questionbank.app.domain.concept.ConceptView
 import com.questionbank.app.ui.components.AppHeader
 import com.questionbank.app.ui.format.toBengali
+import com.questionbank.app.ui.question.EdIcon
+import com.questionbank.app.ui.question.EdIconGlyph
 import com.questionbank.app.ui.question.RichLatexText
 import com.questionbank.app.ui.theme.LocalDarkTheme
 import com.questionbank.app.ui.theme.QuestionCardPalette
@@ -71,7 +74,35 @@ fun ConceptWindowScreen(
     images: ConceptImages? = null,
 ) {
     val state = viewModel.state
-    Scaffold(topBar = { AppHeader(title = "কনসেপ্ট", onBack = onBack) }) { padding ->
+    // Edit (or add, when the card has no concept yet) and JSON paste live in the blue ribbon as icons only.
+    val hasConcept = (state as? ConceptWindowState.Ready)?.concept != null
+    val ready = state is ConceptWindowState.Ready
+    Scaffold(
+        topBar = {
+            AppHeader(
+                title = "কনসেপ্ট",
+                onBack = onBack,
+                actions = {
+                    if (ready) {
+                        ConceptRibbonButton(
+                            icon = if (hasConcept) EdIcon.EDIT else EdIcon.PLUS,
+                            description = if (hasConcept) "কনসেপ্ট এডিট করুন" else "কনসেপ্ট যোগ করুন",
+                            onClick = if (hasConcept) onEdit else onAdd,
+                            tag = if (hasConcept) "concept_edit" else "concept_add",
+                        )
+                        // Grey until step C6 (JSON paste).
+                        ConceptRibbonButton(
+                            icon = EdIcon.JSON,
+                            description = "JSON পেস্ট করে কনসেপ্ট যোগ (শীঘ্রই আসছে)",
+                            onClick = {},
+                            tag = "concept_json",
+                            enabled = false,
+                        )
+                    }
+                },
+            )
+        },
+    ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when (state) {
                 ConceptWindowState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
@@ -82,14 +113,14 @@ fun ConceptWindowScreen(
                     Text("কনসেপ্ট লোড করা যায়নি।", color = MaterialTheme.colorScheme.error)
                     TextButton(onClick = viewModel::load) { Text("আবার চেষ্টা করুন") }
                 }
-                is ConceptWindowState.Ready -> ConceptWindowBody(state.concept, state.category, onAdd, onEdit, images)
+                is ConceptWindowState.Ready -> ConceptWindowBody(state.concept, state.category, images)
             }
         }
     }
 }
 
 @Composable
-private fun ConceptWindowBody(concept: Concept?, category: ConceptCategory?, onAdd: () -> Unit, onEdit: () -> Unit, images: ConceptImages?) {
+private fun ConceptWindowBody(concept: Concept?, category: ConceptCategory?, images: ConceptImages?) {
     val dark = LocalDarkTheme.current
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -108,8 +139,6 @@ private fun ConceptWindowBody(concept: Concept?, category: ConceptCategory?, onA
                 hasConcept = concept != null,
                 category = category,
                 headings = headings,
-                onAdd = onAdd,
-                onEdit = onEdit,
                 onHeadingClick = { partIndex ->
                     // The heading index: tap a heading and the concept scrolls to exactly that place.
                     scope.launch { listState.animateScrollToItem(CONCEPT_LEADING_ITEMS + partIndex) }
@@ -122,13 +151,23 @@ private fun ConceptWindowBody(concept: Concept?, category: ConceptCategory?, onA
     }
 }
 
+/** One icon-only button of the blue ribbon. [enabled] false: drawn faded and not clickable. */
+@Composable
+private fun ConceptRibbonButton(icon: EdIcon, description: String, onClick: () -> Unit, tag: String, enabled: Boolean = true) {
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.testTag(tag).semantics { contentDescription = description },
+    ) {
+        EdIconGlyph(icon, if (enabled) Color.White else Color.White.copy(alpha = 0.45f), Modifier.size(22.dp))
+    }
+}
+
 @Composable
 private fun ConceptTopBlock(
     hasConcept: Boolean,
     category: ConceptCategory?,
     headings: List<ConceptHeading>,
-    onAdd: () -> Unit,
-    onEdit: () -> Unit,
     onHeadingClick: (Int) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -140,15 +179,6 @@ private fun ConceptTopBlock(
             )
         } else if (category != null) {
             CategoryChip(category)
-        }
-        // Add / edit open the concept editor (step C3-খ). The JSON button below stays grey until step C6.
-        if (hasConcept) {
-            Button(onClick = onEdit, modifier = Modifier.testTag("concept_edit")) { Text("এডিট") }
-        } else {
-            Button(onClick = onAdd, modifier = Modifier.testTag("concept_add")) { Text("যোগ করুন") }
-        }
-        OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.testTag("concept_json")) {
-            Text("JSON পেস্ট করে কনসেপ্ট যোগ — শীঘ্রই")
         }
         if (headings.isNotEmpty()) HeadingIndex(headings, onHeadingClick)
     }

@@ -11,6 +11,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import com.questionbank.app.ui.theme.QuestionCardPalette
+import com.questionbank.app.ui.theme.LocalDarkTheme
+import com.questionbank.app.ui.components.AppHeader
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.Dialog
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -130,6 +138,15 @@ fun ConceptEditorScreen(
         )
     }
 
+    // The ribbon eye opens the whole concept in its own full-screen window (back / arrow returns to the editor untouched).
+    if (previewOpen && editor != null) {
+        ConceptFullPreviewDialog(
+            parts = ConceptEditorUiRules.previewParts(editor),
+            images = images,
+            onClose = { previewOpen = false },
+        )
+    }
+
     Scaffold(
         topBar = {
             EditorTopBar(
@@ -153,6 +170,14 @@ fun ConceptEditorScreen(
                 onRedo = {},
                 onSave = viewModel::save,
                 showHistory = false,
+                extraActions = {
+                    // The ribbon eye: the preview of the WHOLE concept (each box has its own eye for just that box).
+                    EdIconButton(
+                        EdIcon.EYE, "পুরো কনসেপ্টের প্রিভিউ", { previewOpen = true },
+                        modifier = Modifier.padding(start = 6.dp).testTag("concept_ed_eye"),
+                        enabled = loaded && !saving, ribbon = true,
+                    )
+                },
             )
         },
     ) { innerPadding ->
@@ -178,8 +203,6 @@ fun ConceptEditorScreen(
                         ConceptEditorBody(
                             viewModel = viewModel,
                             state = editor,
-                            previewOpen = previewOpen,
-                            onTogglePreview = { previewOpen = !previewOpen },
                             images = images,
                             onManageCategories = onManageCategories,
                         )
@@ -194,36 +217,52 @@ fun ConceptEditorScreen(
 private fun ConceptEditorBody(
     viewModel: ConceptEditorViewModel,
     state: ConceptEditorState,
-    previewOpen: Boolean,
-    onTogglePreview: () -> Unit,
     images: ConceptImages?,
     onManageCategories: (() -> Unit)?,
 ) {
     val cs = MaterialTheme.colorScheme
     val busy = viewModel.saving
     val scroll = rememberScrollState()
-    // Which picture box the file picker was opened for (null: a new box). Saveable: the activity may be recreated meanwhile.
+    // Which picture box the file picker was opened for (replaceKey), or before which box a new picture goes (insertBeforeKey;
+    // both null: a new box at the end). Saveable: the activity may be recreated meanwhile.
     var replaceKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var insertBeforeKey by rememberSaveable { mutableStateOf<String?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        val target = replaceKey
+        val replace = replaceKey
+        val before = insertBeforeKey
         replaceKey = null
+        insertBeforeKey = null
         if (uri != null) {
-            if (target == null) viewModel.addPicture(uri) else viewModel.replacePicture(target, uri)
+            if (replace == null) viewModel.addPicture(uri, before) else viewModel.replacePicture(replace, uri)
         }
     }
     val pickImage: (String?) -> Unit = { target ->
         replaceKey = target
+        insertBeforeKey = null
+        picker.launch(arrayOf("image/*"))
+    }
+    val pickImageBefore: (String?) -> Unit = { beforeKey ->
+        replaceKey = null
+        insertBeforeKey = beforeKey
         picker.launch(arrayOf("image/*"))
     }
     val canPick = images != null && !busy && !viewModel.importing
+    // The boxes whose own eye is on (their preview shows right under them). A plain ArrayList so it survives recreation.
+    var boxPreviewKeys by rememberSaveable { mutableStateOf(ArrayList<String>()) }
+    val toggleBoxPreview: (String) -> Unit = { key ->
+        boxPreviewKeys = ArrayList(if (key in boxPreviewKeys) boxPreviewKeys - key else boxPreviewKeys + key)
+    }
     var lastCount by remember { mutableIntStateOf(state.parts.size) }
-    // A box added by the top-right button lands at the end, possibly off screen: scroll down to it.
+    var lastEndKey by remember { mutableStateOf(state.parts.lastOrNull()?.key) }
+    // A box added by the bottom row lands at the end, possibly off screen: scroll down to it. A box added in the middle
+    // lands right under the button that was tapped, so the screen stays where it is.
     LaunchedEffect(state.parts.size) {
-        if (ConceptEditorUiRules.grew(lastCount, state.parts.size)) {
+        if (ConceptEditorUiRules.addedAtEnd(lastCount, state.parts.size, lastEndKey, state.parts.lastOrNull()?.key)) {
             delay(80)
             scroll.animateScrollTo(scroll.maxValue)
         }
         lastCount = state.parts.size
+        lastEndKey = state.parts.lastOrNull()?.key
     }
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 12.dp, vertical = 10.dp).testTag("concept_ed_body"),
@@ -256,24 +295,29 @@ private fun ConceptEditorBody(
                 onManage = onManageCategories,
             )
         }
-        // Top right: heading, eye, picture (heading sits to the left of the other two, plan §1.4).
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-            EdIconButton(
-                EdIcon.HEADING, "হেডিং যোগ করুন", viewModel::addHeading,
-                modifier = Modifier.testTag("concept_ed_heading_top"), enabled = !busy, dashed = true,
-            )
-            EdIconButton(
-                EdIcon.EYE, "কনসেপ্টের প্রিভিউ", onTogglePreview,
-                modifier = Modifier.testTag("concept_ed_eye"), enabled = !busy, selected = previewOpen,
-            )
-            EdIconButton(
-                EdIcon.IMAGE_ADD, "ছবি যোগ করুন", { pickImage(null) },
-                modifier = Modifier.testTag("concept_ed_image_top"), enabled = canPick, dashed = true,
-            )
-        }
+        // A button row sits above EVERY box (and one under the last): a box or picture added with it lands exactly there.
+        // The eye in a box's row shows only that box's preview, right under the box.
         state.parts.forEachIndexed { index, part ->
-            key(part.key) { ConceptEditorBox(viewModel, state, part, index, busy, images, canPick, pickImage) }
+            key(part.key) {
+                val boxPreviewOpen = part.key in boxPreviewKeys
+                ConceptAddRow(
+                    viewModel = viewModel, beforeKey = part.key, slot = ConceptEditorUiRules.slotName(index, state.parts.size, atEnd = false),
+                    busy = busy, canPick = canPick, pickImageBefore = pickImageBefore,
+                    eyeTag = ConceptEditorUiRules.boxEyeTag(index), eyeOn = boxPreviewOpen, onEye = { toggleBoxPreview(part.key) },
+                )
+                ConceptEditorBox(viewModel, state, part, index, busy, images, canPick, pickImage)
+                if (boxPreviewOpen) {
+                    ConceptEditorPreview(
+                        ConceptEditorUiRules.previewOfPart(part), images,
+                        title = "এই ঘরের প্রিভিউ (KaTeX)", tag = "concept_ed_box_preview_$index",
+                    )
+                }
+            }
         }
+        ConceptAddRow(
+            viewModel = viewModel, beforeKey = null, slot = ConceptEditorUiRules.slotName(state.parts.size, state.parts.size, atEnd = true),
+            busy = busy, canPick = canPick, pickImageBefore = pickImageBefore,
+        )
         if (viewModel.importing) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("concept_ed_importing")) {
                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
@@ -283,26 +327,52 @@ private fun ConceptEditorBody(
         viewModel.imageError?.let { message ->
             Text(message, color = cs.error, modifier = Modifier.testTag("concept_ed_image_error"))
         }
-        if (previewOpen) ConceptEditorPreview(ConceptEditorUiRules.previewParts(state), images)
         viewModel.saveError?.let { message ->
             Text(message, color = cs.error, modifier = Modifier.testTag("concept_ed_error"))
         }
-        // Bottom row: heading, picture, add a body box.
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+        Spacer(Modifier.height(48.dp))
+    }
+}
+
+/**
+ * The button row above a box ([beforeKey] = that box) or under the last box ([beforeKey] = null): add a body box, a heading,
+ * the eye (only for a row above a box: the preview of just that box, shown under it), a picture. Whatever is added goes
+ * exactly here. Test tags keep the old names for the first row ("_top") and the last row ("_bottom", "add_text").
+ */
+@Composable
+private fun ConceptAddRow(
+    viewModel: ConceptEditorViewModel,
+    beforeKey: String?,
+    slot: String,
+    busy: Boolean,
+    canPick: Boolean,
+    pickImageBefore: (String?) -> Unit,
+    eyeTag: String? = null,
+    eyeOn: Boolean = false,
+    onEye: () -> Unit = {},
+) {
+    Row(
+        Modifier.fillMaxWidth().testTag("concept_ed_row_$slot"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+    ) {
+        EdIconButton(
+            EdIcon.PLUS_BOX, "এখানে লেখার ঘর যোগ করুন", { viewModel.addText(beforeKey) },
+            modifier = Modifier.testTag(ConceptEditorUiRules.addTextTag(slot)), enabled = !busy, dashed = true,
+        )
+        EdIconButton(
+            EdIcon.HEADING, "এখানে হেডিং যোগ করুন", { viewModel.addHeading(beforeKey) },
+            modifier = Modifier.testTag("concept_ed_heading_$slot"), enabled = !busy, dashed = true,
+        )
+        if (eyeTag != null) {
             EdIconButton(
-                EdIcon.HEADING, "হেডিং যোগ করুন", viewModel::addHeading,
-                modifier = Modifier.testTag("concept_ed_heading_bottom"), enabled = !busy, dashed = true,
-            )
-            EdIconButton(
-                EdIcon.IMAGE_ADD, "ছবি যোগ করুন", { pickImage(null) },
-                modifier = Modifier.testTag("concept_ed_image_bottom"), enabled = canPick, dashed = true,
-            )
-            EdIconButton(
-                EdIcon.PLUS_BOX, "আরেকটি লেখার ঘর যোগ করুন", viewModel::addText,
-                modifier = Modifier.testTag("concept_ed_add_text"), enabled = !busy, dashed = true,
+                EdIcon.EYE, "এই ঘরের প্রিভিউ", onEye,
+                modifier = Modifier.testTag(eyeTag), enabled = !busy, selected = eyeOn,
             )
         }
-        Spacer(Modifier.height(48.dp))
+        EdIconButton(
+            EdIcon.IMAGE_ADD, "এখানে ছবি যোগ করুন", { pickImageBefore(beforeKey) },
+            modifier = Modifier.testTag("concept_ed_image_$slot"), enabled = canPick, dashed = true,
+        )
     }
 }
 
@@ -403,12 +473,47 @@ private fun NoticeBox(text: String, container: Color, content: Color, tag: Strin
     ) { Text(text, fontSize = 12.sp, color = content) }
 }
 
-/** The eye: the concept as a save would store it (the same look as the solution preview card of the question editor). */
+/** The whole concept in a full-screen window, laid out like the concept window (what a save would store). */
 @Composable
-private fun ConceptEditorPreview(parts: List<ConceptPart>, images: ConceptImages?) {
+private fun ConceptFullPreviewDialog(parts: List<ConceptPart>, images: ConceptImages?, onClose: () -> Unit) {
+    val dark = LocalDarkTheme.current
+    val bodyColor = if (dark) QuestionCardPalette.DarkBoardText else QuestionCardPalette.LightBoardText
+    val headingColor = if (dark) QuestionCardPalette.DarkHeading else QuestionCardPalette.LightHeading
+    Dialog(
+        onDismissRequest = onClose,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        Surface(Modifier.fillMaxSize().testTag("concept_ed_preview"), color = MaterialTheme.colorScheme.background) {
+            Column(Modifier.fillMaxSize()) {
+                AppHeader(title = "কনসেপ্ট প্রিভিউ", onBack = onClose)
+                if (parts.isEmpty()) {
+                    Text(
+                        "লিখলে এখানে প্রিভিউ দেখা যাবে।",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 48.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        itemsIndexed(parts, key = { index, _ -> "pv-$index" }) { index, part ->
+                            ConceptPartView(part, bodyColor, headingColor, Modifier.testTag("concept_ed_preview_part_$index"), images)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The eye of one box: that box as a save would store it, in a card right under the box. */
+@Composable
+private fun ConceptEditorPreview(parts: List<ConceptPart>, images: ConceptImages?, title: String, tag: String) {
     val cs = MaterialTheme.colorScheme
     Surface(
-        modifier = Modifier.fillMaxWidth().testTag("concept_ed_preview"),
+        modifier = Modifier.fillMaxWidth().testTag(tag),
         shape = RoundedCornerShape(14.dp),
         color = Color(0xFFF8FAFF),
         border = BorderStroke(1.dp, Color(0xFFD5D9E2)),
@@ -416,11 +521,11 @@ private fun ConceptEditorPreview(parts: List<ConceptPart>, images: ConceptImages
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 EdIconGlyph(EdIcon.EYE, Color(0xFF2A3BB0), Modifier.size(16.dp))
-                Text("কনসেপ্ট প্রিভিউ (KaTeX)", color = Color(0xFF2A3BB0), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(title, color = Color(0xFF2A3BB0), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
             HorizontalDivider(color = Color(0xFFE2E8F0))
             if (parts.isEmpty()) {
-                Text("উপরে লিখলে এখানে প্রিভিউ দেখা যাবে।", color = cs.onSurfaceVariant, fontSize = 12.sp)
+                Text("লিখলে এখানে প্রিভিউ দেখা যাবে।", color = cs.onSurfaceVariant, fontSize = 12.sp)
             } else {
                 parts.forEach { part ->
                     when (part.kind) {
