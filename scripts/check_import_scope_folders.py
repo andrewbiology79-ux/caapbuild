@@ -74,6 +74,16 @@ mscreen = read('ui/question/CqMultiImportScreen.kt')
 req('LegacyImportNoticeBar' in screen and 'viewModel.legacyNotice' in screen, 'CqImportPreviewScreen must show the legacy notice')
 req('LegacyImportNoticeBar' in mscreen and 'viewModel.legacyNotice' in mscreen, 'CqMultiImportScreen must show the legacy notice')
 
+# Plan ফ৪: strict (card copy) and soft (import) DAO doors in both scopes, and no crossed wiring.
+tdao = read('data/local/dao/TypeCqQuestionDao.kt')
+cdao = read('data/local/dao/ChapterCqDataDao.kt')
+nav = read('ui/navigation/AppNavHost.kt')
+cstore = read('data/repository/cq/ChapterCqQuestionStoreImpl.kt')
+req('insertGroupForImport' in tdao and 'soft = true' in tdao, 'Type DAO must keep its soft import door')
+req('saveChapterGroupForImport' in cdao and 'ImportConceptCheck.refusal' in cdao, 'Chapter DAO must judge the concept in its soft import door')
+req('container.chapterCqImportConceptSaver' in nav and 'PlainCqImportConceptSaver' not in nav, 'the Chapter import route must use the Chapter concept saver')
+req('CqScopeSpec.TYPE_CQ}_concept' not in cstore, 'the Chapter store must not make Type concept ids')
+
 if fails:
     print('FAILED: check_import_scope_folders')
     for f in fails: print(' -', f)

@@ -1,3 +1,5 @@
+## Latest source delivery - 0.2.167 (step ফ৪-খ: Chapter CQ folder import stores the concept; not run yet)
+
 ## Latest source delivery - 0.2.166 (step ফ৪-ক-২: concept report wording and tests; not run yet)
 
 ## Latest source delivery - 0.2.165 (fix of one instrumented test of step ফ৪-ক-১; app behaviour unchanged; not run yet)

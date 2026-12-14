@@ -136,6 +136,9 @@ class AppContainer(private val appContext: Context) {
         )
     }
 
+    /** Plan ফ৪-খ: the Chapter folder import stores the concept with the card. */
+    val chapterCqImportConceptSaver: com.questionbank.app.domain.cqimport.CqImportConceptSaver by lazy { chapterCqQuestionStore }
+
     /** Separate repositories preserve the Type_CQ / Chapter_CQ write boundary. */
     val typeCqData: TypeCqRepository by lazy { TypeCqRepositoryImpl(database.typeCqReferenceDao(), database.categoryDataDao(), database.sharedDataDao()) { database.forceFullSync() } }
     val chapterCq: ChapterCqRepository by lazy {

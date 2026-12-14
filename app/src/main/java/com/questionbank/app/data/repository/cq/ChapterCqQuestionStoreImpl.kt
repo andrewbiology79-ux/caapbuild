@@ -3,6 +3,12 @@ package com.questionbank.app.data.repository.cq
 import com.questionbank.app.data.local.dao.ChapterCqDataDao
 import com.questionbank.app.data.local.dao.NewConceptCopy
 import com.questionbank.app.data.local.dao.NewConceptPartCopy
+import com.questionbank.app.data.local.dao.GroupInsertResult
+import com.questionbank.app.domain.concept.ConceptPartKind
+import com.questionbank.app.domain.cqimport.ConceptSaveOutcome
+import com.questionbank.app.domain.cqimport.ConceptWrite
+import com.questionbank.app.domain.cqimport.CqImportConceptSaver
+import com.questionbank.app.domain.cqimport.ImportConceptDraft
 import com.questionbank.app.data.local.dao.SharedDataDao
 import com.questionbank.app.data.local.entity.BoardCatalogEntity
 import com.questionbank.app.domain.cq.CqCategory
@@ -52,7 +58,38 @@ class ChapterCqQuestionStoreImpl(
     private val beforeWrite: suspend () -> Unit = {},
     private val clock: () -> Long = System::currentTimeMillis,
     private val withImageCleanup: suspend (suspend () -> List<String>, suspend () -> Boolean) -> Pair<Boolean, Int> = { collect, commit -> collect(); commit() to 0 },
-) : CqQuestionSearchStore, CqStimulusCategoryStore, CqQuestionEditorStore, CqQuestionClipboardStore {
+) : CqQuestionSearchStore, CqStimulusCategoryStore, CqQuestionEditorStore, CqQuestionClipboardStore, CqImportConceptSaver {
+
+    private class ImportTrace { var written: GroupInsertResult.Written? = null }
+
+    /** Plan ফ৪-খ: the folder import's door (card + concept in one transaction). [SaveResult.Failed] = nothing was written. */
+    override suspend fun saveWithConcept(input: QuestionGroupInput, concept: ImportConceptDraft?): ConceptSaveOutcome {
+        val copy = concept?.takeIf { it.parts.isNotEmpty() }?.let { draft ->
+            NewConceptCopy(
+                conceptId = newId("${CqScopeSpec.CHAPTER_CQ}_concept"),
+                categoryId = null,
+                parts = draft.parts.map { part ->
+                    val image = part.kind == ConceptPartKind.IMAGE
+                    NewConceptPartCopy(
+                        newId("${CqScopeSpec.CHAPTER_CQ}_conceptp"), part.kind.name,
+                        if (image) null else part.text, if (image) part.imageId else null,
+                    )
+                },
+            )
+        }
+        val trace = ImportTrace()
+        val result = loggedWrite("saveWithConcept(import)", "chapter=${input.topicId} questions=${input.subQuestions.size}") {
+            saveGroupInternal(input.topicId, input, emptySet(), emptySet(), copy, trace)
+        }
+        val written = trace.written
+        val fate = when {
+            result !is SaveResult.Saved || concept == null || copy == null -> ConceptWrite.None
+            written == null -> ConceptWrite.Skipped("কনসেপ্ট লেখার ফল জানা যায়নি")
+            written.conceptSkipped != null -> ConceptWrite.Skipped(written.conceptSkipped)
+            else -> ConceptWrite.Written(written.conceptParts, concept.imageCount)
+        }
+        return ConceptSaveOutcome(result, fate)
+    }
 
     override fun observeGroups(containerId: String): Flow<List<SavedGroup>> {
         require(containerId.isNotBlank())
@@ -211,6 +248,7 @@ class ChapterCqQuestionStoreImpl(
         allowArchivedQuestionCategoryIds: Set<String>,
         allowArchivedStimulusCategoryIds: Set<String>,
         conceptCopy: NewConceptCopy? = null,
+        trace: ImportTrace? = null,
     ): SaveResult {
         if (containerId.isBlank() || dao.chapterExists(containerId) != 1) return SaveResult.TopicMissing
         val snapshot = input.copy(topicId = containerId)
@@ -301,7 +339,14 @@ class ChapterCqQuestionStoreImpl(
                 { if (draftKey == null) emptyList() else draftImageIds(sharedDao.metadata(draftKey)).toList() },
                 {
                     beforeWrite()
-                    dao.saveChapterGroup(
+                    if (trace != null) {
+                        // The import never carries an editor draft or archived allowlists.
+                        val outcome = dao.saveChapterGroupForImport(
+                            containerId, stimulusRow, stimulusBoardRows, stimulusImageRows, stimulusCategoryIds, bundles, draftKey, conceptCopy,
+                        )
+                        trace.written = outcome as? GroupInsertResult.Written
+                        trace.written != null
+                    } else dao.saveChapterGroup(
                         chapterId = containerId,
                         stimulusRow = stimulusRow,
                         stimulusBoards = stimulusBoardRows,

@@ -1189,11 +1189,7 @@ fun AppNavHost() {
                             CqImportViewModel(
                                 repository = repository,
                                 topicId = chapterId,
-                                // Chapter CQ stores no concept from the folder until plan ফ৪-খ; a concept in the file is reported as left out.
-                                conceptSaver = com.questionbank.app.domain.cqimport.PlainCqImportConceptSaver(
-                                    save = { input -> repository.saveGroup(input) },
-                                    reason = "Chapter CQ-তে ফোল্ডার থেকে কনসেপ্ট সংরক্ষণ এখনো চালু হয়নি।",
-                                ),
+                                conceptSaver = container.chapterCqImportConceptSaver,
                                 folder = CqImportFolder.folderFor(CqScopeSpec.CHAPTER),
                                 // A folder picture goes through the normal image import into the CHAPTER namespace; the same picture (same sha256) is stored once.
                                 importPicture = { file ->

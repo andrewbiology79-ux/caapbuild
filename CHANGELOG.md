@@ -1,3 +1,10 @@
+## v0.2.167 (versionCode 172) - concept in folder import, step ফ৪-খ: Chapter CQ saves the concept (plan v13)
+
+- Owner reported 0.2.166: CI and instrumented both successful.
+- `ChapterCqQuestionStoreImpl` implements `CqImportConceptSaver`; new soft door `ChapterCqDataDao.saveChapterGroupForImport`. The strict save path is unchanged. The Chapter import route uses it.
+- Static gate (`check_import_scope_folders.py`) now checks both soft doors and the Chapter wiring.
+- New instrumented `ChapterCqConceptImportSaveTest` (5). Not covered yet: two-scope mixing test and picture delete life cycle. CI and instrumented NOT RUN for this ZIP.
+
 ## v0.2.166 (versionCode 171) - concept in folder import, step ফ৪-ক-২: report wording and tests (plan v12)
 
 - After adding: the summary counts concepts, and each added question says whether its concept was added, absent, or left out (with the reason). Single and Multi import.

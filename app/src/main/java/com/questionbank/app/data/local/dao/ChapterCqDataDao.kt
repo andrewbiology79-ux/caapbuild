@@ -1166,6 +1166,33 @@ abstract class ChapterCqDataDao {
         return true
     }
 
+    /**
+     * Plan ফ৪-খ: the "soft" door for the folder import. The concept is judged BEFORE the first write; a refused one is left out whole,
+     * with the reason, and the card is still written by [saveChapterGroup] (the strict door, unchanged) in the same transaction.
+     */
+    @Transaction
+    open suspend fun saveChapterGroupForImport(
+        chapterId: String,
+        stimulusRow: ChapterCqStimuliEntity?,
+        stimulusBoards: List<ChapterCqStimulusBoardsEntity>,
+        stimulusImages: List<ChapterCqStimulusImagesEntity>,
+        stimulusCategoryIds: List<String>,
+        questionRows: List<ChapterCqQuestionWriteBundle>,
+        draftKey: String?,
+        conceptCopy: NewConceptCopy?,
+    ): GroupInsertResult {
+        val wanted = conceptCopy?.takeIf { it.parts.isNotEmpty() }
+        val skipped = wanted?.let { concept ->
+            ImportConceptCheck.refusal(concept, hasOwner = stimulusRow != null || questionRows.size == 1) { imageExists(it) == 1 }
+        }
+        val written = saveChapterGroup(
+            chapterId, stimulusRow, stimulusBoards, stimulusImages, stimulusCategoryIds, questionRows, draftKey,
+            conceptCopy = if (skipped == null) wanted else null,
+        )
+        if (!written) return GroupInsertResult.NotWritten
+        return GroupInsertResult.Written(if (skipped == null) wanted?.parts?.size ?: 0 else 0, skipped)
+    }
+
     /** Replaces a complete existing card as one transaction; stale or cross-chapter membership aborts the whole write. */
     @Transaction
     open suspend fun updateChapterGroup(
