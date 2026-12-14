@@ -1,3 +1,12 @@
+## v0.2.169 (versionCode 174) - concept in folder import, step ফ৫-ক: AI instruction 3.8 (plan v15)
+
+- Owner reported 0.2.168: CI and instrumented both successful (step ফ৪-খ is complete).
+- Step ফ৫ is split in two. This is ফ৫-ক: the instruction text only. No app behaviour change.
+- `QuestionBank_AI_Instruction.txt` TEXT EDITION 3.7 -> 3.8: new setting `CONCEPT` (yes/no, default yes); new `STEP 9b` (shape, the five heading names and order, whole-topic concept in the first extracted question of every topic, copied parts, the three AI-written parts, picture names `<id>_concept_<n>`, no-concept rule, size advice); small changes to must-rules 1, 2, 10, the EXCEPTION lines, STEP 1.1b, 1.2, 1.3, 2.5 (IGNORE list), 9.1, 10, 11 (element `concept`), 12, 13, 14, 15. The sample at the end of the file is unchanged (ফ৫-খ).
+- New JVM test `ImportGuideFilesTest.theInstructionTeachesTheConceptStepWithItsFiveHeadingsAndPictureNames`.
+- `AppSourceInfo`: ZIP `QuestionBank_v0_2_169_Import_Concept_F5a_Instruction.zip`, PLAN_TEXT = `Concept_Folder_Import_Plan_v15.txt` (v14 removed from the root).
+- Next: ফ৫-খ (sample JSON with concept examples, sample tests). CI NOT RUN for this ZIP (no Gradle or Kotlin compiler here).
+
 ## v0.2.168 (versionCode 173) - concept in folder import, step ফ৪-খ closing tests: two scopes never mix, picture life cycle (plan v14)
 
 - Owner reported 0.2.167: CI and instrumented both successful (step ফ৪-খ, Chapter CQ saves the concept).

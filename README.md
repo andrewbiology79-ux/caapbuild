@@ -1,6 +1,6 @@
-## Latest source delivery - 0.2.168 (step ফ৪-খ closing tests: two scopes never mix, concept picture life cycle; not run yet)
+## Latest source delivery - 0.2.169 (step ফ৫-ক: AI instruction 3.8 with the concept step; not run yet)
 
-Tests only; the app behaves as 0.2.167 (which the owner reported green). New instrumented `TwoScopeConceptImportTest`. Plan: `Concept_Folder_Import_Plan_v14.txt`. Next: ফ৫ (AI instruction and sample).
+Instruction text only; the app behaves as 0.2.168 (reported green). `QuestionBank_AI_Instruction.txt` 3.7 -> 3.8 (new `STEP 9b`, setting `CONCEPT`), one new JVM test. Plan: `Concept_Folder_Import_Plan_v15.txt`. Next: ফ৫-খ (sample JSON with concept).
 
 ## Latest source delivery - 0.2.167 (step ফ৪-খ: Chapter CQ folder import stores the concept; not run yet)
 

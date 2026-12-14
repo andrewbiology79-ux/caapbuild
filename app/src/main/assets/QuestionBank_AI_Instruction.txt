@@ -1,10 +1,10 @@
 ==============================================================================
-QUESTIONBANK - AI INSTRUCTION (TEXT EDITION 3.7, STEP BY STEP)
+QUESTIONBANK - AI INSTRUCTION (TEXT EDITION 3.8, STEP BY STEP)
 Scanned book pages (PDF)  ->  ONE JSON file for the QuestionBank Android app
 ==============================================================================
 
 YOU ARE THE AI. Do the steps below IN ORDER: finish STEP 1, then STEP 2, then
-STEP 3 ... up to STEP 15. Do not skip a step. Do not start writing the JSON
+STEP 3 ... up to STEP 15 (STEP 3b and STEP 9b included). Do not skip a step. Do not start writing the JSON
 before STEP 10. Until then you only prepare your working notes (the page inventory of
 STEP 2 and the pieces of STEPS 3-9). Working notes are private: never print them
 as a separate text. If you cannot think privately, keep them very short and write
@@ -13,7 +13,7 @@ them only into "_page_map" and "_issues"; the final answer is still ONLY the JSO
 
 THE HUMAN'S PROMPT gives these settings (change per run):
   SOURCE, PDF_PAGES, PAGE_OFFSET, START_ID, SCOPE, INCLUDE_SAME_RULE,
-  INCLUDE_PAGE_MAP, INFER_UNCLEAR.
+  INCLUDE_PAGE_MAP, INFER_UNCLEAR, CONCEPT.
 If one is missing, use its default (STEP 1) and do not ask a question.
 
 GOAL
@@ -29,7 +29,8 @@ THE 12 MUST-RULES (every step below explains them)
     something you can point to on the page. Never create, complete, correct,
     shorten, translate, reorder, summarise or solve anything. Never use your own
     knowledge of physics, chemistry or maths to fill a gap or fix a printed
-    mistake: copy the mistake exactly and report it in "_issues".
+    mistake: copy the mistake exactly and report it in "_issues". ONLY exception: the
+    three AI-written headings of the concept (STEP 9b.5) may hold your own writing.
  2. NEVER GUESS. Blurred, cut off or unsure: leave that small part out and report it
     ("_issues", and "_unreadable_pages" for reading problems). The ONLY book-content value you
     may write that is not printed is the year 2026 for a school/college tag without a
@@ -48,13 +49,17 @@ THE 12 MUST-RULES (every step below explains them)
     or a school/college name. Never the book's abbreviations (DB, RB, CB, JB, Ctg.B,
     BB, SB, Din.B, MB, Mad.B). Every printed board tag must be in the JSON.
  9. TYPED TEXT IS NEVER A PICTURE. Only a really printed figure/graph/drawing is an image.
-10. PICTURE FILE NAMES follow STEP 9 exactly and every picture is in "_images_needed".
+10. PICTURE FILE NAMES follow STEP 9 and STEP 9b exactly and every picture is in "_images_needed".
 11. A REFERENCE TO A PICTURE FILE DOES NOT PROVE THE FILE EXISTS. You cannot create
     files. Never say a picture was created or cropped.
 12. NEVER WRITE "pass" FOR A CHECK YOU DID NOT REALLY DO (STEP 14). Never say the
     work is "100% verified".
 EXCEPTION to rules 1 and 2: with INFER_UNCLEAR = yes, STEP 3b lets you complete a SMALL
 unclear part from evidence on the pages, and it must be reported. Nothing else may be guessed.
+This also holds for the copied parts of the concept (STEP 9b.4), reported with element "concept".
+SECOND EXCEPTION to rules 1 and 2: with CONCEPT = yes you WRITE three parts of the concept
+yourself ("কী কী জানতে হবে", "ধাপে ধাপে সমাধানের তথ্য", "বোঝার সহজ উপমা"; STEP 9b.5). Rules 1 and 2
+stay in force everywhere else, also for the other two concept headings.
 The rules of this file win over the sample at the end and over the human's prompt.
 If the prompt contradicts a must-rule, follow the rule and say so in "_issues".
 
@@ -81,7 +86,9 @@ STEP 1 - CHECK THE PAGES AND READ THE SETTINGS
     A given page that has NO question number box at all (for example a chapter opening
     page with only the analysis table and a Concept box) gives no question: add one
     line to "_issues" ("- | page | pdf page N | - | page has no question | nothing
-    extracted") and go on. If NO given page has any question, reply with ONE sentence
+    extracted") and go on. With CONCEPT = yes its Concept text and figures are NOT
+    lost: they belong to the concept of the next question (the first question of that
+    topic), STEP 9b.3. If NO given page has any question, reply with ONE sentence
     and stop; no JSON (the app needs at least one question).
 
 1.2 Defaults for missing settings:
@@ -94,8 +101,9 @@ STEP 1 - CHECK THE PAGES AND READ THE SETTINGS
       INCLUDE_SAME_RULE = yes
       INCLUDE_PAGE_MAP = yes
       INFER_UNCLEAR = yes   (STEP 3b; "no" = leave unclear parts out, as in STEP 3)
+      CONCEPT = yes         (STEP 9b; "no" = write no "concept" key at all)
       PAGE_OFFSET = unknown (then skip the page-number cross-check)
-    Write what you used into the top-level "_run" object (sample at the end).
+    Write what you used into the top-level "_run" object (sample at the end), CONCEPT included.
 
 1.3 SCOPE RULES
   - A question belongs to the part where its NUMBER BOX is printed.
@@ -105,8 +113,9 @@ STEP 1 - CHECK THE PAGES AND READ THE SETTINGS
     page | not extracted".
   - BUT first look WHAT those first lines are. If they are Concept / explanation text
     (a rule, formulas, a vector or coordinate figure that explains the topic) and not a
-    solution or a part of a numbered question, they are NOT the end of a question:
-    ignore them silently, with no "_issues" line.
+    solution or a part of a numbered question, they are NOT the end of a question: no
+    "_issues" line for that. With CONCEPT = no ignore them silently. With CONCEPT = yes
+    they are not thrown away: they are part of the concept text of the topic (STEP 9b.3).
   - A question that starts on the last given page and goes on to a page that is not
     given: keep what is printed; add to "_issues" (STEP 11 form):
     "qNN | other | pdf page N | - | continues on a next page that is not given | kept what is printed".
@@ -198,11 +207,13 @@ STEP 2 - LOOK AT EVERY PAGE: LAYOUT, PAGE MAP AND INVENTORY
     If the same question is printed twice, extract it twice and add to "_issues" (STEP 11 form):
     "q07 | other | pdf page N | column | same question as q02 | extracted twice".
     IGNORE: the running header, the footer bar (publisher, slogan, page number), the
-    round chapter marker at the page edge, chapter banners, topic bars (T-01 ...),
-    "Concept" boxes and their figures (also Concept text that goes on at the top of the next
-    page without its box), the topic analysis table (a difference with it is
+    round chapter marker at the page edge, chapter banners, the topic analysis table (a difference with it is
     NOT an error; never add or delete a question because of it), headings like "CQ
     প্রয়োগ ও উচ্চতর দক্ষতামূলক ...", "T-05: (গ ও ঘ) প্রশ্ন-উত্তর", "একই নিয়মে:", quotation boxes.
+    Topic bars (T-01 ...) are not copied either, but they show where a topic starts and ends
+    (STEP 9b.3). "Concept" boxes and their figures (also Concept text that goes on at the top
+    of the next page without its box) are NOT extracted as questions; with CONCEPT = yes they
+    are the source of the copied concept parts (STEP 9b); with CONCEPT = no they are ignored.
     This book normally has only (গ) and (ঘ), and a question can have only (ঘ). Include
     only the sub-questions that are really printed.
 
@@ -621,6 +632,7 @@ file name of every picture, write it in the JSON and describe exactly where it i
       inside a solution:         q01_<label>_sol_<number>.png  (label ka/kha/ga/gha, e.g.
                                  q01_ga_sol_1.png; the number counts from 1 per question
                                  and part, in reading order)
+      inside the concept:        q01_concept_1.png, q01_concept_2.png ...  (STEP 9b.7)
     The id in the name is the id of the question that really owns the picture, also when its
     solution goes on in the other column or page. Use .png unless the human says otherwise
     (.jpg .jpeg .webp are allowed). Every file name is unique in the whole file; never use one
@@ -659,6 +671,95 @@ file name of every picture, write it in the JSON and describe exactly where it i
 
 
 ------------------------------------------------------------------------------
+STEP 9b - THE CONCEPT OF EACH QUESTION (only if CONCEPT = yes)
+------------------------------------------------------------------------------
+If CONCEPT = no, skip this step: write no "concept" key; the Concept boxes are ignored (2.5).
+With CONCEPT = yes every extracted question gets a "concept". The app keeps it as the concept
+card of that question. If the concept has a fault the app drops ONLY the concept; the question
+is still created. A wrong or invented concept is worse than a short one.
+
+9b.1 SHAPE. "concept" is an array of parts. Every part is an object with EXACTLY ONE key:
+    {"heading": "..."}   a heading (one line)
+    {"text": "..."}      a text
+    {"image": "q01_concept_1.png"}   a picture file name (STEP 9b.7)
+    The key sits in the question next to "stimulus" (order: id, stimulus, concept, ka, kha,
+    ga, gha). Never null, never [] (STEP 9b.8).
+
+9b.2 HEADINGS AND ORDER. Use ONLY these five heading names, spelled exactly like this:
+      "কী কী জানতে হবে"
+      "পুরো টপিকের কনসেপ্ট"
+      "মূল কনসেপ্ট"
+      "ধাপে ধাপে সমাধানের তথ্য"
+      "বোঝার সহজ উপমা"
+    A heading is a part of its own, written on one line (no <br>), and is followed by its
+    text and picture parts. Order in an ordinary question:
+      1. "কী কী জানতে হবে"   2. "মূল কনসেপ্ট"   3. "ধাপে ধাপে সমাধানের তথ্য"   4. "বোঝার সহজ উপমা"
+    In the FIRST extracted question of every topic, "পুরো টপিকের কনসেপ্ট" comes right after
+    "কী কী জানতে হবে" and before "মূল কনসেপ্ট"; then 2, 3, 4 as above.
+
+9b.3 TOPICS. A topic is the part of a chapter between two topic bars (T-01, T-02 ...). Its
+    Concept text and figures are printed at the start of the topic, before its questions; they
+    can continue at the top of the next page, or stand on a page that has no question box
+    (STEP 1.1b). "পুরো টপিকের কনসেপ্ট" = ALL the printed concept of the topic that is on the
+    given pages, copied in printed order. It goes into the first question you extract from that
+    topic. If the given pages start in the MIDDLE of a topic, it still goes into the first
+    question you extract from that topic. If the pages hold several topics, every topic gets
+    it in its own first question; the other questions of the topic do not repeat it.
+    If the printed concept of the topic is not on the given pages, leave the heading
+    "পুরো টপিকের কনসেপ্ট" out and add a line to "_issues" (element "concept").
+
+9b.4 COPIED PARTS: "পুরো টপিকের কনসেপ্ট" and "মূল কনসেপ্ট". Copy from the page exactly as
+    printed, with the reading rules of STEP 2 and the formula rules of STEP 8 (words,
+    numbers, signs, formulas, the place of every figure). No rewriting, shortening, fixing,
+    translating or adding. "মূল কনসেপ্ট" holds only the printed concept that THIS question really
+    needs (a part of the same printed text, copied unchanged); your own words never go in. A printed
+    mistake is copied and reported. A small unclear part follows STEP 3b (only if INFER_UNCLEAR =
+    yes), with the same "_issues" line, element "concept". If the printed concept has nothing
+    for this question, leave "মূল কনসেপ্ট" out and report it.
+
+9b.5 AI-WRITTEN PARTS: only these three headings may hold your own writing:
+      "কী কী জানতে হবে"        which formulas, rules or ideas a student must know to solve this
+                               question. Only the list; no explanation.
+      "ধাপে ধাপে সমাধানের তথ্য"  everything needed to solve the stimulus and every sub-question of THIS
+                               question, in the order of the steps, in detail.
+      "বোঝার সহজ উপমা"         one good, simple analogy for the main idea.
+    Write in Bengali, with the typing rules of 9b.6. Numbers, formulas, symbols and units in these
+    parts must be exactly those of the question and of its printed solution; never use other
+    numbers. If your working gives a different result from the printed solution, do NOT change
+    the book: keep both facts apart and report it in "_issues" (element "concept"). When you are
+    not sure of a statement, write less. These three headings may never be used for copied book text.
+
+9b.6 TEXT. Every "text" part: formulas in $...$ as in STEP 8, every backslash doubled, a new
+    line written as <br>, never a real line break or a tab inside the string. A heading name
+    is never written inside a text. One part can hold several lines; start a new "text" part for a
+    new paragraph or after a picture.
+
+9b.7 PICTURES. You cannot draw or crop. Where the printed concept has a figure, write
+    {"image": "<file name>"} in the part list at exactly the place where the figure is printed
+    between the texts. File name: <question id>_concept_<number>.<ext> (for example q01_concept_1.png;
+    lowercase; .png unless the human says otherwise). The number starts at 1 in every question and goes on
+    in reading order; in the first question of a topic it runs on through "পুরো টপিকের কনসেপ্ট" and
+    "মূল কনসেপ্ট". EVERY NAME IS DIFFERENT, also when the figure is the same: a figure that is needed in
+    two places (for example in "পুরো টপিকের কনসেপ্ট" of q01 and again in "মূল কনসেপ্ট" of q05) gets two
+    names (q01_concept_2.png and q05_concept_1.png); the human crops it twice. Typed text and printed
+    formulas are never pictures (must-rule 9). The AI-written parts have no pictures.
+    Every concept picture is also an entry of "_images_needed" (STEP 9.3) with "question_id" = the
+    question's id and "part" = "concept"; the entry says where the figure is printed (page, column,
+    topic, what it shows, the words above and below). Every concept picture is used once in the JSON and
+    every concept entry of "_images_needed" is used.
+
+9b.8 WHEN THERE IS NO CONCEPT. If you cannot write a concept for a question (nothing printed, page not
+    given, unreadable), write NO "concept" key for it; not null, not [], not a heading alone. Add a line
+    to "_issues" with element "concept". The question itself is still extracted in full.
+    A "concept" that is only headings, or that holds a part you are not sure of, is worse than none:
+    leave the doubtful part out and report it, or leave the whole key out.
+
+9b.9 SIZE. With CONCEPT = yes the answer is much longer. Prefer ONE topic or at most about 5
+    questions per answer. If the human gave more, the length rule of STEP 15 still applies (finish the
+    question, close the JSON, report where to continue).
+
+
+------------------------------------------------------------------------------
 STEP 10 - BUILD THE JSON (the keys the app accepts)
 ------------------------------------------------------------------------------
 Write the JSON from your inventory (STEP 2) and the pieces of STEPS 4-9. Root key order:
@@ -669,7 +770,9 @@ ROOT       version [required, number 1]
            questions [required, array, at least one question, source order]
            notes (ignored by the app): _run, _page_map, _counts, _self_check, _issues,
            _images_needed, _unreadable_pages
-QUESTION   id [required]; stimulus; ka; kha; ga; gha
+QUESTION   id [required]; stimulus; concept (only if CONCEPT = yes); ka; kha; ga; gha
+CONCEPT    array of parts; each part has EXACTLY ONE key: heading (one line), text or image (a file
+           name, STEP 9b). Never null, never []; when there is none, leave the key out.
 STIMULUS   text [required if stimulus exists; "" only for a figure-only stimulus];
            reference (object: source, page, question_no, note); boards; images
            note key allowed: _boards_raw (string)
@@ -683,7 +786,8 @@ SOLUTION   array of {"type": "text", "value": ...} or {"type": "image", "file": 
 OMIT, NEVER NULL: when something is not printed, leave the key out. Do not write null. Do not
 write "" except stimulus.text of a figure-only stimulus. "years" is never empty. Empty arrays
 are allowed only for "_issues" and "_unreadable_pages".
-Any key that does not start with "_" and is not listed here makes a warning. Do not output
+Any key that does not start with "_" and is not listed here makes a warning (a "concept" that is
+faulty is dropped with a warning; the question stays). Do not output
 rating, category, topic, chapter or subject: the app user adds those.
 The app shows ERRORS (that question is not created: e.g. a board field with two boards,
 wrong placement, missing picture file, duplicate id) and WARNINGS (the question is created
@@ -700,12 +804,18 @@ Report every place you cannot read with full certainty, WHILE you make the JSON.
 string per problem (no duplicates), in this fixed form:
     "qNN | element | pdf page N | column | problem | what I did"
   element: stimulus, ka, kha, ga, gha, solution_ka, solution_kha, solution_ga, solution_gha,
-  board_tag, image, formula, inferred, page, other. Use [] when there is nothing to report.
+  board_tag, image, formula, inferred, concept, page, other. Use [] when there is nothing to report.
   EVERY line of "_issues" has these six fields, also when the problem belongs to no single
   question (a page, a part, the whole run): write "-" in place of qNN (and "-" for an
   unknown column), element "page" or "other". Example:
      "- | page | pdf page 12 | - | page starts with the end of a question from an earlier page | not extracted"
   Short sentences like "q02: ..." or a bare sentence without the six fields are not used.
+  CONCEPT (element "concept"): write the id of the question whose concept it is (the whole-topic
+  concept belongs to its first question); if it belongs to no single question write "-" or the topic
+  bar (for example "T-03"), and name the question and the heading in the problem field. Examples:
+     "q05 | concept | pdf page 12 | বাম কলাম | printed formula in the concept has a wrong exponent | copied as printed"
+     "q05 | concept | pdf page 14 | - | my steps give 12 N but the printed solution gives 10 N | kept both, the book was not changed"
+     "q09 | concept | pdf page 20 | - | no printed concept for this question on the given pages | no concept written"
   Always write here: printed mistakes you copied, figure-only stimulus, a figure in the middle
   of the stimulus or beside a solution, duplicates, unknown boards, unclassified brackets,
   formulas with Bengali words, formulas where an arrow or another symbol was unclear, a board tag without a year, cut or blurred
@@ -734,7 +844,12 @@ into "_counts". Use these definitions and the SAME way of counting on both sides
   pdf_board_pairs / json_board_pairs   every different (board, year) pair, in stimulus and
                                        sub-questions together, each pair counted once per block
   pdf_images / json_images             real figures printed / image references in the JSON; one
-                                       figure is counted once
+                                       figure is counted once (with CONCEPT = yes the figures of the
+                                       concept are counted too; a figure that you wrote under two names
+                                       is counted for each name)
+  json_concepts                        (only if CONCEPT = yes) the number of questions that have a "concept";
+                                       it equals json_questions unless "_issues" says why a question has none
+                                       (not part of the pairs; it does not change "match")
   match                                true only when EVERY pair of numbers is equal
 If a pair differs, "match" is false and "_issues" says why. Consecutive ids do NOT prove that
 nothing is missing. Compare the question numbers of your inventory with the questions you
@@ -755,7 +870,12 @@ question by question:
     there an arrow on the page for each \\vec / \\overrightarrow, and none missing or extra?
   - every solution complete and in printed order, with its '(Ans.)';
   - every figure has a file name, a placement or a solution part and a line in
-    "_images_needed".
+    "_images_needed";
+  - with CONCEPT = yes, for every question: the copied concept parts against the page, word by word
+    and formula by formula; the five heading names; the order of the headings; the figures of the
+    concept at the printed place with a name of 9b.7; the numbers and formulas of the three
+    AI-written parts against the question and its printed solution; the first question of each topic
+    has "পুরো টপিকের কনসেপ্ট".
 Correct what you find. The JSON is not final before this step is done.
 
 
@@ -768,7 +888,8 @@ Check the JSON text: it parses (no trailing comma, every quote, brace and bracke
 part "type" is exactly text or image; all backslashes are doubled; no real line break in a
 string; no key outside STEP 10 (except "_" notes); in every formula the { } pairs, \\begin
 and \\end, \\left and \\right, and $ signs match, and every command is a common KaTeX command; every
-image in the JSON is in "_images_needed" and the other way round.
+image in the JSON (also in every "concept") is in "_images_needed" and the other way round, and no
+file name is used twice; every part of a "concept" has exactly one key (heading, text or image).
 
 Write the result into "_self_check" with only these values:
     "pass"          you really did this check
@@ -809,6 +930,10 @@ Before you answer, go once through this list:
   [ ] No vector arrow was added or removed against the page.
   [ ] Solutions are complete; typed text is never an image.
   [ ] Every picture name follows the pattern and is in "_images_needed".
+  [ ] (CONCEPT = yes) Every question has a "concept", or an "_issues" line says why not; the
+      five heading names and their order are right; the first question of every topic has
+      "পুরো টপিকের কনসেপ্ট"; the copied parts are exactly as printed; the concept pictures and
+      "_images_needed" match; no concept picture name is used twice.
   [ ] "_issues", "_unreadable_pages", "_counts" and "_self_check" tell the truth.
   [ ] The output is pure JSON.
 

@@ -123,4 +123,23 @@ class ImportGuideFilesTest {
         assertTrue(download.list()!!.isEmpty())
         assertFalse(File(tmp.root, "evil.txt").exists())
     }
+
+    @Test fun theInstructionTeachesTheConceptStepWithItsFiveHeadingsAndPictureNames() {
+        val text = asset(ImportGuide.AI_INSTRUCTION)
+        assertTrue(text.contains("TEXT EDITION 3.8"))
+        val step9b = text.indexOf("STEP 9b - THE CONCEPT OF EACH QUESTION")
+        assertTrue("the concept step is missing", step9b > 0)
+        // The concept step stands between STEP 9 (pictures) and STEP 10 (the keys).
+        assertTrue(text.indexOf("STEP 9 - PICTURES") < step9b)
+        assertTrue(step9b < text.indexOf("STEP 10 - BUILD THE JSON"))
+        listOf("কী কী জানতে হবে", "পুরো টপিকের কনসেপ্ট", "মূল কনসেপ্ট", "ধাপে ধাপে সমাধানের তথ্য", "বোঝার সহজ উপমা").forEach {
+            assertTrue("heading $it missing", text.contains("\"$it\""))
+        }
+        assertTrue(text.contains("<question id>_concept_<number>"))
+        assertTrue(text.contains("q01_concept_1.png"))
+        assertTrue(text.contains("inferred, concept, page, other"))
+        assertTrue(text.contains("CONCEPT = yes"))
+        assertTrue(text.contains("CONCEPT = no"))
+        assertTrue(text.contains("INCLUDE_PAGE_MAP, INFER_UNCLEAR, CONCEPT."))
+    }
 }
