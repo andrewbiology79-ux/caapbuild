@@ -1,3 +1,7 @@
+## Latest source delivery - 0.2.148 (concept feature, step C5-ক: rules of the Profile concept filter)
+
+C4-খ is reported fine by the owner. C5 (the Profile concept window with its filter) is split in two; this ZIP is part ক only: the pure rules of the filter (side, subject, chapter, topic, category choice; trimming of a remembered choice that no longer exists) and a small in-memory holder of the last choice. No screen, no Profile row, nothing new to see on the phone. No schema or backup change. Not compiled here; CI and instrumented tests decide. See CHANGELOG.md and Concept_Feature_Plan_v25.txt (§০ন).
+
 ## Latest source delivery - 0.2.147 (concept feature, step C4-খ: the all-concepts page)
 
 C4-ক is reported fine by the owner. This ZIP adds the page itself: "সব কনসেপ্ট দেখুন" (last option of the ⋮ menu of the topic / chapter question list) opens a page with one closed row per card that has a concept (colour, "প্রশ্ন N", headings); a row opens to its heading index and parts; "সব খুলুন / সব বন্ধ করুন"; a heading scrolls to its part; "প্রশ্ন N" opens the full card. No schema or backup change. Not compiled here; CI and instrumented tests decide. See CHANGELOG.md and Concept_Feature_Plan_v24.txt (§০ধ).

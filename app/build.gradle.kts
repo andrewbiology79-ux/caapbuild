@@ -13,8 +13,8 @@ android {
         applicationId = "com.questionbank.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 152
-        versionName = "0.2.147-concept-c4b-all-concepts-page"
+        versionCode = 153
+        versionName = "0.2.148-concept-c5a-profile-filter-rules"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

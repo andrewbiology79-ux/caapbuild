@@ -238,6 +238,27 @@ page_screen = read("ui/concept/ConceptPageScreen.kt")
 if "ConceptPageList.flatten(" not in page_screen or "items(rows, key" not in page_screen:
     fail("ConceptPageScreen must draw the flat lazy list from ConceptPageList.flatten with stable keys")
 
+# 15. The Profile concept window's filter (step C5-ka): pure domain code (no Android, database, UI or question-category type),
+# the two sides never share a filter value, and one in-memory holder lives in AppContainer.
+filter_code = read("domain/concept/ConceptFilter.kt")
+memory_code = read("domain/concept/ConceptFilterMemory.kt")
+for name, code in (("ConceptFilter.kt", filter_code), ("ConceptFilterMemory.kt", memory_code)):
+    for banned in ("import android.", "import androidx.", "import com.questionbank.app.data.", "import com.questionbank.app.ui.", "QuestionCategor"):
+        if banned in code:
+            fail(f"domain/concept/{name} must stay pure domain code (found {banned!r})")
+for needed in ("fun withScope(", "fun withSubject(", "fun withChapter(", "fun withTopic(", "fun withCategory(", "fun reconcile(", "fun applyCategory("):
+    if needed not in filter_code:
+        fail(f"ConceptFilterRules is missing {needed}")
+if "if (filter.scope == scope) filter else ConceptFilter(scope = scope)" not in filter_code:
+    fail("withScope must start again from the default of the new side (hierarchies and concept categories differ between the sides)")
+if "ConceptFilterScope.TYPE_CQ -> topicId" not in filter_code or "ConceptFilterScope.CHAPTER_CQ -> chapterId" not in filter_code:
+    fail("ConceptFilter.containerId must be the topic for Type CQ and the chapter for Chapter CQ")
+if "compareAndSet" not in memory_code:
+    fail("ConceptFilterMemory.update must store atomically (compareAndSet)")
+container = read("AppContainer.kt")
+if container.count("ConceptFilterMemory()") != 1:
+    fail("AppContainer must create exactly one ConceptFilterMemory")
+
 if "imageLock" not in vm_code or "dropSessionImages" not in vm_code:
     fail("ConceptEditorViewModel must clean up its session pictures under imageLock (dropSessionImages)")
 
@@ -246,5 +267,5 @@ if failures:
         print("FAIL:", f)
     print(f"RESULT: concept editor wiring gate FAILED ({len(failures)} problem(s))")
     sys.exit(1)
-print("PASS: concept editor routes (both scopes), bottom bar, window refresh, editor screen safety, concept draft picture safety, editor picture wiring, all-concepts page queries, all-concepts page routes and menu")
+print("PASS: concept editor routes (both scopes), bottom bar, window refresh, editor screen safety, concept draft picture safety, editor picture wiring, all-concepts page queries, all-concepts page routes and menu, Profile concept filter rules")
 print("RESULT: concept editor wiring static gate passed (no compile/test claim)")

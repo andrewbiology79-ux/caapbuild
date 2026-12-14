@@ -213,6 +213,10 @@ class AppContainer(private val appContext: Context) {
             },
         )
     }
+    /** The last choice of the Profile concept window (step C5-ক); lives as long as the app process, nothing is stored. */
+    val conceptFilterMemory: com.questionbank.app.domain.concept.ConceptFilterMemory by lazy {
+        com.questionbank.app.domain.concept.ConceptFilterMemory()
+    }
     /**
      * Pictures a concept draft no longer holds are deleted when nothing else uses them: ImagePipeline.deleteImage asks the
      * reference resolver (saved concepts, question drafts and concept drafts) and refuses while any reference is left.
