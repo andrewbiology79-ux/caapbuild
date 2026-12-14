@@ -121,7 +121,8 @@ class ConceptFilterScreenTest {
         composeRule.onNodeWithTag("concept_page_row_q-q").assertIsDisplayed()
         // Each row says where it lives, and the number is the number inside its own chapter.
         composeRule.onNodeWithTag("concept_page_path_q-q").assertIsDisplayed()
-        composeRule.onNodeWithText("বিষয় › অধ্যায়").assertIsDisplayed()
+        // Both rows (the two cards share the same subject and chapter) show this path, so look at the first one.
+        composeRule.onAllNodesWithText("বিষয় › অধ্যায়")[0].assertIsDisplayed()
         composeRule.onNodeWithText("প্রশ্ন ২").assertIsDisplayed()
         assertTrue(gone("concept_filter_topic"))
         // Rows start closed: no part text yet.
