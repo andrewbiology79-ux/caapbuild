@@ -172,6 +172,15 @@ for route, own, other in (
         if f"ImageScope.{other}" in text:
             fail(f"{marker} must not use ImageScope.{other}")
 
+# 12. Each category management page gets only its own scope's repository.
+for const, own, other in (
+    ("TYPE_CONCEPT_CATEGORIES", "container.typeCqConcepts", "container.chapterCqConcepts"),
+    ("CHAPTER_CONCEPT_CATEGORIES", "container.chapterCqConcepts", "container.typeCqConcepts"),
+):
+    text = block(nav, f"composable(Routes.{const})")
+    if own not in text or other in text:
+        fail(f"Routes.{const} must use only {own}")
+
 if "imageLock" not in vm_code or "dropSessionImages" not in vm_code:
     fail("ConceptEditorViewModel must clean up its session pictures under imageLock (dropSessionImages)")
 

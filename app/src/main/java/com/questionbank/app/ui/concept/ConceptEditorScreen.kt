@@ -37,6 +37,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -65,11 +66,12 @@ import com.questionbank.app.ui.question.EditorModeTabs
 import com.questionbank.app.ui.question.EditorTopBar
 import com.questionbank.app.ui.question.RichLatexText
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * The full-screen concept editor of one card (plan §1.4, step C3-খ): heading and body boxes, Minimum / Full, the Σ menu
  * (Full only), the eye, add-box and add-picture buttons, a corner "x" per box, save and cancel with a confirmation.
- * The category dropdown (C3-ঘ) comes later: the concept's category is shown but not changed here.
+ * The category is chosen or newly made here; managed on its own page.
  *
  * [onSaved] runs once after a successful save (the caller tells the concept window to read again and goes back);
  * [onBack] runs when the editor is left without saving.
@@ -81,6 +83,8 @@ fun ConceptEditorScreen(
     onSaved: () -> Unit,
     /** The pictures of the card's own scope. Null: the picture buttons stay grey. */
     images: ConceptImages? = null,
+    /** Opens the category management page of the card's own scope. */
+    onManageCategories: (() -> Unit)? = null,
 ) {
     var askDiscard by rememberSaveable { mutableStateOf(false) }
     var previewOpen by rememberSaveable { mutableStateOf(false) }
@@ -99,6 +103,8 @@ fun ConceptEditorScreen(
     }
     // The last typing is written to the draft whenever the screen stops (home button, another app, ...).
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.flushDraft() }
+    val categoryScope = rememberCoroutineScope()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (loaded) categoryScope.launch { viewModel.refreshCategories() } }
     BackHandler(enabled = needsAsk) { askDiscard = true }
     BackHandler(enabled = saving) { /* a save in progress is not interrupted */ }
 
@@ -175,6 +181,7 @@ fun ConceptEditorScreen(
                             previewOpen = previewOpen,
                             onTogglePreview = { previewOpen = !previewOpen },
                             images = images,
+                            onManageCategories = onManageCategories,
                         )
                     }
                 }
@@ -190,6 +197,7 @@ private fun ConceptEditorBody(
     previewOpen: Boolean,
     onTogglePreview: () -> Unit,
     images: ConceptImages?,
+    onManageCategories: (() -> Unit)?,
 ) {
     val cs = MaterialTheme.colorScheme
     val busy = viewModel.saving
@@ -237,11 +245,16 @@ private fun ConceptEditorBody(
                 cs.errorContainer, cs.onErrorContainer, "concept_ed_notice_stale",
             )
         }
-        viewModel.currentCategory?.let { category ->
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("ক্যাটাগরি", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
-                CategoryChip(category)
-            }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("ক্যাটাগরি", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+            EdConceptCategoryDropdown(
+                categories = viewModel.categories,
+                current = viewModel.currentCategory,
+                enabled = !busy,
+                onChoose = viewModel::setCategory,
+                create = viewModel::createCategory,
+                onManage = onManageCategories,
+            )
         }
         // Top right: heading, eye, picture (heading sits to the left of the other two, plan §1.4).
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {

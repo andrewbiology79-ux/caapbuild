@@ -51,6 +51,8 @@ fun ProfileScreen(
     onOpenBackup: () -> Unit,
     onOpenMedia: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenTypeConceptCategories: () -> Unit,
+    onOpenChapterConceptCategories: () -> Unit,
 ) {
     val versionName = rememberAppVersionName()
     Column(modifier = Modifier.fillMaxSize()) {
@@ -66,6 +68,10 @@ fun ProfileScreen(
                 NavRow(SectionIcon.CATEGORY, "ক্যাটাগরি পরিচালনা", "প্রশ্নপত্রের ক্যাটাগরি তৈরি, নাম পরিবর্তন, সাজানো ও মুছে ফেলা", onOpenCategories)
                 RowDivider()
                 NavRow(SectionIcon.REFERENCE, "রেফারেন্স ডেটা", "প্রশ্নের শ্রেণি (Question type), বোর্ড ও ক্যাটাগরির তালিকা", onOpenReferences)
+                RowDivider()
+                NavRow(SectionIcon.CATEGORY, "কনসেপ্ট ক্যাটাগরি — Type CQ", "কনসেপ্টের ক্যাটাগরির নাম, রং, ক্রম ও আর্কাইভ", onOpenTypeConceptCategories)
+                RowDivider()
+                NavRow(SectionIcon.CATEGORY, "কনসেপ্ট ক্যাটাগরি — Chapter CQ", "কনসেপ্টের ক্যাটাগরির নাম, রং, ক্রম ও আর্কাইভ", onOpenChapterConceptCategories)
                 RowDivider()
                 NavRow(SectionIcon.MEDIA, "ছবি ও মিডিয়া", "ছবি আমদানি, যাচাই, Rotate/Crop, Export ও নিরাপদ মুছে ফেলা", onOpenMedia)
             }

@@ -10,6 +10,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.questionbank.app.domain.concept.Concept
 import com.questionbank.app.domain.concept.ConceptCategory
+import com.questionbank.app.domain.concept.ConceptCategoryResult
 import com.questionbank.app.domain.concept.ConceptEditorDraft
 import com.questionbank.app.domain.concept.ConceptEditorDraftCodec
 import com.questionbank.app.domain.concept.ConceptEditorState
@@ -93,6 +94,7 @@ class ConceptEditorViewModel(
     /** Pictures of the stored concept as opened; the ones a save leaves out are cleaned up after that save. */
     private var savedImages: Set<String> = emptySet()
     private var baseUpdatedAt: Long? = null
+    private var storedCategoryId: String? = null
     private var allCategories: List<ConceptCategory> = emptyList()
     private var writeJob: Job? = null
     private var version = 0L
@@ -121,6 +123,7 @@ class ConceptEditorViewModel(
             allCategories = repository.allCategories()
             categories = allCategories.filterNot { it.archived }
             baseUpdatedAt = concept?.updatedAt
+            storedCategoryId = concept?.categoryId
             savedImages = concept?.parts?.mapNotNull { it.imageId }?.toSet().orEmpty()
             val draft = ConceptEditorDraftCodec.decode(drafts.load(groupKey))?.takeIf { it.groupKey == groupKey }
             val opened = if (draft != null) fromDraft(draft, concept) else ConceptEditorState.open(groupKey, concept, newKey)
@@ -237,11 +240,24 @@ class ConceptEditorViewModel(
         try {
             allCategories = repository.allCategories()
             categories = allCategories.filterNot { it.archived }
-            if (choose != null) setCategory(choose) else currentCategory = categoryOf(editor?.categoryId)
+            val chosen = categoryOf(editor?.categoryId)
+            when {
+                choose != null -> setCategory(choose)
+                // Deleted, or archived and not the concept's own, on the management page: saving it would fail.
+                editor?.categoryId != null && (chosen == null || (chosen.archived && chosen.id != storedCategoryId)) -> setCategory(null)
+                else -> currentCategory = chosen
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
         }
+    }
+
+    /** Makes a category and chooses it. Returns null when done, otherwise the message for the dialog. */
+    suspend fun createCategory(name: String, color: String): String? {
+        val result = repository.addCategory(name, color)
+        if (result is ConceptCategoryResult.Done) refreshCategories(choose = result.category.id)
+        return conceptCategoryMessage(result)
     }
 
     private fun scheduleDraftWrite(state: ConceptEditorState) {

@@ -296,4 +296,32 @@ class ConceptEditorScreenTest {
         composeRule.onNodeWithTag("concept_ed_card_missing").assertIsDisplayed()
         assertEquals(0, fieldCount())
     }
+
+    @Test
+    fun aNewCategoryIsMadeChosenAndSavedWithTheConcept() {
+        val viewModel = show()
+        composeRule.onNodeWithTag("concept_ed_category").performClick()
+        composeRule.onNodeWithTag("concept_cat_new").performClick()
+        composeRule.onNodeWithTag("concept_cat_name").performTextInput("কঠিন")
+        composeRule.onNodeWithTag("concept_cat_color_2").performClick()
+        composeRule.onNodeWithTag("concept_cat_ok").performClick()
+        composeRule.waitUntil(10_000) { viewModel.currentCategory?.name == "কঠিন" }
+        assertEquals("#C62828", viewModel.currentCategory?.color)
+        assertEquals(viewModel.currentCategory?.id, viewModel.editor?.categoryId)
+    }
+
+    @Test
+    fun aRepeatedCategoryNameIsRefusedAndNoneClearsTheChoice() = runBlocking<Unit> {
+        type.addCategory("সহজ", "#2E7D32")
+        val viewModel = show()
+        assertTrue(viewModel.createCategory("সহজ", "#1565C0") != null)
+        assertEquals(1, type.allCategories().size)
+        val id = type.allCategories().single().id
+        composeRule.onNodeWithTag("concept_ed_category").performClick()
+        composeRule.onNodeWithTag("concept_cat_$id").performClick()
+        composeRule.waitUntil(10_000) { viewModel.editor?.categoryId == id }
+        composeRule.onNodeWithTag("concept_ed_category").performClick()
+        composeRule.onNodeWithTag("concept_cat_none").performClick()
+        composeRule.waitUntil(10_000) { viewModel.editor?.categoryId == null }
+    }
 }

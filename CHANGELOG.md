@@ -1,3 +1,9 @@
+## v0.2.145 (versionCode 150) - concept feature, step C3-ঘ২: concept category management (plan v22)
+- One page per scope (add, edit, order, archive, restore, delete), from Profile and the editor. No schema change. Not compiled here.
+
+## v0.2.144 (versionCode 149) - concept feature, step C3-ঘ১: category picker in the concept editor (plan v21)
+- Choose one category or none; make a new one (name and one of 12 colours). No schema change. Not compiled here.
+
 ## v0.2.143 (versionCode 148) - concept feature, step C3-গ-খ২: picture screen of the concept editor (plan v20)
 - Picture buttons pick a file; the picture box reuses the solution editor's thumbnail (Full: replace, export, edit, preview).
 - Editor preview and concept window show the real pictures; busy and error messages; save waits for an import.

@@ -1,3 +1,11 @@
+## Latest source delivery - 0.2.145 (concept feature, step C3-ঘ২: concept category management)
+
+Not compiled here; CI and instrumented tests decide. See CHANGELOG.md.
+
+## Latest source delivery - 0.2.144 (concept feature, step C3-ঘ১: category picker in the concept editor)
+
+Not compiled here; CI and instrumented tests decide. See CHANGELOG.md.
+
 ## Latest source delivery - 0.2.143 (concept feature, step C3-গ-খ২: picture screen of the concept editor)
 
 Not compiled here; CI and instrumented tests decide. See CHANGELOG.md.
