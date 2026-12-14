@@ -205,8 +205,8 @@ if "fun observePage(" not in repo_text or store_text.count("override fun observe
 # 14. The all-concepts page (step C4-kha): each scope's page route reads only its OWN repository and pictures, opens the full
 # card of its OWN scope, hides the bottom bar, and the list menu option is wired in both list routes.
 for route, own_repo, other_repo, own_scope, other_scope, detail in (
-    ("QUESTION_CONCEPTS", "container.typeCqConcepts", "container.chapterCqConcepts", "TYPE_CQ", "CHAPTER_CQ", "Routes.questionDetail("),
-    ("CHAPTER_CQ_CONCEPTS", "container.chapterCqConcepts", "container.typeCqConcepts", "CHAPTER_CQ", "TYPE_CQ", "Routes.chapterCqDetail("),
+    ("QUESTION_CONCEPTS", "container.typeCqConcepts", "container.chapterCqConcepts", "TYPE_CQ", "CHAPTER_CQ", "listFocus.request(topicId, groupKey)"),
+    ("CHAPTER_CQ_CONCEPTS", "container.chapterCqConcepts", "container.typeCqConcepts", "CHAPTER_CQ", "TYPE_CQ", "listFocus.request(chapterId, groupKey)"),
 ):
     text = block(nav, f"route = Routes.{route},")
     if "ConceptPageViewModel(" not in text or own_repo not in text:
@@ -218,7 +218,7 @@ for route, own_repo, other_repo, own_scope, other_scope, detail in (
     if f"ImageScope.{other_scope}" in text:
         fail(f"Routes.{route} must not use ImageScope.{other_scope}")
     if detail not in text:
-        fail(f"Routes.{route} must open the full card with {detail}...")
+        fail(f"Routes.{route} must send the person back to its own question list scrolled to the card with {detail}")
     if f"currentRoute != Routes.{route}" not in nav:
         fail(f"the bottom bar must be hidden on Routes.{route}")
 for list_route, helper in (("QUESTIONS", "Routes.questionConcepts("), ("CHAPTER_CQ_QUESTIONS", "Routes.chapterCqConcepts(")):
@@ -290,8 +290,11 @@ for needed in (
     "chapterConcepts = container.chapterCqConcepts",
     "TypeCqConceptFilterSource(container.typeCqHierarchy)",
     "ChapterCqConceptFilterSource(container.chapterCq)",
-    "Routes.questionDetail(containerId, card.groupKey)",
-    "Routes.chapterCqDetail(subjectId, containerId, card.groupKey)",
+    "listFocus.request(containerId, card.groupKey)",
+    "navController.navigate(Routes.questions(containerId))",
+    "navController.navigate(Routes.chapterCqQuestions(subjectId, containerId))",
+    "onManageTypeCategories = { navController.navigate(Routes.TYPE_CONCEPT_CATEGORIES) }",
+    "onManageChapterCategories = { navController.navigate(Routes.CHAPTER_CONCEPT_CATEGORIES) }",
 ):
     if needed not in text:
         fail(f"Routes.PROFILE_CONCEPTS must contain: {needed}")
@@ -303,8 +306,14 @@ if "currentRoute != Routes.PROFILE_CONCEPTS" not in nav:
 if "onOpenConcepts = { navController.navigate(Routes.PROFILE_CONCEPTS) }" not in nav:
     fail("the Profile must open Routes.PROFILE_CONCEPTS")
 profile = read("ui/profile/ProfileScreen.kt")
-if '"কনসেপ্ট দেখুন"' not in profile or "onOpenConcepts" not in profile:
-    fail("ProfileScreen must have the row \"কনসেপ্ট দেখুন\"")
+if 'NavRow(SectionIcon.REFERENCE, "কনসেপ্ট"' not in profile or "onOpenConcepts" not in profile:
+    fail("ProfileScreen must have the one row \"কনসেপ্ট\" (the category pages are in the filter window's menu)")
+if "onOpenTypeConceptCategories" in profile or "onOpenChapterConceptCategories" in profile:
+    fail("ProfileScreen must not have its own concept category rows (they live in the filter window's menu)")
+for list_route, scope_id in (("QUESTIONS", "topicId"), ("CHAPTER_CQ_QUESTIONS", "chapterId")):
+    list_text = block(nav, f"route = Routes.{list_route},")
+    if f"focusKey = listFocus.keyFor({scope_id})" not in list_text or f"listFocus.clear({scope_id})" not in list_text:
+        fail(f"the question list route Routes.{list_route} must pass focusKey = listFocus.keyFor({scope_id}) and clear it when handled")
 filter_screen = read("ui/concept/ConceptFilterScreen.kt")
 if "PageList(" not in filter_screen or "viewModel::toggle" not in filter_screen:
     fail("ConceptFilterScreen must draw the rows with the shared PageList")

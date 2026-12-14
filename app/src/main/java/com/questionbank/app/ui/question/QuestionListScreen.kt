@@ -469,7 +469,9 @@ internal fun CqCardList(
         val index = groups.indexOfFirst { (QuestionGroupKey.of(it) ?: it.subQuestions.first().id) == wanted }
         when {
             index < 0 -> onFocusHandled()
-            index >= page.size -> shown = index + 1
+            index >= page.size -> {
+                shown = index + 1
+            }
             else -> {
                 listState.scrollToItem(index)
                 onFocusHandled()
