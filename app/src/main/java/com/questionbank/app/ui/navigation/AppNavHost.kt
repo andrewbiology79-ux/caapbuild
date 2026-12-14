@@ -1428,15 +1428,14 @@ fun AppNavHost() {
                     ConceptFilterScreen(
                         viewModel = vm,
                         onBack = { navController.popBackStack() },
-                        onOpenCard = { filter, groupKey ->
-                            when (filter.scope) {
+                        onOpenCard = { scope, card ->
+                            val containerId = card.containerId
+                            val subjectId = card.subjectId
+                            when (scope) {
                                 com.questionbank.app.domain.concept.ConceptFilterScope.TYPE_CQ ->
-                                    filter.topicId?.let { navController.navigate(Routes.questionDetail(it, groupKey)) }
-                                com.questionbank.app.domain.concept.ConceptFilterScope.CHAPTER_CQ -> {
-                                    val subjectId = filter.subjectId
-                                    val chapterId = filter.chapterId
-                                    if (subjectId != null && chapterId != null) navController.navigate(Routes.chapterCqDetail(subjectId, chapterId, groupKey))
-                                }
+                                    if (containerId != null) navController.navigate(Routes.questionDetail(containerId, card.groupKey))
+                                com.questionbank.app.domain.concept.ConceptFilterScope.CHAPTER_CQ ->
+                                    if (containerId != null && subjectId != null) navController.navigate(Routes.chapterCqDetail(subjectId, containerId, card.groupKey))
                             }
                         },
                         imagesFor = { scope ->

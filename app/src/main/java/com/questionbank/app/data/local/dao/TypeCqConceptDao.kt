@@ -138,6 +138,44 @@ abstract class TypeCqConceptDao {
     )
     abstract fun observePageRows(containerId: String): Flow<List<ConceptPageRowDb>>
 
+    // ---- Profile concept window: many topics at once (step C5-খ, level = all / one subject / one chapter / one topic) ----
+
+    /** Card order of every topic of the level that has at least one concept (ids only); each topic's rows are in its list order. */
+    @Query(
+        "SELECT t.topic_id AS container_id, q.stimulus_id AS stimulus_id, q.question_id AS question_id " +
+            "FROM type_cq_questions q " +
+            "JOIN type_cq_topics t ON t.topic_id = q.topic_id " +
+            "JOIN type_cq_chapters ch ON ch.chapter_id = t.chapter_id " +
+            "WHERE (:subjectId IS NULL OR ch.subject_id = :subjectId) AND (:chapterId IS NULL OR ch.chapter_id = :chapterId) " +
+            "AND (:topicId IS NULL OR t.topic_id = :topicId) " +
+            "AND t.topic_id IN (SELECT COALESCE(st.topic_id, qq.topic_id) FROM type_cq_concepts c " +
+            "LEFT JOIN type_cq_stimuli st ON st.stimulus_id = c.stimulus_id " +
+            "LEFT JOIN type_cq_questions qq ON qq.question_id = c.question_id) " +
+            "ORDER BY t.topic_id, q.sort_order ASC, q.question_id"
+    )
+    abstract fun observeLevelOrder(subjectId: String?, chapterId: String?, topicId: String?): Flow<List<ConceptLevelOrderDb>>
+
+    /** Every concept of the level with its category colour, its parts in order and where it lives, by one query. */
+    @Query(
+        "SELECT c.concept_id AS concept_id, c.stimulus_id AS stimulus_id, c.question_id AS question_id, " +
+            "c.category_id AS category_id, k.name AS category_name, k.color AS color, " +
+            "p.part_id AS part_id, p.part_type AS part_type, p.text_content AS text_content, p.image_id AS image_id, " +
+            "t.topic_id AS container_id, sb.subject_id AS subject_id, sb.name AS subject_name, ch.name AS chapter_name, t.name AS topic_name, " +
+            "sb.sort_order AS subject_sort, ch.sort_order AS chapter_sort, t.sort_order AS topic_sort " +
+            "FROM type_cq_concepts c " +
+            "LEFT JOIN type_cq_stimuli st ON st.stimulus_id = c.stimulus_id " +
+            "LEFT JOIN type_cq_questions qq ON qq.question_id = c.question_id " +
+            "JOIN type_cq_topics t ON t.topic_id = COALESCE(st.topic_id, qq.topic_id) " +
+            "JOIN type_cq_chapters ch ON ch.chapter_id = t.chapter_id " +
+            "JOIN type_cq_subjects sb ON sb.subject_id = ch.subject_id " +
+            "LEFT JOIN type_cq_concept_categories k ON k.category_id = c.category_id " +
+            "LEFT JOIN type_cq_concept_parts p ON p.concept_id = c.concept_id " +
+            "WHERE (:subjectId IS NULL OR sb.subject_id = :subjectId) AND (:chapterId IS NULL OR ch.chapter_id = :chapterId) " +
+            "AND (:topicId IS NULL OR t.topic_id = :topicId) " +
+            "ORDER BY c.concept_id, p.position"
+    )
+    abstract fun observeLevelRows(subjectId: String?, chapterId: String?, topicId: String?): Flow<List<ConceptLevelRowDb>>
+
     /** The concept row and all its parts, or nothing. Foreign keys and unique indexes refuse a bad or second concept. */
     @Transaction
     open suspend fun writeConcept(row: TypeCqConceptsEntity, isNew: Boolean, parts: List<TypeCqConceptPartsEntity>) {

@@ -265,7 +265,7 @@ filter_vm = read("ui/concept/ConceptFilterViewModel.kt")
 for needed in (
     "if (current.scope == ConceptFilterScope.TYPE_CQ) typeConcepts else chapterConcepts",
     "if (current.scope == ConceptFilterScope.TYPE_CQ) typeSource else chapterSource",
-    "concepts.observePage(containerId)",
+    "concepts.observeLevel(current.subjectId, current.chapterId, current.topicId)",
     "ConceptFilterRules.reconcile(current, loaded)",
     "ConceptFilterRules.applyCategory(cards, current.category)",
     "open.keepOnly(",
@@ -273,7 +273,7 @@ for needed in (
 ):
     if needed not in filter_vm:
         fail(f"ConceptFilterViewModel must contain: {needed}")
-for banned in ("typeConcepts.observePage", "chapterConcepts.observePage", "typeSource.chapters(", "chapterSource.topics("):
+for banned in ("typeConcepts.observeLevel", "chapterConcepts.observeLevel", "typeSource.chapters(", "chapterSource.topics("):
     if banned in filter_vm:
         fail(f"ConceptFilterViewModel must pick the side through the scope, not by naming a side here: {banned}")
 sources = read("data/repository/ConceptFilterSources.kt")
@@ -290,8 +290,8 @@ for needed in (
     "chapterConcepts = container.chapterCqConcepts",
     "TypeCqConceptFilterSource(container.typeCqHierarchy)",
     "ChapterCqConceptFilterSource(container.chapterCq)",
-    "Routes.questionDetail(it, groupKey)",
-    "Routes.chapterCqDetail(subjectId, chapterId, groupKey)",
+    "Routes.questionDetail(containerId, card.groupKey)",
+    "Routes.chapterCqDetail(subjectId, containerId, card.groupKey)",
 ):
     if needed not in text:
         fail(f"Routes.PROFILE_CONCEPTS must contain: {needed}")
@@ -305,8 +305,20 @@ if "onOpenConcepts = { navController.navigate(Routes.PROFILE_CONCEPTS) }" not in
 profile = read("ui/profile/ProfileScreen.kt")
 if '"কনসেপ্ট দেখুন"' not in profile or "onOpenConcepts" not in profile:
     fail("ProfileScreen must have the row \"কনসেপ্ট দেখুন\"")
-if "PageList(page.cards, viewModel.open, viewModel::toggle" not in read("ui/concept/ConceptFilterScreen.kt"):
+filter_screen = read("ui/concept/ConceptFilterScreen.kt")
+if "PageList(" not in filter_screen or "viewModel::toggle" not in filter_screen:
     fail("ConceptFilterScreen must draw the rows with the shared PageList")
+if "horizontalScroll(" not in filter_screen:
+    fail("the dropdowns of ConceptFilterScreen must sit in one horizontally scrolling line")
+if "NeedContainer" in filter_vm or "containerId" in filter_vm:
+    fail("ConceptFilterViewModel must not require a chosen container: every choice is optional and only narrows the list")
+for dao, own, other in (("TypeCqConceptDao", "type_cq_", "chapter_cq_"), ("ChapterCqConceptDao", "chapter_cq_", "type_cq_")):
+    text = read(f"data/local/dao/{dao}.kt")
+    level = text[text.index("fun observeLevelOrder"):] if "fun observeLevelOrder" in text else ""
+    if not level:
+        fail(f"{dao} must have observeLevelOrder and observeLevelRows")
+    elif other in level.replace(other + "concept", "###"):
+        fail(f"{dao}: the level queries must read only {own} tables")
 
 if "imageLock" not in vm_code or "dropSessionImages" not in vm_code:
     fail("ConceptEditorViewModel must clean up its session pictures under imageLock (dropSessionImages)")

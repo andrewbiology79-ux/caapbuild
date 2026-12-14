@@ -211,6 +211,18 @@ private fun RowHeader(
             modifier = Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
+            val title = card.containerTitle
+            if (title != null) {
+                // Only in the Profile concept window, where rows of many chapters / topics are listed together.
+                Text(
+                    title,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("concept_page_path_${card.groupKey}"),
+                )
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     "প্রশ্ন ${card.number.toBengali()}",

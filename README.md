@@ -1,3 +1,7 @@
+## Latest source delivery - 0.2.150 (concept feature, step C5-খ revised: the Profile concept window shows a whole level)
+
+The filter is now one horizontally scrolling line, and nothing has to be chosen first: the window lists every concept of the chosen side (Chapter CQ or Type CQ) and each choice of subject, chapter, topic or category narrows it. Not compiled or run here (no Gradle); CI is the check.
+
 ## Latest source delivery - 0.2.149 (concept feature, step C5-খ: the Profile concept window)
 
 C5-ক is reported green by the owner. This ZIP adds the window: Profile > "কনসেপ্ট দেখুন" opens dropdowns for the side (Chapter CQ / Type CQ), category, subject, chapter and (Type CQ) topic, and below them the same rows as the all-concepts page. The last choice is remembered while the app runs. Not compiled or run here (no Gradle); CI is the check.

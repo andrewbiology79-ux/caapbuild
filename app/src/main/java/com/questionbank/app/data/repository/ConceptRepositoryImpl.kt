@@ -1,6 +1,7 @@
 package com.questionbank.app.data.repository
 
 import com.questionbank.app.data.local.dao.ChapterCqConceptDao
+import com.questionbank.app.data.local.dao.ConceptLevelRowDb
 import com.questionbank.app.data.local.dao.ConceptPageRowDb
 import com.questionbank.app.data.local.dao.MediaDataDao
 import com.questionbank.app.data.local.dao.TypeCqConceptDao
@@ -69,6 +70,38 @@ class ConceptRepositoryImpl private constructor(
             ConceptPageConcept(first.conceptId, key, first.categoryId, first.categoryName, first.color, parts)
         }
         ConceptPageRules.build(order, stored)
+    }.flowOn(Dispatchers.Default)
+
+    override fun observeLevel(subjectId: String?, chapterId: String?, topicId: String?): Flow<List<ConceptPageCard>> = combine(
+        store.observeLevelOrder(subjectId, chapterId, topicId).distinctUntilChanged(),
+        store.observeLevelRows(subjectId, chapterId, topicId).distinctUntilChanged(),
+    ) { orderRows, levelRows ->
+        val orderByContainer = orderRows.groupBy({ it.containerId }, { ConceptCardOrder(it.stimulusId, it.questionId) })
+        // The rows of one concept are next to each other (the query orders by concept, then part position).
+        val byConcept = LinkedHashMap<String, MutableList<ConceptLevelRowDb>>()
+        for (row in levelRows) byConcept.getOrPut(row.conceptId) { ArrayList() }.add(row)
+        val byContainer = LinkedHashMap<String, MutableList<ConceptPageConcept>>()
+        val firstRowOf = HashMap<String, ConceptLevelRowDb>()
+        for (rows in byConcept.values) {
+            val first = rows.first()
+            val key = first.stimulusId?.let { "s-$it" } ?: first.questionId?.let { "q-$it" } ?: continue
+            val parts = rows.mapNotNull { row ->
+                val type = row.partType ?: return@mapNotNull null
+                val kind = ConceptPartKind.entries.firstOrNull { it.name == type } ?: ConceptPartKind.TEXT
+                ConceptPart(kind, row.textContent, row.imageId, row.partId.orEmpty())
+            }
+            firstRowOf.getOrPut(first.containerId) { first }
+            byContainer.getOrPut(first.containerId) { ArrayList() }
+                .add(ConceptPageConcept(first.conceptId, key, first.categoryId, first.categoryName, first.color, parts))
+        }
+        byContainer.keys
+            .sortedWith(compareBy<String>({ firstRowOf.getValue(it).subjectSort }, { firstRowOf.getValue(it).chapterSort }, { firstRowOf.getValue(it).topicSort }, { it }))
+            .flatMap { containerId ->
+                val head = firstRowOf.getValue(containerId)
+                val title = listOfNotNull(head.subjectName, head.chapterName, head.topicName).joinToString(" › ")
+                ConceptPageRules.build(orderByContainer[containerId].orEmpty(), byContainer.getValue(containerId))
+                    .map { it.copy(subjectId = head.subjectId, containerId = containerId, containerTitle = title) }
+            }
     }.flowOn(Dispatchers.Default)
 
     override suspend fun load(groupKey: String): Concept? {

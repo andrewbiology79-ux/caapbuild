@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -36,11 +39,13 @@ import com.questionbank.app.domain.concept.ConceptCategoryChoice
 import com.questionbank.app.domain.concept.ConceptFilter
 import com.questionbank.app.domain.concept.ConceptFilterOption
 import com.questionbank.app.domain.concept.ConceptFilterScope
+import com.questionbank.app.domain.concept.ConceptPageCard
 import com.questionbank.app.ui.components.AppHeader
 
 /**
- * The Profile concept window (step C5-খ, plan §1.7): dropdowns for the side (Chapter CQ / Type CQ), the subject, the chapter,
- * for Type CQ the topic, and the category; below them the same rows as the all-concepts page (closed at first, "সব খুলুন",
+ * The Profile concept window (step C5-খ, plan §1.7): ONE scrolling line of dropdowns for the side (Chapter CQ / Type CQ), the subject,
+ * the chapter, for Type CQ the topic, and the category; every choice is optional, the list shows the concepts of the whole side
+ * until something narrows it; below them the same rows as the all-concepts page (closed at first, "সব খুলুন",
  * heading scroll, "প্রশ্ন N" opens the full card through [onOpenCard] with the current filter and the card key).
  * [imagesFor] gives the pictures of the side that is shown.
  */
@@ -48,7 +53,8 @@ import com.questionbank.app.ui.components.AppHeader
 fun ConceptFilterScreen(
     viewModel: ConceptFilterViewModel,
     onBack: () -> Unit,
-    onOpenCard: (ConceptFilter, String) -> Unit = { _, _ -> },
+    /** The side and the row whose number was tapped (the row knows its subject and container). */
+    onOpenCard: (ConceptFilterScope, ConceptPageCard) -> Unit = { _, _ -> },
     imagesFor: (ConceptFilterScope) -> ConceptImages? = { null },
 ) {
     val filter by viewModel.filter.collectAsState()
@@ -77,14 +83,14 @@ fun ConceptFilterScreen(
                         Text("কনসেপ্ট লোড করা যায়নি।", color = MaterialTheme.colorScheme.error)
                         TextButton(onClick = viewModel::start) { Text("আবার চেষ্টা করুন") }
                     }
-                    ConceptFilterPage.NeedContainer -> Message(
-                        if (filter.scope == ConceptFilterScope.TYPE_CQ) "আগে একটি বিষয়, অধ্যায় ও টপিক বাছুন।" else "আগে একটি বিষয় ও অধ্যায় বাছুন।",
-                        "concept_filter_need",
-                    )
                     is ConceptFilterPage.Ready -> when {
                         page.total == 0 -> Message("এখানে এখনো কোনো কনসেপ্ট নেই।", "concept_filter_empty")
                         page.cards.isEmpty() -> Message("বাছা ক্যাটাগরিতে কোনো কনসেপ্ট নেই।", "concept_filter_category_empty")
-                        else -> PageList(page.cards, viewModel.open, viewModel::toggle, { key -> onOpenCard(filter, key) }, imagesFor(filter.scope))
+                        else -> PageList(
+                            page.cards, viewModel.open, viewModel::toggle,
+                            { key -> page.cards.firstOrNull { it.groupKey == key }?.let { onOpenCard(filter.scope, it) } },
+                            imagesFor(filter.scope),
+                        )
                     }
                 }
             }
@@ -105,69 +111,65 @@ private fun BoxScope.Message(text: String, tag: String) {
 private fun FilterPanel(viewModel: ConceptFilterViewModel, filter: ConceptFilter) {
     val options = viewModel.options
     val type = filter.scope == ConceptFilterScope.TYPE_CQ
-    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterDropdown(
-                tag = "concept_filter_scope",
-                label = "পর্দা",
-                valueText = if (type) "Type CQ" else "Chapter CQ",
-                items = listOf(
-                    FilterItem("chapter", "Chapter CQ") { viewModel.chooseScope(ConceptFilterScope.CHAPTER_CQ) },
-                    FilterItem("type", "Type CQ") { viewModel.chooseScope(ConceptFilterScope.TYPE_CQ) },
-                ),
-                modifier = Modifier.weight(1f),
-            )
-            FilterDropdown(
-                tag = "concept_filter_category",
-                label = "ক্যাটাগরি",
-                valueText = when (val choice = filter.category) {
-                    ConceptCategoryChoice.All -> "সব ক্যাটাগরি"
-                    ConceptCategoryChoice.None -> "ক্যাটাগরিহীন"
-                    is ConceptCategoryChoice.Specific -> options.categories.firstOrNull { it.id == choice.categoryId }?.name ?: "সব ক্যাটাগরি"
-                },
-                items = buildList {
-                    add(FilterItem("all", "সব ক্যাটাগরি") { viewModel.chooseCategory(ConceptCategoryChoice.All) })
-                    add(FilterItem("none", "ক্যাটাগরিহীন") { viewModel.chooseCategory(ConceptCategoryChoice.None) })
-                    options.categories.forEach { c -> add(FilterItem(c.id, c.name) { viewModel.chooseCategory(ConceptCategoryChoice.Specific(c.id)) }) }
-                },
-                modifier = Modifier.weight(1f),
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterDropdown(
-                tag = "concept_filter_subject",
-                label = "বিষয়",
-                valueText = nameOf(options.subjects, filter.subjectId, if (options.subjects.isEmpty()) "কোনো বিষয় নেই" else "বিষয় বাছুন"),
-                items = options.subjects.map { s -> FilterItem(s.id, s.name) { viewModel.chooseSubject(s.id) } },
-                modifier = Modifier.weight(1f),
-            )
-            FilterDropdown(
-                tag = "concept_filter_chapter",
-                label = "অধ্যায়",
-                valueText = when {
-                    filter.subjectId == null -> "আগে বিষয় বাছুন"
-                    options.chapters.isEmpty() -> "কোনো অধ্যায় নেই"
-                    else -> nameOf(options.chapters, filter.chapterId, "অধ্যায় বাছুন")
-                },
-                items = options.chapters.map { c -> FilterItem(c.id, c.name) { viewModel.chooseChapter(c.id) } },
-                modifier = Modifier.weight(1f),
-            )
-        }
+    // One line, left to right, scrolled sideways when it does not fit.
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        FilterDropdown(
+            tag = "concept_filter_scope",
+            label = "পর্দা",
+            valueText = if (type) "Type CQ" else "Chapter CQ",
+            items = listOf(
+                FilterItem("chapter", "Chapter CQ") { viewModel.chooseScope(ConceptFilterScope.CHAPTER_CQ) },
+                FilterItem("type", "Type CQ") { viewModel.chooseScope(ConceptFilterScope.TYPE_CQ) },
+            ),
+        )
+        FilterDropdown(
+            tag = "concept_filter_subject",
+            label = "বিষয়",
+            valueText = nameOf(options.subjects, filter.subjectId, "সব বিষয়"),
+            items = if (options.subjects.isEmpty()) emptyList() else
+                listOf(FilterItem(ALL, "সব বিষয়") { viewModel.chooseSubject(null) }) +
+                    options.subjects.map { s -> FilterItem(s.id, s.name) { viewModel.chooseSubject(s.id) } },
+        )
+        FilterDropdown(
+            tag = "concept_filter_chapter",
+            label = "অধ্যায়",
+            valueText = if (filter.subjectId == null) "আগে বিষয় বাছুন" else nameOf(options.chapters, filter.chapterId, "সব অধ্যায়"),
+            items = if (filter.subjectId == null || options.chapters.isEmpty()) emptyList() else
+                listOf(FilterItem(ALL, "সব অধ্যায়") { viewModel.chooseChapter(null) }) +
+                    options.chapters.map { c -> FilterItem(c.id, c.name) { viewModel.chooseChapter(c.id) } },
+        )
         if (type) {
             FilterDropdown(
                 tag = "concept_filter_topic",
                 label = "টপিক",
-                valueText = when {
-                    filter.chapterId == null -> "আগে অধ্যায় বাছুন"
-                    options.topics.isEmpty() -> "কোনো টপিক নেই"
-                    else -> nameOf(options.topics, filter.topicId, "টপিক বাছুন")
-                },
-                items = options.topics.map { t -> FilterItem(t.id, t.name) { viewModel.chooseTopic(t.id) } },
-                modifier = Modifier.fillMaxWidth(),
+                valueText = if (filter.chapterId == null) "আগে অধ্যায় বাছুন" else nameOf(options.topics, filter.topicId, "সব টপিক"),
+                items = if (filter.chapterId == null || options.topics.isEmpty()) emptyList() else
+                    listOf(FilterItem(ALL, "সব টপিক") { viewModel.chooseTopic(null) }) +
+                        options.topics.map { t -> FilterItem(t.id, t.name) { viewModel.chooseTopic(t.id) } },
             )
         }
+        FilterDropdown(
+            tag = "concept_filter_category",
+            label = "ক্যাটাগরি",
+            valueText = when (val choice = filter.category) {
+                ConceptCategoryChoice.All -> "সব ক্যাটাগরি"
+                ConceptCategoryChoice.None -> "ক্যাটাগরিহীন"
+                is ConceptCategoryChoice.Specific -> options.categories.firstOrNull { it.id == choice.categoryId }?.name ?: "সব ক্যাটাগরি"
+            },
+            items = buildList {
+                add(FilterItem("all", "সব ক্যাটাগরি") { viewModel.chooseCategory(ConceptCategoryChoice.All) })
+                add(FilterItem("none", "ক্যাটাগরিহীন") { viewModel.chooseCategory(ConceptCategoryChoice.None) })
+                options.categories.forEach { c -> add(FilterItem(c.id, c.name) { viewModel.chooseCategory(ConceptCategoryChoice.Specific(c.id)) }) }
+            },
+        )
     }
 }
+
+/** The "everything" item of the subject, chapter and topic dropdowns (clears that choice and the ones below it). */
+private const val ALL = "__all"
 
 private fun nameOf(list: List<ConceptFilterOption>, id: String?, placeholder: String): String =
     id?.let { chosen -> list.firstOrNull { it.id == chosen }?.name } ?: placeholder
@@ -176,10 +178,10 @@ private class FilterItem(val id: String, val text: String, val onSelect: () -> U
 
 /** One dropdown of the filter; with no items it is a plain, non-clickable field (its text says why). */
 @Composable
-private fun FilterDropdown(tag: String, label: String, valueText: String, items: List<FilterItem>, modifier: Modifier = Modifier) {
+private fun FilterDropdown(tag: String, label: String, valueText: String, items: List<FilterItem>) {
     var expanded by remember { mutableStateOf(false) }
     val enabled = items.isNotEmpty()
-    Box(modifier) {
+    Box(Modifier.width(150.dp)) {
         Column(
             modifier = Modifier.fillMaxWidth()
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))

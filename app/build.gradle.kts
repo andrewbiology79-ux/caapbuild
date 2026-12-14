@@ -13,8 +13,8 @@ android {
         applicationId = "com.questionbank.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 154
-        versionName = "0.2.149-concept-c5b-profile-window"
+        versionCode = 155
+        versionName = "0.2.150-concept-c5b-profile-window-level"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

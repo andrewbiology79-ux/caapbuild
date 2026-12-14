@@ -24,6 +24,14 @@ interface ConceptRepository {
      */
     fun observePage(containerId: String): Flow<List<ConceptPageCard>>
 
+    /**
+     * The Profile concept window: the rows of every container inside a level, one list. Level = all (every argument null), one
+     * subject, one chapter, or (Type CQ only) one topic; a more precise argument wins. Containers come in hierarchy order, each
+     * with its own card order; a row carries its container, subject and path ([ConceptPageCard.containerTitle]) and its number is
+     * the number inside its own container. Containers without a concept are not in it. Re-emits like [observePage].
+     */
+    fun observeLevel(subjectId: String?, chapterId: String?, topicId: String?): Flow<List<ConceptPageCard>>
+
     suspend fun load(groupKey: String): Concept?
 
     /** True while the card (stimulus or stand-alone question) of [groupKey] exists in this scope. */

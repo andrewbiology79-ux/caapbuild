@@ -25,3 +25,32 @@ data class ConceptPageRowDb(
     @ColumnInfo(name = "text_content") val textContent: String?,
     @ColumnInfo(name = "image_id") val imageId: String?,
 )
+
+/** Card order rows of many containers at once (the Profile concept window); only containers that have a concept are read. */
+data class ConceptLevelOrderDb(
+    @ColumnInfo(name = "container_id") val containerId: String,
+    @ColumnInfo(name = "stimulus_id") val stimulusId: String?,
+    @ColumnInfo(name = "question_id") val questionId: String,
+)
+
+/** [ConceptPageRowDb] plus where the concept lives (container, subject and the names and positions used to order and label it). */
+data class ConceptLevelRowDb(
+    @ColumnInfo(name = "concept_id") val conceptId: String,
+    @ColumnInfo(name = "stimulus_id") val stimulusId: String?,
+    @ColumnInfo(name = "question_id") val questionId: String?,
+    @ColumnInfo(name = "category_id") val categoryId: String?,
+    @ColumnInfo(name = "category_name") val categoryName: String?,
+    @ColumnInfo(name = "color") val color: String?,
+    @ColumnInfo(name = "part_id") val partId: String?,
+    @ColumnInfo(name = "part_type") val partType: String?,
+    @ColumnInfo(name = "text_content") val textContent: String?,
+    @ColumnInfo(name = "image_id") val imageId: String?,
+    @ColumnInfo(name = "container_id") val containerId: String,
+    @ColumnInfo(name = "subject_id") val subjectId: String,
+    @ColumnInfo(name = "subject_name") val subjectName: String,
+    @ColumnInfo(name = "chapter_name") val chapterName: String,
+    @ColumnInfo(name = "topic_name") val topicName: String?,
+    @ColumnInfo(name = "subject_sort") val subjectSort: Long,
+    @ColumnInfo(name = "chapter_sort") val chapterSort: Long,
+    @ColumnInfo(name = "topic_sort") val topicSort: Long,
+)

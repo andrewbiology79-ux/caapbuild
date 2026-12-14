@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.questionbank.app.data.local.QuestionBankDatabase
@@ -19,6 +20,7 @@ import com.questionbank.app.domain.concept.ConceptFilterMemory
 import com.questionbank.app.domain.concept.ConceptFilterOption
 import com.questionbank.app.domain.concept.ConceptFilterScope
 import com.questionbank.app.domain.concept.ConceptFilterSource
+import com.questionbank.app.domain.concept.ConceptPageCard
 import com.questionbank.app.domain.concept.ConceptPart
 import com.questionbank.app.domain.concept.ConceptPartKind
 import com.questionbank.app.domain.concept.ConceptSaveResult
@@ -29,7 +31,6 @@ import com.questionbank.app.ui.theme.QuestionBankTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -37,7 +38,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Step C5-খ: the Profile concept window on the real Room database. The seed has subject s, chapter c (Type CQ: topic t) in both
+ * Step C5-খ: the Profile concept window on the real Room database; nothing has to be chosen, every choice only narrows the list. The seed has subject s, chapter c (Type CQ: topic t) in both
  * sides with the same card keys, so a Type result never shows a Chapter concept. Card order: stimulus st (number 1), question q (2).
  */
 @RunWith(AndroidJUnit4::class)
@@ -73,7 +74,7 @@ class ConceptFilterScreenTest {
         ApplicationProvider.getApplicationContext<Context>().deleteDatabase(dbName)
     }
 
-    private fun show(memory: ConceptFilterMemory = ConceptFilterMemory(), onOpenCard: (ConceptFilter, String) -> Unit = { _, _ -> }): ConceptFilterViewModel {
+    private fun show(memory: ConceptFilterMemory = ConceptFilterMemory(), onOpenCard: (ConceptFilterScope, ConceptPageCard) -> Unit = { _, _ -> }): ConceptFilterViewModel {
         lateinit var viewModel: ConceptFilterViewModel
         composeRule.runOnUiThread {
             viewModel = ConceptFilterViewModel(memory, type, chapter, FakeSource(withTopics = true), FakeSource(withTopics = false))
@@ -94,7 +95,7 @@ class ConceptFilterScreenTest {
 
     private fun pick(dropdown: String, item: String) {
         waitFor(dropdown)
-        composeRule.onNodeWithTag(dropdown).performClick()
+        composeRule.onNodeWithTag(dropdown).performScrollTo().performClick()
         waitFor("${dropdown}_item_$item")
         composeRule.onNodeWithTag("${dropdown}_item_$item").performClick()
     }
@@ -111,46 +112,57 @@ class ConceptFilterScreenTest {
     }
 
     @Test
-    fun theWindowStartsOnChapterCqAndAsksForASubjectAndChapter() {
-        show()
-        waitFor("concept_filter_need")
-        composeRule.onNodeWithText("আগে একটি বিষয় ও অধ্যায় বাছুন।").assertIsDisplayed()
-        assertTrue(gone("concept_filter_topic"))
-    }
-
-    @Test
-    fun chapterSideShowsTheRowsOfTheChosenChapter() {
+    fun theWindowStartsOnChapterCqAndShowsEveryChapterConceptAtOnce() {
         saveTwo(chapter)
+        runBlocking { type.save("q-q", listOf(body("টাইপের লেখা")), null) }
         show()
-        pick("concept_filter_subject", "s")
-        pick("concept_filter_chapter", "c")
         waitFor("concept_page")
         composeRule.onNodeWithTag("concept_page_row_s-st").assertIsDisplayed()
         composeRule.onNodeWithTag("concept_page_row_q-q").assertIsDisplayed()
+        // Each row says where it lives, and the number is the number inside its own chapter.
+        composeRule.onNodeWithTag("concept_page_path_q-q").assertIsDisplayed()
+        composeRule.onNodeWithText("বিষয় › অধ্যায়").assertIsDisplayed()
+        composeRule.onNodeWithText("প্রশ্ন ২").assertIsDisplayed()
+        assertTrue(gone("concept_filter_topic"))
         // Rows start closed: no part text yet.
         assertTrue(composeRule.onAllNodesWithText("প্রথমের লেখা", substring = true).fetchSemanticsNodes().isEmpty())
     }
 
     @Test
-    fun typeSideNeedsATopicAndNeverShowsAChapterConcept() {
+    fun choosingTheSubjectAndTheChapterNarrowsAndAllOptionsWidenAgain() {
+        saveTwo(chapter)
+        show()
+        waitFor("concept_page")
+        pick("concept_filter_subject", "s")
+        pick("concept_filter_chapter", "c")
+        waitFor("concept_page_row_q-q")
+        pick("concept_filter_chapter", "__all")
+        pick("concept_filter_subject", "__all")
+        waitFor("concept_page_row_s-st")
+        composeRule.onNodeWithText("আগে বিষয় বাছুন").assertIsDisplayed()
+    }
+
+    @Test
+    fun typeSideShowsEveryTypeConceptAndNeverAChapterConcept() {
         saveTwo(chapter)
         runBlocking { type.save("q-q", listOf(body("টাইপের লেখা")), null) }
         show()
         pick("concept_filter_scope", "type")
         waitFor("concept_filter_topic")
+        composeRule.waitUntil(10_000) { gone("concept_page_row_s-st") }
+        composeRule.onNodeWithTag("concept_page_row_q-q").assertIsDisplayed()
+        composeRule.onNodeWithText("বিষয় › অধ্যায় › টপিক").assertIsDisplayed()
         pick("concept_filter_subject", "s")
         pick("concept_filter_chapter", "c")
-        waitFor("concept_filter_need")
         pick("concept_filter_topic", "t")
-        waitFor("concept_page")
-        composeRule.onNodeWithTag("concept_page_row_q-q").assertIsDisplayed()
+        waitFor("concept_page_row_q-q")
         assertTrue(gone("concept_page_row_s-st"))
     }
 
     @Test
     fun theCategoryChoiceHidesRowsButKeepsTheCardNumbers() {
         val hard = saveTwo(chapter)
-        show(ConceptFilterMemory(ConceptFilter(ConceptFilterScope.CHAPTER_CQ, "s", "c", null)))
+        show()
         waitFor("concept_page")
         pick("concept_filter_category", "none")
         composeRule.waitUntil(10_000) { gone("concept_page_row_s-st") }
@@ -163,10 +175,10 @@ class ConceptFilterScreenTest {
     }
 
     @Test
-    fun aCategoryWithNoConceptInTheChapterShowsItsOwnEmptyMessage() {
+    fun aCategoryWithNoConceptShowsItsOwnEmptyMessage() {
         saveTwo(chapter)
         val other = runBlocking { (chapter.addCategory("সহজ", "#2E7D32") as ConceptCategoryResult.Done).category }
-        show(ConceptFilterMemory(ConceptFilter(ConceptFilterScope.CHAPTER_CQ, "s", "c", null)))
+        show()
         waitFor("concept_page")
         pick("concept_filter_category", other.id)
         waitFor("concept_filter_category_empty")
@@ -174,8 +186,8 @@ class ConceptFilterScreenTest {
     }
 
     @Test
-    fun aChapterWithoutConceptsShowsTheEmptyMessage() {
-        show(ConceptFilterMemory(ConceptFilter(ConceptFilterScope.CHAPTER_CQ, "s", "c", null)))
+    fun aSideWithoutConceptsShowsTheEmptyMessage() {
+        show()
         waitFor("concept_filter_empty")
     }
 
@@ -189,29 +201,28 @@ class ConceptFilterScreenTest {
         waitFor("concept_page")
         assertEquals(ConceptFilter(ConceptFilterScope.CHAPTER_CQ, "s", "c", null), memory.current())
         pick("concept_filter_scope", "type")
-        waitFor("concept_filter_need")
+        waitFor("concept_filter_empty")
         assertEquals(ConceptFilter(scope = ConceptFilterScope.TYPE_CQ), memory.current())
     }
 
     @Test
-    fun aRememberedSubjectThatNoLongerExistsIsDroppedWithItsChildren() {
+    fun aRememberedSubjectThatNoLongerExistsIsDroppedAndTheWholeSideShows() {
+        saveTwo(chapter)
         val memory = ConceptFilterMemory(ConceptFilter(ConceptFilterScope.CHAPTER_CQ, "gone", "c", null, ConceptCategoryChoice.Specific("gone-category")))
         show(memory)
-        waitFor("concept_filter_need")
-        val now = memory.current()
-        assertNull(now.subjectId)
-        assertNull(now.chapterId)
-        assertEquals(ConceptCategoryChoice.All, now.category)
+        waitFor("concept_page_row_q-q")
+        assertEquals(ConceptFilter(scope = ConceptFilterScope.CHAPTER_CQ), memory.current())
     }
 
     @Test
-    fun theNumberOpensTheFullCardWithTheCurrentFilter() {
+    fun theNumberOpensTheFullCardWithItsSubjectAndContainer() {
         saveTwo(chapter)
-        var opened: Pair<ConceptFilter, String>? = null
-        val start = ConceptFilter(ConceptFilterScope.CHAPTER_CQ, "s", "c", null)
-        show(ConceptFilterMemory(start)) { filter, key -> opened = filter to key }
+        var opened: Pair<ConceptFilterScope, ConceptPageCard>? = null
+        show { scope, card -> opened = scope to card }
         waitFor("concept_page_number_q-q")
         composeRule.onNodeWithTag("concept_page_number_q-q").performClick()
-        assertEquals(start to "q-q", opened)
+        val (scope, card) = opened!!
+        assertEquals(ConceptFilterScope.CHAPTER_CQ, scope)
+        assertEquals(Triple("q-q", "s", "c"), Triple(card.groupKey, card.subjectId, card.containerId))
     }
 }

@@ -25,23 +25,20 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 sealed interface ConceptFilterPage {
-    /** No topic (Type CQ) or chapter (Chapter CQ) is chosen yet, so there is nothing to read. */
-    data object NeedContainer : ConceptFilterPage
-
     data object Loading : ConceptFilterPage
 
     /** The options or the rows could not be read (nothing was changed). */
     data object Failed : ConceptFilterPage
 
-    /** [cards] are the rows left after the category choice; [total] is how many cards of the container have a concept at all. */
+    /** [cards] are the rows left after the category choice; [total] is how many cards of the chosen level have a concept at all. */
     data class Ready(val cards: List<ConceptPageCard>, val total: Int) : ConceptFilterPage
 }
 
 /**
  * The Profile concept window (step C5-খ, plan §1.7): a filter (side, subject, chapter, topic, category) over the same rows as the
- * all-concepts page. The choice lives in [memory] (kept while the app runs); this class reads the lists the dropdowns offer,
+ * all-concepts page, for a whole side, a subject, a chapter or a topic (every choice is optional and only narrows the list). The choice lives in [memory] (kept while the app runs); this class reads the lists the dropdowns offer,
  * trims a remembered choice that no longer exists ([ConceptFilterRules.reconcile], repeated until it is stable) and follows
- * `observePage` of the chosen container with the category choice applied in memory. Each side reads only its own repository and
+ * `observeLevel` of the chosen level with the category choice applied in memory. Each side reads only its own repository and
  * its own source, so the two sides never mix (plan §1.8).
  */
 class ConceptFilterViewModel(
@@ -63,7 +60,7 @@ class ConceptFilterViewModel(
         private set
 
     private var job: Job? = null
-    private var shownContainer: Pair<ConceptFilterScope, String>? = null
+    private var shownLevel: ConceptFilter? = null
 
     init {
         start()
@@ -72,7 +69,7 @@ class ConceptFilterViewModel(
     /** Starts following the remembered choice (also used by "আবার চেষ্টা করুন"). */
     fun start() {
         job?.cancel()
-        shownContainer = null
+        shownLevel = null
         page = ConceptFilterPage.Loading
         job = viewModelScope.launch {
             memory.state.collectLatest { current -> show(current) }
@@ -98,21 +95,15 @@ class ConceptFilterViewModel(
             return
         }
         options = loaded
-        val containerId = current.containerId
-        if (containerId == null) {
-            shownContainer = null
-            open = ConceptPageOpen()
-            page = ConceptFilterPage.NeedContainer
-            return
-        }
-        val key = current.scope to containerId
-        if (shownContainer != key) {
-            shownContainer = key
+        // Nothing has to be chosen: with no subject the whole side is read, and every choice only narrows it (plan, owner's request).
+        val level = current.copy(category = ConceptCategoryChoice.All)
+        if (shownLevel != level) {
+            shownLevel = level
             open = ConceptPageOpen()
             page = ConceptFilterPage.Loading
         }
         try {
-            concepts.observePage(containerId).collect { cards ->
+            concepts.observeLevel(current.subjectId, current.chapterId, current.topicId).collect { cards ->
                 val shown = ConceptFilterRules.applyCategory(cards, current.category)
                 open = open.keepOnly(shown)
                 page = ConceptFilterPage.Ready(shown, cards.size)

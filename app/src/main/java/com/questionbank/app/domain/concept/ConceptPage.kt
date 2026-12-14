@@ -31,6 +31,14 @@ data class ConceptPageCard(
     val color: String?,
     val headings: List<ConceptHeading>,
     val parts: List<ConceptPart>,
+    /**
+     * Only set by the Profile concept window, where rows of many containers are listed together: the subject of the card, its
+     * container (the topic for Type CQ, the chapter for Chapter CQ) and the path to show above the row ("বিষয় › অধ্যায় › টপিক").
+     * [number] is still the card's number inside its own container.
+     */
+    val subjectId: String? = null,
+    val containerId: String? = null,
+    val containerTitle: String? = null,
 )
 
 /** Pure rules of the all-concepts page (step C4), shared by both scopes. */

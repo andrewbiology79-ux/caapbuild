@@ -3,6 +3,8 @@ package com.questionbank.app.data.repository
 import com.questionbank.app.data.local.dao.ChapterCqConceptDao
 import com.questionbank.app.data.local.dao.ConceptBadgeDb
 import com.questionbank.app.data.local.dao.ConceptCardOrderDb
+import com.questionbank.app.data.local.dao.ConceptLevelOrderDb
+import com.questionbank.app.data.local.dao.ConceptLevelRowDb
 import com.questionbank.app.data.local.dao.ConceptPageRowDb
 import com.questionbank.app.data.local.dao.MediaDataDao
 import com.questionbank.app.data.local.dao.TypeCqConceptDao
@@ -37,6 +39,10 @@ internal interface ConceptStore {
     fun observeBadges(containerId: String): Flow<List<ConceptBadgeDb>>
     fun observeCardOrder(containerId: String): Flow<List<ConceptCardOrderDb>>
     fun observePageRows(containerId: String): Flow<List<ConceptPageRowDb>>
+
+    /** The Profile concept window: the containers of a level (null = no limit; [topicId] is ignored on the Chapter CQ side). */
+    fun observeLevelOrder(subjectId: String?, chapterId: String?, topicId: String?): Flow<List<ConceptLevelOrderDb>>
+    fun observeLevelRows(subjectId: String?, chapterId: String?, topicId: String?): Flow<List<ConceptLevelRowDb>>
     suspend fun cardExists(card: QuestionGroupKey.Parsed): Boolean
     suspend fun imageExists(imageId: String): Boolean
     suspend fun concept(card: QuestionGroupKey.Parsed): ConceptRow?
@@ -63,6 +69,8 @@ internal class TypeCqConceptStore(
     override fun observeBadges(containerId: String) = dao.observeBadges(containerId)
     override fun observeCardOrder(containerId: String) = dao.observeCardOrder(containerId)
     override fun observePageRows(containerId: String) = dao.observePageRows(containerId)
+    override fun observeLevelOrder(subjectId: String?, chapterId: String?, topicId: String?) = dao.observeLevelOrder(subjectId, chapterId, topicId)
+    override fun observeLevelRows(subjectId: String?, chapterId: String?, topicId: String?) = dao.observeLevelRows(subjectId, chapterId, topicId)
 
     override suspend fun cardExists(card: QuestionGroupKey.Parsed): Boolean = when (card) {
         is QuestionGroupKey.Parsed.Stimulus -> dao.stimulusCount(card.id) == 1
@@ -120,6 +128,8 @@ internal class ChapterCqConceptStore(
     override fun observeBadges(containerId: String) = dao.observeBadges(containerId)
     override fun observeCardOrder(containerId: String) = dao.observeCardOrder(containerId)
     override fun observePageRows(containerId: String) = dao.observePageRows(containerId)
+    override fun observeLevelOrder(subjectId: String?, chapterId: String?, topicId: String?) = dao.observeLevelOrder(subjectId, chapterId)
+    override fun observeLevelRows(subjectId: String?, chapterId: String?, topicId: String?) = dao.observeLevelRows(subjectId, chapterId)
 
     override suspend fun cardExists(card: QuestionGroupKey.Parsed): Boolean = when (card) {
         is QuestionGroupKey.Parsed.Stimulus -> dao.stimulusCount(card.id) == 1
