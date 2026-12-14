@@ -259,6 +259,55 @@ container = read("AppContainer.kt")
 if container.count("ConceptFilterMemory()") != 1:
     fail("AppContainer must create exactly one ConceptFilterMemory")
 
+# 16. The Profile concept window (step C5-kha): each side reads only its own repository, hierarchy source and picture scope, the
+# remembered choice is trimmed with reconcile, the route hides the bottom bar and is reached from the Profile.
+filter_vm = read("ui/concept/ConceptFilterViewModel.kt")
+for needed in (
+    "if (current.scope == ConceptFilterScope.TYPE_CQ) typeConcepts else chapterConcepts",
+    "if (current.scope == ConceptFilterScope.TYPE_CQ) typeSource else chapterSource",
+    "concepts.observePage(containerId)",
+    "ConceptFilterRules.reconcile(current, loaded)",
+    "ConceptFilterRules.applyCategory(cards, current.category)",
+    "open.keepOnly(",
+    "collectLatest",
+):
+    if needed not in filter_vm:
+        fail(f"ConceptFilterViewModel must contain: {needed}")
+for banned in ("typeConcepts.observePage", "chapterConcepts.observePage", "typeSource.chapters(", "chapterSource.topics("):
+    if banned in filter_vm:
+        fail(f"ConceptFilterViewModel must pick the side through the scope, not by naming a side here: {banned}")
+sources = read("data/repository/ConceptFilterSources.kt")
+type_src = "class TypeCqConceptFilterSource" + sources.split("class TypeCqConceptFilterSource")[1].split("class ChapterCqConceptFilterSource")[0]
+chapter_src = sources.split("class ChapterCqConceptFilterSource")[-1]
+if "ChapterCq" in type_src.replace("class TypeCqConceptFilterSource", "").replace("TypeCqConceptFilterSource", "") or "chapter_cq" in type_src:
+    fail("TypeCqConceptFilterSource must read only the Type CQ hierarchy")
+if "TypeCqHierarchy" in chapter_src or "override suspend fun topics(chapterId: String): List<ConceptFilterOption> = emptyList()" not in chapter_src:
+    fail("ChapterCqConceptFilterSource must read only the Chapter CQ repository and have no topics")
+text = block(nav, "composable(Routes.PROFILE_CONCEPTS)")
+for needed in (
+    "memory = container.conceptFilterMemory",
+    "typeConcepts = container.typeCqConcepts",
+    "chapterConcepts = container.chapterCqConcepts",
+    "TypeCqConceptFilterSource(container.typeCqHierarchy)",
+    "ChapterCqConceptFilterSource(container.chapterCq)",
+    "Routes.questionDetail(it, groupKey)",
+    "Routes.chapterCqDetail(subjectId, chapterId, groupKey)",
+):
+    if needed not in text:
+        fail(f"Routes.PROFILE_CONCEPTS must contain: {needed}")
+for scope, image_scope in (("TYPE_CQ", "TYPE_CQ"), ("CHAPTER_CQ", "CHAPTER_CQ")):
+    if not re.search(r"ConceptFilterScope\." + scope + r" ->\s*com\.questionbank\.app\.ui\.concept\.ConceptImages\(container\.imagePipeline, com\.questionbank\.app\.media\.ImageScope\." + image_scope + r"\)", text):
+        fail(f"Routes.PROFILE_CONCEPTS must give the {scope} side the pictures of ImageScope.{image_scope}")
+if "currentRoute != Routes.PROFILE_CONCEPTS" not in nav:
+    fail("the bottom bar must be hidden on Routes.PROFILE_CONCEPTS")
+if "onOpenConcepts = { navController.navigate(Routes.PROFILE_CONCEPTS) }" not in nav:
+    fail("the Profile must open Routes.PROFILE_CONCEPTS")
+profile = read("ui/profile/ProfileScreen.kt")
+if '"কনসেপ্ট দেখুন"' not in profile or "onOpenConcepts" not in profile:
+    fail("ProfileScreen must have the row \"কনসেপ্ট দেখুন\"")
+if "PageList(page.cards, viewModel.open, viewModel::toggle" not in read("ui/concept/ConceptFilterScreen.kt"):
+    fail("ConceptFilterScreen must draw the rows with the shared PageList")
+
 if "imageLock" not in vm_code or "dropSessionImages" not in vm_code:
     fail("ConceptEditorViewModel must clean up its session pictures under imageLock (dropSessionImages)")
 
@@ -267,5 +316,5 @@ if failures:
         print("FAIL:", f)
     print(f"RESULT: concept editor wiring gate FAILED ({len(failures)} problem(s))")
     sys.exit(1)
-print("PASS: concept editor routes (both scopes), bottom bar, window refresh, editor screen safety, concept draft picture safety, editor picture wiring, all-concepts page queries, all-concepts page routes and menu, Profile concept filter rules")
+print("PASS: concept editor routes (both scopes), bottom bar, window refresh, editor screen safety, concept draft picture safety, editor picture wiring, all-concepts page queries, all-concepts page routes and menu, Profile concept filter rules, Profile concept window wiring")
 print("RESULT: concept editor wiring static gate passed (no compile/test claim)")

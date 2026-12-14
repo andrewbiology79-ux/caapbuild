@@ -1,3 +1,7 @@
+## Latest source delivery - 0.2.149 (concept feature, step C5-খ: the Profile concept window)
+
+C5-ক is reported green by the owner. This ZIP adds the window: Profile > "কনসেপ্ট দেখুন" opens dropdowns for the side (Chapter CQ / Type CQ), category, subject, chapter and (Type CQ) topic, and below them the same rows as the all-concepts page. The last choice is remembered while the app runs. Not compiled or run here (no Gradle); CI is the check.
+
 ## Latest source delivery - 0.2.148 (concept feature, step C5-ক: rules of the Profile concept filter)
 
 C4-খ is reported fine by the owner. C5 (the Profile concept window with its filter) is split in two; this ZIP is part ক only: the pure rules of the filter (side, subject, chapter, topic, category choice; trimming of a remembered choice that no longer exists) and a small in-memory holder of the last choice. No screen, no Profile row, nothing new to see on the phone. No schema or backup change. Not compiled here; CI and instrumented tests decide. See CHANGELOG.md and Concept_Feature_Plan_v25.txt (§০ন).

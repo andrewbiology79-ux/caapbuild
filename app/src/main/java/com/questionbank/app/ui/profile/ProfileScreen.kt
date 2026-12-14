@@ -51,6 +51,7 @@ fun ProfileScreen(
     onOpenBackup: () -> Unit,
     onOpenMedia: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenConcepts: () -> Unit,
     onOpenTypeConceptCategories: () -> Unit,
     onOpenChapterConceptCategories: () -> Unit,
 ) {
@@ -68,6 +69,8 @@ fun ProfileScreen(
                 NavRow(SectionIcon.CATEGORY, "ক্যাটাগরি পরিচালনা", "প্রশ্নপত্রের ক্যাটাগরি তৈরি, নাম পরিবর্তন, সাজানো ও মুছে ফেলা", onOpenCategories)
                 RowDivider()
                 NavRow(SectionIcon.REFERENCE, "রেফারেন্স ডেটা", "প্রশ্নের শ্রেণি (Question type), বোর্ড ও ক্যাটাগরির তালিকা", onOpenReferences)
+                RowDivider()
+                NavRow(SectionIcon.REFERENCE, "কনসেপ্ট দেখুন", "Type CQ ও Chapter CQ-র কনসেপ্ট, অধ্যায়/টপিক ও ক্যাটাগরি ধরে বাছাই করে", onOpenConcepts)
                 RowDivider()
                 NavRow(SectionIcon.CATEGORY, "কনসেপ্ট ক্যাটাগরি — Type CQ", "কনসেপ্টের ক্যাটাগরির নাম, রং, ক্রম ও আর্কাইভ", onOpenTypeConceptCategories)
                 RowDivider()

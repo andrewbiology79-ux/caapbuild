@@ -85,6 +85,8 @@ import com.questionbank.app.domain.paper.SelectedQuestionRef
 import com.questionbank.app.domain.paper.SelectedQuestions
 import com.questionbank.app.domain.question.QuestionGroupKey
 import com.questionbank.app.ui.concept.ConceptCategoryManageScreen
+import com.questionbank.app.ui.concept.ConceptFilterScreen
+import com.questionbank.app.ui.concept.ConceptFilterViewModel
 import com.questionbank.app.ui.concept.ConceptCategoryManageViewModel
 import com.questionbank.app.ui.concept.ConceptEditorScreen
 import com.questionbank.app.ui.concept.ConceptEditorViewModel
@@ -154,6 +156,8 @@ object Routes {
     const val FILTER_CURRENT = "filter/current"
     const val PROFILE_HOME = "profile/home"
     const val PROFILE_CATEGORIES = "profile/categories"
+    /** The Profile concept window (step C5-খ): filter by side, subject, chapter, topic and category. */
+    const val PROFILE_CONCEPTS = "profile/concepts"
     const val TYPE_CONCEPT_CATEGORIES = "concept_categories/type_cq"
     const val CHAPTER_CONCEPT_CATEGORIES = "concept_categories/chapter_cq"
     const val BACKUP = "profile/backup"
@@ -267,7 +271,7 @@ fun AppNavHost() {
     val currentDestination = backStackEntry?.destination
     val currentRoute = currentDestination?.route
     // The editor is full screen: more room for typing, and no tab switch in the middle of a question.
-    val showBottomBar = currentRoute != Routes.QUESTION_EDITOR && currentRoute != Routes.QUESTION_EDIT && currentRoute != Routes.QUESTION_IMPORT && currentRoute != Routes.QUESTION_IMPORT_EDIT && currentRoute != Routes.CHAPTER_CQ_EDITOR && currentRoute != Routes.CHAPTER_CQ_EDIT && currentRoute != Routes.CHAPTER_CQ_DETAIL && currentRoute != Routes.CHAPTER_CQ_IMPORT && currentRoute != Routes.CHAPTER_CQ_IMPORT_EDIT && currentRoute != Routes.QUESTION_CONCEPT && currentRoute != Routes.CHAPTER_CQ_CONCEPT && currentRoute != Routes.QUESTION_CONCEPT_EDIT && currentRoute != Routes.CHAPTER_CQ_CONCEPT_EDIT && currentRoute != Routes.QUESTION_CONCEPTS && currentRoute != Routes.CHAPTER_CQ_CONCEPTS && currentRoute != Routes.TYPE_CONCEPT_CATEGORIES && currentRoute != Routes.CHAPTER_CONCEPT_CATEGORIES
+    val showBottomBar = currentRoute != Routes.QUESTION_EDITOR && currentRoute != Routes.QUESTION_EDIT && currentRoute != Routes.QUESTION_IMPORT && currentRoute != Routes.QUESTION_IMPORT_EDIT && currentRoute != Routes.CHAPTER_CQ_EDITOR && currentRoute != Routes.CHAPTER_CQ_EDIT && currentRoute != Routes.CHAPTER_CQ_DETAIL && currentRoute != Routes.CHAPTER_CQ_IMPORT && currentRoute != Routes.CHAPTER_CQ_IMPORT_EDIT && currentRoute != Routes.QUESTION_CONCEPT && currentRoute != Routes.CHAPTER_CQ_CONCEPT && currentRoute != Routes.QUESTION_CONCEPT_EDIT && currentRoute != Routes.CHAPTER_CQ_CONCEPT_EDIT && currentRoute != Routes.QUESTION_CONCEPTS && currentRoute != Routes.CHAPTER_CQ_CONCEPTS && currentRoute != Routes.TYPE_CONCEPT_CATEGORIES && currentRoute != Routes.CHAPTER_CONCEPT_CATEGORIES && currentRoute != Routes.PROFILE_CONCEPTS
 
     // Back at the very first screen asks before leaving (design 39.3).
     var showExitDialog by rememberSaveable { mutableStateOf(false) }
@@ -1408,6 +1412,44 @@ fun AppNavHost() {
                 }
             }
 
+                composable(Routes.PROFILE_CONCEPTS) {
+                    // Step C5-খ: one window over both sides. Each side gets only its own repository, hierarchy source and picture scope (plan §1.8).
+                    val vm: ConceptFilterViewModel = viewModel(
+                        factory = ConceptFilterViewModel.factory {
+                            ConceptFilterViewModel(
+                                memory = container.conceptFilterMemory,
+                                typeConcepts = container.typeCqConcepts,
+                                chapterConcepts = container.chapterCqConcepts,
+                                typeSource = com.questionbank.app.data.repository.TypeCqConceptFilterSource(container.typeCqHierarchy),
+                                chapterSource = com.questionbank.app.data.repository.ChapterCqConceptFilterSource(container.chapterCq),
+                            )
+                        },
+                    )
+                    ConceptFilterScreen(
+                        viewModel = vm,
+                        onBack = { navController.popBackStack() },
+                        onOpenCard = { filter, groupKey ->
+                            when (filter.scope) {
+                                com.questionbank.app.domain.concept.ConceptFilterScope.TYPE_CQ ->
+                                    filter.topicId?.let { navController.navigate(Routes.questionDetail(it, groupKey)) }
+                                com.questionbank.app.domain.concept.ConceptFilterScope.CHAPTER_CQ -> {
+                                    val subjectId = filter.subjectId
+                                    val chapterId = filter.chapterId
+                                    if (subjectId != null && chapterId != null) navController.navigate(Routes.chapterCqDetail(subjectId, chapterId, groupKey))
+                                }
+                            }
+                        },
+                        imagesFor = { scope ->
+                            when (scope) {
+                                com.questionbank.app.domain.concept.ConceptFilterScope.TYPE_CQ ->
+                                    com.questionbank.app.ui.concept.ConceptImages(container.imagePipeline, com.questionbank.app.media.ImageScope.TYPE_CQ)
+                                com.questionbank.app.domain.concept.ConceptFilterScope.CHAPTER_CQ ->
+                                    com.questionbank.app.ui.concept.ConceptImages(container.imagePipeline, com.questionbank.app.media.ImageScope.CHAPTER_CQ)
+                            }
+                        },
+                    )
+                }
+
                 composable(Routes.TYPE_CONCEPT_CATEGORIES) {
                     val vm: ConceptCategoryManageViewModel = viewModel(
                         factory = ConceptCategoryManageViewModel.factory { ConceptCategoryManageViewModel(container.typeCqConcepts) },
@@ -1429,6 +1471,7 @@ fun AppNavHost() {
                         backupStatus = backupStatusLine(container.backupPrefs),
                         onOpenCategories = { navController.navigate(Routes.PROFILE_CATEGORIES) },
                         onOpenReferences = { navController.navigate(Routes.REFERENCE_HOME) },
+                        onOpenConcepts = { navController.navigate(Routes.PROFILE_CONCEPTS) },
                         onOpenTypeConceptCategories = { navController.navigate(Routes.TYPE_CONCEPT_CATEGORIES) },
                         onOpenChapterConceptCategories = { navController.navigate(Routes.CHAPTER_CONCEPT_CATEGORIES) },
                         onOpenBackup = { navController.navigate(Routes.BACKUP) },

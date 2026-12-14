@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import com.questionbank.app.domain.concept.ConceptPageCard
 import com.questionbank.app.domain.concept.ConceptPageItem
 import com.questionbank.app.domain.concept.ConceptPageList
+import com.questionbank.app.domain.concept.ConceptPageOpen
 import com.questionbank.app.domain.concept.ConceptView
 import com.questionbank.app.ui.components.AppHeader
 import com.questionbank.app.ui.format.toBengali
@@ -101,7 +102,7 @@ fun ConceptPageScreen(
                             modifier = Modifier.align(Alignment.Center).padding(24.dp).testTag("concept_page_empty"),
                         )
                     } else {
-                        PageList(viewModel, state.cards, onOpenCard, images)
+                        PageList(state.cards, viewModel.open, viewModel::toggle, onOpenCard, images)
                     }
             }
         }
@@ -109,7 +110,7 @@ fun ConceptPageScreen(
 }
 
 @Composable
-private fun PageMenu(allOpen: Boolean, onToggleAll: () -> Unit) {
+internal fun PageMenu(allOpen: Boolean, onToggleAll: () -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         IconButton(
@@ -131,17 +132,18 @@ private fun PageMenu(allOpen: Boolean, onToggleAll: () -> Unit) {
     }
 }
 
+/** The lazy list of rows, shared by the all-concepts page and the Profile concept window (state and toggling come from the caller). */
 @Composable
-private fun PageList(
-    viewModel: ConceptPageViewModel,
+internal fun PageList(
     cards: List<ConceptPageCard>,
+    open: ConceptPageOpen,
+    onToggle: (String) -> Unit,
     onOpenCard: (String) -> Unit,
     images: ConceptImages?,
 ) {
     val dark = LocalDarkTheme.current
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    val open = viewModel.open
     val rows = remember(cards, open) { ConceptPageList.flatten(cards, open) }
     val bodyColor = if (dark) QuestionCardPalette.DarkBoardText else QuestionCardPalette.LightBoardText
     val headingColor = if (dark) QuestionCardPalette.DarkHeading else QuestionCardPalette.LightHeading
@@ -156,7 +158,7 @@ private fun PageList(
                 is ConceptPageItem.Header -> RowHeader(
                     card = item.card,
                     open = item.open,
-                    onToggle = { viewModel.toggle(item.card.groupKey) },
+                    onToggle = { onToggle(item.card.groupKey) },
                     onOpenCard = { onOpenCard(item.card.groupKey) },
                     onHeadingClick = { partIndex ->
                         // The heading index: tap a heading and the page scrolls to exactly that part of this row.
