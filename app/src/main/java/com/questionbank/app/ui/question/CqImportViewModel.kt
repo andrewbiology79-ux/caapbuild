@@ -56,6 +56,8 @@ sealed interface ImportPageState {
         val jsonName: String,
         val items: List<PreviewItem>,
         val counts: PreviewCounts,
+        /** Plan ফ৪-ক-২: why a concept of this page will not be stored; null = it is stored. */
+        val conceptNote: String? = null,
         val fileIssues: List<ImportIssue>,
         val aiNotes: List<String>,
         /** [com.questionbank.app.domain.cqimport.FolderImageMatcher.key] -> the picture file, for the cards. */
@@ -178,6 +180,7 @@ class CqImportViewModel(
                 ImportPageState.Ready(
                     jsonName = r.jsonName,
                     items = items,
+                    conceptNote = conceptSaver.unsupportedReason,
                     counts = CqImportPreview.counts(items, r.document.fileWarningCount),
                     fileIssues = r.document.fileIssues,
                     aiNotes = r.document.aiNotes,

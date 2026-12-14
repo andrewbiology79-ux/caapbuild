@@ -271,6 +271,7 @@ private fun MultiSummaryBlock(state: MultiPageState.Ready, onDismissResult: () -
                 Text(multiResultLine(result), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
                 multiResultTopicLines(result).forEach { Text("• $it", fontSize = 12.sp) }
                 multiFailureLines(result).forEach { MultiIssueLine(true, it) }
+                multiConceptLines(result).forEach { Text("• $it", fontSize = 12.sp) }
                 TextButton(onClick = onDismissResult, contentPadding = PaddingValues(0.dp)) { Text("বার্তা বন্ধ করুন", fontSize = 12.sp) }
             }
         }

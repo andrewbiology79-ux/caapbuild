@@ -1,3 +1,16 @@
+## v0.2.166 (versionCode 171) - concept in folder import, step ফ৪-ক-২: report wording and tests (plan v12)
+
+- After adding: the summary counts concepts, and each added question says whether its concept was added, absent, or left out (with the reason). Single and Multi import.
+- The preview's "not saved yet" line is gone for Type CQ; Chapter CQ shows its own reason until ফ৪-খ.
+- New tests: JVM `ImportConceptResultTextTest` (2); instrumented golden read-back, "question is always added" and Multi import (3, in `TypeCqConceptImportSaveTest`).
+- Not done: a static gate for the strict/soft DAO doors. 0.2.165 results were not reported; CI and instrumented NOT RUN for this ZIP.
+
+## v0.2.165 (versionCode 170) - fix of one instrumented test of step ফ৪-ক-১ (plan v11)
+
+- Owner reported 0.2.164: CI successful; instrumented 482 tests, 1 failed: `TypeCqConceptImportSaveTest.severalBlocksWithoutAStimulusHaveNoSingleOwnerSoEvenAForcedConceptIsLeftOut`.
+- The test was wrong, not the app: it forces a concept in at the door, while the saver reports `None` when it sent no concept itself. The test now checks the door's answer (`Skipped`) and the report (`None`).
+- Changed: that test, the version and `AppSourceInfo`. CI and instrumented NOT RUN for this ZIP.
+
 ## v0.2.164 (versionCode 169) - concept in folder import, step ফ৪-ক-১: Type CQ saves the concept with the question (plan v10)
 
 - Owner reported 0.2.163: CI and instrumented both successful (step ফ৩, preview).

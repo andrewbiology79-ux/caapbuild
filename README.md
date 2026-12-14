@@ -1,3 +1,7 @@
+## Latest source delivery - 0.2.166 (step ফ৪-ক-২: concept report wording and tests; not run yet)
+
+## Latest source delivery - 0.2.165 (fix of one instrumented test of step ফ৪-ক-১; app behaviour unchanged; not run yet)
+
 ## Latest source delivery - 0.2.164 (step ফ৪-ক-১: Type CQ folder import stores the concept with the question)
 
 The question and its concept are written by ONE database transaction; any concept problem leaves the concept out whole and the question is still added. Chapter CQ is unchanged (it reports the concept as left out until ফ৪-খ). Plan: `Concept_Folder_Import_Plan_v10.txt`. CI and instrumented not run for this version yet.

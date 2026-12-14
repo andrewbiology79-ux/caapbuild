@@ -8,6 +8,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.questionbank.app.data.local.QuestionBankDatabase
 import com.questionbank.app.data.local.forceFullSync
+import com.questionbank.app.data.repository.ConceptRepositoryImpl
 import com.questionbank.app.data.repository.TypeCqHierarchyRepositoryImpl
 import com.questionbank.app.data.repository.TypeCqQuestionRepositoryImpl
 import com.questionbank.app.domain.concept.ConceptPart
@@ -16,6 +17,9 @@ import com.questionbank.app.domain.cqimport.BoardResolution
 import com.questionbank.app.domain.cqimport.ConceptSaveOutcome
 import com.questionbank.app.domain.cqimport.ConceptWrite
 import com.questionbank.app.domain.cqimport.CqImportConceptSaver
+import com.questionbank.app.domain.cqimport.CqMultiImportSaver
+import com.questionbank.app.domain.cqimport.MultiSaveSection
+import com.questionbank.app.domain.cqimport.MultiTopic
 import com.questionbank.app.domain.cqimport.CqImportPreview
 import com.questionbank.app.domain.cqimport.CqImportSaver
 import com.questionbank.app.domain.cqimport.FolderImageMatcher
@@ -56,6 +60,7 @@ class TypeCqConceptImportSaveTest {
     private lateinit var repo: TypeCqQuestionRepositoryImpl
     private lateinit var pipeline: ImagePipeline
     private lateinit var topicId: String
+    private lateinit var secondTopicId: String
     private lateinit var pictures: File
 
     @Before
@@ -70,6 +75,7 @@ class TypeCqConceptImportSaveTest {
             val s = (h.addSubject("রসায়ন") as AddResult.Added).id
             val c = (h.addChapter(s, "অধ্যায় ১") as AddResult.Added).id
             topicId = (h.addTopic(c, "টপিক ১") as AddResult.Added).id
+            secondTopicId = (h.addTopic(c, "টপিক ২") as AddResult.Added).id
         }
         pictures = File(context.cacheDir, "cq_concept_import_pictures").apply { deleteRecursively(); mkdirs() }
     }
@@ -97,8 +103,12 @@ class TypeCqConceptImportSaveTest {
         private val change: (ImportConceptDraft?) -> ImportConceptDraft? = { it },
     ) : CqImportConceptSaver {
         val saved = ArrayList<SaveResult.Saved>()
+        val fates = ArrayList<ConceptWrite>()
         override suspend fun saveWithConcept(input: QuestionGroupInput, concept: ImportConceptDraft?): ConceptSaveOutcome =
-            inner.saveWithConcept(input, change(concept)).also { (it.save as? SaveResult.Saved)?.let(saved::add) }
+            inner.saveWithConcept(input, change(concept)).also {
+                fates += it.concept
+                (it.save as? SaveResult.Saved)?.let(saved::add)
+            }
     }
 
     private fun saver(door: CqImportConceptSaver, files: Map<String, File> = emptyMap()) = CqImportSaver(
@@ -230,10 +240,72 @@ class TypeCqConceptImportSaveTest {
         )
         val forced = Spy(repo) { ImportConceptDraft(listOf(ConceptPart(ConceptPartKind.TEXT, text = "জোর করে"))) }
         val report = saver(forced).run(listOf(item))
-        assertTrue((report.outcomes.single() as ImportItemOutcome.Added).concept is ConceptWrite.Skipped)
+        // The saver sent no concept of its own, so its report says "none"; the refusal of the forced one is the door's answer.
+        assertEquals(ConceptWrite.None, (report.outcomes.single() as ImportItemOutcome.Added).concept)
+        val fate = forced.fates.single()
+        assertTrue(fate.toString(), fate is ConceptWrite.Skipped && "উদ্দীপক" in fate.reason)
         assertEquals(2L, count("SELECT COUNT(*) FROM type_cq_questions"))
         assertEquals(0L, count("SELECT COUNT(*) FROM type_cq_concepts"))
         assertEquals(0L, count("SELECT COUNT(*) FROM type_cq_concept_parts"))
+    }
+
+    /** Golden check: what the app's own concept reader returns equals what the file said, part by part. */
+    @Test
+    fun theStoredConceptReadsBackThroughTheConceptRepositoryExactly() = runBlocking {
+        val a = picture("q1_concept_1.png", 0xFF0000FF.toInt())
+        val spy = Spy(repo)
+        saver(spy, files(a)).run(listOf(withStimulus(1, fullConcept("q1_concept_1.png"))))
+
+        val reader = ConceptRepositoryImpl.typeCq(db.typeCqConceptDao(), db.mediaDataDao(), withImageCleanup = { _, commit -> commit() })
+        val parts = reader.load("s-${spy.saved.single().stimulusId}")!!.parts
+        assertEquals(
+            listOf("কী কী জানতে হবে", "\$\\frac{1}{2}\$<br>বাংলা যুক্তাক্ষর ক্ষ্ম", null, "বোঝার সহজ উপমা", "শেষ"),
+            parts.map { if (it.imageId == null) it.text else null },
+        )
+        assertEquals(1, parts.count { it.imageId != null })
+        assertNotNull(parts[2].imageId)
+    }
+
+    /** "The question is always added": no concept, a missing picture and no single owner, in one run. */
+    @Test
+    fun everyConceptProblemStillAddsItsQuestion() = runBlocking {
+        val noOwner = CqImportPreview.build(
+            ImportQuestion(
+                3, "q3", null, listOf(sub(CqLabel.KA, "ক তিন"), sub(CqLabel.KHA, "খ তিন")), emptyList(),
+                concept = ImportConcept(listOf(ImportConceptPart.Text("লেখা"))),
+            ),
+            resolver,
+        )
+        val report = saver(Spy(repo)).run(
+            listOf(withStimulus(1, null), withStimulus(2, listOf(ImportConceptPart.Image("missing.png"))), noOwner),
+        )
+
+        assertEquals(3, report.added)
+        assertEquals(0, report.conceptsWritten)
+        assertEquals(2, report.conceptsSkipped)
+        assertEquals(0L, count("SELECT COUNT(*) FROM type_cq_concepts"))
+        assertEquals(0L, count("SELECT COUNT(*) FROM type_cq_concept_parts"))
+    }
+
+    @Test
+    fun multiImportStoresEachConceptWithTheQuestionOfItsOwnTopic() = runBlocking {
+        val multi = CqMultiImportSaver(
+            catalogCodes = { setOf("DHA") },
+            importImage = { _, key -> error("ছবি নেই: $key") },
+            conceptSaver = repo,
+        )
+        val report = multi.run(
+            listOf(
+                MultiSaveSection(MultiTopic(topicId, "টপিক ১"), listOf(withStimulus(1, listOf(ImportConceptPart.Text("প্রথম"))))),
+                MultiSaveSection(MultiTopic(secondTopicId, "টপিক ২"), listOf(withStimulus(1, null))),
+            ),
+        )
+
+        assertEquals(2, report.added)
+        assertEquals(listOf(1, 0), report.topics.map { it.report.conceptsWritten })
+        val inTopic = "SELECT COUNT(*) FROM type_cq_concepts c JOIN type_cq_stimuli s ON s.stimulus_id = c.stimulus_id WHERE s.topic_id = "
+        assertEquals(1L, count("$inTopic'$topicId'"))
+        assertEquals(0L, count("$inTopic'$secondTopicId'"))
     }
 
     @Test

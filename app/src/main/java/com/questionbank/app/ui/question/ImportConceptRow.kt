@@ -33,7 +33,7 @@ import com.questionbank.app.ui.format.toBengali
  * Read-only, and it never affects "যুক্ত করুন".
  */
 @Composable
-internal fun ImportConceptRow(concept: PreviewConcept, canAdd: Boolean, picture: @Composable (file: String) -> Unit) {
+internal fun ImportConceptRow(concept: PreviewConcept, canAdd: Boolean, notSavedNote: String? = null, picture: @Composable (file: String) -> Unit) {
     when (concept) {
         PreviewConcept.None -> Text("কনসেপ্ট নেই", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         PreviewConcept.Dropped -> Text(
@@ -58,8 +58,8 @@ internal fun ImportConceptRow(concept: PreviewConcept, canAdd: Boolean, picture:
                             fontWeight = FontWeight.SemiBold,
                         )
                         if (headings.isNotEmpty()) Text(headings, fontSize = 12.sp)
-                        // Temporary until saving exists (plan ফ৪).
-                        Text("এই সংস্করণে কনসেপ্ট এখনো সেভ হয় না।", fontSize = 11.sp, color = Color(0xFFB26A00))
+                        // Only where the concept cannot be stored yet (Chapter CQ until plan ফ৪-খ).
+                        if (notSavedNote != null) Text(notSavedNote, fontSize = 11.sp, color = Color(0xFFB26A00))
                     }
                     if (open) {
                         Column(Modifier.fillMaxWidth().testTag("import-concept-body"), verticalArrangement = Arrangement.spacedBy(6.dp)) {

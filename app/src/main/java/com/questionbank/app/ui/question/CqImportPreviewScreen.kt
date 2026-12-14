@@ -314,6 +314,7 @@ private fun SummaryBlock(
             } else {
                 Text(importResultLine(result), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
                 importFailureLines(result).forEach { IssueLine(true, it) }
+                importConceptLines(result).forEach { Text("• $it", fontSize = 12.sp) }
                 TextButton(onClick = onDismissResult, contentPadding = PaddingValues(0.dp)) { Text("বার্তা বন্ধ করুন", fontSize = 12.sp) }
             }
             state.fileIssues.forEach { IssueLine(it.severity == ImportSeverity.ERROR, it.message) }
@@ -372,7 +373,7 @@ private fun PreviewItemBlock(
                 imageScope = imageScope,
             )
         }
-        ImportConceptRow(item.concept, item.canAdd) { file ->
+        ImportConceptRow(item.concept, item.canAdd, state.conceptNote) { file ->
             MediaFullWidthImage(
                 imagePipeline, CqImportDraftAdapter.pendingImageId(file), imageScope, description = "কনসেপ্টের ছবি",
             )

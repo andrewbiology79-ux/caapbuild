@@ -15,8 +15,13 @@ internal fun multiResultLine(report: MultiSaveReport): String {
         append("মোট ${report.added.toBengali()}টি প্রশ্ন যুক্ত হয়েছে")
         if (report.failed > 0) append(" · ${report.failed.toBengali()}টি যুক্ত করা যায়নি")
         if (report.notTried > 0) append(" · ${report.notTried.toBengali()}টি ভুলের কারণে বাকি আছে")
+        append(conceptCountText(report.topics.sumOf { it.report.conceptsWritten }, report.topics.sumOf { it.report.conceptsSkipped }))
     }
 }
+
+/** The concept of every added question, with its topic. */
+internal fun multiConceptLines(report: MultiSaveReport): List<String> =
+    report.topics.flatMap { t -> importConceptLines(t.report).map { "${t.topic.name} › $it" } }
 
 /** The summary by topic: one line for every topic that had something to add, in the order of the page. */
 internal fun multiResultTopicLines(report: MultiSaveReport): List<String> =
