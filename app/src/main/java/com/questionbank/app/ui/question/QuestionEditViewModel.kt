@@ -101,7 +101,7 @@ class QuestionEditViewModel(
     private val editorDraftRepository: EditorDraftRepository? = null,
     categoriesFlow: Flow<List<TypeCqQuestionCategoriesEntity>> = flowOf(emptyList()),
     defaultEditorMode: EditorMode = EditorMode.MINIMUM,
-    private val addCategoryAction: suspend (String) -> Boolean = { false },
+    private val addCategoryAction: suspend (String, String) -> Boolean = { _, _ -> false },
     private val scopeSpec: CqScopeSpec = CqScopeSpec.TYPE,
     private val editorHierarchyIds: List<String> = listOf(topicId),
 ) : ViewModel() {
@@ -624,10 +624,10 @@ class QuestionEditViewModel(
         queueDraft()
     }
 
-    suspend fun addCategory(name: String): Boolean {
+    suspend fun addCategory(name: String, color: String = ""): Boolean {
         if (saving || finished || name.isBlank()) return false
         return try {
-            addCategoryAction(name.trim())
+            addCategoryAction(name.trim(), color)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {

@@ -3,6 +3,7 @@ package com.questionbank.app.ui.hierarchy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -27,11 +28,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.questionbank.app.ui.components.AppHeader
+import com.questionbank.app.ui.components.CategoryColorDot
+import com.questionbank.app.ui.components.CategoryColorPicker
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-data class ReferenceRow(val id: String, val title: String, val code: String = "", val archived: Boolean = false)
+data class ReferenceRow(val id: String, val title: String, val code: String = "", val archived: Boolean = false, val color: String = "")
 
 @Composable
 fun ReferenceHomeScreen(onQuestionTypes: () -> Unit, onBoards: () -> Unit, onCategories: () -> Unit, onChapterCategories: () -> Unit, onBack: () -> Unit) {
@@ -57,6 +60,9 @@ fun ReferenceCatalogScreen(
     onRename: suspend (id: String, title: String) -> Boolean,
     onArchive: suspend (id: String, archived: Boolean) -> Boolean,
     onReassign: (suspend (sourceId: String, targetId: String) -> Boolean)? = null,
+    /** Non-null turns on colours: the add dialog gets a colour picker and every row a "রং" button. */
+    onAddColored: (suspend (title: String, color: String) -> Boolean)? = null,
+    onSetColor: (suspend (id: String, color: String) -> Boolean)? = null,
     onBack: () -> Unit,
 ) {
     var rows by remember { mutableStateOf<List<ReferenceRow>?>(null) }
@@ -72,9 +78,11 @@ fun ReferenceCatalogScreen(
     var reassign by remember { mutableStateOf<ReferenceRow?>(null) }
     var code by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("") }
+    var pickedColor by remember { mutableStateOf("") }
+    var colorEdit by remember { mutableStateOf<ReferenceRow?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
     Scaffold(topBar = { AppHeader(title, "সক্রিয় ও আর্কাইভ করা আইটেম", onBack) }, floatingActionButton = {
-        if (allowAdd) Button(onClick = { code = ""; name = ""; showAdd = true }) { Text("নতুন যোগ করুন") }
+        if (allowAdd) Button(onClick = { code = ""; name = ""; pickedColor = ""; showAdd = true }) { Text("নতুন যোগ করুন") }
     }) { pad ->
         Column(Modifier.fillMaxSize().padding(pad).padding(12.dp)) {
             notice?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -87,11 +95,15 @@ fun ReferenceCatalogScreen(
                 items(rows.orEmpty(), key = { it.id }) { row ->
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(row.title, style = MaterialTheme.typography.titleMedium)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (onSetColor != null) CategoryColorDot(row.color, size = 16)
+                                Text(row.title, style = MaterialTheme.typography.titleMedium)
+                            }
                             if (row.code.isNotBlank()) Text(row.code, style = MaterialTheme.typography.labelSmall)
                             Text(if (row.archived) "আর্কাইভ" else "সক্রিয়", style = MaterialTheme.typography.labelSmall)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 TextButton(onClick = { edit = row; name = row.title }) { Text("নাম পরিবর্তন") }
+                                if (onSetColor != null && !row.archived) TextButton(onClick = { colorEdit = row; pickedColor = row.color }) { Text("রং") }
                                 if (allowArchive) TextButton(onClick = {
                                     scope.launch { val ok = onArchive(row.id, !row.archived); notice = if (ok) "অবস্থা আপডেট হয়েছে।" else "আপডেট করা যায়নি।" }
                                 }) { Text(if (row.archived) "পুনরায় সক্রিয়" else "আর্কাইভ") }
@@ -109,8 +121,20 @@ fun ReferenceCatalogScreen(
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (supportsCode) OutlinedTextField(code, { code = it.uppercase() }, label = { Text("Code") }, singleLine = true)
             OutlinedTextField(name, { name = it }, label = { Text("নাম") }, singleLine = true)
+            if (onAddColored != null) CategoryColorPicker(pickedColor, { pickedColor = it })
         }
-    }, confirmButton = { TextButton(onClick = { scope.launch { val ok = onAdd(code, name); notice = if (ok) "যোগ হয়েছে।" else "তথ্যটি যোগ করা যায়নি; নাম/কোড পরীক্ষা করুন।"; if (ok) showAdd = false } }) { Text("সংরক্ষণ") } }, dismissButton = { TextButton(onClick = { showAdd = false }) { Text("বাতিল") } })
+    }, confirmButton = { TextButton(onClick = { scope.launch { val ok = if (onAddColored != null) onAddColored(name, pickedColor) else onAdd(code, name); notice = if (ok) "যোগ হয়েছে।" else "তথ্যটি যোগ করা যায়নি; নাম/কোড পরীক্ষা করুন।"; if (ok) showAdd = false } }) { Text("সংরক্ষণ") } }, dismissButton = { TextButton(onClick = { showAdd = false }) { Text("বাতিল") } })
+    colorEdit?.let { row -> AlertDialog(
+        onDismissRequest = { colorEdit = null },
+        title = { Text("${row.title} — রং") },
+        text = { CategoryColorPicker(pickedColor, { pickedColor = it }) },
+        confirmButton = { TextButton(onClick = { scope.launch {
+            val ok = onSetColor?.invoke(row.id, pickedColor) == true
+            notice = if (ok) "রং আপডেট হয়েছে।" else "রং আপডেট করা যায়নি।"
+            if (ok) colorEdit = null
+        } }) { Text("সংরক্ষণ") } },
+        dismissButton = { TextButton(onClick = { colorEdit = null }) { Text("বাতিল") } },
+    ) }
     reassign?.let { source -> AlertDialog(
         onDismissRequest = { reassign = null },
         title = { Text("ক্যাটাগরি স্থানান্তর") },

@@ -468,11 +468,11 @@ fun QuestionEditScreen(
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     EdCategoryDropdown(
-                        categories = categories.map { EdCategoryOption(it.categoryId, it.name, it.isArchived != 0L) },
+                        categories = categories.map { EdCategoryOption(it.categoryId, it.name, it.isArchived != 0L, it.color) },
                         selectedIds = viewModel.categoryIdsByLabel[i],
                         enabled = !viewModel.saving,
                         onToggle = { categoryId, selected -> viewModel.changeCategory(label, categoryId, selected) },
-                        onAddCategory = viewModel::addCategory,
+                        onAddCategory = { n, c -> viewModel.addCategory(n, c) },
                         label = "দাগের ক্যাটাগরি",
                         onManageCategories = onManageCategories,
                     )

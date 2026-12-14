@@ -20,6 +20,10 @@ abstract class CategoryDataDao {
     abstract suspend fun renameTypeCategory(id: String, name: String, now: Long): Int
     @Query("UPDATE chapter_cq_question_categories SET name = :name, updated_at = :now WHERE category_id = :id AND is_archived = 0")
     abstract suspend fun renameChapterCategory(id: String, name: String, now: Long): Int
+    @Query("UPDATE type_cq_question_categories SET color = :color, updated_at = :now WHERE category_id = :id")
+    abstract suspend fun setTypeCategoryColor(id: String, color: String, now: Long): Int
+    @Query("UPDATE chapter_cq_question_categories SET color = :color, updated_at = :now WHERE category_id = :id")
+    abstract suspend fun setChapterCategoryColor(id: String, color: String, now: Long): Int
     @Query("UPDATE type_cq_question_categories SET is_archived = :archived, updated_at = :now WHERE category_id = :id")
     abstract suspend fun setTypeCategoryArchived(id: String, archived: Long, now: Long): Int
     @Query("UPDATE chapter_cq_question_categories SET is_archived = :archived, updated_at = :now WHERE category_id = :id")

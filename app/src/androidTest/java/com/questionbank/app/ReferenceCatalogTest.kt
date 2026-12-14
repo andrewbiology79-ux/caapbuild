@@ -59,6 +59,19 @@ class ReferenceCatalogTest {
         it.scalarLong("SELECT COUNT(*) FROM type_cq_question_category_links WHERE category_id = ?", categoryId)
     }
 
+    @Test fun categoryColourIsStoredOnAddAndChangedLater() = runBlocking {
+        assertTrue(typeRepo.addCategory("রঙিন", "#C62828"))
+        assertTrue(categories.addChapterCategory("চ্যাপ্টার", "#1565C0"))
+        assertFalse(typeRepo.addCategory("ভুল রং", "#123456")) // not a palette colour
+        val typeId = typeCategoryId("রঙিন")
+        assertEquals("#C62828", typeRepo.observeCategories().first().single { it.categoryId == typeId }.color)
+        assertTrue(categories.setTypeCategoryColor(typeId, "#2E7D32", 1L))
+        assertEquals("#2E7D32", typeRepo.observeCategories().first().single { it.categoryId == typeId }.color)
+        assertTrue(categories.setTypeCategoryColor(typeId, "", 2L)) // back to "no colour"
+        assertEquals("", typeRepo.observeCategories().first().single { it.categoryId == typeId }.color)
+        assertFalse(categories.setTypeCategoryColor(typeId, "red", 3L))
+    }
+
     @Test fun duplicateCategoryNameOnRenameIsRefusedNotThrown() = runBlocking {
         assertTrue(typeRepo.addCategory("A"))
         assertTrue(typeRepo.addCategory("B"))

@@ -373,12 +373,18 @@ private fun StimulusCategoryDropdown(
     val names = selectedIds.mapNotNull { id -> categories.firstOrNull { it.id == id }?.name }
     val label = names.joinToString(", ")
     val visibleOptions = categories.filter { !it.archived || it.id in selectedIds }
+    // The field takes the colour of the first selected category that has one; text flips to dark on light colours.
+    val pickedRgb = selectedIds.firstNotNullOfOrNull { id ->
+        com.questionbank.app.domain.cq.CategoryPalette.rgb(categories.firstOrNull { it.id == id }?.color)
+    }
+    val fieldBackground = pickedRgb?.let { Color(0xFF000000L or (it.toLong() and 0xFFFFFFL)) } ?: Color.White.copy(alpha = 0.13f)
+    val onField = if (pickedRgb != null && com.questionbank.app.domain.cq.CategoryPalette.useDarkTextOn(pickedRgb)) Color(0xFF1B1B1B) else Color.White
 
     Box(modifier.height(32.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth().fillMaxHeight()
                 .clip(RoundedCornerShape(6.dp))
-                .background(Color.White.copy(alpha = 0.13f))
+                .background(fieldBackground)
                 .clickable(enabled = enabled) { expanded = true }
                 .padding(start = 7.dp, end = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -386,12 +392,12 @@ private fun StimulusCategoryDropdown(
             Text(
                 text = label.ifBlank { placeholder },
                 modifier = Modifier.weight(1f).horizontalScroll(scrollState),
-                color = if (label.isBlank()) Color.White.copy(alpha = 0.68f) else Color.White,
+                color = if (label.isBlank()) Color.White.copy(alpha = 0.68f) else onField,
                 fontSize = 10.sp,
                 maxLines = 1,
                 softWrap = false,
             )
-            Text("▾", color = Color.White.copy(alpha = 0.9f), fontSize = 13.sp)
+            Text("▾", color = onField.copy(alpha = 0.9f), fontSize = 13.sp)
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             if (visibleOptions.isEmpty()) {
@@ -413,6 +419,7 @@ private fun StimulusCategoryDropdown(
                                 enabled = itemEnabled,
                                 onCheckedChange = null,
                             )
+                            com.questionbank.app.ui.components.CategoryColorDot(category.color, Modifier.padding(horizontal = 6.dp))
                             Text(
                                 if (category.archived) "${category.name} (আর্কাইভড)" else category.name,
                                 color = if (itemEnabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,

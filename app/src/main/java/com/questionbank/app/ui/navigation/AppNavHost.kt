@@ -447,9 +447,11 @@ fun AppNavHost() {
                 }
 
                 composable(Routes.TYPE_CATEGORIES) {
-                    val flow = remember { container.typeCqData.observeCategories().map { list -> list.map { ReferenceRow(it.categoryId, it.name, archived = it.isArchived != 0L) } } }
+                    val flow = remember { container.typeCqData.observeCategories().map { list -> list.map { ReferenceRow(it.categoryId, it.name, archived = it.isArchived != 0L, color = it.color) } } }
                     ReferenceCatalogScreen("Type_CQ Category", flow, false,
                         onAdd = { _, label -> container.typeCqData.addCategory(label) },
+                        onAddColored = { label, color -> container.typeCqData.addCategory(label, color) },
+                        onSetColor = { id, color -> container.categories.setTypeCategoryColor(id, color, System.currentTimeMillis()) },
                         onRename = { id, label -> container.typeCqData.renameCategory(id, label) },
                         onArchive = { id, archived -> container.typeCqData.setCategoryArchived(id, archived) },
                         onReassign = { source, target -> container.categories.reassignAndArchiveTypeCategory(source, target, System.currentTimeMillis()) },
@@ -457,9 +459,11 @@ fun AppNavHost() {
                 }
 
                 composable(Routes.CHAPTER_CATEGORIES) {
-                    val flow = remember { container.chapterCq.observeCategories().map { list -> list.map { ReferenceRow(it.categoryId, it.name, archived = it.isArchived != 0L) } } }
+                    val flow = remember { container.chapterCq.observeCategories().map { list -> list.map { ReferenceRow(it.categoryId, it.name, archived = it.isArchived != 0L, color = it.color) } } }
                     ReferenceCatalogScreen("Chapter_CQ Category", flow, false,
                         onAdd = { _, label -> container.categories.addChapterCategory(label) },
+                        onAddColored = { label, color -> container.categories.addChapterCategory(label, color) },
+                        onSetColor = { id, color -> container.categories.setChapterCategoryColor(id, color, System.currentTimeMillis()) },
                         onRename = { id, label -> container.categories.renameChapterCategory(id, label, System.currentTimeMillis()) },
                         onArchive = { id, archived -> container.categories.setChapterCategoryArchived(id, archived, System.currentTimeMillis()) },
                         onReassign = { source, target -> container.categories.reassignAndArchiveChapterCategory(source, target, System.currentTimeMillis()) },
@@ -646,7 +650,7 @@ fun AppNavHost() {
                                     QuestionEditorViewModel(
                                         topicId, questionRepo, container.appScope, container.typeCqData.observeQuestionTypes(),
                                         categoriesFlow = container.typeCqData.observeCategories(),
-                                        addCategoryAction = { name -> container.typeCqData.addCategory(name) },
+                                        addCategoryAction = { name, color -> container.typeCqData.addCategory(name, color) },
                                         importEdit = ImportEditSession(initial) { edited -> importVm.applyEdit(index, edited) },
                                     )
                                 }
@@ -731,7 +735,7 @@ fun AppNavHost() {
                                     QuestionEditorViewModel(
                                         topicId, questionRepo, container.appScope, container.typeCqData.observeQuestionTypes(),
                                         categoriesFlow = container.typeCqData.observeCategories(),
-                                        addCategoryAction = { name -> container.typeCqData.addCategory(name) },
+                                        addCategoryAction = { name, color -> container.typeCqData.addCategory(name, color) },
                                         importEdit = ImportEditSession(initial) { edited -> importVm.applyEdit(topicId, index, edited) },
                                     )
                                 }
@@ -844,7 +848,7 @@ fun AppNavHost() {
                                 duplicateChecker = { text -> container.typeCqData.isDuplicate(topicId, text) },
                                 editorDraftRepository = container.editorDrafts,
                                 defaultEditorMode = container.appSettings.defaultEditorMode,
-                                addCategoryAction = { name -> container.typeCqData.addCategory(name) },
+                                addCategoryAction = { name, color -> container.typeCqData.addCategory(name, color) },
                             )
                         }
                     )
@@ -878,7 +882,7 @@ fun AppNavHost() {
                                 editorDraftRepository = container.editorDrafts,
                                 defaultEditorMode = container.appSettings.defaultEditorMode,
                                 categoriesFlow = container.typeCqData.observeCategories(),
-                                addCategoryAction = { name -> container.typeCqData.addCategory(name) },
+                                addCategoryAction = { name, color -> container.typeCqData.addCategory(name, color) },
                             )
                         }
                     )
@@ -1065,7 +1069,7 @@ fun AppNavHost() {
                                 duplicateChecker = { text -> container.chapterCq.isDuplicate(chapterId, text) },
                                 editorDraftRepository = container.editorDrafts,
                                 defaultEditorMode = container.appSettings.defaultEditorMode,
-                                addCategoryAction = { name -> container.categories.addChapterCategory(name) },
+                                addCategoryAction = { name, color -> container.categories.addChapterCategory(name, color) },
                                 scopeSpec = CqScopeSpec.CHAPTER,
                                 editorHierarchyIds = listOf(subjectId, chapterId),
                             )
@@ -1133,7 +1137,7 @@ fun AppNavHost() {
                                 editorDraftRepository = container.editorDrafts,
                                 categoriesFlow = categoriesFlow,
                                 defaultEditorMode = container.appSettings.defaultEditorMode,
-                                addCategoryAction = { name -> container.categories.addChapterCategory(name) },
+                                addCategoryAction = { name, color -> container.categories.addChapterCategory(name, color) },
                                 scopeSpec = CqScopeSpec.CHAPTER,
                                 editorHierarchyIds = listOf(subjectId, chapterId),
                             )
@@ -1258,7 +1262,7 @@ fun AppNavHost() {
                                         draftScope = container.appScope,
                                         questionTypesFlow = questionTypesFlow,
                                         categoriesFlow = categoriesFlow,
-                                        addCategoryAction = { name -> container.categories.addChapterCategory(name) },
+                                        addCategoryAction = { name, color -> container.categories.addChapterCategory(name, color) },
                                         importEdit = ImportEditSession(initial) { edited -> importVm.applyEdit(index, edited) },
                                         scopeSpec = CqScopeSpec.CHAPTER,
                                         editorHierarchyIds = listOf(subjectId, chapterId),

@@ -1437,7 +1437,7 @@ fun EdStimulusImages(
 
 
 /** Category option shared by Type CQ and Chapter CQ editors. */
-data class EdCategoryOption(val id: String, val name: String, val archived: Boolean = false)
+data class EdCategoryOption(val id: String, val name: String, val archived: Boolean = false, val color: String = "")
 
 /** Compact multi-select category dropdown with an inline add-category dialog. */
 @Composable
@@ -1446,7 +1446,7 @@ fun EdCategoryDropdown(
     selectedIds: List<String>,
     enabled: Boolean,
     onToggle: (String, Boolean) -> Unit,
-    onAddCategory: suspend (String) -> Boolean,
+    onAddCategory: suspend (String, String) -> Boolean,
     modifier: Modifier = Modifier,
     label: String = "ক্যাটাগরি",
     onManageCategories: (() -> Unit)? = null,
@@ -1456,6 +1456,7 @@ fun EdCategoryDropdown(
     var expanded by remember { mutableStateOf(false) }
     var addDialog by remember { mutableStateOf(false) }
     var newName by rememberSaveable { mutableStateOf("") }
+    var newColor by rememberSaveable { mutableStateOf("") }
     var adding by remember { mutableStateOf(false) }
     var addError by remember { mutableStateOf("") }
     val selectedNames = categories.filter { it.id in selectedIds }.joinToString(", ") { it.name }
@@ -1492,6 +1493,7 @@ fun EdCategoryDropdown(
                                 enabled = enabled && (!category.archived || category.id in selectedIds),
                                 onCheckedChange = null,
                             )
+                            com.questionbank.app.ui.components.CategoryColorDot(category.color, Modifier.padding(end = 6.dp))
                             Text(if (category.archived) "${category.name} (আর্কাইভড)" else category.name)
                         }
                     },
@@ -1502,7 +1504,7 @@ fun EdCategoryDropdown(
             HorizontalDivider()
             DropdownMenuItem(
                 text = { Text("＋ নতুন ক্যাটাগরি যোগ করুন", color = cs.primary, fontWeight = FontWeight.SemiBold) },
-                onClick = { expanded = false; newName = ""; addError = ""; addDialog = true },
+                onClick = { expanded = false; newName = ""; newColor = ""; addError = ""; addDialog = true },
                 enabled = enabled && !adding,
             )
             if (onManageCategories != null) {
@@ -1527,6 +1529,7 @@ fun EdCategoryDropdown(
                         label = { Text("ক্যাটাগরির নাম") },
                         enabled = !adding,
                     )
+                    com.questionbank.app.ui.components.CategoryColorPicker(newColor, { newColor = it }, enabled = !adding)
                     if (addError.isNotBlank()) Text(addError, color = cs.error, fontSize = 12.sp)
                 }
             },
@@ -1537,7 +1540,7 @@ fun EdCategoryDropdown(
                         adding = true
                         scope.launch {
                             val ok = try {
-                                onAddCategory(newName.trim())
+                                onAddCategory(newName.trim(), newColor)
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
                             } catch (_: Exception) {

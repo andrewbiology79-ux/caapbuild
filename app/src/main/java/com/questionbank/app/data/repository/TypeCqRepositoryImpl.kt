@@ -29,7 +29,7 @@ class TypeCqRepositoryImpl(private val dao: TypeCqReferenceDao, private val cate
     override fun observeStimuli(topicId: String): Flow<List<TypeCqStimuliEntity>> = dao.observeStimuli(topicId)
     override fun observeQuestions(topicId: String): Flow<List<TypeCqQuestionsEntity>> = dao.observeQuestions(topicId)
     override fun observeCategories(): Flow<List<TypeCqQuestionCategoriesEntity>> = dao.observeCategories()
-    override suspend fun addCategory(name: String): Boolean { val n=name.trim(); if(n.isBlank()) return false; val now=System.currentTimeMillis(); beforeWrite(); return try { categoryDao.insertTypeCategory(TypeCqQuestionCategoriesEntity("tcat_${UUID.randomUUID()}",n,"","","",999,0,now,now)); true } catch (_: Exception) { false } }
+    override suspend fun addCategory(name: String, color: String): Boolean { val n=name.trim(); if(n.isBlank()) return false; val c=com.questionbank.app.domain.cq.CategoryPalette.canonical(color) ?: return false; val now=System.currentTimeMillis(); beforeWrite(); return try { categoryDao.insertTypeCategory(TypeCqQuestionCategoriesEntity("tcat_${UUID.randomUUID()}",n,"",c,"",999,0,now,now)); true } catch (_: Exception) { false } }
     override suspend fun renameCategory(id: String, name: String): Boolean { val n=name.trim(); if(n.isBlank()) return false; beforeWrite(); return safeWrite { categoryDao.renameTypeCategory(id,n,System.currentTimeMillis())>0 } }
     override suspend fun setCategoryArchived(id: String, archived: Boolean): Boolean { beforeWrite(); return if (archived) categoryDao.archiveTypeIfUnused(id,System.currentTimeMillis()) else categoryDao.setTypeCategoryArchived(id,0,System.currentTimeMillis())>0 }
     override suspend fun isDuplicate(topicId: String, questionText: String): Boolean =

@@ -74,7 +74,7 @@ class QuestionEditorViewModel(
     private val duplicateChecker: suspend (String) -> Boolean = { false },
     private val editorDraftRepository: EditorDraftRepository? = null,
     defaultEditorMode: EditorMode = EditorMode.MINIMUM,
-    private val addCategoryAction: suspend (String) -> Boolean = { false },
+    private val addCategoryAction: suspend (String, String) -> Boolean = { _, _ -> false },
     private val importEdit: ImportEditSession? = null,
     private val scopeSpec: CqScopeSpec = CqScopeSpec.TYPE,
     private val editorHierarchyIds: List<String> = listOf(topicId),
@@ -242,10 +242,10 @@ class QuestionEditorViewModel(
         rows[index] = next
         change(draft.copy(categoryIdsByLabel = rows), "category-$index")
     }
-    suspend fun addCategory(name: String): Boolean {
+    suspend fun addCategory(name: String, color: String = ""): Boolean {
         if (saving || name.isBlank()) return false
         return try {
-            addCategoryAction(name.trim())
+            addCategoryAction(name.trim(), color)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {

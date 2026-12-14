@@ -24,7 +24,7 @@ interface TypeCqRepository {
     fun observeStimuli(topicId: String): Flow<List<TypeCqStimuliEntity>>
     fun observeQuestions(topicId: String): Flow<List<TypeCqQuestionsEntity>>
     fun observeCategories(): Flow<List<TypeCqQuestionCategoriesEntity>>
-    suspend fun addCategory(name: String): Boolean
+    suspend fun addCategory(name: String, color: String = ""): Boolean
     suspend fun renameCategory(id: String, name: String): Boolean
     suspend fun setCategoryArchived(id: String, archived: Boolean): Boolean
     suspend fun isDuplicate(topicId: String, questionText: String): Boolean
