@@ -4,6 +4,7 @@ import com.questionbank.app.domain.concept.Concept
 import com.questionbank.app.domain.concept.ConceptBadge
 import com.questionbank.app.domain.concept.ConceptCategory
 import com.questionbank.app.domain.concept.ConceptCategoryResult
+import com.questionbank.app.domain.concept.ConceptPageCard
 import com.questionbank.app.domain.concept.ConceptPart
 import com.questionbank.app.domain.concept.ConceptSaveResult
 import kotlinx.coroutines.flow.Flow
@@ -15,6 +16,13 @@ import kotlinx.coroutines.flow.Flow
 interface ConceptRepository {
     /** Card key -> badge for every card of a topic (Type CQ) or chapter (Chapter CQ), read by one query. */
     fun observeBadges(containerId: String): Flow<Map<String, ConceptBadge>>
+
+    /**
+     * The rows of the all-concepts page of a topic (Type CQ) or chapter (Chapter CQ): every card that has a concept, in card
+     * order, with its number, category colour, headings and parts. Read by two queries for the whole container (never one
+     * per card); cards without a concept are not in it. Re-emits when concepts, categories or the card order change.
+     */
+    fun observePage(containerId: String): Flow<List<ConceptPageCard>>
 
     suspend fun load(groupKey: String): Concept?
 

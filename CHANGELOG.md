@@ -1,3 +1,13 @@
+## v0.2.146 (versionCode 151) - concept feature, step C4-ক: data of the all-concepts page (plan v23)
+- Previous ZIP (C3-ঘ১ and C3-ঘ২, 0.2.144 / 0.2.145): CI green (owner report; run numbers and test counts not given).
+- C4 (the all-concepts page) is split in two. This ZIP is part ক, data and rules only: no screen, no menu item, nothing new to see on the phone. Part খ (the page, the "সব কনসেপ্ট দেখুন" menu item, routes) follows once this one is green.
+- `ConceptRepository.observePage(containerId)`: every card of a topic (Type CQ) or chapter (Chapter CQ) that has a concept, in card order, with its card number, category name and colour (archived categories keep their colour; a deleted category gives none), headings and parts. Two queries for the whole container (card order, ids only; concepts with category and parts joined), never one per card; re-emits when concepts, categories or the card order change.
+- New DAO queries `observeCardOrder` and `observePageRows` in both `TypeCqConceptDao` and `ChapterCqConceptDao` (own tables only). The card order query repeats the card list's rows and order (the Chapter one with the same stimulus filter), so the number equals the "প্রশ্ন N" of the list in its default order. Both queries were run against canonical schema v1_4 in SQLite here.
+- Pure rules `ConceptPageRules` (card numbers, rows, a concept without a card is dropped, a card without a concept is not listed) and `ConceptPageOpen` (every row starts closed; toggle, open all, close all, drop rows that are gone).
+- No schema change (Room stays 4), no backup change.
+- Tests: new JVM `ConceptPageRulesTest` (7); new instrumented `ConceptPageRepositoryTest` (5, both scopes). `scripts/check_concept_editor_wiring.py` rule 13 (each scope's page queries read only their own tables; repository and both stores have the new members), checked with a planted Type table in the Chapter query. All static gates pass here.
+- `AppSourceInfo`: ZIP `QuestionBank_v0_2_146_Concept_C4a_All_Concepts_Data.zip`, PLAN_TEXT = `Concept_Feature_Plan_v23.txt` (v22 removed from the root). CI NOT RUN for this ZIP (no Gradle here).
+
 ## v0.2.145 (versionCode 150) - concept feature, step C3-ঘ২: concept category management (plan v22)
 - One page per scope (add, edit, order, archive, restore, delete), from Profile and the editor. No schema change. Not compiled here.
 

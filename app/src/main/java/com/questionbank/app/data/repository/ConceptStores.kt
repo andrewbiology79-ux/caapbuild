@@ -2,6 +2,8 @@ package com.questionbank.app.data.repository
 
 import com.questionbank.app.data.local.dao.ChapterCqConceptDao
 import com.questionbank.app.data.local.dao.ConceptBadgeDb
+import com.questionbank.app.data.local.dao.ConceptCardOrderDb
+import com.questionbank.app.data.local.dao.ConceptPageRowDb
 import com.questionbank.app.data.local.dao.MediaDataDao
 import com.questionbank.app.data.local.dao.TypeCqConceptDao
 import com.questionbank.app.data.local.entity.ChapterCqConceptCategoriesEntity
@@ -33,6 +35,8 @@ internal data class ConceptPartRow(
 /** The only difference between the two scopes: which tables are used. All rules are in ConceptRepositoryImpl. */
 internal interface ConceptStore {
     fun observeBadges(containerId: String): Flow<List<ConceptBadgeDb>>
+    fun observeCardOrder(containerId: String): Flow<List<ConceptCardOrderDb>>
+    fun observePageRows(containerId: String): Flow<List<ConceptPageRowDb>>
     suspend fun cardExists(card: QuestionGroupKey.Parsed): Boolean
     suspend fun imageExists(imageId: String): Boolean
     suspend fun concept(card: QuestionGroupKey.Parsed): ConceptRow?
@@ -57,6 +61,8 @@ internal class TypeCqConceptStore(
     private val media: MediaDataDao,
 ) : ConceptStore {
     override fun observeBadges(containerId: String) = dao.observeBadges(containerId)
+    override fun observeCardOrder(containerId: String) = dao.observeCardOrder(containerId)
+    override fun observePageRows(containerId: String) = dao.observePageRows(containerId)
 
     override suspend fun cardExists(card: QuestionGroupKey.Parsed): Boolean = when (card) {
         is QuestionGroupKey.Parsed.Stimulus -> dao.stimulusCount(card.id) == 1
@@ -112,6 +118,8 @@ internal class ChapterCqConceptStore(
     private val media: MediaDataDao,
 ) : ConceptStore {
     override fun observeBadges(containerId: String) = dao.observeBadges(containerId)
+    override fun observeCardOrder(containerId: String) = dao.observeCardOrder(containerId)
+    override fun observePageRows(containerId: String) = dao.observePageRows(containerId)
 
     override suspend fun cardExists(card: QuestionGroupKey.Parsed): Boolean = when (card) {
         is QuestionGroupKey.Parsed.Stimulus -> dao.stimulusCount(card.id) == 1

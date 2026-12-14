@@ -118,6 +118,34 @@ abstract class ChapterCqConceptDao {
     )
     abstract fun observeBadges(containerId: String): Flow<List<ConceptBadgeDb>>
 
+    // ---- all-concepts page (step C4) -----------------------------------------------------------------------
+
+    /** Card order of one chapter: the same rows and order as the card list (ChapterCqDataDao.observeQuestionCards), ids only. */
+    @Query(
+        "SELECT q.stimulus_id AS stimulus_id, q.question_id AS question_id " +
+            "FROM chapter_cq_questions q " +
+            "LEFT JOIN chapter_cq_stimuli s ON s.stimulus_id = q.stimulus_id AND s.chapter_id = q.chapter_id " +
+            "WHERE q.chapter_id = :containerId " +
+            "AND (q.stimulus_id IS NULL OR (s.stimulus_id IS NOT NULL AND NOT EXISTS (" +
+            "SELECT 1 FROM chapter_cq_questions other WHERE other.stimulus_id = q.stimulus_id AND other.chapter_id <> q.chapter_id))) " +
+            "ORDER BY q.sort_order, q.question_id"
+    )
+    abstract fun observeCardOrder(containerId: String): Flow<List<ConceptCardOrderDb>>
+
+    /** Every concept of one chapter with its category colour and its parts in order, by one query. */
+    @Query(
+        "SELECT c.concept_id AS concept_id, c.stimulus_id AS stimulus_id, c.question_id AS question_id, " +
+            "c.category_id AS category_id, k.name AS category_name, k.color AS color, " +
+            "p.part_id AS part_id, p.part_type AS part_type, p.text_content AS text_content, p.image_id AS image_id " +
+            "FROM chapter_cq_concepts c " +
+            "LEFT JOIN chapter_cq_concept_categories k ON k.category_id = c.category_id " +
+            "LEFT JOIN chapter_cq_concept_parts p ON p.concept_id = c.concept_id " +
+            "WHERE c.stimulus_id IN (SELECT stimulus_id FROM chapter_cq_stimuli WHERE chapter_id = :containerId) " +
+            "OR c.question_id IN (SELECT question_id FROM chapter_cq_questions WHERE chapter_id = :containerId) " +
+            "ORDER BY c.concept_id, p.position"
+    )
+    abstract fun observePageRows(containerId: String): Flow<List<ConceptPageRowDb>>
+
     /** The concept row and all its parts, or nothing. Foreign keys and unique indexes refuse a bad or second concept. */
     @Transaction
     open suspend fun writeConcept(row: ChapterCqConceptsEntity, isNew: Boolean, parts: List<ChapterCqConceptPartsEntity>) {

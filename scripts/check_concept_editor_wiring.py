@@ -181,6 +181,27 @@ for const, own, other in (
     if own not in text or other in text:
         fail(f"Routes.{const} must use only {own}")
 
+# 13. The all-concepts page queries (step C4-ka): each scope's DAO reads only its OWN tables, and a Type query never names a
+# Chapter table (or the other way round). The text of each query is the @Query(...) block just above its function.
+for dao_file, own, other in (
+    ("data/local/dao/TypeCqConceptDao.kt", "type_cq_", "chapter_cq_"),
+    ("data/local/dao/ChapterCqConceptDao.kt", "chapter_cq_", "type_cq_"),
+):
+    dao_text = read(dao_file)
+    for fn in ("observeCardOrder", "observePageRows"):
+        m = re.search(r"@Query\((.*?)\)\s*abstract fun " + fn + r"\(", dao_text, re.S)
+        if not m:
+            fail(f"{dao_file} has no @Query above {fn}")
+            continue
+        if own not in m.group(1):
+            fail(f"{dao_file}: {fn} must read {own}* tables")
+        if other in m.group(1):
+            fail(f"{dao_file}: {fn} must not read {other}* tables")
+repo_text = read("domain/repository/ConceptRepository.kt")
+store_text = read("data/repository/ConceptStores.kt")
+if "fun observePage(" not in repo_text or store_text.count("override fun observePageRows(") != 2 or store_text.count("override fun observeCardOrder(") != 2:
+    fail("ConceptRepository.observePage and both stores' observePageRows / observeCardOrder must exist")
+
 if "imageLock" not in vm_code or "dropSessionImages" not in vm_code:
     fail("ConceptEditorViewModel must clean up its session pictures under imageLock (dropSessionImages)")
 
@@ -189,5 +210,5 @@ if failures:
         print("FAIL:", f)
     print(f"RESULT: concept editor wiring gate FAILED ({len(failures)} problem(s))")
     sys.exit(1)
-print("PASS: concept editor routes (both scopes), bottom bar, window refresh, editor screen safety, concept draft picture safety, editor picture wiring")
+print("PASS: concept editor routes (both scopes), bottom bar, window refresh, editor screen safety, concept draft picture safety, editor picture wiring, all-concepts page queries")
 print("RESULT: concept editor wiring static gate passed (no compile/test claim)")

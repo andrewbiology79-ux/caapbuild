@@ -1,12 +1,17 @@
 package com.questionbank.app.data.repository
 
 import com.questionbank.app.data.local.dao.ChapterCqConceptDao
+import com.questionbank.app.data.local.dao.ConceptPageRowDb
 import com.questionbank.app.data.local.dao.MediaDataDao
 import com.questionbank.app.data.local.dao.TypeCqConceptDao
 import com.questionbank.app.domain.concept.Concept
 import com.questionbank.app.domain.concept.ConceptBadge
 import com.questionbank.app.domain.concept.ConceptCategory
 import com.questionbank.app.domain.concept.ConceptCategoryResult
+import com.questionbank.app.domain.concept.ConceptCardOrder
+import com.questionbank.app.domain.concept.ConceptPageConcept
+import com.questionbank.app.domain.concept.ConceptPageRules
+import com.questionbank.app.domain.concept.ConceptPageCard
 import com.questionbank.app.domain.concept.ConceptPalette
 import com.questionbank.app.domain.concept.ConceptPart
 import com.questionbank.app.domain.concept.ConceptPartKind
@@ -18,7 +23,11 @@ import com.questionbank.app.domain.question.QuestionGroupKey
 import com.questionbank.app.domain.repository.ConceptRepository
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 
 /**
@@ -40,6 +49,27 @@ class ConceptRepositoryImpl private constructor(
                 key to ConceptBadge(row.conceptId, row.categoryId, row.color)
             }
         }
+
+    override fun observePage(containerId: String): Flow<List<ConceptPageCard>> = combine(
+        store.observeCardOrder(containerId).distinctUntilChanged(),
+        store.observePageRows(containerId).distinctUntilChanged(),
+    ) { orderRows, pageRows ->
+        val order = orderRows.map { ConceptCardOrder(it.stimulusId, it.questionId) }
+        // The rows of one concept are next to each other (the query orders by concept, then part position).
+        val concepts = LinkedHashMap<String, MutableList<ConceptPageRowDb>>()
+        for (row in pageRows) concepts.getOrPut(row.conceptId) { ArrayList() }.add(row)
+        val stored = concepts.values.mapNotNull { rows ->
+            val first = rows.first()
+            val key = first.stimulusId?.let { "s-$it" } ?: first.questionId?.let { "q-$it" } ?: return@mapNotNull null
+            val parts = rows.mapNotNull { row ->
+                val type = row.partType ?: return@mapNotNull null
+                val kind = ConceptPartKind.entries.firstOrNull { it.name == type } ?: ConceptPartKind.TEXT
+                ConceptPart(kind, row.textContent, row.imageId, row.partId.orEmpty())
+            }
+            ConceptPageConcept(first.conceptId, key, first.categoryId, first.categoryName, first.color, parts)
+        }
+        ConceptPageRules.build(order, stored)
+    }.flowOn(Dispatchers.Default)
 
     override suspend fun load(groupKey: String): Concept? {
         val card = QuestionGroupKey.parse(groupKey) ?: return null

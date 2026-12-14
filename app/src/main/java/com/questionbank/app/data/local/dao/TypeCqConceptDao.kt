@@ -118,6 +118,26 @@ abstract class TypeCqConceptDao {
     )
     abstract fun observeBadges(containerId: String): Flow<List<ConceptBadgeDb>>
 
+    // ---- all-concepts page (step C4) -----------------------------------------------------------------------
+
+    /** Card order of one topic: the same rows and order as the card list, ids only, so the page can number its cards. */
+    @Query("SELECT q.stimulus_id AS stimulus_id, q.question_id AS question_id FROM type_cq_questions q WHERE q.topic_id = :containerId ORDER BY q.sort_order ASC, q.question_id")
+    abstract fun observeCardOrder(containerId: String): Flow<List<ConceptCardOrderDb>>
+
+    /** Every concept of one topic with its category colour and its parts in order, by one query (never one query per card). */
+    @Query(
+        "SELECT c.concept_id AS concept_id, c.stimulus_id AS stimulus_id, c.question_id AS question_id, " +
+            "c.category_id AS category_id, k.name AS category_name, k.color AS color, " +
+            "p.part_id AS part_id, p.part_type AS part_type, p.text_content AS text_content, p.image_id AS image_id " +
+            "FROM type_cq_concepts c " +
+            "LEFT JOIN type_cq_concept_categories k ON k.category_id = c.category_id " +
+            "LEFT JOIN type_cq_concept_parts p ON p.concept_id = c.concept_id " +
+            "WHERE c.stimulus_id IN (SELECT stimulus_id FROM type_cq_stimuli WHERE topic_id = :containerId) " +
+            "OR c.question_id IN (SELECT question_id FROM type_cq_questions WHERE topic_id = :containerId) " +
+            "ORDER BY c.concept_id, p.position"
+    )
+    abstract fun observePageRows(containerId: String): Flow<List<ConceptPageRowDb>>
+
     /** The concept row and all its parts, or nothing. Foreign keys and unique indexes refuse a bad or second concept. */
     @Transaction
     open suspend fun writeConcept(row: TypeCqConceptsEntity, isNew: Boolean, parts: List<TypeCqConceptPartsEntity>) {

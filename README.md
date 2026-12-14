@@ -1,3 +1,7 @@
+## Latest source delivery - 0.2.146 (concept feature, step C4-ক: data of the all-concepts page)
+
+C3-ঘ১ and C3-ঘ২ are green (owner report). The all-concepts page (C4) is split in two; this is the first part and changes no screen: the repository can now read every concept of a topic or chapter with card number, category colour, headings and parts in two queries, plus the rules for the page (numbering, which rows are open). The page itself and the menu item follow in part খ. Gradle compile, JVM and Android tests were NOT RUN here (no Gradle). ZIP: `QuestionBank_v0_2_146_Concept_C4a_All_Concepts_Data.zip` · Plan: `Concept_Feature_Plan_v23.txt` · versionCode 151.
+
 ## Latest source delivery - 0.2.145 (concept feature, step C3-ঘ২: concept category management)
 
 Not compiled here; CI and instrumented tests decide. See CHANGELOG.md.
