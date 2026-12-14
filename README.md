@@ -1,6 +1,6 @@
-## Latest source delivery - 0.2.169 (step ফ৫-ক: AI instruction 3.8 with the concept step; not run yet)
+## Latest source delivery - 0.2.170 (step ফ৫-খ: sample JSON with concept examples; not run yet)
 
-Instruction text only; the app behaves as 0.2.168 (reported green). `QuestionBank_AI_Instruction.txt` 3.7 -> 3.8 (new `STEP 9b`, setting `CONCEPT`), one new JVM test. Plan: `Concept_Folder_Import_Plan_v15.txt`. Next: ফ৫-খ (sample JSON with concept).
+Sample JSON and the sample at the end of the AI instruction only; the app behaves as 0.2.169 (reported green). One new JVM test. Plan: `Concept_Folder_Import_Plan_v16.txt`. Next: ফ৬ (end-to-end proof on the phone).
 
 ## Latest source delivery - 0.2.167 (step ফ৪-খ: Chapter CQ folder import stores the concept; not run yet)
 

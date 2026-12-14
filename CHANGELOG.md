@@ -1,3 +1,12 @@
+## v0.2.170 (versionCode 175) - concept in folder import, step ফ৫-খ: sample JSON with concept examples (plan v16)
+
+- Owner reported 0.2.169: CI and instrumented both successful (step ফ৫-ক is complete).
+- No app behaviour change. `QuestionBank_Sample.json` now shows the concept: `_run.concept = "yes"`; q01 (first question of its topic) has the five headings including "পুরো টপিকের কনসেপ্ট" with one picture (`q01_concept_1.png`) between two texts; q02 and q03 have the four ordinary headings. `_images_needed` lists the concept picture (part `concept`); `_counts` has `pdf_images`/`json_images` 4 and `json_concepts` 3.
+- The sample at the end of `QuestionBank_AI_Instruction.txt` is replaced by the same text (byte for byte); the short description above it mentions the concept. Edition stays 3.8.
+- New JVM test `ImportGuideFilesTest.theSampleJsonCarriesConceptExamplesThatTheImporterKeepsWhole` (no concept dropped, no file warning, heading order, picture between two texts, picture in `_images_needed`). The existing sample tests (zero errors, at most one warning, sample equals the end of the instruction) stay unchanged.
+- `AppSourceInfo`: ZIP `QuestionBank_v0_2_170_Import_Concept_F5b_Sample.zip`, PLAN_TEXT = `Concept_Folder_Import_Plan_v16.txt` (v15 removed from the root).
+- Next: ফ৬ (real end-to-end proof on the phone). CI NOT RUN for this ZIP (no Gradle or Kotlin compiler here).
+
 ## v0.2.169 (versionCode 174) - concept in folder import, step ফ৫-ক: AI instruction 3.8 (plan v15)
 
 - Owner reported 0.2.168: CI and instrumented both successful (step ফ৪-খ is complete).

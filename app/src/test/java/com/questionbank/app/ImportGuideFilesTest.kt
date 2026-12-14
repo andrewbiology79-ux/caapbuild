@@ -3,6 +3,7 @@ package com.questionbank.app
 import com.questionbank.app.domain.cqimport.AiInstructionFile
 import com.questionbank.app.domain.cqimport.AiInstructionSave
 import com.questionbank.app.domain.cqimport.CqImportParser
+import com.questionbank.app.domain.cqimport.ImportConceptPart
 import com.questionbank.app.domain.cqimport.ImportGuide
 import com.questionbank.app.domain.cqimport.ImportGuideFiles
 import com.questionbank.app.domain.cqimport.ImportParseResult
@@ -141,5 +142,27 @@ class ImportGuideFilesTest {
         assertTrue(text.contains("CONCEPT = yes"))
         assertTrue(text.contains("CONCEPT = no"))
         assertTrue(text.contains("INCLUDE_PAGE_MAP, INFER_UNCLEAR, CONCEPT."))
+    }
+
+    @Test fun theSampleJsonCarriesConceptExamplesThatTheImporterKeepsWhole() {
+        val d = (CqImportParser.parse(asset(ImportGuide.SAMPLE_JSON)) as ImportParseResult.Success).document
+        // Every sample question has a concept and none is dropped; the concept adds no warning of its own.
+        assertTrue(d.questions.all { it.concept != null && !it.concept!!.dropped && it.concept!!.parts.isNotEmpty() })
+        assertEquals(0, d.fileWarningCount)
+        assertTrue(d.questions.flatMap { it.issues }.none { it.message.contains("কনসেপ্ট") })
+        fun headings(i: Int) = d.questions[i].concept!!.parts.filterIsInstance<ImportConceptPart.Heading>().map { it.text }
+        val ordinary = listOf("কী কী জানতে হবে", "মূল কনসেপ্ট", "ধাপে ধাপে সমাধানের তথ্য", "বোঝার সহজ উপমা")
+        // q01 is the first question of its topic: the whole-topic heading sits between the first and the second heading.
+        assertEquals(listOf("কী কী জানতে হবে", "পুরো টপিকের কনসেপ্ট", "মূল কনসেপ্ট", "ধাপে ধাপে সমাধানের তথ্য", "বোঝার সহজ উপমা"), headings(0))
+        assertEquals(ordinary, headings(1))
+        assertEquals(ordinary, headings(2))
+        // The concept picture stands between two texts, has its own name and is listed in "_images_needed".
+        assertEquals(listOf("q01_concept_1.png"), d.questions[0].conceptImageFiles)
+        assertTrue(d.imagesNeeded.containsKey("q01_concept_1.png"))
+        val wholeTopic = d.questions[0].concept!!.parts
+        val at = wholeTopic.indexOfFirst { it is ImportConceptPart.Image }
+        assertTrue(wholeTopic[at - 1] is ImportConceptPart.Text && wholeTopic[at + 1] is ImportConceptPart.Text)
+        // The setting is echoed in "_run".
+        assertTrue(asset(ImportGuide.SAMPLE_JSON).contains("\"concept\": \"yes\""))
     }
 }

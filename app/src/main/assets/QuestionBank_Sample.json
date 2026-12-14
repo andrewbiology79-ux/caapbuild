@@ -7,14 +7,15 @@
   "start_id": "q01",
   "scope": "all questions whose number box is on these pages",
   "include_same_rule": true,
-  "include_page_map": true
+  "include_page_map": true,
+  "concept": "yes"
  },
  "_page_map": [
   {
    "pdf_page": 12,
    "printed_page": "৩২",
    "layout": "two columns",
-   "left": "q01 starts, stimulus + figure + ga + gha",
+   "left": "topic bar T-01 with its concept text and one figure, then q01 starts: stimulus + figure + ga + gha",
    "right": "q01 ga solution (figure inside), q02 starts at the bottom",
    "questions_seen": ["1", "2"],
    "continues_from_previous": false,
@@ -50,6 +51,20 @@
      { "file": "q01_stim_top_1.png", "placement": "TOP" }
     ]
    },
+   "concept": [
+    { "heading": "কী কী জানতে হবে" },
+    { "text": "লব্ধি বেগের সূত্র<br>বেগের উপাংশ ও ভেক্টর যোগ" },
+    { "heading": "পুরো টপিকের কনসেপ্ট" },
+    { "text": "দুটি বেগ পরস্পর লম্ব হলে তাদের লব্ধি বের করা যায় পীথাগোরাসের সূত্রে।<br>নদী ও নৌকার বেগ ভেক্টর রাশি, তাই দিকও বিবেচনা করতে হয়।" },
+    { "image": "q01_concept_1.png" },
+    { "text": "লব্ধি বেগ $v = \\sqrt{v_1^2 + v_2^2}$ এবং দিক $\\tan\\theta = \\dfrac{v_2}{v_1}$।" },
+    { "heading": "মূল কনসেপ্ট" },
+    { "text": "লম্ব দুটি বেগের লব্ধি: $v = \\sqrt{v_1^2 + v_2^2}$।" },
+    { "heading": "ধাপে ধাপে সমাধানের তথ্য" },
+    { "text": "ধাপ ১: নদীর বেগ $3\\,\\text{kmh}^{-1}$ ও নৌকার বেগ $4\\,\\text{kmh}^{-1}$ লিখি।<br>ধাপ ২: বেগ দুটি পরস্পর লম্ব, তাই $v = \\sqrt{4^2 + 3^2}$।<br>ধাপ ৩: লব্ধি বেগ $5\\,\\text{kmh}^{-1}$।" },
+    { "heading": "বোঝার সহজ উপমা" },
+    { "text": "স্রোতের মধ্যে নদী পার হওয়া সাঁতারু একসাথে সামনে ও পাশে সরে যায়; ফলে তার আসল পথ কোনাকুনি হয়।" }
+   ],
    "ga": {
     "text": "নৌকাটির লব্ধি বেগ নির্ণয় করো।",
     "_boards_raw": "[Din.B'23]",
@@ -90,6 +105,16 @@
      { "file": "q02_stim_top_1.png", "placement": "TOP" }
     ]
    },
+   "concept": [
+    { "heading": "কী কী জানতে হবে" },
+    { "text": "দুটি বলের লব্ধি বের করার সূত্র" },
+    { "heading": "মূল কনসেপ্ট" },
+    { "text": "দুটি বল $P$ ও $Q$ এর মধ্যবর্তী কোণ $\\theta$ হলে লব্ধি $R = \\sqrt{P^2 + Q^2 + 2PQ\\cos\\theta}$।" },
+    { "heading": "ধাপে ধাপে সমাধানের তথ্য" },
+    { "text": "ধাপ ১: চিত্র থেকে বল দুটির মান ও মধ্যবর্তী কোণ নিই।<br>ধাপ ২: মানগুলো সূত্রে বসিয়ে $R$ বের করি।" },
+    { "heading": "বোঝার সহজ উপমা" },
+    { "text": "দুজন মানুষ দুই দিক থেকে একটি বাক্স টানলে বাক্সটি মাঝামাঝি একটি দিকে সরে যায়।" }
+   ],
    "ga": {
     "text": "বল দুটির লব্ধি নির্ণয় করো।"
    }
@@ -108,6 +133,16 @@
      { "board": "সরকারি সোহরাওয়ার্দী কলেজ, পিরোজপুর", "years": [2026] }
     ]
    },
+   "concept": [
+    { "heading": "কী কী জানতে হবে" },
+    { "text": "ভেক্টরের ডট গুণন" },
+    { "heading": "মূল কনসেপ্ট" },
+    { "text": "$\\vec{A} = a_1\\hat{i} + a_2\\hat{j}$ এবং $\\vec{B} = b_1\\hat{i} + b_2\\hat{j}$ হলে $\\vec{A} \\cdot \\vec{B} = a_1 b_1 + a_2 b_2$।" },
+    { "heading": "ধাপে ধাপে সমাধানের তথ্য" },
+    { "text": "ধাপ ১: $\\vec{A}$ এর উপাংশ $2$ ও $3$; $\\vec{B}$ এর উপাংশ $1$ ও $-1$।<br>ধাপ ২: $(2)(1) + (3)(-1) = -1$।" },
+    { "heading": "বোঝার সহজ উপমা" },
+    { "text": "দুটি তীরের একই দিকের অংশগুলো গুণ করে যোগ করলে ডট গুণন পাওয়া যায়।" }
+   ],
    "gha": {
     "text": "$\\vec{A} \\cdot \\vec{B}$ নির্ণয় করো।",
     "solution": [
@@ -120,6 +155,17 @@
   }
  ],
  "_images_needed": [
+  {
+   "file": "q01_concept_1.png",
+   "where": "PDF পাতা ১২ (ছাপা ৩২), বাম কলাম, টপিক T-01-এর কনসেপ্ট, প্রথম অনুচ্ছেদের পরে: লম্ব বেগের চিত্র; ঠিক উপরে: 'নদী ও নৌকার বেগ ভেক্টর রাশি'",
+   "pdf_page": 12,
+   "printed_page": "৩২",
+   "column": "বাম কলাম",
+   "question_id": "q01",
+   "part": "concept",
+   "description": "লম্ব দুটি বেগের চিত্র",
+   "nearby_text": "উপরে: নদী ও নৌকার বেগ ভেক্টর রাশি"
+  },
   {
    "file": "q01_stim_top_1.png",
    "where": "PDF পাতা ১২ (ছাপা ৩২), বাম কলাম, প্রশ্ন ১, উদ্দীপক উপরে: নদী ও নৌকার চিত্র; ঠিক নিচে: 'একটি নৌকা স্থির পানিতে'",
@@ -169,8 +215,9 @@
   "json_solutions": 2,
   "pdf_board_pairs": 6,
   "json_board_pairs": 6,
-  "pdf_images": 3,
-  "json_images": 3,
+  "pdf_images": 4,
+  "json_images": 4,
+  "json_concepts": 3,
   "match": true
  },
  "_self_check": {
