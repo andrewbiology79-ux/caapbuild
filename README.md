@@ -1,4 +1,8 @@
-## Latest source delivery - 0.2.174 (step C6-খ: concept JSON paste screen; not run yet)
+## Latest source delivery - 0.2.175 (paste screen test fix; not run yet)
+
+Four instrumented tests of 0.2.174 failed because the category choices were below the visible part of the paste dialog. Only the test scrolls now; the app behaves as before. Plan: `Concept_Feature_Plan_v30.txt`.
+
+## Previous source delivery - 0.2.174 (step C6-খ: concept JSON paste screen; not run yet)
 
 The JSON button of the concept window is on in both scopes: paste dialog with example, live preview, category question (create or go without) and a confirmation before an existing concept is replaced. Built on C6-ক (0.2.173), whose CI result was still missing when this was written. Plan: `Concept_Feature_Plan_v29.txt`.
 

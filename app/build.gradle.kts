@@ -13,8 +13,8 @@ android {
         applicationId = "com.questionbank.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 179
-        versionName = "0.2.174-concept-c6b-json-paste-screen"
+        versionCode = 180
+        versionName = "0.2.175-concept-c6b-test-scroll-fix"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

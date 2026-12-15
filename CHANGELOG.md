@@ -1,3 +1,9 @@
+## v0.2.175 (versionCode 180) - fix 4 failing instrumented tests of the paste screen (Concept_Feature_Plan_v30)
+
+- 0.2.174 reports: CI clean; instrumented 505 of 509 passed. All 4 failures were in `ConceptJsonPasteScreenTest`.
+- Cause: on the 320x640 CI emulator the category choices are below the visible part of the scrolling dialog, so the test's tap on them did not land and "যোগ করুন" stayed off.
+- Fix: the test scrolls to a choice (`performScrollTo`) before checking or tapping it. No behaviour change in the app; schema unchanged. Not run yet.
+
 ## v0.2.174 (versionCode 179) - concept JSON paste, step C6-খ: the screen (Concept_Feature_Plan_v29)
 
 - Owner said: the CI and instrumented reports of 0.2.173 (C6-ক) have not come yet, start the next step anyway; the results will be reported later. So this ZIP stands on a C6-ক that is NOT yet confirmed green. If C6-ক fails, fix it first; C6-খ only calls its public functions (`ConceptJsonParser.parse`, `ConceptJsonImporter.matchCategory / cardHasConcept / apply / problemText`, `ConceptJsonParser.EXAMPLE`) and does not change them.

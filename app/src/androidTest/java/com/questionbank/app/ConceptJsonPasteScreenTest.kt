@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -171,10 +172,10 @@ class ConceptJsonPasteScreenTest {
         openDialog()
         typeJson(json("নতুন"))
         waitTag("concept_json_choice_create")
-        composeRule.onNodeWithTag("concept_json_choice_without").assertIsDisplayed()
+        composeRule.onNodeWithTag("concept_json_choice_without").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("concept_json_confirm").assertIsNotEnabled()
         assertEquals("nothing is created before the person chooses", 0, runBlocking { type.allCategories() }.size)
-        composeRule.onNodeWithTag("concept_json_choice_create").performClick()
+        composeRule.onNodeWithTag("concept_json_choice_create").performScrollTo().performClick()
         composeRule.onNodeWithTag("concept_json_confirm").assertIsEnabled().performClick()
         waitGone("concept_json_dialog")
         val categories = runBlocking { type.allCategories() }
@@ -189,7 +190,7 @@ class ConceptJsonPasteScreenTest {
         openDialog()
         typeJson(json("নতুন"))
         waitTag("concept_json_choice_without")
-        composeRule.onNodeWithTag("concept_json_choice_without").performClick()
+        composeRule.onNodeWithTag("concept_json_choice_without").performScrollTo().performClick()
         composeRule.onNodeWithTag("concept_json_confirm").assertIsEnabled().performClick()
         waitGone("concept_json_dialog")
         assertNull(stored(type)?.categoryId)
@@ -242,7 +243,7 @@ class ConceptJsonPasteScreenTest {
         openDialog()
         typeJson(json("নতুন"))
         waitTag("concept_json_choice_create")
-        composeRule.onNodeWithTag("concept_json_choice_create").performClick()
+        composeRule.onNodeWithTag("concept_json_choice_create").performScrollTo().performClick()
         composeRule.onNodeWithTag("concept_json_confirm").assertIsEnabled().performClick()
         waitTag("concept_json_problem")
         composeRule.onNodeWithTag("concept_json_problem").assertTextContains("কার্ডটি আর পাওয়া যাচ্ছে না", substring = true)
@@ -257,7 +258,7 @@ class ConceptJsonPasteScreenTest {
         openDialog()
         typeJson(json("নতুন"))
         waitTag("concept_json_choice_create")
-        composeRule.onNodeWithTag("concept_json_choice_create").performClick()
+        composeRule.onNodeWithTag("concept_json_choice_create").performScrollTo().performClick()
         composeRule.onNodeWithTag("concept_json_confirm").performClick()
         waitGone("concept_json_dialog")
         assertNotNull(stored(type))
