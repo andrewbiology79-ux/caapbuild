@@ -13,8 +13,8 @@ android {
         applicationId = "com.questionbank.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 183
-        versionName = "0.2.178-board-chip-wrap"
+        versionCode = 185
+        versionName = "0.2.180-cq-export-menu"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

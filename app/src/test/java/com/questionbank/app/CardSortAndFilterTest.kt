@@ -114,9 +114,10 @@ class CardSortAndFilterTest {
     }
 
     @Test
-    fun headerMenuListsNineOptionsWithTheSelectedCount() {
+    fun headerMenuListsTenOptionsWithTheSelectedCount() {
         val labels = typeCqHeaderMenuLabels(2)
-        assertEquals(9, labels.size)
+        assertEquals(10, labels.size)
+        assertEquals("নির্বাচিত ZIP করুন (২টি)", labels[com.questionbank.app.ui.question.EXPORT_SELECTED_MENU_INDEX])
         assertEquals("JSON পেস্ট করে প্রশ্ন যোগ", labels[0])
         assertEquals("নির্বাচিত কপি করুন (২টি)", labels[2])
         assertEquals("নির্বাচিত কাট করুন (২টি)", labels[3])

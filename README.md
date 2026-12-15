@@ -1,4 +1,12 @@
-## Latest source delivery - 0.2.178 (board chips wrap under the solution button; not run yet)
+## Latest source delivery - 0.2.180 (ZIP export menu; not run yet)
+
+Plan: `Concept_Feature_Plan_v35.txt`.
+
+## Previous source delivery - 0.2.179 (export core, no menu yet; not run yet)
+
+Plan: `Concept_Feature_Plan_v34.txt`.
+
+## Previous source delivery - 0.2.178 (board chips wrap under the solution button; not run yet)
 
 Plan: `Concept_Feature_Plan_v33.txt`.
 

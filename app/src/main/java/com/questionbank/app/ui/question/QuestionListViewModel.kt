@@ -261,6 +261,9 @@ class QuestionListViewModel(
     /** Shows a short message in the list's snackbar. */
     fun showMessage(text: String) { deleteMessage = text }
 
+    /** The concept of one card of THIS list's scope (for the ZIP export); null when it has none. */
+    suspend fun conceptOf(groupKey: String) = concepts?.load(groupKey)
+
     /**
      * "পেস্ট করুন": saves a full copy of every clipboard card in this topic. For a cut, the originals are then deleted (one batch per
      * source topic); if that fails the copies stay and the clipboard is kept, so nothing is lost. Cards cut from this same topic are skipped.

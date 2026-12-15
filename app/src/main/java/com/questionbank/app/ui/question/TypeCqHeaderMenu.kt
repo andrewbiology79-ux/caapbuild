@@ -32,6 +32,7 @@ fun typeCqHeaderMenuLabels(selectedCount: Int, allSelected: Boolean = false, pas
         "ফোল্ডার থেকে প্রশ্ন তৈরি কর",
         "অ্যাপ থেকে ফোল্ডারে সিঙ্ক করুন",
         "সব কনসেপ্ট দেখুন",
+        "নির্বাচিত ZIP করুন (${n}টি)",
     )
 }
 
@@ -46,6 +47,9 @@ const val DELETE_SELECTED_MENU_INDEX = 5
 
 /** Index of "সব কনসেপ্ট দেখুন" in [typeCqHeaderMenuLabels] (step C4-খ; added last so the older indexes stay). */
 const val ALL_CONCEPTS_MENU_INDEX = 8
+
+/** Index of "নির্বাচিত ZIP করুন" (JSON + pictures; added last so the older indexes stay). */
+const val EXPORT_SELECTED_MENU_INDEX = 9
 
 /** Indexes of "নির্বাচিত কপি করুন", "নির্বাচিত কাট করুন" and "পেস্ট করুন" in [typeCqHeaderMenuLabels]. */
 const val COPY_MENU_INDEX = 2
@@ -76,6 +80,8 @@ fun TypeCqHeaderMenu(
     pasteCount: Int = 0,
     /** "সব কনসেপ্ট দেখুন": opens the all-concepts page of this topic / chapter (step C4-খ). Null = grey. */
     onAllConcepts: (() -> Unit)? = null,
+    /** "নির্বাচিত ZIP করুন": the selected cards as JSON + pictures into the Download folder. Null = grey. */
+    onExportSelected: (() -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
@@ -92,6 +98,7 @@ fun TypeCqHeaderMenu(
                     CUT_MENU_INDEX -> onCutSelected
                     PASTE_MENU_INDEX -> onPaste
                     ALL_CONCEPTS_MENU_INDEX -> onAllConcepts
+                    EXPORT_SELECTED_MENU_INDEX -> onExportSelected
                     else -> null
                 }
                 if (action != null) {

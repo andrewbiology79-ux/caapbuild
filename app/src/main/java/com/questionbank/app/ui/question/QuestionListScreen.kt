@@ -24,6 +24,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import com.questionbank.app.ui.theme.LocalQuestionBodyTextSize
 import com.questionbank.app.ui.theme.QuestionCardPalette
+import android.os.Environment
+import androidx.compose.runtime.rememberCoroutineScope
+import com.questionbank.app.domain.cqexport.CqSelectedExport
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
@@ -217,6 +224,39 @@ fun QuestionListScreen(
     val clip by (clipboard?.content ?: remember { kotlinx.coroutines.flow.MutableStateFlow<CardClipboard.Content?>(null) }).collectAsStateWithLifecycle()
     val topicIdHere = crumbs?.lastOrNull()?.id
     var confirmDeleteSelected by rememberSaveable { mutableStateOf(false) }
+    val exportContext = LocalContext.current
+    val exportScope = rememberCoroutineScope()
+    var exporting by remember { mutableStateOf(false) }
+    fun exportSelected() {
+        if (!ImportStorageAccess.hasAllFilesAccess()) {
+            viewModel.showMessage("ZIP সেভ করতে \"সব ফাইল\" অনুমতি লাগবে। অনুমতি দিয়ে আবার চাপুন।")
+            ImportStorageAccess.openSettings(exportContext)
+            return
+        }
+        val chosen = groups.orEmpty().filter { QuestionGroupKey.of(it) in selectedHereKeys }
+        val name = (crumbs?.lastOrNull()?.label.orEmpty() + " - প্রশ্ন").trim()
+        exporting = true
+        exportScope.launch {
+            val message = try {
+                val saved = withContext(Dispatchers.IO) {
+                    @Suppress("DEPRECATION")
+                    val downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                    CqSelectedExport.run(
+                        chosen, viewModel::conceptOf, { imagePipeline.fileForImage(it, imageScope) }, downloads, name,
+                    )
+                }
+                val problem = saved.notes.firstOrNull()?.let { " সতর্কতা: $it" }.orEmpty()
+                "${saved.questionCount.toBengali()} টি প্রশ্ন সেভ হয়েছে: Download/${saved.file.name}$problem"
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                "ZIP তৈরি হয়নি: ${e.message}"
+            } finally {
+                exporting = false
+            }
+            viewModel.showMessage(message)
+        }
+    }
     // K2 (Chapter): when this list changes, clipboard entries of this very container whose card no longer exists are dropped.
     LaunchedEffect(groups, clip, topicIdHere) {
         if (!profile.keepClipboardInSync || clipboard == null) return@LaunchedEffect
@@ -276,6 +316,9 @@ fun QuestionListScreen(
                             },
                             pasteCount = clip?.entries?.size ?: 0,
                             onAllConcepts = if ("concepts" in actions) onAllConcepts else null,
+                            onExportSelected = if (selectedHereKeys.isEmpty() || exporting) null else {
+                                { exportSelected() }
+                            },
                         )
                     },
                 )

@@ -1,3 +1,13 @@
+## v0.2.180 (versionCode 185) - selected cards to ZIP, step 2: menu and save (Concept_Feature_Plan_v35)
+
+- Three-dot menu of the Type CQ type list and the Chapter CQ chapter list: "নির্বাচিত ZIP করুন". Saves to Download; asks for all-files access first.
+- Tests: CqSelectedExportTest (JVM), CqExportMenuTest (instrumented). Started before the 0.2.179 CI result. Not run yet.
+
+## v0.2.179 (versionCode 184) - selected cards to JSON + pictures ZIP, step 1: core (Concept_Feature_Plan_v34)
+
+- New `domain/cqexport`: builds the folder-import JSON (version 1) with concepts, without categories and ratings, and writes it with the pictures into one ZIP that never replaces a file.
+- JVM `CqExportTest` reads the ZIP back with the real folder import. No screen or menu yet (step 2). Not run yet.
+
 ## v0.2.178 (versionCode 183) - board chips wrap under the solution button (Concept_Feature_Plan_v33)
 
 - Sub-question board chips start beside "সমাধান দেখো"; further lines use the full width, down to the left edge. Every line, including a short last one, is right-aligned (owner decision).
