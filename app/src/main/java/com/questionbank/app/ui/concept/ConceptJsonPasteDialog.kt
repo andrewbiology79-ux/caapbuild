@@ -1,6 +1,5 @@
 package com.questionbank.app.ui.concept
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,13 +8,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -27,16 +25,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.questionbank.app.domain.concept.ConceptJsonCategoryChoice
 import com.questionbank.app.domain.concept.ConceptJsonCategoryMatch
-import com.questionbank.app.domain.concept.ConceptJsonParser
 import com.questionbank.app.domain.concept.ConceptJsonPasteRules
 
 /**
- * "JSON পেস্ট করে কনসেপ্ট যোগ" (plan step C6-খ). Shows the example (a tap copies it), the paste box, what the paste says (counts,
+ * "JSON পেস্ট করে কনসেপ্ট যোগ" (plan step C6-খ). Shows a button that copies the example, the paste box, what the paste says (counts,
  * category state, warnings) and the category question when the named category does not exist. It writes nothing itself: every
  * action goes to the window's ViewModel through the lambdas. The same dialog serves both scopes.
  */
@@ -53,35 +48,20 @@ fun ConceptJsonPasteDialog(
     var copied by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = { if (!ui.busy) onDismiss() },
-        title = { Text("JSON পেস্ট করে কনসেপ্ট যোগ") },
+        title = { Text("JSON পেস্ট করে কনসেপ্ট যোগ", style = MaterialTheme.typography.titleMedium) },
         text = {
             Column(
                 modifier = Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()).testTag("concept_json_dialog"),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
-                    if (copied) "✓ উদাহরণ কপি হয়েছে" else "উদাহরণ (চাপলে কপি হবে):",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(role = Role.Button, onClickLabel = "উদাহরণ কপি করুন") {
-                            onCopyExample()
-                            copied = true
-                        }
-                        .testTag("concept_json_example"),
+                OutlinedButton(
+                    onClick = {
+                        onCopyExample()
+                        copied = true
+                    },
+                    modifier = Modifier.fillMaxWidth().testTag("concept_json_example"),
                 ) {
-                    Text(
-                        ConceptJsonParser.EXAMPLE,
-                        modifier = Modifier.padding(8.dp),
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 11.sp,
-                        lineHeight = 15.sp,
-                    )
+                    Text(if (copied) "✓ উদাহরণ কপি হয়েছে" else "উদাহরণ কপি করুন")
                 }
                 Text(
                     ConceptJsonPasteRules.PICTURE_HINT,

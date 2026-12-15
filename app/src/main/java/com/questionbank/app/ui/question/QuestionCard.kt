@@ -56,6 +56,7 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.questionbank.app.domain.concept.ConceptBadge
@@ -500,7 +501,7 @@ private fun PaperCategoryChipRow(usages: List<com.questionbank.app.domain.questi
 }
 
 /**
- * Top metadata row: paper-category chips stay on ONE line at the left; board chips flow right-to-left,
+ * Metadata row (card top, and each sub-question's solution button): the leading item ("paper": paper-category chips or the button) stays on ONE line at the left; board chips flow right-to-left,
  * starting in the space to the right of the paper chips. When that first line is full, the remaining
  * board chips wrap onto the lines BELOW and use the FULL width (so they fill the empty space under the
  * paper chips instead of stacking in a narrow right-hand column). Every line stays right-aligned.
@@ -510,6 +511,7 @@ private fun PaperAndBoardRow(
     paper: @Composable () -> Unit,
     boardTags: List<com.questionbank.app.domain.question.BoardTag>,
     modifier: Modifier = Modifier,
+    firstLineChipTop: Dp = 0.dp,
 ) {
     Layout(
         content = {
@@ -522,6 +524,7 @@ private fun PaperAndBoardRow(
         val paperGap = 8.dp.roundToPx()
         val chipGap = 3.dp.roundToPx()
         val lineGap = 3.dp.roundToPx()
+        val chipTop = firstLineChipTop.roundToPx()
         val loose = Constraints(0, total, 0, constraints.maxHeight)
         val paperPlaceable = measurables[0].measure(loose)
         val chips = measurables.drop(1).map { it.measure(loose) }
@@ -549,7 +552,7 @@ private fun PaperAndBoardRow(
 
         val lineHeights = lines.mapIndexed { index, line ->
             val chipsHeight = line.maxOfOrNull { it.height } ?: 0
-            if (index == 0) maxOf(paperPlaceable.height, chipsHeight) else chipsHeight
+            if (index == 0) maxOf(paperPlaceable.height, if (line.isEmpty()) 0 else chipsHeight + chipTop) else chipsHeight
         }
         val firstLineHeight = if (lines.isEmpty()) paperPlaceable.height else lineHeights[0]
         val height = if (lines.isEmpty()) firstLineHeight
@@ -562,7 +565,7 @@ private fun PaperAndBoardRow(
                 var x = total
                 line.forEach { chip ->
                     x -= chip.width
-                    chip.place(x, y)
+                    chip.place(x, if (index == 0) y + chipTop else y)
                     x -= chipGap
                 }
                 y += lineHeights[index] + lineGap
@@ -680,63 +683,58 @@ private fun QuestionCardSubQuestion(
                 color = if (dark) QuestionCardPalette.DarkBoardText else QuestionCardPalette.LightBoardText,
             )
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            val buttonShape = RoundedCornerShape(8.dp)
-            Box(
-                modifier = Modifier.height(28.dp)
-                    .background(
-                        color = when {
-                            !hasSolution -> if (dark) QuestionCardPalette.DarkDisabledSolution else QuestionCardPalette.LightDisabledSolution
-                            dark -> QuestionCardPalette.DarkSolutionButton
-                            else -> QuestionCardPalette.LightSolutionButton
-                        },
-                        shape = buttonShape,
-                    )
-                    .border(
-                        1.dp,
-                        if (dark) QuestionCardPalette.DarkSolutionBorder else QuestionCardPalette.LightSolutionBorder,
-                        buttonShape,
-                    )
-                    .clickable(enabled = hasSolution) { showSolution = !showSolution }
-                    .semantics {
-                        role = Role.Button
-                        contentDescription = if (showSolution) "সমাধান লুকাও" else "সমাধান দেখো"
-                    }
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                val solutionTextColor = when {
-                    !hasSolution -> if (dark) QuestionCardPalette.DarkMuted else QuestionCardPalette.LightMuted
-                    dark -> QuestionCardPalette.DarkSolutionText
-                    else -> QuestionCardPalette.LightSolutionText
-                }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+        // The board chips start beside the button; more lines go under it, across the full width, each right-aligned.
+        PaperAndBoardRow(
+            paper = {
+                val buttonShape = RoundedCornerShape(8.dp)
+                Box(
+                    modifier = Modifier.height(28.dp)
+                        .background(
+                            color = when {
+                                !hasSolution -> if (dark) QuestionCardPalette.DarkDisabledSolution else QuestionCardPalette.LightDisabledSolution
+                                dark -> QuestionCardPalette.DarkSolutionButton
+                                else -> QuestionCardPalette.LightSolutionButton
+                            },
+                            shape = buttonShape,
+                        )
+                        .border(
+                            1.dp,
+                            if (dark) QuestionCardPalette.DarkSolutionBorder else QuestionCardPalette.LightSolutionBorder,
+                            buttonShape,
+                        )
+                        .clickable(enabled = hasSolution) { showSolution = !showSolution }
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = if (showSolution) "সমাধান লুকাও" else "সমাধান দেখো"
+                        }
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    EyeMark(solutionTextColor)
-                    Text(
-                        if (showSolution) "সমাধান লুকাও" else "সমাধান দেখো",
-                        color = solutionTextColor,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                    )
+                    val solutionTextColor = when {
+                        !hasSolution -> if (dark) QuestionCardPalette.DarkMuted else QuestionCardPalette.LightMuted
+                        dark -> QuestionCardPalette.DarkSolutionText
+                        else -> QuestionCardPalette.LightSolutionText
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        EyeMark(solutionTextColor)
+                        Text(
+                            if (showSolution) "সমাধান লুকাও" else "সমাধান দেখো",
+                            color = solutionTextColor,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                        )
+                    }
                 }
-            }
-            if (showQuestionBoards && question.boards.isNotEmpty()) {
-                // The first chip line is level with the button (button 28dp, chip ~18dp -> ~5dp offset).
-                Box(Modifier.weight(1f).padding(top = 5.dp)) {
-                    TagChipRow(question.boards, boards, Modifier.fillMaxWidth())
-                }
-            } else {
-                Spacer(Modifier.weight(1f))
-            }
-        }
+            },
+            boardTags = if (showQuestionBoards) sortedCardBoardTags(question.boards, boards) else emptyList(),
+            modifier = Modifier.fillMaxWidth(),
+            // The first chip line is level with the button (button 28dp, chip ~18dp -> ~5dp offset).
+            firstLineChipTop = 5.dp,
+        )
         if (showSolution && hasSolution) {
             Column(
                 Modifier.fillMaxWidth()

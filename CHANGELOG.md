@@ -1,3 +1,17 @@
+## v0.2.178 (versionCode 183) - board chips wrap under the solution button (Concept_Feature_Plan_v33)
+
+- Sub-question board chips start beside "সমাধান দেখো"; further lines use the full width, down to the left edge. Every line, including a short last one, is right-aligned (owner decision).
+- Heading button question closed: the add row above the first box already puts a heading at the start. No code change.
+- Schema unchanged. Not run yet.
+
+## v0.2.177 (versionCode 182) - paste dialog: smaller title (Concept_Feature_Plan_v32)
+
+- The dialog title uses titleMedium. Text, behaviour and schema unchanged. Not run yet.
+
+## v0.2.176 (versionCode 181) - paste dialog: copy button instead of the example box (Concept_Feature_Plan_v31)
+
+- Owner's phone check: the long example is not needed. The dialog now has one button, "উদাহরণ কপি করুন", which copies the same example. Test tag unchanged; schema unchanged. Not run yet.
+
 ## v0.2.175 (versionCode 180) - fix 4 failing instrumented tests of the paste screen (Concept_Feature_Plan_v30)
 
 - 0.2.174 reports: CI clean; instrumented 505 of 509 passed. All 4 failures were in `ConceptJsonPasteScreenTest`.

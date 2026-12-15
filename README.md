@@ -1,4 +1,16 @@
-## Latest source delivery - 0.2.175 (paste screen test fix; not run yet)
+## Latest source delivery - 0.2.178 (board chips wrap under the solution button; not run yet)
+
+Plan: `Concept_Feature_Plan_v33.txt`.
+
+## Previous source delivery - 0.2.177 (smaller paste dialog title; not run yet)
+
+Plan: `Concept_Feature_Plan_v32.txt`.
+
+## Previous source delivery - 0.2.176 (copy button instead of the example box; not run yet)
+
+The paste dialog no longer shows the example JSON; a button copies it. Plan: `Concept_Feature_Plan_v31.txt`.
+
+## Previous source delivery - 0.2.175 (paste screen test fix; not run yet)
 
 Four instrumented tests of 0.2.174 failed because the category choices were below the visible part of the paste dialog. Only the test scrolls now; the app behaves as before. Plan: `Concept_Feature_Plan_v30.txt`.
 
