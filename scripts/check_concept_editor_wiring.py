@@ -332,10 +332,33 @@ for dao, own, other in (("TypeCqConceptDao", "type_cq_", "chapter_cq_"), ("Chapt
 if "imageLock" not in vm_code or "dropSessionImages" not in vm_code:
     fail("ConceptEditorViewModel must clean up its session pictures under imageLock (dropSessionImages)")
 
+# 17. JSON paste (plan step C6-kha): the window's paste logic works on the window's OWN repository only, the grey button is gone,
+#     and the dialog never writes by itself (every write goes through the ViewModel -> ConceptJsonImporter -> repository.save).
+paste_dialog = read("ui/concept/ConceptJsonPasteDialog.kt")
+if "ConceptJsonImporter(repository)" not in window_vm:
+    fail("ConceptWindowViewModel must build its ConceptJsonImporter from its own constructor repository (one scope per window)")
+if "container." in window_vm or "typeCqConcepts" in window_vm or "chapterCqConcepts" in window_vm:
+    fail("ConceptWindowViewModel must not reach for a repository of either scope by name: a Type CQ paste must never touch Chapter CQ rows")
+if "onClick = viewModel::openPaste" not in window_screen or "tag = \"concept_json\"" not in window_screen:
+    fail("ConceptWindowScreen must open the paste dialog from the concept_json ribbon button (viewModel::openPaste)")
+json_button = window_screen[window_screen.find("EdIcon.JSON"):window_screen.find("EdIcon.JSON") + 400] if "EdIcon.JSON" in window_screen else ""
+if "enabled = false" in json_button:
+    fail("the JSON button of the concept window must not stay grey any more (step C6-kha)")
+if "ConceptJsonReplaceDialog" not in window_screen or "viewModel::confirmReplace" not in window_screen:
+    fail("ConceptWindowScreen must ask before a paste replaces an existing concept (ConceptJsonReplaceDialog -> confirmReplace)")
+if "repository." in paste_dialog or "Repository" in paste_dialog or "importer" in paste_dialog.lower():
+    fail("ConceptJsonPasteDialog must not touch a repository or importer: it only draws and calls the lambdas it is given")
+if "cardHasConcept" not in window_vm or "askReplace" not in window_vm:
+    fail("ConceptWindowViewModel.submitPaste must check cardHasConcept and wait for the replace confirmation")
+for route in ("composable(\n                    route = Routes.QUESTION_CONCEPT,", "composable(\n                    route = Routes.CHAPTER_CQ_CONCEPT,"):
+    text = block(nav, route)
+    if text and "ConceptWindowScreen(" not in text:
+        fail(f"the concept window route {route.split('Routes.')[1].rstrip(',')} must draw ConceptWindowScreen (the paste dialog lives there)")
+
 if failures:
     for f in failures:
         print("FAIL:", f)
     print(f"RESULT: concept editor wiring gate FAILED ({len(failures)} problem(s))")
     sys.exit(1)
-print("PASS: concept editor routes (both scopes), bottom bar, window refresh, editor screen safety, concept draft picture safety, editor picture wiring, all-concepts page queries, all-concepts page routes and menu, Profile concept filter rules, Profile concept window wiring")
+print("PASS: concept editor routes (both scopes), bottom bar, window refresh, editor screen safety, concept draft picture safety, editor picture wiring, all-concepts page queries, all-concepts page routes and menu, Profile concept filter rules, Profile concept window wiring, JSON paste wiring")
 print("RESULT: concept editor wiring static gate passed (no compile/test claim)")

@@ -1,4 +1,8 @@
-## Latest source delivery - 0.2.173 (step C6-ক: concept JSON paste logic; not run yet)
+## Latest source delivery - 0.2.174 (step C6-খ: concept JSON paste screen; not run yet)
+
+The JSON button of the concept window is on in both scopes: paste dialog with example, live preview, category question (create or go without) and a confirmation before an existing concept is replaced. Built on C6-ক (0.2.173), whose CI result was still missing when this was written. Plan: `Concept_Feature_Plan_v29.txt`.
+
+## Previous source delivery - 0.2.173 (step C6-ক: concept JSON paste logic; not run yet)
 
 Parser for the concept JSON, category matching (a missing category is never created by itself), and the apply step through the editor's own save door, with JVM tests. No screen change yet. Plan: `Concept_Feature_Plan_v28.txt`.
 

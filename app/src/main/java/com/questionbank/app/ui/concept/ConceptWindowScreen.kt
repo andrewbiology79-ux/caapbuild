@@ -32,6 +32,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.filterNotNull
+import androidx.compose.ui.platform.LocalContext
+import com.questionbank.app.domain.concept.ConceptJsonParser
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -65,7 +72,7 @@ internal const val CONCEPT_LEADING_ITEMS = 1
 
 /**
  * The full-screen concept window of one card (plan §1.2, step C2). It only shows the concept; "যোগ করুন" / "এডিট" open the
- * concept editor (step C3-খ, through [onAdd] / [onEdit]). The JSON button stays grey until step C6.
+ * concept editor (step C3-খ, through [onAdd] / [onEdit]). The JSON button (step C6-খ) opens the paste dialog of [viewModel].
  */
 @Composable
 fun ConceptWindowScreen(
@@ -83,6 +90,45 @@ fun ConceptWindowScreen(
     val hasConcept = (state as? ConceptWindowState.Ready)?.concept != null
     val ready = state is ConceptWindowState.Ready
     var askDelete by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    val snackbar = remember { SnackbarHostState() }
+    val paste = viewModel.paste
+    // One collector for the whole life of the window: taking the message out must not restart (and so cancel) the snackbar it starts.
+    LaunchedEffect(viewModel) {
+        snapshotFlow { viewModel.pasteDoneMessage }.filterNotNull().collect { message ->
+            viewModel.consumePasteDone()
+            snackbar.showSnackbar(message)
+        }
+    }
+    if (paste.open) {
+        ConceptJsonPasteDialog(
+            ui = paste,
+            onTextChange = viewModel::setPasteText,
+            onPasteFromClipboard = {
+                val pasted = try {
+                    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
+                } catch (_: Exception) {
+                    null
+                }
+                if (pasted != null) viewModel.setPasteText(pasted)
+            },
+            onCopyExample = {
+                try {
+                    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("concept.json", ConceptJsonParser.EXAMPLE))
+                } catch (_: Exception) {
+                    // The example stays on screen; the person can still select it by hand.
+                }
+            },
+            onChoose = viewModel::chooseCategory,
+            onConfirm = viewModel::submitPaste,
+            onDismiss = viewModel::closePaste,
+        )
+    }
+    if (paste.askReplace) {
+        ConceptJsonReplaceDialog(onConfirm = viewModel::confirmReplace, onCancel = viewModel::cancelReplace)
+    }
     if (askDelete) {
         AlertDialog(
             onDismissRequest = { askDelete = false },
@@ -111,6 +157,7 @@ fun ConceptWindowScreen(
         )
     }
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             AppHeader(
                 title = "কনসেপ্ট",
@@ -132,13 +179,13 @@ fun ConceptWindowScreen(
                                 enabled = !viewModel.deleting,
                             )
                         }
-                        // Grey until step C6 (JSON paste).
+                        // Step C6-খ: opens the JSON paste dialog (the same button in both scopes).
                         ConceptRibbonButton(
                             icon = EdIcon.JSON,
-                            description = "JSON পেস্ট করে কনসেপ্ট যোগ (শীঘ্রই আসছে)",
-                            onClick = {},
+                            description = "JSON পেস্ট করে কনসেপ্ট যোগ",
+                            onClick = viewModel::openPaste,
                             tag = "concept_json",
-                            enabled = false,
+                            enabled = !viewModel.deleting && !paste.busy,
                         )
                     }
                 },

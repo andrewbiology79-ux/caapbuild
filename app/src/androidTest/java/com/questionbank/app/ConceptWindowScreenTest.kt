@@ -3,7 +3,6 @@ package com.questionbank.app
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -90,12 +89,12 @@ class ConceptWindowScreenTest {
             )
 
     @Test
-    fun aCardWithoutAConceptShowsTheEmptyWindowWithAnAddButtonAndAGreyJsonButton() {
+    fun aCardWithoutAConceptShowsTheEmptyWindowWithAnAddButtonAndAnActiveJsonButton() {
         show(type, "s-st")
         composeRule.onNodeWithTag("concept_empty").assertIsDisplayed()
-        // Step C3-খ: "যোগ করুন" opens the editor; the JSON button stays grey until step C6.
+        // Step C3-খ: "যোগ করুন" opens the editor; step C6-খ: the JSON button is on (ConceptJsonPasteScreenTest covers what it does).
         composeRule.onNodeWithTag("concept_add").assertIsDisplayed().assertIsEnabled()
-        composeRule.onNodeWithTag("concept_json").assertIsDisplayed().assertIsNotEnabled()
+        composeRule.onNodeWithTag("concept_json").assertIsDisplayed().assertIsEnabled()
         assertTrue(composeRule.onAllNodesWithTag("concept_index").fetchSemanticsNodes().isEmpty())
     }
 

@@ -1,3 +1,16 @@
+## v0.2.174 (versionCode 179) - concept JSON paste, step C6-খ: the screen (Concept_Feature_Plan_v29)
+
+- Owner said: the CI and instrumented reports of 0.2.173 (C6-ক) have not come yet, start the next step anyway; the results will be reported later. So this ZIP stands on a C6-ক that is NOT yet confirmed green. If C6-ক fails, fix it first; C6-খ only calls its public functions (`ConceptJsonParser.parse`, `ConceptJsonImporter.matchCategory / cardHasConcept / apply / problemText`, `ConceptJsonParser.EXAMPLE`) and does not change them.
+- The grey JSON button of the concept window is now on, in both scopes (one shared `ConceptWindowScreen`). It opens the paste dialog (`ConceptJsonPasteDialog`): the example (a tap copies it), the paste box, "ক্লিপবোর্ড থেকে পেস্ট", and a live preview: a Bengali error for a faulty paste, otherwise the counts (headings / texts), the category state and the warnings. Add stays off until the paste is clean.
+- Category question: a name that does not exist asks "নতুন বানাও" or "ক্যাটাগরিহীন রাখো" (nothing is created before the pick; the colour is the first unused palette colour). An archived name needs no click: it goes without a category and the dialog says so. An existing name is used silently. Only the categories of the card's own scope are looked at.
+- Replace confirmation: when the card already has a concept, "যোগ করুন" first asks (old text, headings and pictures go; cannot be undone). Cancel keeps the dialog and the pasted text.
+- After a save the window reads the concept again without a spinner and shows a short snackbar; a failed save leaves the dialog open with the reason in red and writes nothing.
+- New `domain/concept/ConceptJsonPasteRules.kt` (pure rules and Bengali lines), `ConceptJsonPasteUi` and the paste functions in `ConceptWindowViewModel` (the state lives in the ViewModel, so a screen turn keeps the text), `ui/concept/ConceptJsonPasteDialog.kt`. The ViewModel builds its importer from its own constructor repository; the dialog never touches a repository.
+- New tests: JVM `ConceptJsonPasteRulesTest` (11); instrumented `ConceptJsonPasteScreenTest` (13, real Room, both scopes, same card key "s-st" in both). `ConceptWindowScreenTest` first test now expects the JSON button to be enabled.
+- Static gate `check_concept_editor_wiring.py` got rule 17 (importer from own repository, button on, replace dialog wired, dialog free of repositories). Gate run here: passes.
+- No schema, DAO, route, backup or navigation change (Room stays 4).
+- CI and instrumented NOT RUN for this ZIP (no Gradle or Kotlin compiler here); the code was read line by line instead.
+
 ## v0.2.173 (versionCode 178) - concept JSON paste, step C6-ক: logic and tests, no screen yet (Concept_Feature_Plan_v28)
 
 - Owner reported 0.2.172: CI and instrumented both successful; the Chapter CQ second-import problem is solved (folder import steps ফ১-ফ৬ are complete). Next step is C6 (JSON paste into the concept window), split in two like the earlier steps.
