@@ -44,6 +44,17 @@ object SaveFailureText {
     }
 
     /**
+     * One line for the folder-import report: the cause in Bengali, plus the original technical text in brackets when there is one
+     * (plan ফ৬ diagnosis: the raw database error names the table and column, so a screenshot is enough to find the cause).
+     */
+    fun explainWithDetail(reason: String?): String {
+        val raw = reason?.trim().orEmpty()
+        val cause = explain(raw)
+        if (raw.isEmpty() || containsBengali(raw)) return cause
+        return "$cause (বিস্তারিত: ${raw.take(MAX_TECHNICAL_LENGTH)})"
+    }
+
+    /**
      * Full text for the screen: the cause, the technical original when there is one, and what happened to the typed text.
      * [safeNote] says what is safe, e.g. "আপনার লেখা ড্রাফটে আছে" or "আগের লেখা অক্ষত আছে".
      */

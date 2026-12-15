@@ -1516,6 +1516,10 @@ abstract class ChapterCqDataDao {
     @Query("SELECT COALESCE(MAX(fts_id), 0) FROM chapter_cq_questions")
     abstract suspend fun maxFtsId(): Long
 
+    /** Which question already owns this solution part id (null = the id is free). Same job as the Type CQ guard `safePartId`. */
+    @Query("SELECT question_id FROM chapter_cq_solution_parts WHERE part_id = :partId LIMIT 1")
+    abstract suspend fun ownerOfPart(partId: String): String?
+
     @Query("SELECT COALESCE(MAX(sort_order), 0) + 1 FROM chapter_cq_questions WHERE chapter_id = :chapterId")
     abstract suspend fun nextQuestionSortOrder(chapterId: String): Long
 

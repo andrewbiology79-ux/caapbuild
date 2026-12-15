@@ -109,7 +109,7 @@ class CqImportSaver(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            ImportItemOutcome.Failed(index, name, SaveFailureText.explain(error.message))
+            ImportItemOutcome.Failed(index, name, SaveFailureText.explainWithDetail(error.message))
         }
 
     /** The concept as it can be stored (real image ids), or null with the [fate] to report when there is nothing to store. */
@@ -147,7 +147,7 @@ class CqImportSaver(
             // Nothing of the first try is stored (one transaction, rolled back), so a second try cannot add the question twice.
             val retry = conceptSaver.saveWithConcept(input, null)
             outcome = retry
-            fate = ConceptWrite.Skipped("প্রশ্নের সাথে কনসেপ্ট লেখা যায়নি: ${SaveFailureText.explain(first.reason)}")
+            fate = ConceptWrite.Skipped("প্রশ্নের সাথে কনসেপ্ট লেখা যায়নি: ${SaveFailureText.explainWithDetail(first.reason)}")
         }
         return when (val result = outcome.save) {
             is SaveResult.Saved -> ImportItemOutcome.Added(index, name, result.questionIds.size, fate)
@@ -155,7 +155,7 @@ class CqImportSaver(
             is SaveResult.MissingQuestionText -> failed("${result.label.letter}) এর উত্তর লেখা আছে, কিন্তু প্রশ্ন খালি।")
             is SaveResult.TooLong -> failed("${result.field} অনেক বড়।")
             SaveResult.TopicMissing -> failed(containerMissingText)
-            is SaveResult.Failed -> failed(SaveFailureText.explain(result.reason))
+            is SaveResult.Failed -> failed(SaveFailureText.explainWithDetail(result.reason))
         }
     }
 

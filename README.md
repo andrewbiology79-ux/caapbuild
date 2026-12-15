@@ -1,6 +1,6 @@
-## Latest source delivery - 0.2.170 (step ফ৫-খ: sample JSON with concept examples; not run yet)
+## Latest source delivery - 0.2.172 (step ফ৬: Chapter CQ second-import fix; not run yet)
 
-Sample JSON and the sample at the end of the AI instruction only; the app behaves as 0.2.169 (reported green). One new JVM test. Plan: `Concept_Folder_Import_Plan_v16.txt`. Next: ফ৬ (end-to-end proof on the phone).
+Chapter CQ folder import no longer fails when the same file (or another file with a solution at the same position) is imported again: solution part ids that are blank or taken are replaced by fresh ones, like in Type CQ. One new instrumented test. Plan: `Concept_Folder_Import_Plan_v16.txt`.
 
 ## Latest source delivery - 0.2.167 (step ফ৪-খ: Chapter CQ folder import stores the concept; not run yet)
 

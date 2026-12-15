@@ -1,3 +1,18 @@
+## v0.2.172 (versionCode 177) - concept in folder import, step ফ৬: Chapter CQ second import fix (plan v16)
+
+- Owner's phone finding: after one Chapter CQ import, importing the same kind of file again (also into another chapter) failed for every question with the generic "same id or same place twice" text. The first F6 run of `chapter_cq_concept_test.json` (q01 failed, q02 and q03 added) had the same cause. Type CQ was not affected.
+- Cause: the folder import gives every solution part the id `import:<question number>:<label>:<position>`, the same in every file. `ChapterCqQuestionStoreImpl` stored that id as the primary key of `chapter_cq_solution_parts`, so a second import (or another file with a solution at the same number, label and position) collided. The Type CQ door already had a guard (`safePartId`); the Chapter door had none. Not related to the concept.
+- Fix: the Chapter door keeps a wanted part id only when it is free; a blank or already used id is replaced by a fresh one (`ChapterCqDataDao.ownerOfPart`, one read-only query; no schema change, Room stays 4). The 0.2.171 diagnosis wording stays.
+- New instrumented test `ChapterCqConceptImportSaveTest.theSameFileImportedTwiceAlsoIntoAnotherChapterIsAddedBothTimes`.
+- CI and instrumented NOT RUN for this ZIP (no Gradle or Kotlin compiler here).
+
+## v0.2.171 (versionCode 176) - concept in folder import, step ফ৬: diagnosis of a Chapter CQ failure (plan v16)
+
+- Owner reported 0.2.170: CI and instrumented both successful. Phone test (F6 kit): Type CQ adds all 3 questions; Chapter CQ adds q02 and q03 but q01 fails with the generic "same id or same place twice" text (a `UNIQUE constraint failed` database error). The retry without the concept failed too, so the cause is not the concept itself. Not found by reading the code yet.
+- No behaviour change except the wording of an import failure: `SaveFailureText.explainWithDetail` adds the raw technical text in brackets (table and column of the failed constraint) to the three places of `CqImportSaver` that report a failed question (failed save, thrown error, concept skipped after a failed first try). Bengali-only reasons are unchanged.
+- New JVM test `SaveFailureTextTest.theImportReportLineKeepsTheCauseAndAddsTheRawDatabaseText`.
+- Next: run the Chapter CQ import of `chapter_cq_concept_test.json` again and send a screenshot of the report; the bracket names the exact constraint. CI NOT RUN for this ZIP (no Gradle or Kotlin compiler here).
+
 ## v0.2.170 (versionCode 175) - concept in folder import, step ফ৫-খ: sample JSON with concept examples (plan v16)
 
 - Owner reported 0.2.169: CI and instrumented both successful (step ফ৫-ক is complete).

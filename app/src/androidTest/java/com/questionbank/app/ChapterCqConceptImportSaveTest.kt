@@ -197,4 +197,31 @@ class ChapterCqConceptImportSaveTest {
         assertEquals(1L, count("SELECT COUNT(*) FROM chapter_cq_images"))
         assertEquals(2L, count("SELECT COUNT(*) FROM chapter_cq_concept_parts"))
     }
+
+    /** Plan ফ৬ (phone finding): the same file imported a second time, also into another chapter, must not fail on the solution part ids. */
+    @Test
+    fun theSameFileImportedTwiceAlsoIntoAnotherChapterIsAddedBothTimes() = runBlocking {
+        db.chapterCqDataDao().insertChapter(ChapterCqChaptersEntity("cc2", "cs1", "অধ্যায় ২", 1, 1, 1))
+        fun withSolution(index: Int) = CqImportPreview.build(
+            ImportQuestion(
+                index, "q$index", ImportStimulus("উদ্দীপক $index", null, emptyList(), emptyList()),
+                listOf(ImportSub(CqLabel.GA, "গ প্রশ্ন $index", "", null, emptyList(), listOf(ImportSolutionPart.Text("সমাধান $index")))),
+                emptyList(), concept = null,
+            ),
+            resolver,
+        )
+        fun saverFor(chapter: String) = CqImportSaver(
+            topicId = chapter, catalogCodes = { emptySet() }, importImage = { error("no pictures") },
+            conceptSaver = store, containerMissingText = "অধ্যায়টি আর পাওয়া যাচ্ছে না।",
+        )
+        val items = listOf(withSolution(1), withSolution(2), withSolution(3))
+        repeat(2) { round ->
+            val report = saverFor(chapterId).run(items)
+            assertEquals("round $round into the same chapter", 3, report.outcomes.count { it is ImportItemOutcome.Added })
+        }
+        val other = saverFor("cc2").run(items)
+        assertEquals(3, other.outcomes.count { it is ImportItemOutcome.Added })
+        assertEquals(9L, count("SELECT COUNT(*) FROM chapter_cq_solution_parts"))
+        assertEquals(9L, count("SELECT COUNT(DISTINCT part_id) FROM chapter_cq_solution_parts"))
+    }
 }

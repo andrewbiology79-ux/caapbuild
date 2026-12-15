@@ -322,8 +322,11 @@ class ChapterCqQuestionStoreImpl(
                 if (orderedParts.map { it.position }.distinct().size != orderedParts.size || orderedParts.any { it.partType !in setOf("TEXT", "IMAGE") }) {
                     return SaveResult.Failed("সমাধানের ক্রম বা ধরন সঠিক নয়")
                 }
+                // The folder import names its parts "import:<n>:<label>:<position>", the same for every file, so a second import would
+                // hit the primary key. Like the Type CQ door, a blank or already used id is replaced by a fresh one (plan ফ৬).
                 val parts = orderedParts.sortedBy { it.position }.mapIndexed { index, part ->
-                    ChapterCqSolutionPartsEntity(part.partId, questionId, index.toLong(), part.partType,
+                    val partId = if (part.partId.isBlank() || dao.ownerOfPart(part.partId) != null) newId("ccsp") else part.partId
+                    ChapterCqSolutionPartsEntity(partId, questionId, index.toLong(), part.partType,
                         part.textContent, part.imageId, now)
                 }
                 val boardRows = checked.boards[item.label].orEmpty().mapIndexed { index, tag ->

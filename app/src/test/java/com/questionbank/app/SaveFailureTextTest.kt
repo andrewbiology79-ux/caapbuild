@@ -52,4 +52,14 @@ class SaveFailureTextTest {
         val text = SaveFailureText.message("x".repeat(1000), "নোট")
         assertTrue(text.length < 600)
     }
+
+    @Test fun theImportReportLineKeepsTheCauseAndAddsTheRawDatabaseText() {
+        val text = SaveFailureText.explainWithDetail("UNIQUE constraint failed: chapter_cq_images.relative_path (code 2067)")
+        assertTrue(text.contains("একই আইডি"))
+        assertTrue(text.contains("chapter_cq_images.relative_path"))
+        // Text that is already Bengali, and an empty reason, get no bracket.
+        assertEquals("অজানা বোর্ড: XYZ", SaveFailureText.explainWithDetail("অজানা বোর্ড: XYZ"))
+        assertEquals("কারণ জানা যায়নি", SaveFailureText.explainWithDetail(null))
+        assertTrue(SaveFailureText.explainWithDetail("x".repeat(1000)).length < 400)
+    }
 }
