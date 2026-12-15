@@ -84,7 +84,7 @@ class CqExportTest {
         assertEquals(listOf("উত্তর", "", "উত্তর", ""), draft.answers)
         assertEquals(card.group.stimulusBoards, draft.stimulusBoards)
         assertEquals(setOf(BoardTag("DHA", 2025), BoardTag("DHA", 2022)), draft.boards[0].toSet())
-        assertEquals("BOTTOM", draft.stimulusImages.single().placement)
+        assertEquals("BOTTOM", draft.stimulusImages!!.single().placement)
         assertEquals(listOf("TEXT", "IMAGE"), draft.solutionPartsByLabel!![2].map { it.partType })
         assertEquals(3, question.concept!!.parts.size)
         assertFalse(result.json.contains("rating"))

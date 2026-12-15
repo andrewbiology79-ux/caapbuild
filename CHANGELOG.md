@@ -1,3 +1,9 @@
+## v0.2.181 (versionCode 186) - fix the CI compile error of 0.2.180 (Concept_Feature_Plan_v36)
+
+- 0.2.180 reports: CI run 241 failed, instrumented 510 of 510 passed (incl. CqExportMenuTest).
+- Cause: `CqExportTest.kt:87` called `.single()` on `draft.stimulusImages`, which is `List<...>?`. Test compile failed, so no JVM test ran.
+- Fix: `draft.stimulusImages!!.single()`. Test file only; app code and schema unchanged. Not run yet.
+
 ## v0.2.180 (versionCode 185) - selected cards to ZIP, step 2: menu and save (Concept_Feature_Plan_v35)
 
 - Three-dot menu of the Type CQ type list and the Chapter CQ chapter list: "নির্বাচিত ZIP করুন". Saves to Download; asks for all-files access first.

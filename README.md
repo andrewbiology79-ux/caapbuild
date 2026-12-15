@@ -1,6 +1,10 @@
-## Latest source delivery - 0.2.180 (ZIP export menu; not run yet)
+## Latest source delivery - 0.2.181 (test compile fix for 0.2.180; not run yet)
 
-Plan: `Concept_Feature_Plan_v35.txt`.
+Plan: `Concept_Feature_Plan_v36.txt`.
+
+## Previous source delivery - 0.2.180 (ZIP export menu)
+
+Plan: `Concept_Feature_Plan_v35.txt` (replaced by v36).
 
 ## Previous source delivery - 0.2.179 (export core, no menu yet; not run yet)
 
