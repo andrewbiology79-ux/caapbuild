@@ -1,3 +1,7 @@
+## Latest source delivery - 0.2.173 (step C6-ক: concept JSON paste logic; not run yet)
+
+Parser for the concept JSON, category matching (a missing category is never created by itself), and the apply step through the editor's own save door, with JVM tests. No screen change yet. Plan: `Concept_Feature_Plan_v28.txt`.
+
 ## Latest source delivery - 0.2.172 (step ফ৬: Chapter CQ second-import fix; not run yet)
 
 Chapter CQ folder import no longer fails when the same file (or another file with a solution at the same position) is imported again: solution part ids that are blank or taken are replaced by fresh ones, like in Type CQ. One new instrumented test. Plan: `Concept_Folder_Import_Plan_v16.txt`.

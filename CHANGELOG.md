@@ -1,3 +1,13 @@
+## v0.2.173 (versionCode 178) - concept JSON paste, step C6-ক: logic and tests, no screen yet (Concept_Feature_Plan_v28)
+
+- Owner reported 0.2.172: CI and instrumented both successful; the Chapter CQ second-import problem is solved (folder import steps ফ১-ফ৬ are complete). Next step is C6 (JSON paste into the concept window), split in two like the earlier steps.
+- New `domain/concept/ConceptJson.kt`: `ConceptJsonParser.parse(text)` reads `{ "category": "...", "parts": [ {"heading": ...}, {"text": ...} ] }` (or a bare list of parts). Exactly one of heading/text per part, "_" keys are notes, unknown keys only warn, any fault fails the WHOLE paste with the part number, blank boxes are dropped (same cleaning as `ConceptRules.normalizeParts`), an empty result fails. A picture ("image") is refused with the sentence that says to add it in the editor afterwards. `ConceptJsonParser.EXAMPLE` is the text the window will show.
+- New `domain/concept/ConceptJsonImporter.kt`: `ConceptJsonCategories.match` (none / active found / archived / missing) and `ConceptJsonImporter.apply(groupKey, draft, choice)`. A missing category is never created by itself: the call returns `NeedsChoice` until the person chooses CREATE (colour = first unused palette colour) or WITHOUT. An archived category is never reused silently (only WITHOUT goes on). The concept is saved through `ConceptRepository.save`, the same door as the editor; if that fails after a category was created for this paste, the category is deleted again. A thrown error becomes `Failed`, not a crash. `cardHasConcept` is for the replace confirmation (screen, C6-খ).
+- No screen, route, DAO, schema or backup change (Room stays 4). The grey JSON button of the concept window is still grey; C6-খ turns it on.
+- New JVM tests: `ConceptJsonParserTest` (15), `ConceptJsonImporterTest` (15, on a fake repository).
+- `AppSourceInfo`: ZIP `QuestionBank_v0_2_173_Concept_C6a_Json_Paste_Logic.zip`, PLAN_TEXT = `Concept_Feature_Plan_v28.txt` (v27 removed from the root).
+- Next: C6-খ (button on, paste dialog, category choice, replace confirmation, instrumented test on real Room, both scopes). CI NOT RUN for this ZIP (no Gradle or Kotlin compiler here).
+
 ## v0.2.172 (versionCode 177) - concept in folder import, step ফ৬: Chapter CQ second import fix (plan v16)
 
 - Owner's phone finding: after one Chapter CQ import, importing the same kind of file again (also into another chapter) failed for every question with the generic "same id or same place twice" text. The first F6 run of `chapter_cq_concept_test.json` (q01 failed, q02 and q03 added) had the same cause. Type CQ was not affected.
