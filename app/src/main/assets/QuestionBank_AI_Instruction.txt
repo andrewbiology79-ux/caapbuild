@@ -432,9 +432,7 @@ STEP 5 - BOARD TAGS
   A tag with the name of a school or college, e.g. [কুমিল্লা ক্যাডেট কলেজ] or [সরকারি
   সোহরাওয়ার্দী কলেজ, পিরোজপুর], is ONE board. A comma inside it separates the college from
   its place; it is NOT a separator and the place is not a board. "board" = the name
-  exactly as printed, in Bengali, no code, no abbreviation. The app accepts letters, digits,
-  spaces and ( ) . , - _ in a board name, at most 100 characters; use no other sign (no / ;
-  : quotes, emoji). No printed year: write "years": [2026] (the only allowed addition; no
+  exactly as printed, in Bengali, no code, no abbreviation. No printed year: write "years": [2026] (the only allowed addition; no
   note needed). A printed year is written as printed. Never replace a college by a listed
   board. The same college is written letter for letter the same every time.
   An unclear or ambiguous tag: keep the certain boards and report the unclear part in

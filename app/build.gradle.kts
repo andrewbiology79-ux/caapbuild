@@ -13,8 +13,8 @@ android {
         applicationId = "com.questionbank.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 186
-        versionName = "0.2.181-cq-export-menu-testfix"
+        versionCode = 188
+        versionName = "0.2.183-board-edit-delete"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

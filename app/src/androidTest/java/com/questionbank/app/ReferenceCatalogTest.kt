@@ -117,7 +117,7 @@ class ReferenceCatalogTest {
     @Test fun customBoardCreateRenameArchiveReactivate() = runBlocking {
         assertTrue(typeRepo.addBoard("tst", "Test Board"))
         assertFalse(typeRepo.addBoard("TST", "Again")) // code already used (case-insensitive)
-        val id = typeRepo.observeBoards().first().first { it.code == "TST" }.boardId
+        val id = typeRepo.observeBoards().first().first { it.code == "tst" }.boardId
         assertTrue(typeRepo.renameBoard(id, "Renamed"))
         assertTrue(typeRepo.setBoardArchived(id, true))
         assertEquals(1L, typeRepo.observeBoards().first().first { it.boardId == id }.isArchived)

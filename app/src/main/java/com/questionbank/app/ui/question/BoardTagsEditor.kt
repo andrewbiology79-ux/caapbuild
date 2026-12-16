@@ -369,15 +369,13 @@ private fun NewBoardWindow(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     BoardTextInput(
                         value = code,
-                        onValueChange = { code = it.take(BoardRules.MAX_CODE_LENGTH + 5).uppercase(); error = null },
+                        onValueChange = { code = it; error = null },
                         placeholder = "কোড (যেমন: CTB)",
                         modifier = Modifier.width(112.dp),
-                        keyboardType = KeyboardType.Ascii,
-                        capitalization = KeyboardCapitalization.Characters,
                     )
                     BoardTextInput(
                         value = name,
-                        onValueChange = { name = it.take(BoardRules.MAX_NAME_LENGTH + 10); error = null },
+                        onValueChange = { name = it; error = null },
                         placeholder = "নাম (যেমন: চট্টগ্রাম বোর্ড)",
                         modifier = Modifier.weight(1f),
                     )
@@ -449,8 +447,7 @@ private fun WhiteActionButton(text: String, enabled: Boolean, modifier: Modifier
 
 private fun addBoardMessage(result: AddBoardResult): String = when (result) {
     is AddBoardResult.Added -> ""
-    AddBoardResult.BadCode -> "সংক্ষিপ্ত কোডটি A-Z, 0-9 বা _ দিয়ে লিখুন (সর্বোচ্চ ${BoardRules.MAX_CODE_LENGTH.toBengali()} অক্ষর)।"
-    AddBoardResult.BadName -> "বোর্ডের নাম লিখুন (সর্বোচ্চ ${BoardRules.MAX_NAME_LENGTH.toBengali()} অক্ষর)।"
+    AddBoardResult.BadCode, AddBoardResult.BadName -> "কোড ও নাম দুটোই লিখুন।"
     AddBoardResult.CodeExists -> "এই কোডের বোর্ড আগে থেকেই আছে।"
     AddBoardResult.NameExists -> "এই নামে বোর্ড আগে থেকেই আছে।"
     is AddBoardResult.Failed -> "বোর্ড যোগ করা যায়নি; আবার চেষ্টা করুন।"

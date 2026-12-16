@@ -5,6 +5,6 @@ package com.questionbank.app
  * which source ZIP and which plan text file the installed APK belongs to. Update both names whenever a new ZIP / plan is delivered.
  */
 object AppSourceInfo {
-    const val SOURCE_ZIP = "QuestionBank_v0_2_181_Cq_Export_Menu_TestFix.zip"
+    const val SOURCE_ZIP = "QuestionBank_v0_2_183_Board_Edit_Delete.zip"
     const val PLAN_TEXT = "Concept_Feature_Plan_v36.txt"
 }

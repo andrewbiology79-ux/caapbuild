@@ -86,21 +86,16 @@ class BoardRulesTest {
     }
 
     @Test
-    fun cleanCodeAcceptsUpperCaseAsciiOnly() {
-        assertEquals("DHA", BoardRules.cleanCode(" dha "))
-        assertEquals("MY_BOARD_2", BoardRules.cleanCode("my_board_2"))
+    fun cleanCodeTrimsAndKeepsTheCase() {
+        assertEquals("dha", BoardRules.cleanCode(" dha "))
+        assertEquals("A B", BoardRules.cleanCode("A  B"))
         assertNull(BoardRules.cleanCode(""))
-        assertNull(BoardRules.cleanCode("ঢাকা"))
-        assertNull(BoardRules.cleanCode("A B"))
-        assertNull(BoardRules.cleanCode("A".repeat(BoardRules.MAX_CODE_LENGTH + 1)))
-        assertEquals("A".repeat(BoardRules.MAX_CODE_LENGTH), BoardRules.cleanCode("a".repeat(BoardRules.MAX_CODE_LENGTH)))
     }
 
     @Test
     fun cleanNameTrimsAndCollapsesSpaces() {
         assertEquals("আমার বোর্ড", BoardRules.cleanName("  আমার    বোর্ড "))
         assertNull(BoardRules.cleanName("   "))
-        assertNull(BoardRules.cleanName("ক".repeat(BoardRules.MAX_NAME_LENGTH + 1)))
     }
 
     @Test

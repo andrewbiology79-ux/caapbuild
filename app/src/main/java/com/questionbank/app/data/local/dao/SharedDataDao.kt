@@ -77,6 +77,37 @@ abstract class SharedDataDao {
     @Query("UPDATE board_catalog SET display_name = :name, updated_at = :now WHERE board_id = :id")
     abstract suspend fun renameBoard(id: String, name: String, now: Long): Int
 
+    /** The four tag tables follow a changed code by ON UPDATE CASCADE. */
+    @Query("UPDATE board_catalog SET code = :code, display_name = :name, updated_at = :now WHERE board_id = :id")
+    abstract suspend fun updateBoard(id: String, code: String, name: String, now: Long): Int
+
+    @Query("DELETE FROM type_cq_question_boards WHERE board_code = :code")
+    abstract suspend fun deleteTypeCqQuestionBoardTags(code: String): Int
+
+    @Query("DELETE FROM type_cq_stimulus_boards WHERE board_code = :code")
+    abstract suspend fun deleteTypeCqStimulusBoardTags(code: String): Int
+
+    @Query("DELETE FROM chapter_cq_question_boards WHERE board_code = :code")
+    abstract suspend fun deleteChapterCqQuestionBoardTags(code: String): Int
+
+    @Query("DELETE FROM chapter_cq_stimulus_boards WHERE board_code = :code")
+    abstract suspend fun deleteChapterCqStimulusBoardTags(code: String): Int
+
+    @Query("DELETE FROM board_catalog WHERE board_id = :id AND board_kind = 'CUSTOM'")
+    abstract suspend fun deleteCustomBoardRow(id: String): Int
+
+    /** Removes every tag of a custom board and then the board (the tags first: ON DELETE RESTRICT). False for a built-in or unknown board. */
+    @Transaction
+    open suspend fun deleteCustomBoardWithTags(id: String): Boolean {
+        val board = boardById(id) ?: return false
+        if (board.boardKind != "CUSTOM") return false
+        deleteTypeCqQuestionBoardTags(board.code)
+        deleteTypeCqStimulusBoardTags(board.code)
+        deleteChapterCqQuestionBoardTags(board.code)
+        deleteChapterCqStimulusBoardTags(board.code)
+        return deleteCustomBoardRow(id) == 1
+    }
+
     @Query("UPDATE board_catalog SET is_archived = :archived, updated_at = :now WHERE board_id = :id")
     abstract suspend fun setBoardArchived(id: String, archived: Long, now: Long): Int
 

@@ -719,7 +719,7 @@ class TypeCqQuestionRepositoryImpl(
         val name = BoardRules.cleanName(rawName) ?: return AddBoardResult.BadName
         return try {
             val existing = dao.boardsOnce()
-            if (existing.any { it.code == code }) return AddBoardResult.CodeExists
+            if (existing.any { it.code.equals(code, ignoreCase = true) }) return AddBoardResult.CodeExists
             if (existing.any { it.displayName.trim().lowercase() == name.lowercase() }) return AddBoardResult.NameExists
             writeCustomBoard(code, name)
         } catch (e: CancellationException) {

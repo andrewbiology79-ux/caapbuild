@@ -59,9 +59,9 @@ data class QuestionBoardsUpdate(val questionId: String, val label: CqLabel, val 
 
 sealed interface AddBoardResult {
     data class Added(val board: BoardItem) : AddBoardResult
-    /** The code is empty, longer than [BoardRules.MAX_CODE_LENGTH], or has a character other than A-Z, 0-9 and "_". */
+    /** The code is empty. */
     data object BadCode : AddBoardResult
-    /** The name is empty or longer than [BoardRules.MAX_NAME_LENGTH]. */
+    /** The name is empty. */
     data object BadName : AddBoardResult
     data object CodeExists : AddBoardResult
     data object NameExists : AddBoardResult
@@ -72,11 +72,8 @@ sealed interface AddBoardResult {
 object BoardRules {
     const val MIN_YEAR = 1900
     const val MAX_YEAR = 2200
-    const val MAX_CODE_LENGTH = 20
-    const val MAX_NAME_LENGTH = 100
     const val MAX_TAGS_PER_BLOCK = 30
 
-    private val CODE_PATTERN = Regex("[A-Z0-9_]+")
     private val SPACES = Regex("\\s+")
 
     fun isValidYear(year: Int): Boolean = year in MIN_YEAR..MAX_YEAR
@@ -118,42 +115,17 @@ object BoardRules {
 
     fun allValid(b: BoardsInput): Boolean = isValid(b.stimulus) && b.byLabel.values.all { isValid(it) }
 
-    /** Upper-case code of a custom board, or null when it is not usable. */
-    fun cleanCode(raw: String): String? {
-        val code = raw.trim().uppercase()
-        if (code.isEmpty() || code.length > MAX_CODE_LENGTH || !CODE_PATTERN.matches(code)) return null
-        return code
-    }
+    /** Code of a custom board: any text, cleaned like a name (case is kept). Null when empty. */
+    fun cleanCode(raw: String): String? = cleanName(raw)
 
-    /** Name of a custom board (NFC, ends trimmed, inner runs of spaces made one), or null when empty or too long. */
-    fun cleanName(raw: String): String? {
-        val name = BanglaText.normalize(raw).trim().replace(SPACES, " ")
-        if (name.isEmpty() || name.length > MAX_NAME_LENGTH) return null
-        return name
-    }
+    /** Name of a custom board (NFC, ends trimmed, inner runs of spaces made one), or null when empty. No length or character limit. */
+    fun cleanName(raw: String): String? = BanglaText.normalize(raw).trim().replace(SPACES, " ").ifEmpty { null }
 
-    /**
-     * Plan 2026-11-29 part 13.2: the name of a board made from now on, which is also its code (the card chip shows the code, and a
-     * college's initials are not readable). Same cleaning as [cleanName]; in addition only letters (Bengali or English), digits,
-     * spaces and ( ) . , - _ are allowed (the comma separates a college from its place). Case is NOT changed. Null when empty, longer than [MAX_NAME_LENGTH] or with another character.
-     * The 11 built-in codes (DHA ...) and boards made before this rule (short codes) are not touched by it.
-     */
-    fun customBoardName(raw: String): String? {
-        val name = cleanName(raw) ?: return null
-        return if (name.all { isAllowedNameChar(it) }) name else null
-    }
+    /** The name of a board made from its name only (import), which is also its code. Same rule as [cleanName]. */
+    fun customBoardName(raw: String): String? = cleanName(raw)
 
-    /** The code of a board made from the name [raw] (plan 13.2): the cleaned name itself, or null when the name is not usable. */
+    /** The code of a board made from the name [raw]: the cleaned name itself, or null when the name is empty. */
     fun customBoardCode(raw: String): String? = customBoardName(raw)
-
-    private fun isAllowedNameChar(c: Char): Boolean {
-        if (c == ' ' || c == '(' || c == ')' || c == '.' || c == '-' || c == '_' || c == ',') return true
-        if (c == '\u200C' || c == '\u200D') return true // zero-width (non-)joiner, used inside Bengali words
-        if (c.isLetterOrDigit()) return true
-        val type = Character.getType(c)
-        // Bengali vowel signs and the hasanta are combining marks, not letters.
-        return type == Character.NON_SPACING_MARK.toInt() || type == Character.COMBINING_SPACING_MARK.toInt()
-    }
 
     private const val BOARD_WORD = "বোর্ড"
     private const val BOARD_ABBREVIATION = "বো."

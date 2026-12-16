@@ -22,20 +22,25 @@ class BoardNameRulesTest {
         assertEquals("সরকারি হোসেন শহীদ সোহরাওয়ার্দী কলেজ, মাগুরা", BoardRules.customBoardName("সরকারি হোসেন শহীদ সোহরাওয়ার্দী কলেজ, মাগুরা")) // comma: college, place
     }
 
-    @Test fun otherCharactersEmptyAndTooLongNamesAreRefused() {
-        assertNull(BoardRules.customBoardName("ঢাকা/১"))
-        assertNull(BoardRules.customBoardName("ঢাকা;১"))
-        assertNull(BoardRules.customBoardName("ঢাকা 😀"))
-        assertNull(BoardRules.customBoardName("   "))
-        assertNull(BoardRules.customBoardName(""))
-        assertNull(BoardRules.customBoardName("ক".repeat(BoardRules.MAX_NAME_LENGTH + 1)))
-        assertEquals("ক".repeat(BoardRules.MAX_NAME_LENGTH), BoardRules.customBoardName("ক".repeat(BoardRules.MAX_NAME_LENGTH)))
+    @Test fun anyCharacterAndAnyLengthAreAccepted() {
+        listOf("ঢাকা/১", "ঢাকা;১", "ঢাকা 😀", "ক".repeat(500)).forEach {
+            assertEquals(it, BoardRules.customBoardName(it))
+            assertEquals(it, BoardRules.customBoardCode(it))
+        }
     }
 
-    @Test fun theOlderShortCodeRuleIsUnchangedAndTheBuiltInCodesStillPassIt() {
-        assertEquals("DHA", BoardRules.cleanCode(" dha "))
-        assertNull(BoardRules.cleanCode("ঢাকা"))
-        assertNull(BoardRules.cleanCode(""))
+    @Test fun anEmptyCodeOrNameIsRefused() {
+        listOf("", "   ").forEach {
+            assertNull(BoardRules.cleanCode(it))
+            assertNull(BoardRules.cleanName(it))
+            assertNull(BoardRules.customBoardName(it))
+        }
+    }
+
+    @Test fun theCodeMayBeBengaliOrLongAndMayEqualTheName() {
+        assertEquals("ঢাকা", BoardRules.cleanCode(" ঢাকা "))
+        assertEquals("a".repeat(200), BoardRules.cleanCode("a".repeat(200)))
+        assertEquals(BoardRules.cleanName("নটর ডেম কলেজ"), BoardRules.cleanCode("নটর ডেম কলেজ"))
         assertTrue(SeedData.builtinBoards.all { BoardRules.cleanCode(it.code) == it.code })
         assertEquals(11, SeedData.builtinBoards.size)
     }

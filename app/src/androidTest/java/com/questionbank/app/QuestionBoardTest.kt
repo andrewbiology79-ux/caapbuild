@@ -1,5 +1,7 @@
 package com.questionbank.app
 
+import org.junit.Assert.assertFalse
+import com.questionbank.app.domain.repository.BoardEditResult
 import android.content.Context
 import androidx.room.useReaderConnection
 import androidx.room.useWriterConnection
@@ -99,6 +101,35 @@ class QuestionBoardTest {
         assertEquals(11L, count("SELECT COUNT(*) FROM board_catalog"))
     }
 
+    private fun catalog() = com.questionbank.app.data.repository.TypeCqRepositoryImpl(db.typeCqReferenceDao(), db.categoryDataDao(), db.sharedDataDao())
+
+    @Test
+    fun aChangedCodeReachesTheTagsAndAClashIsRefused() = runBlocking {
+        saveOk("উদ্দীপক", BoardsInput(stimulus = listOf(dhaka2019), byLabel = mapOf(CqLabel.KA to listOf(dhaka2020))), CqLabel.KA to "প্রশ্ন")
+        assertEquals(BoardEditResult.CODE_EXISTS, catalog().updateBoard("brd_DHA", "raj", "ঢাকা"))
+        assertEquals(BoardEditResult.EMPTY, catalog().updateBoard("brd_DHA", "  ", "ঢাকা"))
+        assertEquals(BoardEditResult.SAVED, catalog().updateBoard("brd_DHA", "ঢা", "ঢাকা নতুন"))
+        assertEquals(listOf(BoardTag("ঢা", 2019)), newest().stimulusBoards)
+        assertEquals(listOf(BoardTag("ঢা", 2020)), newest().subQuestions[0].boards)
+        // The seed runs again on open and must not bring the old code back as a second board.
+        db.useWriterConnection { c -> com.questionbank.app.data.local.SeedData.boardStatements.forEach { c.exec(it) } }
+        assertEquals(11L, count("SELECT COUNT(*) FROM board_catalog"))
+        assertEquals(0L, count("SELECT COUNT(*) FROM board_catalog WHERE code = 'DHA'"))
+    }
+
+    @Test
+    fun deletingACustomBoardRemovesItsTagsButABuiltInStays() = runBlocking {
+        val board = (repo.addCustomBoard("tmp", "অস্থায়ী") as AddBoardResult.Added).board
+        val tag = BoardTag(board.code, 2022)
+        saveOk("উদ্দীপক", BoardsInput(stimulus = listOf(tag), byLabel = mapOf(CqLabel.KA to listOf(tag, dhaka2019))), CqLabel.KA to "প্রশ্ন")
+        val id = catalog().observeBoards().first().first { it.code == "tmp" }.boardId
+        assertFalse(catalog().deleteBoard("brd_DHA"))
+        assertTrue(catalog().deleteBoard(id))
+        assertEquals(0L, count("SELECT COUNT(*) FROM type_cq_stimulus_boards"))
+        assertEquals(1L, count("SELECT COUNT(*) FROM type_cq_question_boards"))
+        assertEquals(11L, count("SELECT COUNT(*) FROM board_catalog"))
+    }
+
     @Test
     fun savedBoardsAreReadBackInTheChosenOrder() = runBlocking {
         val boards = BoardsInput(
@@ -185,24 +216,26 @@ class QuestionBoardTest {
         val added = repo.addCustomBoard("my_board", "  আমার   বোর্ড ")
         assertTrue("expected Added but was $added", added is AddBoardResult.Added)
         val item = (added as AddBoardResult.Added).board
-        assertEquals("MY_BOARD", item.code)
+        assertEquals("my_board", item.code)
         assertEquals("আমার বোর্ড", item.displayName)
         assertTrue(item.isCustom && !item.isArchived)
         val list = repo.observeBoards().first()
         assertEquals(12, list.size)
-        assertEquals("MY_BOARD", list.last().code)
+        assertEquals("my_board", list.last().code)
 
         assertEquals(AddBoardResult.CodeExists, repo.addCustomBoard("MY_BOARD", "অন্য নাম"))
         assertEquals(AddBoardResult.CodeExists, repo.addCustomBoard("dha", "অন্য নাম"))
         assertEquals(AddBoardResult.NameExists, repo.addCustomBoard("X1", " আমার বোর্ড "))
         assertEquals(AddBoardResult.BadCode, repo.addCustomBoard("", "নাম"))
-        assertEquals(AddBoardResult.BadCode, repo.addCustomBoard("ঢাকা২", "নাম"))
         assertEquals(AddBoardResult.BadName, repo.addCustomBoard("X2", "   "))
         assertEquals(12L, count("SELECT COUNT(*) FROM board_catalog"))
 
-        val myBoard2022 = BoardTag("MY_BOARD", 2022)
+        val myBoard2022 = BoardTag("my_board", 2022)
         saveOk("", BoardsInput(byLabel = mapOf(CqLabel.KA to listOf(myBoard2022))), CqLabel.KA to "নিজের বোর্ডের প্রশ্ন")
         assertEquals(listOf(myBoard2022), newest().subQuestions[0].boards)
+
+        // Any text is a code now, and it may equal the name.
+        assertTrue(repo.addCustomBoard("ঢাকা২", "ঢাকা২") is AddBoardResult.Added)
     }
 
     @Test
@@ -218,7 +251,6 @@ class QuestionBoardTest {
         assertEquals(AddBoardResult.NameExists, repo.addBoardByName("নটর ডেম কলেজ বোর্ড")) // the word বোর্ড is ignored
         assertEquals(AddBoardResult.NameExists, repo.addBoardByName("ঢাকা বোর্ড")) // a built-in name
         assertEquals(AddBoardResult.CodeExists, repo.addBoardByName("dha")) // a built-in code, any case
-        assertEquals(AddBoardResult.BadName, repo.addBoardByName("ঢাকা/১"))
         assertEquals(AddBoardResult.BadName, repo.addBoardByName("   "))
         assertEquals(12L, count("SELECT COUNT(*) FROM board_catalog"))
         assertEquals(11L, count("SELECT COUNT(*) FROM board_catalog WHERE board_kind = 'BUILTIN'"))
@@ -226,6 +258,8 @@ class QuestionBoardTest {
         val tag = BoardTag("নটর ডেম কলেজ", 2022)
         saveOk("", BoardsInput(byLabel = mapOf(CqLabel.KA to listOf(tag))), CqLabel.KA to "কলেজের প্রশ্ন")
         assertEquals(listOf(tag), newest().subQuestions[0].boards)
+
+        assertTrue(repo.addBoardByName("ঢাকা/১") is AddBoardResult.Added)
     }
 
     @Test

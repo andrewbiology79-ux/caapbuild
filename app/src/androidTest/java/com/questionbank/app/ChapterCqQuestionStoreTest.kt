@@ -137,6 +137,26 @@ class ChapterCqQuestionStoreTest {
         assertEquals(4, store.observeQuestionTypes().first().size)
     }
 
+    @Test fun boardEditAndDeleteReachTheChapterTagTables() = runBlocking {
+        val dao = db.chapterCqDataDao()
+        val catalog = com.questionbank.app.data.repository.TypeCqRepositoryImpl(db.typeCqReferenceDao(), db.categoryDataDao(), db.sharedDataDao())
+        db.sharedDataDao().insertBoard(BoardCatalogEntity("board-edit", "ZQBEDIT01", "সম্পাদনা বোর্ড", "CUSTOM", 0, 0, 1, 1))
+        dao.insertStimulus(ChapterCqStimuliEntity("stim-edit", "cc1", "উদ্দীপক", null, "", 1, 1))
+        assertTrue(repository.saveQuestion(question("q-edit", "cc1", "stim-edit", "ক", 1)))
+        dao.insertStimulusBoard(ChapterCqStimulusBoardsEntity("sb-edit", "stim-edit", "ZQBEDIT01", 2024, 0))
+        db.useWriterConnection { it.exec("INSERT INTO chapter_cq_question_boards(id, question_id, board_code, year, sort_order) VALUES('qb-edit','q-edit','ZQBEDIT01',2023,0)") }
+
+        assertEquals(com.questionbank.app.domain.repository.BoardEditResult.SAVED, catalog.updateBoard("board-edit", "নতুন কোড", "সম্পাদনা বোর্ড"))
+        val group = store.observeGroups("cc1").first().single()
+        assertEquals(listOf(BoardTag("নতুন কোড", 2024)), group.stimulusBoards)
+        assertEquals(listOf(BoardTag("নতুন কোড", 2023)), group.subQuestions.single().boards)
+
+        assertTrue(catalog.deleteBoard("board-edit"))
+        val after = store.observeGroups("cc1").first().single()
+        assertTrue(after.stimulusBoards.isEmpty())
+        assertTrue(after.subQuestions.single().boards.isEmpty())
+    }
+
     @Test fun legacyDuplicatePreservesStimulusBoardsAndCategories() = runBlocking {
         val dao = db.chapterCqDataDao()
         db.sharedDataDao().insertBoard(BoardCatalogEntity("board-clone", "ZQBCLONE01", "কপি বোর্ড", "CUSTOM", 0, 0, 1, 1))
@@ -655,7 +675,7 @@ class ChapterCqQuestionStoreTest {
     }
 
     @Test fun boardAdditionReportsValidationAndDuplicateResults() = runBlocking {
-        assertEquals(AddBoardResult.BadCode, store.addCustomBoard("bad code", "লোকাল বোর্ড"))
+        assertEquals(AddBoardResult.BadCode, store.addCustomBoard("   ", "লোকাল বোর্ড"))
         assertEquals(AddBoardResult.BadName, store.addCustomBoard("V3CUSTOM", "   "))
         assertTrue(store.addCustomBoard("V3CUSTOM", "লোকাল বোর্ড") is AddBoardResult.Added)
         assertEquals(AddBoardResult.CodeExists, store.addCustomBoard("V3CUSTOM", "অন্য বোর্ড"))

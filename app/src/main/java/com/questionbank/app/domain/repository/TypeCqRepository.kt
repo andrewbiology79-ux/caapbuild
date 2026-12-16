@@ -11,6 +11,8 @@ import com.questionbank.app.data.local.entity.TypeCqQuestionTypesEntity
 import com.questionbank.app.data.local.entity.BoardCatalogEntity
 import kotlinx.coroutines.flow.Flow
 
+enum class BoardEditResult { SAVED, EMPTY, CODE_EXISTS, NAME_EXISTS, FAILED }
+
 interface TypeCqRepository {
     fun observeQuestionTypes(): Flow<List<TypeCqQuestionTypesEntity>>
     fun observeAllQuestionTypes(): Flow<List<TypeCqQuestionTypesEntity>>
@@ -21,6 +23,10 @@ interface TypeCqRepository {
     suspend fun addBoard(code: String, label: String): Boolean
     suspend fun renameBoard(id: String, label: String): Boolean
     suspend fun setBoardArchived(id: String, archived: Boolean): Boolean
+    /** Changes code and name of any board, built-in too; the tags follow the code. */
+    suspend fun updateBoard(id: String, code: String, name: String): BoardEditResult
+    /** Deletes a custom board and its tags on every card. */
+    suspend fun deleteBoard(id: String): Boolean
     fun observeStimuli(topicId: String): Flow<List<TypeCqStimuliEntity>>
     fun observeQuestions(topicId: String): Flow<List<TypeCqQuestionsEntity>>
     fun observeCategories(): Flow<List<TypeCqQuestionCategoriesEntity>>

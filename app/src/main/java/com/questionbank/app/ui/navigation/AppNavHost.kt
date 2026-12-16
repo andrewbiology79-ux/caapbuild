@@ -70,6 +70,7 @@ import com.questionbank.app.ui.hierarchy.HierarchyListViewModel
 import com.questionbank.app.ui.hierarchy.ReferenceHomeScreen
 import com.questionbank.app.ui.hierarchy.ReferenceCatalogScreen
 import com.questionbank.app.ui.hierarchy.ReferenceRow
+import com.questionbank.app.domain.repository.BoardEditResult
 import com.questionbank.app.ui.profile.ProfileScreen
 import com.questionbank.app.ui.profile.PaperCategoryManagementScreen
 import com.questionbank.app.ui.settings.SettingsScreen
@@ -439,11 +440,21 @@ fun AppNavHost() {
                 }
 
                 composable(Routes.BOARDS) {
-                    val flow = remember { container.typeCqData.observeBoards().map { list -> list.map { ReferenceRow(it.boardId, it.displayName, it.code, it.isArchived != 0L) } } }
+                    val flow = remember { container.typeCqData.observeBoards().map { list -> list.map { ReferenceRow(it.boardId, it.displayName, it.code, it.isArchived != 0L, builtIn = it.boardKind == "BUILTIN") } } }
                     ReferenceCatalogScreen("Board ও Year", flow, true,
                         onAdd = { code, label -> container.typeCqData.addBoard(code, label) },
                         onRename = { id, label -> container.typeCqData.renameBoard(id, label) },
                         onArchive = { id, archived -> container.typeCqData.setBoardArchived(id, archived) },
+                        onEditCodeAndName = { id, code, name ->
+                            when (container.typeCqData.updateBoard(id, code, name)) {
+                                BoardEditResult.SAVED -> null
+                                BoardEditResult.EMPTY -> "কোড ও নাম দুটোই লিখুন।"
+                                BoardEditResult.CODE_EXISTS -> "এই কোডের বোর্ড আগে থেকেই আছে।"
+                                BoardEditResult.NAME_EXISTS -> "এই নামে বোর্ড আগে থেকেই আছে।"
+                                BoardEditResult.FAILED -> "সম্পাদনা করা যায়নি; আবার চেষ্টা করুন।"
+                            }
+                        },
+                        onDelete = { id -> container.typeCqData.deleteBoard(id) },
                         onBack = { navController.popBackStack() })
                 }
 
