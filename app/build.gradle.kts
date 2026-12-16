@@ -13,8 +13,8 @@ android {
         applicationId = "com.questionbank.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 195
-        versionName = "0.2.190-card-counts"
+        versionCode = 196
+        versionName = "0.2.191-darker-background"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
