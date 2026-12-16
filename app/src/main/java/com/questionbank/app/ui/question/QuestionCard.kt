@@ -405,9 +405,16 @@ private fun StimulusCategoryDropdown(
         AlertDialog(
             onDismissRequest = { newName = null },
             title = { Text("নতুন ক্যাটাগরি") },
-            text = { androidx.compose.material3.OutlinedTextField(value = typed, onValueChange = { newName = it }, singleLine = true) },
+            text = {
+                Column {
+                    androidx.compose.material3.OutlinedTextField(value = typed, onValueChange = { newName = it }, singleLine = true)
+                    if (categories.any { it.name.trim().equals(typed.trim(), ignoreCase = true) }) {
+                        Text("এই নামে ক্যাটাগরি আগে থেকেই আছে, সেভ হবে না।", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                    }
+                }
+            },
             confirmButton = {
-                TextButton(enabled = typed.isNotBlank(), onClick = { newName = null; addCategory?.invoke(typed) }) { Text("তৈরি করুন") }
+                TextButton(enabled = typed.isNotBlank() && categories.none { it.name.trim().equals(typed.trim(), ignoreCase = true) }, onClick = { newName = null; addCategory?.invoke(typed) }) { Text("তৈরি করুন") }
             },
             dismissButton = { TextButton(onClick = { newName = null }) { Text("বাতিল") } },
         )
