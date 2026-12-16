@@ -13,7 +13,7 @@ abstract class TypeCqTopicDao {
 
     @Query(
         "SELECT t.topic_id AS id, t.name AS name, 0 AS child_count, " +
-            "(SELECT COUNT(*) FROM type_cq_questions q WHERE q.topic_id = t.topic_id) AS question_count " +
+            "(SELECT COUNT(DISTINCT COALESCE(q.stimulus_id, q.question_id)) FROM type_cq_questions q WHERE q.topic_id = t.topic_id) AS question_count " +
             "FROM type_cq_topics t WHERE t.chapter_id = :chapterId ORDER BY t.sort_order, t.name, t.topic_id"
     )
     abstract fun observeRows(chapterId: String): Flow<List<HierarchyRowDb>>
@@ -51,7 +51,7 @@ abstract class TypeCqTopicDao {
     @Query("UPDATE type_cq_topics SET name = :name, updated_at = :now WHERE topic_id = :topicId")
     abstract suspend fun rename(topicId: String, name: String, now: Long): Int
 
-    @Query("SELECT COUNT(*) FROM type_cq_questions WHERE topic_id = :topicId")
+    @Query("SELECT COUNT(DISTINCT COALESCE(stimulus_id, question_id)) FROM type_cq_questions WHERE topic_id = :topicId")
     abstract suspend fun countQuestions(topicId: String): Int
 
     @Query("DELETE FROM type_cq_topics WHERE topic_id = :topicId")

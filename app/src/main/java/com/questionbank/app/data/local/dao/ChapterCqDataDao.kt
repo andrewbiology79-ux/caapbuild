@@ -99,7 +99,7 @@ abstract class ChapterCqDataDao {
 
     @Query("SELECT s.subject_id AS id, s.name AS name, " +
         "(SELECT COUNT(*) FROM chapter_cq_chapters c WHERE c.subject_id = s.subject_id) AS child_count, " +
-        "(SELECT COUNT(*) FROM chapter_cq_questions q JOIN chapter_cq_chapters c ON c.chapter_id=q.chapter_id " +
+        "(SELECT COUNT(DISTINCT COALESCE(q.stimulus_id, q.question_id)) FROM chapter_cq_questions q JOIN chapter_cq_chapters c ON c.chapter_id=q.chapter_id " +
         "WHERE c.subject_id=s.subject_id) AS question_count " +
         "FROM chapter_cq_subjects s ORDER BY s.sort_order, s.name, s.subject_id")
     abstract fun observeSubjectRows(): Flow<List<HierarchyRowDb>>
@@ -108,7 +108,7 @@ abstract class ChapterCqDataDao {
     abstract fun observeChapters(subjectId: String): Flow<List<ChapterCqChaptersEntity>>
 
     @Query("SELECT c.chapter_id AS id, c.name AS name, 0 AS child_count, " +
-        "(SELECT COUNT(*) FROM chapter_cq_questions q WHERE q.chapter_id=c.chapter_id) AS question_count " +
+        "(SELECT COUNT(DISTINCT COALESCE(q.stimulus_id, q.question_id)) FROM chapter_cq_questions q WHERE q.chapter_id=c.chapter_id) AS question_count " +
         "FROM chapter_cq_chapters c WHERE c.subject_id=:subjectId " +
         "ORDER BY c.sort_order, c.name, c.chapter_id")
     abstract fun observeChapterRows(subjectId: String): Flow<List<HierarchyRowDb>>
@@ -501,10 +501,10 @@ abstract class ChapterCqDataDao {
     @Query("SELECT COUNT(*) FROM chapter_cq_chapters WHERE subject_id = :subjectId")
     abstract suspend fun countChaptersForSubject(subjectId: String): Int
 
-    @Query("SELECT COUNT(*) FROM chapter_cq_questions q JOIN chapter_cq_chapters c ON c.chapter_id=q.chapter_id WHERE c.subject_id=:subjectId")
+    @Query("SELECT COUNT(DISTINCT COALESCE(q.stimulus_id, q.question_id)) FROM chapter_cq_questions q JOIN chapter_cq_chapters c ON c.chapter_id=q.chapter_id WHERE c.subject_id=:subjectId")
     abstract suspend fun countQuestionsForSubject(subjectId: String): Int
 
-    @Query("SELECT COUNT(*) FROM chapter_cq_questions WHERE chapter_id=:chapterId")
+    @Query("SELECT COUNT(DISTINCT COALESCE(stimulus_id, question_id)) FROM chapter_cq_questions WHERE chapter_id=:chapterId")
     abstract suspend fun countQuestionsForChapter(chapterId: String): Int
 
     @Query("SELECT name FROM chapter_cq_subjects ORDER BY name, subject_id")
@@ -545,6 +545,9 @@ abstract class ChapterCqDataDao {
 
     @Query("SELECT chapter_id FROM chapter_cq_chapters WHERE subject_id IN (:ids) ORDER BY chapter_id")
     abstract suspend fun chapterIdsInSubjects(ids: List<String>): List<String>
+
+    @Query("SELECT COUNT(DISTINCT COALESCE(stimulus_id, question_id)) FROM chapter_cq_questions WHERE chapter_id IN (SELECT chapter_id FROM chapter_cq_chapters WHERE subject_id IN (:ids))")
+    abstract suspend fun countCardsInSubjects(ids: List<String>): Int
 
     @Query("SELECT COUNT(*) FROM chapter_cq_questions WHERE chapter_id IN (SELECT chapter_id FROM chapter_cq_chapters WHERE subject_id IN (:ids))")
     abstract suspend fun countQuestionsInSubjects(ids: List<String>): Int
@@ -746,7 +749,7 @@ abstract class ChapterCqDataDao {
         for (chunk in ids.distinct().chunked(100)) {
             subjects += countSubjectsIn(chunk)
             chapters += countChaptersInSubjects(chunk)
-            questions += countQuestionsInSubjects(chunk)
+            questions += countCardsInSubjects(chunk)
         }
         return DeleteCounts(subjects, chapters, 0, questions)
     }
@@ -773,6 +776,7 @@ abstract class ChapterCqDataDao {
             check(subjects == chunk.size) { "Chapter_CQ subject chunk changed during cascade delete" }
             val chapters = countChaptersInSubjects(chunk)
             val questions = countQuestionsInSubjects(chunk)
+            val cards = countCardsInSubjects(chunk)
             deletedChapterIds += chapterIdsInSubjects(chunk)
             images += imageIdsInSubjects(chunk)
             deleteDraftsInSubjects(chunk)
@@ -785,7 +789,7 @@ abstract class ChapterCqDataDao {
             check(countSubjectsIn(chunk) == 0) { "Chapter_CQ subject cascade read-back failed" }
             subjectCount += subjects
             chapterCount += chapters
-            questionCount += questions
+            questionCount += cards
         }
         return ChapterCqCascadeDeleted(DeleteCounts(subjectCount, chapterCount, 0, questionCount), images.toList(), deletedChapterIds.toList())
     }

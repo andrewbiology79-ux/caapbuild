@@ -13,8 +13,8 @@ android {
         applicationId = "com.questionbank.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 193
-        versionName = "0.2.188-folder-plus-icon"
+        versionCode = 195
+        versionName = "0.2.190-card-counts"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

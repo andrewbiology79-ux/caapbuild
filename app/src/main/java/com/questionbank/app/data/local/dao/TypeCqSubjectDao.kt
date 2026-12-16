@@ -33,7 +33,7 @@ abstract class TypeCqSubjectDao {
     @Query(
         "SELECT s.subject_id AS id, s.name AS name, " +
             "(SELECT COUNT(*) FROM type_cq_chapters c WHERE c.subject_id = s.subject_id) AS child_count, " +
-            "(SELECT COUNT(*) FROM type_cq_questions q " +
+            "(SELECT COUNT(DISTINCT COALESCE(q.stimulus_id, q.question_id)) FROM type_cq_questions q " +
             "JOIN type_cq_topics t ON t.topic_id = q.topic_id " +
             "JOIN type_cq_chapters c ON c.chapter_id = t.chapter_id " +
             "WHERE c.subject_id = s.subject_id) AS question_count " +
@@ -64,7 +64,7 @@ abstract class TypeCqSubjectDao {
     abstract suspend fun countChapters(subjectId: String): Int
 
     @Query(
-        "SELECT COUNT(*) FROM type_cq_questions q " +
+        "SELECT COUNT(DISTINCT COALESCE(q.stimulus_id, q.question_id)) FROM type_cq_questions q " +
             "JOIN type_cq_topics t ON t.topic_id = q.topic_id " +
             "JOIN type_cq_chapters c ON c.chapter_id = t.chapter_id WHERE c.subject_id = :subjectId"
     )
@@ -150,6 +150,10 @@ abstract class TypeCqSubjectDao {
     @Query("SELECT COUNT(*) FROM type_cq_topics WHERE chapter_id IN (SELECT chapter_id FROM type_cq_chapters WHERE subject_id IN (:ids))")
     abstract suspend fun countTopicsIn(ids: List<String>): Int
 
+    /** Question cards (a stimulus with its blocks is one), for what the person is told. */
+    @Query("SELECT COUNT(DISTINCT COALESCE(stimulus_id, question_id)) FROM type_cq_questions WHERE topic_id IN ($TOPICS_OF_SUBJECTS)")
+    abstract suspend fun countCardsIn(ids: List<String>): Int
+
     @Query("SELECT COUNT(*) FROM type_cq_questions WHERE topic_id IN ($TOPICS_OF_SUBJECTS)")
     abstract suspend fun countQuestionsIn(ids: List<String>): Int
 
@@ -223,7 +227,7 @@ abstract class TypeCqSubjectDao {
             subjects += countExisting(chunk)
             chapters += countChaptersIn(chunk)
             topics += countTopicsIn(chunk)
-            questions += countQuestionsIn(chunk)
+            questions += countCardsIn(chunk)
         }
         return DeleteCounts(subjects, chapters, topics, questions)
     }
@@ -246,6 +250,7 @@ abstract class TypeCqSubjectDao {
             val chapterCount = countChaptersIn(chunk)
             val topicCount = countTopicsIn(chunk)
             val questionCount = countQuestionsIn(chunk)
+            val cardCount = countCardsIn(chunk)
             images += imageIdsIn(chunk)
             deleteDraftsIn(chunk)
             deleteSolutionPartsIn(chunk)
@@ -260,7 +265,7 @@ abstract class TypeCqSubjectDao {
             subjects += existing
             chapters += chapterCount
             topics += topicCount
-            questions += questionCount
+            questions += cardCount
         }
         return CascadeDeleted(DeleteCounts(subjects, chapters, topics, questions), images.toList())
     }

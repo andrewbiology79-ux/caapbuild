@@ -126,10 +126,10 @@ class ChapterCqSubjectCascadeTest {
         exec("INSERT INTO type_cq_chapters(chapter_id, subject_id, name, sort_order, created_at, updated_at) VALUES('tch', 'tsub', 'Type অধ্যায়', 0, 1, 1)")
         assertEquals(4L, count("SELECT COUNT(*) FROM chapter_cq_question_fts"))
 
-        assertEquals(DeleteCounts(1, 1, 0, 3), repository.countSubjectContents(listOf("subA")))
+        assertEquals(DeleteCounts(1, 1, 0, 2), repository.countSubjectContents(listOf("subA")))
         val result = repository.deleteSubjectsWithContents(listOf("subA"))
 
-        assertEquals(CascadeDeleteResult.Done(DeleteCounts(1, 1, 0, 3), 0), result)
+        assertEquals(CascadeDeleteResult.Done(DeleteCounts(1, 1, 0, 2), 0), result)
         // subject A is gone at every level
         assertEquals(0L, count("SELECT COUNT(*) FROM chapter_cq_subjects WHERE subject_id='subA'"))
         assertEquals(0L, count("SELECT COUNT(*) FROM chapter_cq_chapters WHERE chapter_id='chA'"))

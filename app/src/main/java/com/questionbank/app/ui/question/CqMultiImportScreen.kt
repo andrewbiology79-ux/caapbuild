@@ -1,5 +1,6 @@
 package com.questionbank.app.ui.question
 
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.StrokeCap
@@ -117,7 +118,13 @@ fun CqMultiImportScreen(
                 }
             }
         },
-        bottomBar = { if (hasAccess && pageState is MultiPageState.Ready) MultiAddBar(pageState, onAdd = viewModel::addAll) },
+        // The bar is only the progress of a running save; the button floats over the cards.
+        bottomBar = { if (hasAccess && pageState is MultiPageState.Ready && saving) MultiProgressBar(pageState) },
+        floatingActionButton = {
+            if (hasAccess && pageState is MultiPageState.Ready && !saving && pageState.addable > 0) {
+                ExtendedFloatingActionButton(onClick = viewModel::addAll) { Text("+${pageState.addable.toBengali()} প্রশ্ন") }
+            }
+        },
     ) { innerPadding ->
         Column(Modifier.fillMaxSize().padding(innerPadding)) {
             if (hasAccess) {
@@ -269,7 +276,7 @@ private fun MultiReadyBody(
     }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 88.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item(key = "summary") { MultiSummaryBlock(state, onDismissResult) }
@@ -462,10 +469,9 @@ private fun MultiPreviewItemBlock(
     }
 }
 
-/** The bottom bar: the one button that writes the questions (each to its own topic). Grey when nothing can be added or while a run goes. */
+/** The bottom bar while the questions are being written (each to its own topic). */
 @Composable
-private fun MultiAddBar(state: MultiPageState.Ready, onAdd: () -> Unit) {
-    val addable = state.addable
+private fun MultiProgressBar(state: MultiPageState.Ready) {
     val progress = state.saving
     Surface(tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -476,10 +482,6 @@ private fun MultiAddBar(state: MultiPageState.Ready, onAdd: () -> Unit) {
                     progress = { if (total == 0) 0f else done.toFloat() / total },
                     modifier = Modifier.fillMaxWidth(),
                 )
-            } else {
-                Button(onClick = onAdd, enabled = addable > 0, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (addable > 0) "+${addable.toBengali()} প্রশ্ন" else "যুক্ত করার মতো প্রশ্ন নেই")
-                }
             }
         }
     }

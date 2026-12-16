@@ -6,7 +6,7 @@ data class HierarchyItem(val id: String, val name: String)
 /**
  * One list row with its counts (plan 39.3, UI-02).
  * [childCount]: chapters of a subject, topics of a chapter, always 0 for a topic.
- * [questionCount]: every question row (sub-question) below this item; this is not the SavedGroup card count used by the Type CQ list.
+ * [questionCount]: the question cards below this item (a stimulus with its blocks is one; a block without a stimulus is one).
  */
 data class HierarchyRow(val id: String, val name: String, val childCount: Int, val questionCount: Int) {
     val isEmpty: Boolean get() = childCount == 0 && questionCount == 0

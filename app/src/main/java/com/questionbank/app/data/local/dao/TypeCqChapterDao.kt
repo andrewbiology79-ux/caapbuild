@@ -17,7 +17,7 @@ abstract class TypeCqChapterDao {
     @Query(
         "SELECT c.chapter_id AS id, c.name AS name, " +
             "(SELECT COUNT(*) FROM type_cq_topics t WHERE t.chapter_id = c.chapter_id) AS child_count, " +
-            "(SELECT COUNT(*) FROM type_cq_questions q JOIN type_cq_topics t ON t.topic_id = q.topic_id " +
+            "(SELECT COUNT(DISTINCT COALESCE(q.stimulus_id, q.question_id)) FROM type_cq_questions q JOIN type_cq_topics t ON t.topic_id = q.topic_id " +
             "WHERE t.chapter_id = c.chapter_id) AS question_count " +
             "FROM type_cq_chapters c WHERE c.subject_id = :subjectId ORDER BY c.sort_order, c.name, c.chapter_id"
     )
@@ -55,7 +55,7 @@ abstract class TypeCqChapterDao {
     abstract suspend fun countTopics(chapterId: String): Int
 
     @Query(
-        "SELECT COUNT(*) FROM type_cq_questions q JOIN type_cq_topics t ON t.topic_id = q.topic_id " +
+        "SELECT COUNT(DISTINCT COALESCE(q.stimulus_id, q.question_id)) FROM type_cq_questions q JOIN type_cq_topics t ON t.topic_id = q.topic_id " +
             "WHERE t.chapter_id = :chapterId"
     )
     abstract suspend fun countQuestions(chapterId: String): Int

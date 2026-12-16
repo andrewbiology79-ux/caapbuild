@@ -97,7 +97,7 @@ class TypeCqSubjectCascadeDeleteTest {
         }
     }
 
-    private val sizeOfOne = DeleteCounts(subjects = 1, chapters = 1, topics = 2, questions = 3)
+    private val sizeOfOne = DeleteCounts(subjects = 1, chapters = 1, topics = 2, questions = 2) // cards: the stimulus card and the plain question
 
     @Test
     fun deletesTheSubjectWithEverythingInsideAndLeavesTheOtherSubjectUntouched() = runBlocking {

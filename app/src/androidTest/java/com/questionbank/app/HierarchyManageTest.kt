@@ -82,6 +82,20 @@ class HierarchyManageTest {
     }
 
     @Test
+    fun aStimulusWithItsBlocksCountsAsOneQuestion() = runBlocking {
+        val s = id(repo.addSubject("পদার্থ"))
+        val c = id(repo.addChapter(s, "গতি"))
+        val t = id(repo.addTopic(c, "ত্বরণ"))
+        addQuestion("q1", t); addQuestion("q2", t); addQuestion("q3", t)
+        write { it.exec("INSERT INTO type_cq_stimuli (stimulus_id, topic_id, stimulus_text, reference_text, created_at, updated_at) VALUES ('st1', ?, 'উদ্দীপক', '', 0, 0)", t) }
+        write { it.exec("UPDATE type_cq_questions SET stimulus_id = 'st1' WHERE question_id IN ('q1', 'q2')") }
+
+        assertEquals(2, repo.observeSubjectRows().first().single().questionCount)
+        assertEquals(2, repo.observeChapterRows(s).first().single().questionCount)
+        assertEquals(2, repo.observeTopicRows(c).first().single().questionCount)
+    }
+
+    @Test
     fun renameKeepsTheIdAndPositionAndRejectsDuplicates() = runBlocking {
         val a = id(repo.addSubject("রসায়ন"))
         val b = id(repo.addSubject("গণিত"))
