@@ -152,7 +152,7 @@ class CqMultiImportViewModel(
                     unknownFolders = r.unknownFolders,
                     counts = CqMultiImportPreview.totals(sections),
                     boards = boards,
-                    newBoards = CqMultiImportPreview.newBoards(r.loaded, boards, person.choices),
+                    newBoards = CqMultiImportPreview.newBoards(r.loaded, boards, person.choices, decided),
                     decisions = decided,
                     boardMessage = message,
                     saving = person.saveUi.progress,

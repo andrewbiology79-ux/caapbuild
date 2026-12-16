@@ -188,7 +188,7 @@ class CqImportViewModel(
                     imageFiles = r.images,
                     boards = boards,
                     // A removed or edited question no longer asks for a board decision (its board tags are whatever the person chose).
-                    newBoards = CqImportBoards.newBoards(r.document.questions.filter { it.index !in gone && it.index !in edits && it.index !in added }, boards),
+                    newBoards = CqImportBoards.newBoards(r.document.questions.filter { it.index !in gone && it.index !in edits && it.index !in added }, boards, decided),
                     decisions = decided,
                     boardMessage = message,
                     removed = split.removed.map { RemovedItem(it.draft.source.index, it.displayName) },

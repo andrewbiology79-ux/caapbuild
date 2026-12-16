@@ -77,14 +77,19 @@ object CqMultiImportPreview {
      * The "নতুন বোর্ড" list over every topic at once. A removed, edited or already added question no longer asks for a board decision
      * (same rule as the single-topic page); a board written in several topics is one row, counted over all the questions that write it.
      */
-    fun newBoards(loaded: List<MultiTopicRead.Loaded>, boards: List<BoardItem>, choices: MultiChoices): List<NewBoard> {
+    fun newBoards(
+        loaded: List<MultiTopicRead.Loaded>,
+        boards: List<BoardItem>,
+        choices: MultiChoices,
+        decisions: Map<String, BoardDecision> = emptyMap(),
+    ): List<NewBoard> {
         val questions = loaded.flatMap { read ->
             read.document.questions.filter { q ->
                 val key = MultiQuestionKey(read.topic.id, q.index)
                 key !in choices.removed && key !in choices.edits && key !in choices.added
             }
         }
-        return CqImportBoards.newBoards(questions, boards)
+        return CqImportBoards.newBoards(questions, boards, decisions)
     }
 
     /** The one-line numbers over all topics (the page formats them with [com.questionbank.app.ui.question.importSummaryLine]). */

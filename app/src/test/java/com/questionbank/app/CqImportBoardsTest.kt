@@ -225,4 +225,13 @@ class CqImportBoardsTest {
         val rows = CqImportBoards.newBoards(listOf(q(1, stimulusBoards = listOf("হলিক্রস কলেজ"))), catalog)
         assertEquals(listOf(2022), rows.single().years)
     }
+
+    @Test fun aBoardAddedFromThePageKeepsItsRow() {
+        val after = catalog + board("HCC", "হলিক্রস কলেজ", custom = true)
+        val questions = listOf(q(1, stimulusBoards = listOf("হলিক্রস কলেজ", "DHA")))
+        val key = BoardRules.boardMatchKey("হলিক্রস কলেজ")
+        val rows = CqImportBoards.newBoards(questions, after, mapOf(key to BoardDecision.Added("HCC", listOf(2024))))
+        assertEquals(listOf(key), rows.map { it.key })
+        assertTrue(CqImportBoards.newBoards(questions, after).isEmpty())
+    }
 }

@@ -482,8 +482,11 @@ private fun NewBoardRow(
                 Text("✓ মেলানো হয়েছে: $shown", fontSize = 12.sp)
                 TextButton(onClick = { onUndo(nb.key) }, contentPadding = PaddingValues(0.dp)) { Text("বদলান", fontSize = 12.sp) }
             }
-            // Shown only while the written name does not match the added board by itself (name and code were both changed).
-            is BoardDecision.Added -> Text("✓ যোগ হয়েছে: ${decision.code}", fontSize = 12.sp)
+            is BoardDecision.Added -> {
+                val shown = state.boards.firstOrNull { it.code == decision.code }?.displayName ?: decision.code
+                Text("✓ নতুন যোগ হয়েছে: $shown", fontSize = 12.sp)
+                Text("কোড: ${decision.code} · সাল: ${decision.years.joinToString { it.toBengali() }}", fontSize = 12.sp)
+            }
             BoardDecision.Drop -> {
                 Text("✓ বাদ দেওয়া হয়েছে (প্রশ্ন যুক্ত হবে, এই বোর্ড ট্যাগ ছাড়া)", fontSize = 12.sp)
                 TextButton(onClick = { onUndo(nb.key) }, contentPadding = PaddingValues(0.dp)) { Text("বদলান", fontSize = 12.sp) }

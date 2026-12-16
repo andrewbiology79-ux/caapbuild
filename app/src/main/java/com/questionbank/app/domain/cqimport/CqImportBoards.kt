@@ -91,15 +91,20 @@ object CqImportBoards {
      * The "নতুন বোর্ড" list: every written board that matches nothing (or too much) in [catalog], spellings that share a key joined,
      * in the order they first appear, with the number of questions that write it.
      */
-    fun newBoards(questions: List<ImportQuestion>, catalog: List<BoardItem>): List<NewBoard> {
+    fun newBoards(
+        questions: List<ImportQuestion>,
+        catalog: List<BoardItem>,
+        decisions: Map<String, BoardDecision> = emptyMap(),
+    ): List<NewBoard> {
         class Acc(val name: String, var count: Int, var ambiguous: List<String>, val archived: List<String>)
         val byKey = LinkedHashMap<String, Acc>()
         for (question in questions) {
             val seenInThisQuestion = HashSet<String>()
             for (written in writtenBoards(question)) {
                 val m = match(written, catalog)
-                if (m is BoardMatch.Found) continue
                 val key = BoardRules.boardMatchKey(written)
+                // A board added from this page matches now, but its row stays to say what was done.
+                if (m is BoardMatch.Found && decisions[key] !is BoardDecision.Added) continue
                 if (key.isEmpty()) continue
                 val acc = byKey.getOrPut(key) {
                     Acc(BoardRules.cleanName(written) ?: written.trim(), 0, (m as? BoardMatch.Ambiguous)?.codes.orEmpty(), (m as? BoardMatch.ArchivedOnly)?.codes.orEmpty())
