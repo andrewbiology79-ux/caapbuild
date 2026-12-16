@@ -309,6 +309,12 @@ abstract class TypeCqQuestionDao {
     @Query("DELETE FROM type_cq_question_category_links WHERE question_id = :questionId")
     abstract suspend fun deleteQuestionCategories(questionId: String)
 
+    @Query("UPDATE type_cq_stimuli SET rating = :rating, updated_at = :now WHERE stimulus_id = :id AND topic_id = :owner")
+    abstract suspend fun setStimulusCardRating(owner: String, id: String, rating: Int, now: Long): Int
+
+    @Query("UPDATE type_cq_questions SET rating = :rating, updated_at = :now WHERE question_id = :id AND topic_id = :owner")
+    abstract suspend fun setQuestionCardRating(owner: String, id: String, rating: Int, now: Long): Int
+
     /** Replaces the category links of a stimulus card, or the sole question of a stimulus-less card, atomically. */
     @Transaction
     open suspend fun replaceCardCategories(

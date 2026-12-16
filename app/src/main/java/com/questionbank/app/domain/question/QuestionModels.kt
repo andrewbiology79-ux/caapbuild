@@ -105,6 +105,7 @@ data class DraftText(
     val stimulusBoards: List<BoardTag> = emptyList(),
     val boards: List<List<BoardTag>> = List(4) { emptyList() },
     val referenceText: String = "",
+    val stimulusCategoryIds: List<String> = emptyList(),
     val questionTypeIds: List<String> = CqLabel.entries.map { it.typeId },
     val marks: List<Double> = CqLabel.entries.map { it.marks },
     val solutionTexts: List<List<String>> = List(4) { emptyList() },

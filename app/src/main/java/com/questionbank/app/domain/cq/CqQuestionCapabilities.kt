@@ -27,6 +27,8 @@ interface CqQuestionEditorStore : CqQuestionStore {
 
 /** Category assignment can be enabled independently from question editing. */
 interface CqStimulusCategoryStore : CqQuestionStore {
+    suspend fun setCardRating(containerId: String, stimulusId: String?, singleQuestionId: String?, rating: Int): Boolean = false
+
     suspend fun setStimulusCategories(
         containerId: String,
         stimulusId: String?,

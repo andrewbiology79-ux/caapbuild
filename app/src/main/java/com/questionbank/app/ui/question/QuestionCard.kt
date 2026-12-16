@@ -72,6 +72,12 @@ import com.questionbank.app.ui.format.toBengali
 import com.questionbank.app.ui.theme.LocalDarkTheme
 import com.questionbank.app.ui.theme.QuestionCardPalette
 
+/** Creates a category from the card's dropdown; absent where the dropdown is read only. */
+val LocalAddCardCategory = androidx.compose.runtime.staticCompositionLocalOf<((String) -> Unit)?> { null }
+
+/** Provided by the saved-card list; absent in import previews, so their badge stays read only. */
+val LocalSetCardRating = androidx.compose.runtime.staticCompositionLocalOf<((SavedGroup, Int) -> Unit)?> { null }
+
 /** One visual card represents a complete stimulus/question group. */
 @Composable
 fun QuestionCard(
@@ -92,8 +98,17 @@ fun QuestionCard(
     conceptBadge: ConceptBadge? = null,
     /** Opens the concept window. Null = no concept button on this card (import previews). */
     onConcept: (() -> Unit)? = null,
+    /** Saves a rating picked from the badge. Null = the badge is read only (import previews). */
+    onSetRating: ((Int) -> Unit)? = null,
 ) {
     val dark = LocalDarkTheme.current
+    val shownCategories = categories.ifEmpty { LocalImportCategories.current }
+    val importSet = LocalSetImportCategories.current
+    val saveCategories = onSetStimulusCategories ?: importSet?.let { save ->
+        { ids: List<String>, done: (Boolean) -> Unit -> save(group, ids); done(true) }
+    }
+    val listSetRating = LocalSetCardRating.current
+    val setRating: ((Int) -> Unit)? = onSetRating ?: listSetRating?.let { save -> { value: Int -> save(group, value) } }
     var menuOpen by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var showReference by remember(group.referenceText) { mutableStateOf(false) }
@@ -189,9 +204,9 @@ fun QuestionCard(
                     }
                 }
                 StimulusCategoryDropdown(
-                    categories = categories,
+                    categories = shownCategories,
                     selectedIds = selectedCategoryIds,
-                    enabled = onSetStimulusCategories != null,
+                    enabled = saveCategories != null,
                     // Recheck item 7: a card without a stimulus edits the question's own category, so the hint says so.
                     placeholder = if (group.stimulusId != null) "উদ্দীপক ক্যাটাগরি" else "দাগের ক্যাটাগরি",
                     modifier = Modifier.weight(1f),
@@ -202,7 +217,7 @@ fun QuestionCard(
                             selectedCategoryIds + categoryId
                         }
                         selectedCategoryIds = next
-                        onSetStimulusCategories?.invoke(next) { saved ->
+                        saveCategories?.invoke(next) { saved ->
                             if (saved) {
                                 lastPersistedCategoryIds = next
                             } else if (selectedCategoryIds == next) {
@@ -213,7 +228,20 @@ fun QuestionCard(
                     },
                 )
                 Spacer(Modifier.width(4.dp))
-                TypeCqRatingBadge(QuestionCardRules.rating(group))
+                Box {
+                    var ratingOpen by remember { mutableStateOf(false) }
+                    Box(Modifier.clickable(enabled = setRating != null) { ratingOpen = true }) {
+                        TypeCqRatingBadge(QuestionCardRules.rating(group))
+                    }
+                    DropdownMenu(expanded = ratingOpen, onDismissRequest = { ratingOpen = false }) {
+                        (5 downTo 1).forEach { value ->
+                            DropdownMenuItem(
+                                text = { Text("★".repeat(value) + "  " + value.toBengali()) },
+                                onClick = { ratingOpen = false; setRating?.invoke(value) },
+                            )
+                        }
+                    }
+                }
                 if (onEdit != null || onDelete != null || onCopy != null || onDetail != null || group.stimulusId != null) {
                     Spacer(Modifier.width(5.dp))
                     Box {
@@ -371,6 +399,19 @@ private fun StimulusCategoryDropdown(
 ) {
     val scrollState = rememberScrollState()
     var expanded by remember { mutableStateOf(false) }
+    val addCategory = LocalAddCardCategory.current
+    var newName by remember { mutableStateOf<String?>(null) }
+    newName?.let { typed ->
+        AlertDialog(
+            onDismissRequest = { newName = null },
+            title = { Text("নতুন ক্যাটাগরি") },
+            text = { androidx.compose.material3.OutlinedTextField(value = typed, onValueChange = { newName = it }, singleLine = true) },
+            confirmButton = {
+                TextButton(enabled = typed.isNotBlank(), onClick = { newName = null; addCategory?.invoke(typed) }) { Text("তৈরি করুন") }
+            },
+            dismissButton = { TextButton(onClick = { newName = null }) { Text("বাতিল") } },
+        )
+    }
     val names = selectedIds.mapNotNull { id -> categories.firstOrNull { it.id == id }?.name }
     val label = names.joinToString(", ")
     val visibleOptions = categories.filter { !it.archived || it.id in selectedIds }
@@ -407,6 +448,9 @@ private fun StimulusCategoryDropdown(
                     onClick = {},
                     enabled = false,
                 )
+            }
+            if (addCategory != null) {
+                DropdownMenuItem(text = { Text("+ নতুন ক্যাটাগরি") }, onClick = { expanded = false; newName = "" })
             }
             visibleOptions.forEach { category ->
                 val checked = category.id in selectedIds

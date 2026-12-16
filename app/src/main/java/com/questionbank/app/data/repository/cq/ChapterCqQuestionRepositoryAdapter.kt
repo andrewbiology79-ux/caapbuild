@@ -35,6 +35,9 @@ class ChapterCqQuestionRepositoryAdapter(
 
     override suspend fun loadGroup(topicId: String, groupKey: String): SavedGroup? = store.loadGroup(topicId, groupKey)
 
+    override suspend fun setCardRating(topicId: String, stimulusId: String?, singleQuestionId: String?, rating: Int): Boolean =
+        categoryStore.setCardRating(topicId, stimulusId, singleQuestionId, rating)
+
     override suspend fun setStimulusCategories(topicId: String, stimulusId: String?, singleQuestionId: String?, categoryIds: List<String>): Boolean =
         categoryStore.setStimulusCategories(topicId, stimulusId, singleQuestionId, categoryIds)
 

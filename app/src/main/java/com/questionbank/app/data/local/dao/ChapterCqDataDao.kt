@@ -893,6 +893,12 @@ abstract class ChapterCqDataDao {
     @Query("UPDATE chapter_cq_chapters SET name = :name, updated_at = :now WHERE chapter_id = :chapterId")
     abstract suspend fun renameChapter(chapterId: String, name: String, now: Long): Int
 
+    @Query("UPDATE chapter_cq_stimuli SET rating = :rating, updated_at = :now WHERE stimulus_id = :id AND chapter_id = :owner")
+    abstract suspend fun setStimulusCardRating(owner: String, id: String, rating: Int, now: Long): Int
+
+    @Query("UPDATE chapter_cq_questions SET rating = :rating, updated_at = :now WHERE question_id = :id AND chapter_id = :owner")
+    abstract suspend fun setQuestionCardRating(owner: String, id: String, rating: Int, now: Long): Int
+
     @Query("UPDATE chapter_cq_stimuli SET stimulus_text = :text, reference_text = :reference, rating = :rating, updated_at = :now WHERE stimulus_id = :stimulusId")
     abstract suspend fun updateStimulusContent(stimulusId: String, text: String, reference: String, rating: Long?, now: Long): Int
 

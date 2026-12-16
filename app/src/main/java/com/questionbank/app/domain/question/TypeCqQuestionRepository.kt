@@ -35,6 +35,8 @@ interface TypeCqQuestionRepository {
     suspend fun loadGroup(topicId: String, groupKey: String): SavedGroup?
 
     /** Replaces card categories immediately; for a stimulus-less card it updates the sole question's existing category links. */
+    suspend fun setCardRating(topicId: String, stimulusId: String?, singleQuestionId: String?, rating: Int): Boolean = false
+
     suspend fun setStimulusCategories(
         topicId: String,
         stimulusId: String?,

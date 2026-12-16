@@ -458,6 +458,16 @@ class TypeCqQuestionRepositoryImpl(
         null
     }
 
+    override suspend fun setCardRating(topicId: String, stimulusId: String?, singleQuestionId: String?, rating: Int): Boolean = try {
+        beforeWrite()
+        if (stimulusId != null) dao.setStimulusCardRating(topicId, stimulusId, rating, clock()) == 1
+        else singleQuestionId != null && dao.setQuestionCardRating(topicId, singleQuestionId, rating, clock()) == 1
+    } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
+    }
+
     override suspend fun setStimulusCategories(
         topicId: String,
         stimulusId: String?,

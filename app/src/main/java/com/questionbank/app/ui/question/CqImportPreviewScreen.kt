@@ -143,7 +143,14 @@ fun CqImportPreviewScreen(
                         CircularProgressIndicator(Modifier.align(Alignment.Center))
                     is ImportPageState.Problem -> ProblemBody(s.message, onRetry = viewModel::refresh)
                     is ImportPageState.Choose -> ChooseBody(s.names, onPick = viewModel::choose)
-                    is ImportPageState.Ready -> ReadyBody(
+                    is ImportPageState.Ready -> CompositionLocalProvider(LocalSetCardRating provides { group: com.questionbank.app.domain.question.SavedGroup, value: Int ->
+    importIndexOf(group)?.let { index -> viewModel.draftOf(index)?.let { viewModel.applyEdit(index, it.withCardRating(group, value)) } }
+    Unit
+}, LocalSetImportCategories provides { group: com.questionbank.app.domain.question.SavedGroup, ids: List<String> ->
+    importIndexOf(group)?.let { index -> viewModel.draftOf(index)?.let { viewModel.applyEdit(index, it.withCardCategories(group, ids)) } }
+    Unit
+}) {
+ReadyBody(
                         s, imagePipeline, onOtherFile = viewModel::chooseAgain,
                         onAddBoard = viewModel::addBoard, onMapBoard = viewModel::mapBoard,
                         onDropBoard = viewModel::dropBoard, onUndoBoard = viewModel::undoBoardDecision,
@@ -155,6 +162,7 @@ fun CqImportPreviewScreen(
                         containerLocative = containerLocative,
                         destinationName = destinationName,
                     )
+}
                 }
             }
             }

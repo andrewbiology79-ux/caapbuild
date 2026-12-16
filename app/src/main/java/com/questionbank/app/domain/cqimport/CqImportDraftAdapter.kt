@@ -239,6 +239,7 @@ object CqImportDraftAdapter {
                 label to draft.categoryIdsByLabel?.getOrNull(i).orEmpty()
             }.toMap(),
             stimulusImages = draft.stimulusImages.orEmpty(),
+            stimulusCategoryIds = draft.stimulusCategoryIds,
             solutionPartsByLabel = draft.solutionPartsByLabel?.let { rows ->
                 CqLabel.entries.mapIndexedNotNull { index, label ->
                     label to rows.getOrNull(index).orEmpty()

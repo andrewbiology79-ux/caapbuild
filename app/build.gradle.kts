@@ -13,8 +13,8 @@ android {
         applicationId = "com.questionbank.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 196
-        versionName = "0.2.191-darker-background"
+versionCode = 200
+        versionName = "0.2.195-preview-category"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

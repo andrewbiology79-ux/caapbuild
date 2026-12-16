@@ -635,6 +635,16 @@ class ChapterCqQuestionStoreImpl(
 
     private fun newId(prefix: String): String = "${prefix}_${UUID.randomUUID()}"
 
+    override suspend fun setCardRating(containerId: String, stimulusId: String?, singleQuestionId: String?, rating: Int): Boolean = try {
+        beforeWrite()
+        if (stimulusId != null) dao.setStimulusCardRating(containerId, stimulusId, rating, clock()) == 1
+        else singleQuestionId != null && dao.setQuestionCardRating(containerId, singleQuestionId, rating, clock()) == 1
+    } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
+    }
+
     override suspend fun setStimulusCategories(
         containerId: String,
         stimulusId: String?,

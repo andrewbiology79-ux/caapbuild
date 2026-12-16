@@ -363,6 +363,10 @@ fun QuestionListScreen(
                 val saveCategories: (SavedGroup, List<String>, (Boolean) -> Unit) -> Unit = { group, ids, result ->
                     viewModel.setStimulusCategories(group, ids, result)
                 }
+                androidx.compose.runtime.CompositionLocalProvider(
+                    LocalSetCardRating provides viewModel::setRating,
+                    LocalAddCardCategory provides viewModel::addCategory,
+                ) {
                 if (showSearch) SearchBody(
                     searchState, boardCatalog, neutralCategories, onEdit, onDelete, copyAction,
                     selectedKeys, toggleSelection, visibleGroups, imagePipeline, saveCategories, imageScope,
@@ -374,6 +378,7 @@ fun QuestionListScreen(
                     conceptBadges = conceptBadges, onConcept = onConcept,
                     focusKey = focusKey, onFocusHandled = onFocusHandled,
                 )
+                }
             }
         }
     }

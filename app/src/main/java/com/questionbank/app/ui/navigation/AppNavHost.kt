@@ -560,6 +560,7 @@ fun AppNavHost() {
                                 categoriesFlow = container.typeCqData.observeCategories(),
                                 questionTypesFlow = container.typeCqData.observeQuestionTypes(),
                                 concepts = container.typeCqConcepts,
+                                addCategoryAction = { name, color -> container.typeCqData.addCategory(name, color) },
                             )
                         }
                     )
@@ -629,6 +630,7 @@ fun AppNavHost() {
                             )
                         }
                     )
+com.questionbank.app.ui.question.ImportCategoryScope(container.typeCqData.observeCategories(), { n, c -> container.typeCqData.addCategory(n, c) }) {
                     CqImportPreviewScreen(
                         viewModel = vm,
                         imagePipeline = container.imagePipeline,
@@ -636,6 +638,7 @@ fun AppNavHost() {
                         imageScope = com.questionbank.app.media.ImageScope.TYPE_CQ,
                         onEditQuestion = { index -> navController.navigate(Routes.questionImportEdit(topicId, index)) },
                     )
+}
                 }
 
                 // Step 6 of the plan 2026-11-29: the existing editor, opened on one preview question. It writes nothing to the database;
@@ -716,12 +719,14 @@ fun AppNavHost() {
                             )
                         }
                     )
+com.questionbank.app.ui.question.ImportCategoryScope(container.typeCqData.observeCategories(), { n, c -> container.typeCqData.addCategory(n, c) }) {
                     CqMultiImportScreen(
                         viewModel = vm,
                         imagePipeline = container.imagePipeline,
                         onBack = { navController.popBackStack() },
                         onEditQuestion = { topicId, index -> navController.navigate(Routes.multiImportEdit(chapterId, topicId, index)) },
                     )
+}
                 }
 
                 // The existing editor opened on one question of the multi-topic preview. It writes nothing to the database; "save" hands the
@@ -1004,6 +1009,7 @@ fun AppNavHost() {
                                 profile = CqListProfile.CHAPTER,
                                 clipboard = container.cardClipboard,
                                 concepts = container.chapterCqConcepts,
+                                addCategoryAction = { name, color -> container.categories.addChapterCategory(name, color) },
                             )
                         },
                     )
@@ -1221,6 +1227,7 @@ fun AppNavHost() {
                         }
                     }
                     val chapterName by chapterNameFlow.collectAsState(initial = null)
+com.questionbank.app.ui.question.ImportCategoryScope(container.chapterCqQuestionStore.observeCategories().map(CqLegacyEntityBridge::categories), { n, c -> container.categories.addChapterCategory(n, c) }) {
                     CqImportPreviewScreen(
                         viewModel = vm,
                         imagePipeline = container.imagePipeline,
@@ -1231,6 +1238,7 @@ fun AppNavHost() {
                         containerLocative = "অধ্যায়ে",
                         destinationName = chapterName,
                     )
+}
                 }
 
                 // The editor opened on one preview question. It writes nothing to the database; "save" hands the edited draft back to the import page.

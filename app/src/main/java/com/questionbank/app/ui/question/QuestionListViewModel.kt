@@ -76,6 +76,7 @@ class QuestionListViewModel(
     private val clipboard: CardClipboard? = null,
     /** Concepts of this scope (step C2): only the button colours of the cards are read here. Null = no concept button. */
     private val concepts: ConceptRepository? = null,
+    private val addCategoryAction: suspend (String, String) -> Boolean = { _, _ -> false },
 ) : ViewModel() {
 
     val groups: StateFlow<List<SavedGroup>?> = repository.observeGroups(topicId)
@@ -213,6 +214,26 @@ class QuestionListViewModel(
             val deleted = repository.deleteGroups(topicId, keys)
             if (deleted && profile.keepClipboardInSync) clipboard?.removeGroups(scopeSpec.scopeId, topicId, keys.toSet())
             deleteMessage = if (deleted) "${keys.size} টি সম্পূর্ণ প্রশ্ন কার্ড মুছে ফেলা হয়েছে।" else profile.deleteManyFailed
+        }
+    }
+
+    fun setRating(group: SavedGroup, rating: Int) {
+        viewModelScope.launch {
+            val saved = repository.setCardRating(topicId, group.stimulusId, group.subQuestions.singleOrNull()?.id, rating)
+            if (!saved) deleteMessage = "রেটিং সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।"
+        }
+    }
+
+    fun addCategory(name: String) {
+        viewModelScope.launch {
+            val added = try {
+                addCategoryAction(name.trim(), "")
+            } catch (cancelled: kotlin.coroutines.cancellation.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            }
+            if (!added) deleteMessage = "ক্যাটাগরি তৈরি করা যায়নি। একই নাম আগে থেকে আছে কি না দেখুন।"
         }
     }
 

@@ -140,7 +140,14 @@ fun CqMultiImportScreen(
                         is MultiPageState.Problem -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
                             Text(s.message, color = MaterialTheme.colorScheme.error)
                         }
-                        is MultiPageState.Ready -> MultiReadyBody(
+                        is MultiPageState.Ready -> CompositionLocalProvider(LocalMultiImportRating provides { topicId: String, group: SavedGroup, value: Int ->
+    importIndexOf(group)?.let { index -> viewModel.draftOf(topicId, index)?.let { viewModel.applyEdit(topicId, index, it.withCardRating(group, value)) } }
+    Unit
+}, LocalMultiImportCategories provides { topicId: String, group: SavedGroup, ids: List<String> ->
+    importIndexOf(group)?.let { index -> viewModel.draftOf(topicId, index)?.let { viewModel.applyEdit(topicId, index, it.withCardCategories(group, ids)) } }
+    Unit
+}) {
+MultiReadyBody(
                             s, imagePipeline,
                             onAddBoard = viewModel::addBoard, onMapBoard = viewModel::mapBoard,
                             onDropBoard = viewModel::dropBoard, onUndoBoard = viewModel::undoBoardDecision,
@@ -148,6 +155,7 @@ fun CqMultiImportScreen(
                             onEditQuestion = onEditQuestion, onRevertEdit = viewModel::revertEdit,
                             onDismissResult = viewModel::dismissResult,
                         )
+}
                     }
                 }
             }
@@ -296,7 +304,13 @@ private fun MultiReadyBody(
             items(section.items.size, key = { "q:$topicId:${section.items[it].draft.source.index}" }) { i ->
                 val item = section.items[i]
                 // Every topic has its own pictures: the cards of this topic read them from this topic's folder.
-                CompositionLocalProvider(LocalImportImageFiles provides section.imageFiles) {
+                val rate = LocalMultiImportRating.current
+                val tag = LocalMultiImportCategories.current
+                CompositionLocalProvider(
+                    LocalImportImageFiles provides section.imageFiles,
+                    LocalSetImportCategories provides tag?.let { save -> { group: SavedGroup, ids: List<String> -> save(topicId, group, ids) } },
+                    LocalSetCardRating provides rate?.let { save -> { group: SavedGroup, value: Int -> save(topicId, group, value) } },
+                ) {
                     MultiPreviewItemBlock(
                         item, numbers.getOrElse(i) { 1 }, section, state.boards, imagePipeline,
                         formulaWarnings[MultiQuestionKey(topicId, item.draft.source.index)].orEmpty(),
