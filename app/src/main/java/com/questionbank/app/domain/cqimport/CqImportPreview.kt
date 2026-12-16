@@ -80,6 +80,22 @@ object CqImportPreview {
         )
     }
 
+    /**
+     * Category and rating picks made on the preview card. They are not an edit: the file's errors and its unknown boards stay, so the
+     * "new board" panel keeps asking for them.
+     */
+    fun withPicks(item: PreviewItem, picks: List<(com.questionbank.app.domain.question.DraftText) -> com.questionbank.app.domain.question.DraftText>?): PreviewItem {
+        if (picks.isNullOrEmpty()) return item
+        val draft = item.draft.copy(draft = picks.fold(item.draft.draft) { d, pick -> pick(d) })
+        return item.copy(draft = draft, cards = cardsOf(draft))
+    }
+
+    fun seenBoards(previous: com.questionbank.app.domain.question.DraftText?, shown: com.questionbank.app.domain.question.DraftText): com.questionbank.app.domain.question.DraftText =
+        if (previous == null) shown else shown.copy(
+            stimulusBoards = (previous.stimulusBoards + shown.stimulusBoards).distinct(),
+            boards = List(4) { i -> (previous.boards.getOrElse(i) { emptyList() } + shown.boards.getOrElse(i) { emptyList() }).distinct() },
+        )
+
     fun buildAll(document: ImportDocument, resolution: (String) -> BoardResolution): List<PreviewItem> =
         document.questions.map { build(it, resolution) }
 
@@ -89,7 +105,7 @@ object CqImportPreview {
      * again by the same text rules the save uses, and every picture it still uses must be a picture found in the folder
      * ([availableImageKeys], the [FolderImageMatcher.key]s). The warnings of the file stay.
      */
-    fun withEditedDraft(item: PreviewItem, edited: com.questionbank.app.domain.question.DraftText, availableImageKeys: Set<String>): PreviewItem {
+    fun withEditedDraft(item: PreviewItem, edited: com.questionbank.app.domain.question.DraftText, availableImageKeys: Set<String>, base: com.questionbank.app.domain.question.DraftText? = null): PreviewItem {
         val problems = ArrayList<ImportIssue>()
         fun error(message: String) { problems += ImportIssue(ImportSeverity.ERROR, message) }
         when (val c = com.questionbank.app.domain.question.QuestionRules.check(CqImportDraftAdapter.toGroupInput("", edited, allowPending = true))) {
@@ -101,12 +117,20 @@ object CqImportPreview {
         }
         val keys = CqImportDraftAdapter.pendingKeysOf(edited)
         keys.filter { it !in availableImageKeys }.forEach { error("ছবি ফোল্ডারে পাওয়া যায়নি বা নষ্ট: $it") }
+        // A board decided after the edit reaches the edited draft: tags the file gives now that the editor never had ([base]).
+        val merged = if (base == null) edited else edited.copy(
+            stimulusBoards = edited.stimulusBoards + item.draft.draft.stimulusBoards.filter { it !in base.stimulusBoards && it !in edited.stimulusBoards },
+            boards = List(4) { i ->
+                val mine = edited.boards.getOrElse(i) { emptyList() }
+                mine + item.draft.draft.boards.getOrElse(i) { emptyList() }.filter { it !in base.boards.getOrElse(i) { emptyList() } && it !in mine }
+            },
+        )
         val warnings = item.draft.source.issues.filter { it.severity == ImportSeverity.WARNING }
         val draft = ImportDraft(
             source = item.draft.source.copy(issues = warnings),
-            draft = edited,
+            draft = merged,
             droppedLabels = emptyList(),
-            unresolvedBoards = emptyList(),
+            unresolvedBoards = item.draft.unresolvedBoards, // still undecided: stays until added, matched or dropped
             pendingImageKeys = keys,
             notes = problems,
         )

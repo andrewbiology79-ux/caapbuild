@@ -224,10 +224,10 @@ class QuestionListViewModel(
         }
     }
 
-    fun addCategory(name: String) {
+    fun addCategory(name: String, color: String) {
         viewModelScope.launch {
             val added = try {
-                addCategoryAction(name.trim(), "")
+                addCategoryAction(name.trim(), color)
             } catch (cancelled: kotlin.coroutines.cancellation.CancellationException) {
                 throw cancelled
             } catch (_: Exception) {

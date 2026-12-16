@@ -48,7 +48,7 @@ internal fun ImportCategoryScope(
         LocalImportCategories provides rows.map {
             com.questionbank.app.domain.cq.CqCategory(it.categoryId, it.name, it.isArchived != 0L, it.description, it.color, it.icon, it.sortOrder)
         },
-        LocalAddCardCategory provides { name: String -> scope.launch { runCatching { add(name.trim(), "") } }; Unit },
+        LocalAddCardCategory provides { name: String, color: String -> scope.launch { runCatching { add(name.trim(), color) } }; Unit },
         content = content,
     )
 }

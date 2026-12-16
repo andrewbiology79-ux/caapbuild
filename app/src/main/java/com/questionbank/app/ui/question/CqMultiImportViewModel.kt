@@ -227,12 +227,20 @@ class CqMultiImportViewModel(
     /** The picture files of one topic's folder, for the editor. */
     fun imageFilesOf(topicId: String): Map<String, File> = sectionOf(topicId)?.imageFiles.orEmpty()
 
+    fun pick(topicId: String, index: Int, change: (DraftText) -> DraftText) {
+        val key = MultiQuestionKey(topicId, index)
+        choices.value = choices.value.let { it.copy(picks = it.picks + (key to (it.picks[key].orEmpty() + change))) }
+    }
+
     fun applyEdit(topicId: String, index: Int, draft: DraftText) {
-        choices.value = choices.value.let { it.copy(edits = it.edits + (MultiQuestionKey(topicId, index) to draft)) }
+        val key = MultiQuestionKey(topicId, index)
+        val seen = draftOf(topicId, index)?.let { com.questionbank.app.domain.cqimport.CqImportPreview.seenBoards(choices.value.editBases[key], it) }
+        if (seen != null) choices.value = choices.value.copy(editBases = choices.value.editBases + (key to seen))
+        choices.value = choices.value.let { it.copy(edits = it.edits + (MultiQuestionKey(topicId, index) to draft), picks = it.picks - MultiQuestionKey(topicId, index)) }
     }
 
     fun revertEdit(topicId: String, index: Int) {
-        choices.value = choices.value.let { it.copy(edits = it.edits - MultiQuestionKey(topicId, index)) }
+        choices.value = choices.value.let { it.copy(edits = it.edits - MultiQuestionKey(topicId, index), editBases = it.editBases - MultiQuestionKey(topicId, index), picks = it.picks - MultiQuestionKey(topicId, index)) }
     }
 
     private fun sectionOf(topicId: String): MultiSection? =

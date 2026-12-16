@@ -29,6 +29,8 @@ data class MultiChoices(
     val removed: Set<MultiQuestionKey> = emptySet(),
     val edits: Map<MultiQuestionKey, DraftText> = emptyMap(),
     val added: Set<MultiQuestionKey> = emptySet(),
+    val editBases: Map<MultiQuestionKey, DraftText> = emptyMap(),
+    val picks: Map<MultiQuestionKey, List<(DraftText) -> DraftText>> = emptyMap(),
 )
 
 /**
@@ -52,9 +54,10 @@ object CqMultiImportPreview {
             val topicId = read.topic.id
             fun key(index: Int) = MultiQuestionKey(topicId, index)
             val built = CqImportPreview.buildAll(read.document, resolver).map { item ->
-                choices.edits[key(item.draft.source.index)]
-                    ?.let { CqImportPreview.withEditedDraft(item, it, read.images.keys) }
+                val shown = choices.edits[key(item.draft.source.index)]
+                    ?.let { CqImportPreview.withEditedDraft(item, it, read.images.keys, choices.editBases[key(item.draft.source.index)]) }
                     ?: item
+                CqImportPreview.withPicks(shown, choices.picks[key(item.draft.source.index)])
             }
             val notAdded = built.filter { key(it.draft.source.index) !in choices.added }
             val gone = choices.removed.filter { it.topicId == topicId }.map { it.index }.toSet()
@@ -86,7 +89,7 @@ object CqMultiImportPreview {
         val questions = loaded.flatMap { read ->
             read.document.questions.filter { q ->
                 val key = MultiQuestionKey(read.topic.id, q.index)
-                key !in choices.removed && key !in choices.edits && key !in choices.added
+                key !in choices.removed && key !in choices.added
             }
         }
         return CqImportBoards.newBoards(questions, boards, decisions)

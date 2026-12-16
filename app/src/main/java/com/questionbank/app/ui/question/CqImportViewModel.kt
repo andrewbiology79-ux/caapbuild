@@ -137,6 +137,12 @@ class CqImportViewModel(
     /** Step 6: the drafts the person changed in the editor, by file position. In memory only; a fresh read of the folder clears them. */
     private val editedDrafts = MutableStateFlow<Map<Int, DraftText>>(emptyMap())
 
+    /** Per edited question: the board tags its editor has been shown (see [CqImportPreview.seenBoards]). */
+    private val editBases = HashMap<Int, DraftText>()
+
+    /** Category and rating picks of the preview cards, by file position. Kept apart from [editedDrafts]. */
+    private val cardPicks = MutableStateFlow<Map<Int, List<(DraftText) -> DraftText>>>(emptyMap())
+
     /** Step 7-2: file positions that are saved in the database now; the page no longer shows them. A fresh read of the folder clears this. */
     private val addedIndexes = MutableStateFlow<Set<Int>>(emptySet())
 
@@ -155,11 +161,12 @@ class CqImportViewModel(
         val added: Set<Int>,
         val saveUi: SaveUi,
         val existing: List<SavedGroup>,
+        val picks: Map<Int, List<(DraftText) -> DraftText>> = emptyMap(),
     )
 
     private val personChoices = combine(removedIndexes, editedDrafts, addedIndexes, saveUi, existingGroups) { gone, edits, added, ui, existing ->
         PersonChoices(gone, edits, added, ui, existing.orEmpty())
-    }
+    }.combine(cardPicks) { person, picks -> person.copy(picks = picks) }
 
     val state: StateFlow<ImportPageState> = combine<Read, List<BoardItem>?, Map<String, BoardDecision>, String?, PersonChoices, ImportPageState>(
         read, catalog, decisions, boardMessage, personChoices,
@@ -174,7 +181,8 @@ class CqImportViewModel(
             is Read.Choose -> ImportPageState.Choose(r.names)
             is Read.Done -> if (boards == null) ImportPageState.Loading else {
                 val built = CqImportPreview.buildAll(r.document, CqImportBoards.resolver(boards, decided)).map { item ->
-                    edits[item.draft.source.index]?.let { CqImportPreview.withEditedDraft(item, it, r.images.keys) } ?: item
+                    val shown = edits[item.draft.source.index]?.let { CqImportPreview.withEditedDraft(item, it, r.images.keys, editBases[item.draft.source.index]) } ?: item
+                    CqImportPreview.withPicks(shown, choices.picks[item.draft.source.index])
                 }
                 val split = CqImportPreview.split(built.filter { it.draft.source.index !in added }, gone)
                 val items = split.kept
@@ -187,8 +195,8 @@ class CqImportViewModel(
                     aiNotes = r.document.aiNotes,
                     imageFiles = r.images,
                     boards = boards,
-                    // A removed or edited question no longer asks for a board decision (its board tags are whatever the person chose).
-                    newBoards = CqImportBoards.newBoards(r.document.questions.filter { it.index !in gone && it.index !in edits && it.index !in added }, boards, decided),
+                    // A removed question no longer asks for a board decision (its board tags are whatever the person chose).
+                    newBoards = CqImportBoards.newBoards(r.document.questions.filter { it.index !in gone && it.index !in added }, boards, decided),
                     decisions = decided,
                     boardMessage = message,
                     removed = split.removed.map { RemovedItem(it.draft.source.index, it.displayName) },
@@ -258,13 +266,21 @@ class CqImportViewModel(
     }
 
     /** Step 6: the person confirmed the editor; the edited draft replaces the converted one for this question. */
+    fun pick(index: Int, change: (DraftText) -> DraftText) {
+        cardPicks.value = cardPicks.value + (index to (cardPicks.value[index].orEmpty() + change))
+    }
+
     fun applyEdit(index: Int, draft: DraftText) {
+        draftOf(index)?.let { editBases[index] = CqImportPreview.seenBoards(editBases[index], it) }
         editedDrafts.value = editedDrafts.value + (index to draft)
+        cardPicks.value = cardPicks.value - index // the edited draft already holds them
     }
 
     /** "মূল ফাইলের মতো করুন": the edit is forgotten and the question is the one read from the file again. */
     fun revertEdit(index: Int) {
+        editBases.remove(index)
         editedDrafts.value = editedDrafts.value - index
+        cardPicks.value = cardPicks.value - index
     }
 
     /**
@@ -324,7 +340,9 @@ class CqImportViewModel(
         chosenJson = null
         forgetPickedYears()
         removedIndexes.value = emptySet()
+        editBases.clear()
         editedDrafts.value = emptyMap()
+        cardPicks.value = emptyMap()
         // Fresh read: questions that were added already show again, now with the "already in the topic" warning.
         addedIndexes.value = emptySet()
         if (saveUi.value.progress == null) saveUi.value = SaveUi()

@@ -50,7 +50,7 @@ fun CategoryColorPicker(selected: String, onSelect: (String) -> Unit, enabled: B
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("রং", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val options = listOf("") + CategoryPalette.colors
-        options.withIndex().chunked(7).forEach { row ->
+        options.withIndex().chunked(6).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 row.forEach { (index, hex) ->
                     val chosen = hex.equals(current, ignoreCase = true)

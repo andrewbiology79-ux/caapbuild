@@ -144,10 +144,10 @@ fun CqImportPreviewScreen(
                     is ImportPageState.Problem -> ProblemBody(s.message, onRetry = viewModel::refresh)
                     is ImportPageState.Choose -> ChooseBody(s.names, onPick = viewModel::choose)
                     is ImportPageState.Ready -> CompositionLocalProvider(LocalSetCardRating provides { group: com.questionbank.app.domain.question.SavedGroup, value: Int ->
-    importIndexOf(group)?.let { index -> viewModel.draftOf(index)?.let { viewModel.applyEdit(index, it.withCardRating(group, value)) } }
+    importIndexOf(group)?.let { index -> viewModel.pick(index) { it.withCardRating(group, value) } }
     Unit
 }, LocalSetImportCategories provides { group: com.questionbank.app.domain.question.SavedGroup, ids: List<String> ->
-    importIndexOf(group)?.let { index -> viewModel.draftOf(index)?.let { viewModel.applyEdit(index, it.withCardCategories(group, ids)) } }
+    importIndexOf(group)?.let { index -> viewModel.pick(index) { it.withCardCategories(group, ids) } }
     Unit
 }) {
 ReadyBody(

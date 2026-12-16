@@ -13,8 +13,8 @@ android {
         applicationId = "com.questionbank.app"
         minSdk = 26
         targetSdk = 36
-versionCode = 201
-        versionName = "0.2.196-duplicate-category-notice"
+versionCode = 204
+        versionName = "0.2.199-edit-keeps-unknown-boards"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

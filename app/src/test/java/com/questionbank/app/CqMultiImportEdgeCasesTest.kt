@@ -240,11 +240,11 @@ class CqMultiImportEdgeCasesTest {
         assertEquals(1, after.single().questionCount)
     }
 
-    @Test fun anEditedOrAnAddedQuestionNoLongerAsksForABoardDecision() {
+    @Test fun anEditedQuestionStillAsksForABoardDecisionButAnAddedOneDoesNot() {
         val reads = listOf(loaded("t1", "গতি", file(q("a", board = "নতুন কলেজ"))))
         val draft = sectionsOf(reads)[0].items.single().draft.draft
         val key = MultiQuestionKey("t1", 1)
-        assertTrue(CqMultiImportPreview.newBoards(reads, catalog, MultiChoices(edits = mapOf(key to draft))).isEmpty())
+        assertEquals(1, CqMultiImportPreview.newBoards(reads, catalog, MultiChoices(edits = mapOf(key to draft))).size)
         assertTrue(CqMultiImportPreview.newBoards(reads, catalog, MultiChoices(added = setOf(key))).isEmpty())
     }
 

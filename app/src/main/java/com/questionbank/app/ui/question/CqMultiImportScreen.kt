@@ -141,10 +141,10 @@ fun CqMultiImportScreen(
                             Text(s.message, color = MaterialTheme.colorScheme.error)
                         }
                         is MultiPageState.Ready -> CompositionLocalProvider(LocalMultiImportRating provides { topicId: String, group: SavedGroup, value: Int ->
-    importIndexOf(group)?.let { index -> viewModel.draftOf(topicId, index)?.let { viewModel.applyEdit(topicId, index, it.withCardRating(group, value)) } }
+    importIndexOf(group)?.let { index -> viewModel.pick(topicId, index) { it.withCardRating(group, value) } }
     Unit
 }, LocalMultiImportCategories provides { topicId: String, group: SavedGroup, ids: List<String> ->
-    importIndexOf(group)?.let { index -> viewModel.draftOf(topicId, index)?.let { viewModel.applyEdit(topicId, index, it.withCardCategories(group, ids)) } }
+    importIndexOf(group)?.let { index -> viewModel.pick(topicId, index) { it.withCardCategories(group, ids) } }
     Unit
 }) {
 MultiReadyBody(

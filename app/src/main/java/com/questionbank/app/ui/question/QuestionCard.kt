@@ -73,7 +73,7 @@ import com.questionbank.app.ui.theme.LocalDarkTheme
 import com.questionbank.app.ui.theme.QuestionCardPalette
 
 /** Creates a category from the card's dropdown; absent where the dropdown is read only. */
-val LocalAddCardCategory = androidx.compose.runtime.staticCompositionLocalOf<((String) -> Unit)?> { null }
+val LocalAddCardCategory = androidx.compose.runtime.staticCompositionLocalOf<((String, String) -> Unit)?> { null }
 
 /** Provided by the saved-card list; absent in import previews, so their badge stays read only. */
 val LocalSetCardRating = androidx.compose.runtime.staticCompositionLocalOf<((SavedGroup, Int) -> Unit)?> { null }
@@ -234,9 +234,15 @@ fun QuestionCard(
                         TypeCqRatingBadge(QuestionCardRules.rating(group))
                     }
                     DropdownMenu(expanded = ratingOpen, onDismissRequest = { ratingOpen = false }) {
-                        (5 downTo 1).forEach { value ->
+                        val current = QuestionCardRules.rating(group)
+                        (1..5).forEach { value ->
                             DropdownMenuItem(
-                                text = { Text("★".repeat(value) + "  " + value.toBengali()) },
+                                text = {
+                                    Text(
+                                        "${value.toBengali()}★ · ${com.questionbank.app.domain.question.RatingRules.name(value)}",
+                                        fontWeight = if (value == current) FontWeight.Bold else FontWeight.Normal,
+                                    )
+                                },
                                 onClick = { ratingOpen = false; setRating?.invoke(value) },
                             )
                         }
@@ -401,20 +407,22 @@ private fun StimulusCategoryDropdown(
     var expanded by remember { mutableStateOf(false) }
     val addCategory = LocalAddCardCategory.current
     var newName by remember { mutableStateOf<String?>(null) }
+    var newColor by remember { mutableStateOf("") }
     newName?.let { typed ->
         AlertDialog(
             onDismissRequest = { newName = null },
-            title = { Text("নতুন ক্যাটাগরি") },
+            title = { Text("নতুন যোগ করুন") },
             text = {
                 Column {
-                    androidx.compose.material3.OutlinedTextField(value = typed, onValueChange = { newName = it }, singleLine = true)
+                    androidx.compose.material3.OutlinedTextField(value = typed, onValueChange = { newName = it }, label = { Text("নাম") }, singleLine = true)
+                    com.questionbank.app.ui.components.CategoryColorPicker(newColor, { newColor = it })
                     if (categories.any { it.name.trim().equals(typed.trim(), ignoreCase = true) }) {
                         Text("এই নামে ক্যাটাগরি আগে থেকেই আছে, সেভ হবে না।", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                     }
                 }
             },
             confirmButton = {
-                TextButton(enabled = typed.isNotBlank() && categories.none { it.name.trim().equals(typed.trim(), ignoreCase = true) }, onClick = { newName = null; addCategory?.invoke(typed) }) { Text("তৈরি করুন") }
+                TextButton(enabled = typed.isNotBlank() && categories.none { it.name.trim().equals(typed.trim(), ignoreCase = true) }, onClick = { newName = null; addCategory?.invoke(typed, newColor) }) { Text("সংরক্ষণ") }
             },
             dismissButton = { TextButton(onClick = { newName = null }) { Text("বাতিল") } },
         )
@@ -457,7 +465,7 @@ private fun StimulusCategoryDropdown(
                 )
             }
             if (addCategory != null) {
-                DropdownMenuItem(text = { Text("+ নতুন ক্যাটাগরি") }, onClick = { expanded = false; newName = "" })
+                DropdownMenuItem(text = { Text("+ নতুন ক্যাটাগরি") }, onClick = { expanded = false; newName = ""; newColor = "" })
             }
             visibleOptions.forEach { category ->
                 val checked = category.id in selectedIds
