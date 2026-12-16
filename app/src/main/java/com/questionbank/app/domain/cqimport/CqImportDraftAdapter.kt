@@ -75,7 +75,7 @@ object CqImportDraftAdapter {
             val out = ArrayList<BoardTag>()
             for (ref in refs) {
                 when (val r = resolution(ref.board)) {
-                    is BoardResolution.Code -> for (year in ref.years) out += BoardTag(r.code, year)
+                    is BoardResolution.Code -> for (year in r.years ?: ref.years) out += BoardTag(r.code, year)
                     BoardResolution.Dropped -> Unit
                     BoardResolution.Unresolved -> unresolved += ref.board
                 }

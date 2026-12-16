@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.questionbank.app.domain.cqimport.BoardDecision
+import com.questionbank.app.domain.cqimport.CqImportBoardAdd
 import com.questionbank.app.domain.cqimport.CqImportFolder
 import com.questionbank.app.domain.cqimport.CqMultiImportFolder
 import com.questionbank.app.domain.cqimport.LegacyImportNotice
@@ -163,16 +164,24 @@ class CqMultiImportViewModel(
 
     // ---- boards (same rules as the single-topic page; the decision counts for every topic) ----
 
-    /** "যোগ করুন": the one place where the preview writes to the database before "যুক্ত করুন": the board is added to the catalog by its name. */
-    fun addBoard(name: String) {
+    /**
+     * "যোগ করুন": the one place where the preview writes to the database before "যুক্ত করুন": the board is added to the catalog. The decision keeps
+     * the picked [years] (in memory only) and also ties the written name [key] to the board when the person changed name and code.
+     */
+    fun addBoard(key: String, code: String, name: String, years: List<Int>) {
+        if (years.isEmpty()) return
         viewModelScope.launch {
-            boardMessage.value = when (val result = repository.addBoardByName(name)) {
-                is AddBoardResult.Added -> null
-                AddBoardResult.BadName, AddBoardResult.BadCode -> "\"$name\" বোর্ডের নাম হিসেবে বৈধ নয় (খালি)। \"মেলান\" বা \"বাদ দিন\" ব্যবহার করুন।"
-                AddBoardResult.CodeExists, AddBoardResult.NameExists -> "\"$name\" নামে বা কোডে একটি বোর্ড আগে থেকেই আছে; \"মেলান\" দিয়ে সেটি বাছুন।"
-                is AddBoardResult.Failed -> "বোর্ড যোগ করা যায়নি: ${result.reason}"
+            val result = CqImportBoardAdd.add(code, name, repository.observeBoards().first(), repository::addCustomBoard)
+            if (result is AddBoardResult.Added) {
+                decisions.value = decisions.value + (key to BoardDecision.Added(result.board.code, years))
             }
+            boardMessage.value = CqImportBoardAdd.errorText(result)
         }
+    }
+
+    /** A fresh read of the files forgets the picked years; the written name stays tied to the added board. */
+    private fun forgetPickedYears() {
+        decisions.value = decisions.value.mapValues { (_, d) -> if (d is BoardDecision.Added) BoardDecision.MapTo(d.code) else d }
     }
 
     fun mapBoard(key: String, code: String) {
@@ -289,6 +298,7 @@ class CqMultiImportViewModel(
     fun refresh() {
         if (saveUi.value.progress != null) return
         choices.value = MultiChoices()
+        forgetPickedYears()
         if (saveUi.value.report != null) saveUi.value = SaveUi()
         load()
     }

@@ -22,7 +22,8 @@ sealed interface BoardMatch {
 
 /** What the draft does with one written board (plan 13.2). */
 sealed interface BoardResolution {
-    data class Code(val code: String) : BoardResolution
+    /** [years] is null to keep the years written in the file; otherwise it replaces them (the person's pick for a new board). */
+    data class Code(val code: String, val years: List<Int>? = null) : BoardResolution
 
     /** "বাদ দিন": the tag is left out, the question is not blocked. */
     data object Dropped : BoardResolution
@@ -31,12 +32,15 @@ sealed interface BoardResolution {
     data object Unresolved : BoardResolution
 }
 
-/** The person's decision on a board that is not in the app (plan 13.2, step 5ক). "যোগ করুন" needs no entry: the new board is in the catalog and matches by name. */
+/** The person's decision on a board that is not in the app (plan 13.2, step 5ক). */
 sealed interface BoardDecision {
     /** "মেলান": use this existing board ([code]) for the written name. */
     data class MapTo(val code: String) : BoardDecision
 
     data object Drop : BoardDecision
+
+    /** "যোগ করুন": the board was added as [code]; [years] replace the file's years for this written name, in this import only. */
+    data class Added(val code: String, val years: List<Int>) : BoardDecision
 }
 
 /** One row of the "নতুন বোর্ড (অ্যাপে নেই)" panel. */
@@ -51,6 +55,8 @@ data class NewBoard(
     val ambiguousCodes: List<String>,
     /** Codes of archived boards that fit the name (the only fit); empty otherwise. Step 5ক shows them as "আর্কাইভ করা বোর্ড". */
     val archivedCodes: List<String> = emptyList(),
+    /** Every year the file writes beside this board, ascending; pre-ticked in the "যোগ করুন" dialog. */
+    val years: List<Int> = emptyList(),
 )
 
 /**
@@ -101,7 +107,12 @@ object CqImportBoards {
                 if (seenInThisQuestion.add(key)) acc.count++
             }
         }
-        return byKey.map { (key, acc) -> NewBoard(acc.name, key, acc.count, acc.ambiguous, acc.archived) }
+        val years = questions
+            .flatMap { q -> q.stimulus?.boards.orEmpty() + q.subs.flatMap { it.boards } }
+            .groupBy({ BoardRules.boardMatchKey(it.board) }, { it.years })
+        return byKey.map { (key, acc) ->
+            NewBoard(acc.name, key, acc.count, acc.ambiguous, acc.archived, years[key].orEmpty().flatten().distinct().sorted())
+        }
     }
 
     /**
@@ -124,12 +135,17 @@ object CqImportBoards {
      * board; otherwise the person's [decisions] (key of [BoardRules.boardMatchKey] -> decision) decide; with none it stays unresolved.
      */
     fun resolver(catalog: List<BoardItem>, decisions: Map<String, BoardDecision>): (String) -> BoardResolution = { written ->
-        when (val m = match(written, catalog)) {
-            is BoardMatch.Found -> BoardResolution.Code(m.code)
-            else -> when (val d = decisions[BoardRules.boardMatchKey(written)]) {
+        val d = decisions[BoardRules.boardMatchKey(written)]
+        val m = match(written, catalog)
+        when {
+            // Checked first: after "যোগ করুন" the name usually matches by itself, but the picked years must still apply.
+            d is BoardDecision.Added && catalog.any { it.code == d.code && !it.isArchived } -> BoardResolution.Code(d.code, d.years)
+            m is BoardMatch.Found -> BoardResolution.Code(m.code)
+            else -> when (d) {
                 is BoardDecision.MapTo -> BoardResolution.Code(d.code)
                 BoardDecision.Drop -> BoardResolution.Dropped
-                null -> BoardResolution.Unresolved
+                // The added board is not in the catalog (not loaded yet, or deleted / archived since).
+                is BoardDecision.Added, null -> BoardResolution.Unresolved
             }
         }
     }

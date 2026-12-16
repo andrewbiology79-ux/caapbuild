@@ -177,7 +177,7 @@ private fun multiFormulaCandidates(group: SavedGroup): List<MultiFormulaCandidat
 private fun MultiReadyBody(
     state: MultiPageState.Ready,
     imagePipeline: ImagePipeline,
-    onAddBoard: (String) -> Unit,
+    onAddBoard: (String, String, String, List<Int>) -> Unit,
     onMapBoard: (String, String) -> Unit,
     onDropBoard: (String) -> Unit,
     onUndoBoard: (String) -> Unit,
@@ -426,7 +426,7 @@ private fun MultiIssueLine(isError: Boolean, message: String) {
 @Composable
 private fun MultiNewBoardsPanel(
     state: MultiPageState.Ready,
-    onAdd: (String) -> Unit,
+    onAdd: (String, String, String, List<Int>) -> Unit,
     onMap: (String, String) -> Unit,
     onDrop: (String) -> Unit,
     onUndo: (String) -> Unit,
@@ -453,13 +453,20 @@ private fun MultiNewBoardsPanel(
 private fun MultiNewBoardRow(
     nb: NewBoard,
     state: MultiPageState.Ready,
-    onAdd: (String) -> Unit,
+    onAdd: (String, String, String, List<Int>) -> Unit,
     onMap: (String, String) -> Unit,
     onDrop: (String) -> Unit,
     onUndo: (String) -> Unit,
 ) {
     val decision = state.decisions[nb.key]
     var menuOpen by remember(nb.key) { mutableStateOf(false) }
+    var adding by remember(nb.key) { mutableStateOf(false) }
+    if (adding) {
+        AddImportBoardDialog(nb, onDismiss = { adding = false }) { code, name, years ->
+            adding = false
+            onAdd(nb.key, code, name, years)
+        }
+    }
     val candidates = remember(nb.key, state.boards) {
         (nb.ambiguousCodes + nb.archivedCodes).mapNotNull { code -> state.boards.firstOrNull { it.code == code } } +
             CqImportBoards.suggestions(nb.name, state.boards, limit = 5)
@@ -474,13 +481,15 @@ private fun MultiNewBoardRow(
                 Text("✓ মেলানো হয়েছে: $shown", fontSize = 12.sp)
                 TextButton(onClick = { onUndo(nb.key) }, contentPadding = PaddingValues(0.dp)) { Text("বদলান", fontSize = 12.sp) }
             }
+            // Shown only while the written name does not match the added board by itself (name and code were both changed).
+            is BoardDecision.Added -> Text("✓ যোগ হয়েছে: ${decision.code}", fontSize = 12.sp)
             BoardDecision.Drop -> {
                 Text("✓ বাদ দেওয়া হয়েছে (প্রশ্ন যুক্ত হবে, এই বোর্ড ট্যাগ ছাড়া)", fontSize = 12.sp)
                 TextButton(onClick = { onUndo(nb.key) }, contentPadding = PaddingValues(0.dp)) { Text("বদলান", fontSize = 12.sp) }
             }
             null -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (nb.ambiguousCodes.isEmpty() && nb.archivedCodes.isEmpty()) {
-                    Button(onClick = { onAdd(nb.name) }) { Text("যোগ করুন") }
+                    Button(onClick = { adding = true }) { Text("যোগ করুন") }
                 }
                 Box {
                     OutlinedButton(onClick = { menuOpen = true }, enabled = candidates.isNotEmpty()) { Text("মেলান") }

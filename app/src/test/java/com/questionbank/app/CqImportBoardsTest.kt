@@ -201,4 +201,28 @@ class CqImportBoardsTest {
         assertEquals(BoardMatch.Found("DHA"), CqImportBoards.match("ঢাকা", builtin + board("OLD", "ঢাকা", custom = true, archived = true)))
         assertTrue(CqImportBoards.suggestions("ঢাকা শহর", cat).none { it.code == "OLD" })
     }
+
+    // ------------------------------------------------------------------ "যোগ করুন" with picked years (Board_Management_Plan, ধাপ গ)
+
+    @Test fun theYearsPickedForAnAddedBoardReplaceTheFilesYearsOnlyForThatBoard() {
+        val question = q(1, stimulusBoards = listOf("হলিক্রস কলেজ", "DHA"))
+        val key = BoardRules.boardMatchKey("হলিক্রস কলেজ")
+        val added = mapOf(key to BoardDecision.Added("HCC", listOf(2023, 2024)))
+        val after = catalog + board("HCC", "হলিক্রস কলেজ", custom = true)
+
+        val draft = CqImportDraftAdapter.toDraftWith(question, CqImportBoards.resolver(after, added))
+
+        assertEquals(listOf(BoardTag("HCC", 2023), BoardTag("HCC", 2024), BoardTag("DHA", 2022)), draft.draft.stimulusBoards)
+    }
+
+    @Test fun anAddedBoardThatIsNotInTheCatalogStaysUnresolved() {
+        val key = BoardRules.boardMatchKey("হলিক্রস কলেজ")
+        val resolve = CqImportBoards.resolver(catalog, mapOf(key to BoardDecision.Added("HCC", listOf(2024))))
+        assertEquals(BoardResolution.Unresolved, resolve("হলিক্রস কলেজ"))
+    }
+
+    @Test fun aNewBoardRowCarriesTheYearsTheFileWrites() {
+        val rows = CqImportBoards.newBoards(listOf(q(1, stimulusBoards = listOf("হলিক্রস কলেজ"))), catalog)
+        assertEquals(listOf(2022), rows.single().years)
+    }
 }

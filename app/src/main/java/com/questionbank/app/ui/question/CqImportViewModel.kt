@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.questionbank.app.domain.cqimport.BoardDecision
+import com.questionbank.app.domain.cqimport.CqImportBoardAdd
 import com.questionbank.app.domain.cqimport.CqImportBoards
 import com.questionbank.app.domain.cqimport.NewBoard
 import com.questionbank.app.domain.cqimport.CqImportDuplicates
@@ -200,18 +201,23 @@ class CqImportViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ImportPageState.Idle)
 
     /**
-     * "যোগ করুন": the one place where the preview writes to the database, and only because the person tapped it: the board is added to the
-     * catalog by its name (name = code). The catalog flow then makes the name match by itself, so no decision entry is needed.
+     * "যোগ করুন": the one place where the preview writes to the database: the board is added to the catalog. The decision keeps
+     * the picked [years] (in memory only) and also ties the written name [key] to the board when the person changed name and code.
      */
-    fun addBoard(name: String) {
+    fun addBoard(key: String, code: String, name: String, years: List<Int>) {
+        if (years.isEmpty()) return
         viewModelScope.launch {
-            boardMessage.value = when (val result = repository.addBoardByName(name)) {
-                is AddBoardResult.Added -> null
-                AddBoardResult.BadName, AddBoardResult.BadCode -> "\"$name\" বোর্ডের নাম হিসেবে বৈধ নয় (খালি)। \"মেলান\" বা \"বাদ দিন\" ব্যবহার করুন।"
-                AddBoardResult.CodeExists, AddBoardResult.NameExists -> "\"$name\" নামে বা কোডে একটি বোর্ড আগে থেকেই আছে; \"মেলান\" দিয়ে সেটি বাছুন।"
-                is AddBoardResult.Failed -> "বোর্ড যোগ করা যায়নি: ${result.reason}"
+            val result = CqImportBoardAdd.add(code, name, repository.observeBoards().first(), repository::addCustomBoard)
+            if (result is AddBoardResult.Added) {
+                decisions.value = decisions.value + (key to BoardDecision.Added(result.board.code, years))
             }
+            boardMessage.value = CqImportBoardAdd.errorText(result)
         }
+    }
+
+    /** A fresh read of the files forgets the picked years; the written name stays tied to the added board. */
+    private fun forgetPickedYears() {
+        decisions.value = decisions.value.mapValues { (_, d) -> if (d is BoardDecision.Added) BoardDecision.MapTo(d.code) else d }
     }
 
     /** "মেলান": use the existing board [code] for the written name [key]. A code that is not in the current catalog is refused (findings risk 4). */
@@ -316,6 +322,7 @@ class CqImportViewModel(
     /** Forgets the pick and shows the list again ("অন্য ফাইল"). */
     fun chooseAgain() {
         chosenJson = null
+        forgetPickedYears()
         removedIndexes.value = emptySet()
         editedDrafts.value = emptyMap()
         // Fresh read: questions that were added already show again, now with the "already in the topic" warning.
