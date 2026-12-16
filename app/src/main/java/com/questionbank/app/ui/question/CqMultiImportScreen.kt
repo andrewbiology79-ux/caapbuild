@@ -1,5 +1,20 @@
 package com.questionbank.app.ui.question
 
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import android.widget.Toast
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.clickable
 import com.questionbank.app.domain.cqimport.CqImportDraftAdapter
 import com.questionbank.app.media.ImageScope
 import androidx.compose.foundation.BorderStroke
@@ -94,12 +109,20 @@ fun CqMultiImportScreen(
     val pageState = state
     val saving = (pageState as? MultiPageState.Ready)?.saving != null
     Scaffold(
-        topBar = { AppHeader(title = "একাধিক টপিকে প্রশ্ন", onBack = onBack) },
+        topBar = {
+            AppHeader(title = "একাধিক টপিকে প্রশ্ন", onBack = onBack) {
+                if (hasAccess) {
+                    RibbonIcon(null, "ফোল্ডার তৈরি করুন", "ফোল্ডার তৈরি করুন: এই অধ্যায়ের টপিকগুলোর ফোল্ডার বানায়", !saving, viewModel::createFolders)
+                    RibbonIcon("⟳", "রিফ্রেশ", "রিফ্রেশ: সব টপিকের ফোল্ডার আবার পড়ে", !saving, viewModel::refresh)
+                }
+            }
+        },
         bottomBar = { if (hasAccess && pageState is MultiPageState.Ready) MultiAddBar(pageState, onAdd = viewModel::addAll) },
     ) { innerPadding ->
         Column(Modifier.fillMaxSize().padding(innerPadding)) {
             if (hasAccess) {
-                FolderBar(folderMessage, busy = saving, onCreate = viewModel::createFolders, onRefresh = viewModel::refresh)
+                // The result of "ফোল্ডার তৈরি করুন"; takes no room until there is one.
+                folderMessage?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
                 legacyNotice?.let { LegacyImportNoticeBar(it) }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -125,17 +148,44 @@ fun CqMultiImportScreen(
     }
 }
 
-/** The two buttons of the window: "ফোল্ডার তৈরি করুন" (makes Multi Create / অধ্যায় / টপিক) and "রিফ্রেশ" (reads every topic folder again). */
+/** An icon-only action of the blue header: a tap does it, a long press says what it does. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun FolderBar(message: String?, busy: Boolean, onCreate: () -> Unit, onRefresh: () -> Unit) {
-    Surface(tonalElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = onCreate, enabled = !busy, modifier = Modifier.weight(1f)) { Text("ফোল্ডার তৈরি করুন", fontSize = 13.sp) }
-                OutlinedButton(onClick = onRefresh, enabled = !busy, modifier = Modifier.weight(1f)) { Text("রিফ্রেশ", fontSize = 13.sp) }
-            }
-            if (message != null) Text(message, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun RibbonIcon(icon: String?, name: String, help: String, enabled: Boolean, onClick: () -> Unit) {
+    val context = LocalContext.current
+    Box(
+        Modifier
+            .size(44.dp)
+            .alpha(if (enabled) 1f else 0.4f)
+            .combinedClickable(
+                onClickLabel = name,
+                onLongClickLabel = "কাজ কী",
+                onLongClick = { Toast.makeText(context, help, Toast.LENGTH_LONG).show() },
+                onClick = { if (enabled) onClick() },
+            )
+            .semantics { contentDescription = name },
+        contentAlignment = Alignment.Center,
+    ) { if (icon == null) FolderPlusIcon() else Text(icon, fontSize = 20.sp, color = Color.White) }
+}
+
+/** A folder outline with a "+" inside: "make folders". */
+@Composable
+private fun FolderPlusIcon() {
+    Canvas(Modifier.size(24.dp)) {
+        val u = size.width / 24f
+        val line = 2f * u
+        val folder = Path().apply {
+            moveTo(2f * u, 5f * u)
+            lineTo(9f * u, 5f * u)
+            lineTo(11.5f * u, 7.5f * u)
+            lineTo(22f * u, 7.5f * u)
+            lineTo(22f * u, 20f * u)
+            lineTo(2f * u, 20f * u)
+            close()
         }
+        drawPath(folder, Color.White, style = Stroke(width = line, join = StrokeJoin.Round))
+        drawLine(Color.White, Offset(12f * u, 10f * u), Offset(12f * u, 17.5f * u), line, StrokeCap.Round)
+        drawLine(Color.White, Offset(8.25f * u, 13.75f * u), Offset(15.75f * u, 13.75f * u), line, StrokeCap.Round)
     }
 }
 
@@ -262,8 +312,10 @@ private fun MultiSummaryBlock(state: MultiPageState.Ready, onDismissResult: () -
             Text(multiSummaryLine(state.sections, state.counts), fontWeight = FontWeight.SemiBold)
             val result = state.result
             if (result == null) {
-                Text(
-                    "নিচের \"যুক্ত করুন\" চাপলে ✓ চিহ্নিত প্রশ্নগুলো নিজ নিজ টপিকে যোগ হবে; ✖ চিহ্নিতগুলো এখানে থেকে যাবে।",
+                var help by rememberSaveable { mutableStateOf(false) }
+                FoldHeader("কীভাবে যুক্ত হবে", help, { help = !help })
+                if (help) Text(
+                    "নিচের \"+ প্রশ্ন\" বোতাম চাপলে ✓ চিহ্নিত প্রশ্নগুলো নিজ নিজ টপিকে যোগ হবে; ✖ চিহ্নিতগুলো এখানে থেকে যাবে।",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -278,6 +330,18 @@ private fun MultiSummaryBlock(state: MultiPageState.Ready, onDismissResult: () -
     }
 }
 
+/** A one-line header that opens and closes what is under it, so the question cards get the screen. */
+@Composable
+private fun FoldHeader(title: String, open: Boolean, onToggle: () -> Unit, color: Color = Color.Unspecified) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClickLabel = if (open) "বন্ধ করুন" else "খুলুন", onClick = onToggle).padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = color, modifier = Modifier.weight(1f))
+        Text(if (open) "▲" else "▼", fontSize = 12.sp, color = color)
+    }
+}
+
 /** The topics that are not in the preview and why, and the folders that belong to no topic. Nothing here blocks the other topics. */
 @Composable
 private fun SkippedPanel(state: MultiPageState.Ready) {
@@ -286,9 +350,11 @@ private fun SkippedPanel(state: MultiPageState.Ready) {
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
+        var open by rememberSaveable { mutableStateOf(false) }
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (state.skipped.isNotEmpty()) {
-                Text("বাদ পড়া টপিক (${state.skipped.size.toBengali()}টি) — বাকিগুলো যুক্ত হবে", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            val title = if (state.skipped.isNotEmpty()) "বাদ পড়া টপিক (${state.skipped.size.toBengali()}টি)" else "অচেনা ফোল্ডার (${state.unknownFolders.size.toBengali()}টি)"
+            FoldHeader(title, open, { open = !open })
+            if (open && state.skipped.isNotEmpty()) {
                 state.skipped.forEach { s ->
                     Column {
                         Text(s.topicName, fontWeight = FontWeight.Medium, fontSize = 12.sp)
@@ -296,7 +362,7 @@ private fun SkippedPanel(state: MultiPageState.Ready) {
                     }
                 }
             }
-            if (state.unknownFolders.isNotEmpty()) {
+            if (open && state.unknownFolders.isNotEmpty()) {
                 MultiIssueLine(
                     false,
                     "এই ফোল্ডারগুলোর নামে এই অধ্যায়ে কোনো টপিক নেই (টপিকের নাম বদলালে এমন হয়), তাই পড়া হয়নি: ${state.unknownFolders.joinToString(", ")}",
@@ -317,10 +383,16 @@ private fun SectionHeading(section: MultiSection) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(section.topic.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Text("ফাইল: ${section.jsonName} · ${importSummaryLine(section.counts)}", fontSize = 12.sp)
-            section.fileIssues.forEach { MultiIssueLine(it.severity == ImportSeverity.ERROR, it.message) }
-            if (section.aiNotes.isNotEmpty()) {
-                Text("এআই-এর নোট:", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                section.aiNotes.forEach { Text("• $it", fontSize = 12.sp) }
+            val (errors, warnings) = section.fileIssues.partition { it.severity == ImportSeverity.ERROR }
+            errors.forEach { MultiIssueLine(true, it.message) }
+            val noteCount = warnings.size + section.aiNotes.size
+            if (noteCount > 0) {
+                var open by rememberSaveable { mutableStateOf(false) }
+                FoldHeader("ফাইলের নোট (${noteCount.toBengali()}টি)", open, { open = !open })
+                if (open) {
+                    warnings.forEach { MultiIssueLine(false, it.message) }
+                    section.aiNotes.forEach { Text("• $it", fontSize = 12.sp) }
+                }
             }
             if (section.items.isEmpty()) Text("যুক্ত করার মতো প্রশ্ন এখানে বাকি নেই।", fontSize = 12.sp)
         }
@@ -406,7 +478,7 @@ private fun MultiAddBar(state: MultiPageState.Ready, onAdd: () -> Unit) {
                 )
             } else {
                 Button(onClick = onAdd, enabled = addable > 0, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (addable > 0) "যুক্ত করুন (${addable.toBengali()}টি প্রশ্ন)" else "যুক্ত করার মতো প্রশ্ন নেই")
+                    Text(if (addable > 0) "+${addable.toBengali()} প্রশ্ন" else "যুক্ত করার মতো প্রশ্ন নেই")
                 }
             }
         }
@@ -437,14 +509,20 @@ private fun MultiNewBoardsPanel(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("নতুন বোর্ড (অ্যাপে নেই)", fontWeight = FontWeight.SemiBold)
-            Text(
+            val pending = state.newBoards.count { it.key !in state.decisions }
+            var open by rememberSaveable { mutableStateOf(pending > 0) }
+            val status = if (pending > 0) "${pending.toBengali()}টি সিদ্ধান্ত বাকি" else "সব ঠিক হয়েছে"
+            FoldHeader(
+                "নতুন বোর্ড (${state.newBoards.size.toBengali()}টি) · $status", open, { open = !open },
+                if (pending > 0) Color(0xFFB26A00) else Color.Unspecified,
+            )
+            if (open) Text(
                 "প্রতিটি বোর্ডের জন্য একটি সিদ্ধান্ত দিন; সব টপিকের জন্য এটি একবারই নেওয়া হয়। সিদ্ধান্ত না দিলে সেই বোর্ডের প্রশ্ন যুক্ত হবে না। শুধু \"যোগ করুন\" চাপলে বোর্ড তালিকায় যোগ হয়।",
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             state.boardMessage?.let { MultiIssueLine(true, it) }
-            state.newBoards.forEach { nb -> MultiNewBoardRow(nb, state, onAdd, onMap, onDrop, onUndo) }
+            if (open) state.newBoards.forEach { nb -> MultiNewBoardRow(nb, state, onAdd, onMap, onDrop, onUndo) }
         }
     }
 }
@@ -520,8 +598,9 @@ private fun MultiRemovedPanel(removed: List<MultiRemoved>, onRestore: (String, I
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("বাদ দেওয়া প্রশ্ন (${removed.size.toBengali()}টি) — এগুলো যুক্ত হবে না", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-            removed.forEach { r ->
+            var open by rememberSaveable { mutableStateOf(false) }
+            FoldHeader("বাদ দেওয়া প্রশ্ন (${removed.size.toBengali()}টি)", open, { open = !open })
+            if (open) removed.forEach { r ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(r.name, fontSize = 12.sp, modifier = Modifier.weight(1f))
                     TextButton(onClick = { onRestore(r.key.topicId, r.key.index) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {

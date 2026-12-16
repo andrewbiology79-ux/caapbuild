@@ -13,8 +13,8 @@ android {
         applicationId = "com.questionbank.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 190
-        versionName = "0.2.185-import-added-board-row"
+        versionCode = 193
+        versionName = "0.2.188-folder-plus-icon"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
