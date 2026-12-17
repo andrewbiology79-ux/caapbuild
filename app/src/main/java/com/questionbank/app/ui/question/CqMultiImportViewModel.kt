@@ -277,6 +277,26 @@ class CqMultiImportViewModel(
         }
     }
 
+    /** Asked when the person presses back. */
+    internal fun leaveCheck(): ImportLeave {
+        val c = choices.value
+        val touched = c.removed + c.edits.keys + c.picks.keys
+        return importLeave(
+            changed = (touched - c.added).isNotEmpty(),
+            boardDecided = decisions.value.isNotEmpty(),
+            allAdded = c.added.isNotEmpty() && (state.value as? MultiPageState.Ready)?.sections?.all { it.items.isEmpty() } == true,
+            saving = saveUi.value.progress != null,
+        )
+    }
+
+    /** True when a fresh read ("রিফ্রেশ", also run by "ফোল্ডার তৈরি করুন") would drop something the person did. */
+    internal fun refreshLosesChanges(): Boolean {
+        val c = choices.value
+        val touched = c.removed + c.edits.keys + c.picks.keys
+        // Board decisions stay after a read; only the picked years of a newly added board are forgotten.
+        return (touched - c.added).isNotEmpty() || decisions.value.values.any { it is BoardDecision.Added }
+    }
+
     fun dismissResult() {
         if (saveUi.value.progress == null) saveUi.value = SaveUi()
     }

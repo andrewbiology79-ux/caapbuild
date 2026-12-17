@@ -1,5 +1,6 @@
 package com.questionbank.app.ui.question
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeJoin
@@ -30,6 +31,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -96,6 +98,30 @@ fun CqMultiImportScreen(
     val folderMessage by viewModel.folderMessage.collectAsState()
     val legacyNotice by viewModel.legacyNotice.collectAsState()
 
+    var askLeave by rememberSaveable { mutableStateOf(false) }
+    val tryBack: () -> Unit = {
+        when (viewModel.leaveCheck()) {
+            ImportLeave.GO -> onBack()
+            ImportLeave.ASK -> askLeave = true
+            ImportLeave.WAIT -> Toast.makeText(context, "সংরক্ষণ চলছে, শেষ হওয়া পর্যন্ত অপেক্ষা করুন।", Toast.LENGTH_SHORT).show()
+        }
+    }
+    BackHandler { tryBack() }
+    if (askLeave) ImportLeaveDialog(onStay = { askLeave = false }, onLeave = { askLeave = false; onBack() })
+
+    // "রিফ্রেশ" and "ফোল্ডার তৈরি করুন" both read the folders again, so both ask first when changes would be lost.
+    var pendingReread by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val reread: (() -> Unit) -> Unit = { action -> if (viewModel.refreshLosesChanges()) pendingReread = action else action() }
+    pendingReread?.let { action ->
+        AlertDialog(
+            onDismissRequest = { pendingReread = null },
+            title = { Text("ফোল্ডার আবার পড়বেন?") },
+            text = { Text("আপনার করা সম্পাদনা, বাদ দেওয়া, বাছাই ও নতুন বোর্ডের সাল হারিয়ে যাবে।") },
+            confirmButton = { TextButton(onClick = { pendingReread = null; action() }) { Text("আবার পড়ুন") } },
+            dismissButton = { TextButton(onClick = { pendingReread = null }) { Text("থাকুন") } },
+        )
+    }
+
     // Coming back from the Settings screen (or the file manager) reads the folders once if nothing is shown yet; a page that is shown stays until "রিফ্রেশ".
     var resumeTick by remember { mutableIntStateOf(0) }
     DisposableEffect(context) {
@@ -111,10 +137,10 @@ fun CqMultiImportScreen(
     val saving = (pageState as? MultiPageState.Ready)?.saving != null
     Scaffold(
         topBar = {
-            AppHeader(title = "একাধিক টপিকে প্রশ্ন", onBack = onBack) {
+            AppHeader(title = "একাধিক টপিকে প্রশ্ন", onBack = tryBack) {
                 if (hasAccess) {
-                    RibbonIcon(null, "ফোল্ডার তৈরি করুন", "ফোল্ডার তৈরি করুন: এই অধ্যায়ের টপিকগুলোর ফোল্ডার বানায়", !saving, viewModel::createFolders)
-                    RibbonIcon("⟳", "রিফ্রেশ", "রিফ্রেশ: সব টপিকের ফোল্ডার আবার পড়ে", !saving, viewModel::refresh)
+                    RibbonIcon(null, "ফোল্ডার তৈরি করুন", "ফোল্ডার তৈরি করুন: এই অধ্যায়ের টপিকগুলোর ফোল্ডার বানায়", !saving) { reread(viewModel::createFolders) }
+                    RibbonIcon("⟳", "রিফ্রেশ", "রিফ্রেশ: সব টপিকের ফোল্ডার আবার পড়ে", !saving) { reread(viewModel::refresh) }
                 }
             }
         },

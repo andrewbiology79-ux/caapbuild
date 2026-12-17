@@ -13,8 +13,8 @@ android {
         applicationId = "com.questionbank.app"
         minSdk = 26
         targetSdk = 36
-versionCode = 204
-        versionName = "0.2.199-edit-keeps-unknown-boards"
+versionCode = 207
+        versionName = "0.2.202-import-confirm-gates"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

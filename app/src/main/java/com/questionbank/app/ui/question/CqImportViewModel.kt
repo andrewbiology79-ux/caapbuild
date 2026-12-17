@@ -315,6 +315,18 @@ class CqImportViewModel(
         }
     }
 
+    /** Asked when the person presses back. */
+    internal fun leaveCheck(): ImportLeave {
+        val added = addedIndexes.value
+        val touched = removedIndexes.value + editedDrafts.value.keys + cardPicks.value.keys
+        return importLeave(
+            changed = (touched - added).isNotEmpty(),
+            boardDecided = decisions.value.isNotEmpty(),
+            allAdded = added.isNotEmpty() && (state.value as? ImportPageState.Ready)?.items?.isEmpty() == true,
+            saving = saveUi.value.progress != null,
+        )
+    }
+
     /** Closes the result message. */
     fun dismissResult() {
         if (saveUi.value.progress == null) saveUi.value = SaveUi()

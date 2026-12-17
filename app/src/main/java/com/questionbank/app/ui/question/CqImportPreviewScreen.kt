@@ -2,6 +2,8 @@ package com.questionbank.app.ui.question
 
 import com.questionbank.app.media.ImageScope
 import com.questionbank.app.perf.QbPerf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -98,6 +100,17 @@ fun CqImportPreviewScreen(
     val state by viewModel.state.collectAsState()
     val legacyNotice by viewModel.legacyNotice.collectAsState()
 
+    var askLeave by rememberSaveable { mutableStateOf(false) }
+    val tryBack: () -> Unit = {
+        when (viewModel.leaveCheck()) {
+            ImportLeave.GO -> onBack()
+            ImportLeave.ASK -> askLeave = true
+            ImportLeave.WAIT -> Toast.makeText(context, "সংরক্ষণ চলছে, শেষ হওয়া পর্যন্ত অপেক্ষা করুন।", Toast.LENGTH_SHORT).show()
+        }
+    }
+    BackHandler { tryBack() }
+    if (askLeave) ImportLeaveDialog(onStay = { askLeave = false }, onLeave = { askLeave = false; onBack() })
+
     // Coming back from the Settings screen (or the file manager) reads the folder again.
     var resumeTick by remember { mutableIntStateOf(0) }
     DisposableEffect(context) {
@@ -125,7 +138,7 @@ fun CqImportPreviewScreen(
         topBar = {
             AppHeader(
                 title = "ফোল্ডার থেকে প্রশ্ন",
-                onBack = onBack,
+                onBack = tryBack,
                 actions = {
                     ImportGuideMenu(onPick = onPickGuide)
                 },
