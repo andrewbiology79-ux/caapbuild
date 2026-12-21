@@ -11,8 +11,8 @@ import java.sql.DriverManager
 import java.sql.ResultSet
 
 /**
- * Compares the Room schema export (4.json) with the canonical SQL schema.
- * 4.json is written by the Room/KSP build (never by hand, README rule); it exists once :app:kspDebugKotlin has run.
+ * Compares the Room schema export (5.json) with the canonical SQL schema.
+ * 5.json is written by the Room/KSP build (never by hand, README rule); it exists once :app:kspDebugKotlin has run.
  *
  * Compared per table: columns (name, SQLite affinity, NOT NULL), primary key, foreign keys
  * (columns, referenced columns, parent table, ON DELETE) and indexes (columns, uniqueness).
@@ -27,8 +27,8 @@ class RoomSchemaParityTest {
     @Test
     fun roomSchemaJsonBaselineIsExpected() {
         val database = loadSchema()
-        assertEquals(4, database.get("version").asInt)
-        assertEquals(43, database.array("entities").size)
+        assertEquals(5, database.get("version").asInt)
+        assertEquals(47, database.array("entities").size)
     }
 
     @Test
@@ -109,7 +109,7 @@ class RoomSchemaParityTest {
             }
         }
 
-        assertTrue("Room schema (4.json) differs from canonical SQL:\n" + problems.joinToString("\n"), problems.isEmpty())
+        assertTrue("Room schema (5.json) differs from canonical SQL:\n" + problems.joinToString("\n"), problems.isEmpty())
     }
 
     private data class ColumnInfo(val name: String, val type: String?, val notNull: Boolean, val pk: Int)
@@ -134,7 +134,7 @@ class RoomSchemaParityTest {
     }
 
     private fun loadSchema(): JsonObject {
-        val relative = "schemas/com.questionbank.app.data.local.QuestionBankDatabase/4.json"
+        val relative = "schemas/com.questionbank.app.data.local.QuestionBankDatabase/5.json"
         val file = listOf(File(relative), File("app/$relative")).firstOrNull { it.isFile }
             ?: error("Room schema export not found: $relative (working dir ${File(".").absoluteFile})")
         return JsonParser.parseString(file.readText()).asJsonObject.getAsJsonObject("database")

@@ -240,6 +240,22 @@ BEGIN SELECT RAISE(ABORT, 'CHECK failed: chapter_cq_concept_parts'); END""",
         """CREATE TRIGGER IF NOT EXISTS trg_chk_chapter_cq_concept_parts_update
 BEFORE UPDATE ON chapter_cq_concept_parts
 WHEN (SELECT (part_type IN ('TEXT','IMAGE','HEADING')) IS 0 OR ((part_type IN ('TEXT','HEADING') AND text_content IS NOT NULL AND image_id IS NULL) OR (part_type = 'IMAGE' AND image_id IS NOT NULL AND text_content IS NULL)) IS 0 FROM (SELECT NEW.part_id AS part_id, NEW.concept_id AS concept_id, NEW.position AS position, NEW.part_type AS part_type, NEW.text_content AS text_content, NEW.image_id AS image_id, NEW.created_at AS created_at))
-BEGIN SELECT RAISE(ABORT, 'CHECK failed: chapter_cq_concept_parts'); END"""
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: chapter_cq_concept_parts'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_type_cq_topic_concept_parts_insert
+BEFORE INSERT ON type_cq_topic_concept_parts
+WHEN (SELECT (part_type IN ('TEXT','IMAGE','HEADING')) IS 0 OR ((part_type IN ('TEXT','HEADING') AND text_content IS NOT NULL AND image_id IS NULL) OR (part_type = 'IMAGE' AND image_id IS NOT NULL AND text_content IS NULL)) IS 0 FROM (SELECT NEW.part_id AS part_id, NEW.concept_id AS concept_id, NEW.position AS position, NEW.part_type AS part_type, NEW.text_content AS text_content, NEW.image_id AS image_id, NEW.created_at AS created_at))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: type_cq_topic_concept_parts'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_type_cq_topic_concept_parts_update
+BEFORE UPDATE ON type_cq_topic_concept_parts
+WHEN (SELECT (part_type IN ('TEXT','IMAGE','HEADING')) IS 0 OR ((part_type IN ('TEXT','HEADING') AND text_content IS NOT NULL AND image_id IS NULL) OR (part_type = 'IMAGE' AND image_id IS NOT NULL AND text_content IS NULL)) IS 0 FROM (SELECT NEW.part_id AS part_id, NEW.concept_id AS concept_id, NEW.position AS position, NEW.part_type AS part_type, NEW.text_content AS text_content, NEW.image_id AS image_id, NEW.created_at AS created_at))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: type_cq_topic_concept_parts'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_chapter_cq_chapter_concept_parts_insert
+BEFORE INSERT ON chapter_cq_chapter_concept_parts
+WHEN (SELECT (part_type IN ('TEXT','IMAGE','HEADING')) IS 0 OR ((part_type IN ('TEXT','HEADING') AND text_content IS NOT NULL AND image_id IS NULL) OR (part_type = 'IMAGE' AND image_id IS NOT NULL AND text_content IS NULL)) IS 0 FROM (SELECT NEW.part_id AS part_id, NEW.concept_id AS concept_id, NEW.position AS position, NEW.part_type AS part_type, NEW.text_content AS text_content, NEW.image_id AS image_id, NEW.created_at AS created_at))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: chapter_cq_chapter_concept_parts'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_chapter_cq_chapter_concept_parts_update
+BEFORE UPDATE ON chapter_cq_chapter_concept_parts
+WHEN (SELECT (part_type IN ('TEXT','IMAGE','HEADING')) IS 0 OR ((part_type IN ('TEXT','HEADING') AND text_content IS NOT NULL AND image_id IS NULL) OR (part_type = 'IMAGE' AND image_id IS NOT NULL AND text_content IS NULL)) IS 0 FROM (SELECT NEW.part_id AS part_id, NEW.concept_id AS concept_id, NEW.position AS position, NEW.part_type AS part_type, NEW.text_content AS text_content, NEW.image_id AS image_id, NEW.created_at AS created_at))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: chapter_cq_chapter_concept_parts'); END"""
     )
 }

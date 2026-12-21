@@ -43,6 +43,7 @@ jobs:
           python3 scripts/check_chapter_cq_part3a.py
           python3 scripts/check_concept_editor_wiring.py
           python3 scripts/check_import_scope_folders.py
+          python3 scripts/check_container_concept.py
 
       - name: Enable KVM
         run: |

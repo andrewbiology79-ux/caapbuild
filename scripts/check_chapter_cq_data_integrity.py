@@ -101,8 +101,8 @@ require("@Transaction\n    open suspend fun saveQuestionWithStimulusBundle" in d
 require("stimulusInChapter(sourceStimulusIdForClone, question.chapterId) != 1" in dao, "stimulus clone source is not Chapter-scoped")
 require("check(targetBoards == sourceBoards)" in dao and "cloned stimulus category read-back mismatch" in dao, "stimulus relation read-back checks missing")
 database = read("app/src/main/java/com/questionbank/app/data/local/QuestionBankDatabase.kt")
-require(re.search(r"version\s*=\s*4\b", database), "Room schema version changed unexpectedly; migration review required")
-print("PASS: transactional and Chapter-scoped checks remain present; Room schema is v4 (concept tables, C1-ক)")
+require(re.search(r"version\s*=\s*5\b", database), "Room schema version changed unexpectedly; migration review required")
+print("PASS: transactional and Chapter-scoped checks remain present; Room schema is v5 (container concept tables, T1)")
 
 # Verify every path in the Chapter-related source inventory still exists and report scope.
 if PLAN_LIST.is_file():

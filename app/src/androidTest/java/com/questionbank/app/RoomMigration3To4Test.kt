@@ -73,7 +73,7 @@ class RoomMigration3To4Test {
         Room.databaseBuilder(context, QuestionBankDatabase::class.java, dbName)
             .setDriver(BundledSQLiteDriver())
             .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
-            .addMigrations(QuestionBankDatabase.MIGRATION_3_4)
+            .addMigrations(QuestionBankDatabase.MIGRATION_3_4, QuestionBankDatabase.MIGRATION_4_5)
             .addCallback(QuestionBankDatabase.CANONICAL_OBJECTS_CALLBACK)
             .build()
             .also { room = it }

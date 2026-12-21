@@ -246,3 +246,55 @@ CREATE TABLE IF NOT EXISTS chapter_cq_concept_parts (
     FOREIGN KEY(image_id) REFERENCES chapter_cq_images(image_id) ON UPDATE CASCADE ON DELETE RESTRICT
 );
 CREATE INDEX IF NOT EXISTS index_chapter_cq_concept_parts_image_id ON chapter_cq_concept_parts(image_id);
+
+-- v5: one concept per Type CQ topic / Chapter CQ chapter
+CREATE TABLE IF NOT EXISTS type_cq_topic_concepts (
+    concept_id TEXT PRIMARY KEY NOT NULL,
+    topic_id TEXT NOT NULL,
+    category_id TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    FOREIGN KEY(topic_id) REFERENCES type_cq_topics(topic_id) ON UPDATE CASCADE ON DELETE CASCADE,
+    FOREIGN KEY(category_id) REFERENCES type_cq_concept_categories(category_id) ON UPDATE CASCADE ON DELETE SET NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS index_type_cq_topic_concepts_topic_id ON type_cq_topic_concepts(topic_id);
+CREATE INDEX IF NOT EXISTS index_type_cq_topic_concepts_category_id ON type_cq_topic_concepts(category_id);
+CREATE TABLE IF NOT EXISTS type_cq_topic_concept_parts (
+    part_id TEXT PRIMARY KEY NOT NULL,
+    concept_id TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    part_type TEXT NOT NULL CHECK (part_type IN ('TEXT','IMAGE','HEADING')),
+    text_content TEXT,
+    image_id TEXT,
+    created_at INTEGER NOT NULL,
+    CHECK ( (part_type IN ('TEXT','HEADING') AND text_content IS NOT NULL AND image_id IS NULL) OR (part_type = 'IMAGE' AND image_id IS NOT NULL AND text_content IS NULL) ),
+    UNIQUE(concept_id, position),
+    FOREIGN KEY(concept_id) REFERENCES type_cq_topic_concepts(concept_id) ON UPDATE CASCADE ON DELETE CASCADE,
+    FOREIGN KEY(image_id) REFERENCES type_cq_images(image_id) ON UPDATE CASCADE ON DELETE RESTRICT
+);
+CREATE INDEX IF NOT EXISTS index_type_cq_topic_concept_parts_image_id ON type_cq_topic_concept_parts(image_id);
+CREATE TABLE IF NOT EXISTS chapter_cq_chapter_concepts (
+    concept_id TEXT PRIMARY KEY NOT NULL,
+    chapter_id TEXT NOT NULL,
+    category_id TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    FOREIGN KEY(chapter_id) REFERENCES chapter_cq_chapters(chapter_id) ON UPDATE CASCADE ON DELETE CASCADE,
+    FOREIGN KEY(category_id) REFERENCES chapter_cq_concept_categories(category_id) ON UPDATE CASCADE ON DELETE SET NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS index_chapter_cq_chapter_concepts_chapter_id ON chapter_cq_chapter_concepts(chapter_id);
+CREATE INDEX IF NOT EXISTS index_chapter_cq_chapter_concepts_category_id ON chapter_cq_chapter_concepts(category_id);
+CREATE TABLE IF NOT EXISTS chapter_cq_chapter_concept_parts (
+    part_id TEXT PRIMARY KEY NOT NULL,
+    concept_id TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    part_type TEXT NOT NULL CHECK (part_type IN ('TEXT','IMAGE','HEADING')),
+    text_content TEXT,
+    image_id TEXT,
+    created_at INTEGER NOT NULL,
+    CHECK ( (part_type IN ('TEXT','HEADING') AND text_content IS NOT NULL AND image_id IS NULL) OR (part_type = 'IMAGE' AND image_id IS NOT NULL AND text_content IS NULL) ),
+    UNIQUE(concept_id, position),
+    FOREIGN KEY(concept_id) REFERENCES chapter_cq_chapter_concepts(concept_id) ON UPDATE CASCADE ON DELETE CASCADE,
+    FOREIGN KEY(image_id) REFERENCES chapter_cq_images(image_id) ON UPDATE CASCADE ON DELETE RESTRICT
+);
+CREATE INDEX IF NOT EXISTS index_chapter_cq_chapter_concept_parts_image_id ON chapter_cq_chapter_concept_parts(image_id);

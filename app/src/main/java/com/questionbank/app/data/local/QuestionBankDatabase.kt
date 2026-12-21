@@ -14,6 +14,10 @@ import com.questionbank.app.data.local.dao.TypeCqConceptDao
 import com.questionbank.app.data.local.dao.TypeCqQuestionDao
 import com.questionbank.app.data.local.dao.TypeCqSubjectDao
 import com.questionbank.app.data.local.dao.TypeCqTopicDao
+import com.questionbank.app.data.local.entity.TypeCqTopicConceptsEntity
+import com.questionbank.app.data.local.entity.TypeCqTopicConceptPartsEntity
+import com.questionbank.app.data.local.entity.ChapterCqChapterConceptsEntity
+import com.questionbank.app.data.local.entity.ChapterCqChapterConceptPartsEntity
 import com.questionbank.app.data.local.entity.AppMetadataEntity
 import com.questionbank.app.data.local.entity.BoardCatalogEntity
 import com.questionbank.app.data.local.entity.ChapterCqChaptersEntity
@@ -63,6 +67,10 @@ import com.questionbank.app.data.local.entity.TypeCqTopicsEntity
         AppMetadataEntity::class,
         BoardCatalogEntity::class,
         ChapterCqChaptersEntity::class,
+        TypeCqTopicConceptsEntity::class,
+        TypeCqTopicConceptPartsEntity::class,
+        ChapterCqChapterConceptsEntity::class,
+        ChapterCqChapterConceptPartsEntity::class,
         ChapterCqConceptCategoriesEntity::class,
         ChapterCqConceptPartsEntity::class,
         ChapterCqConceptsEntity::class,
@@ -104,7 +112,7 @@ import com.questionbank.app.data.local.entity.TypeCqTopicsEntity
         TypeCqSubjectsEntity::class,
         TypeCqTopicsEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 abstract class QuestionBankDatabase : RoomDatabase() {
@@ -174,8 +182,14 @@ abstract class QuestionBankDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(connection: SQLiteConnection) {
+                ConceptSchema.containerStatements.forEach { connection.execSQL(it) }
+            }
+        }
+
         /**
-         * Room owns the 43 ordinary application tables. FTS virtual tables and
+         * Room owns the 47 ordinary application tables. FTS virtual tables and
          * canonical triggers are installed separately because FTS shadow tables
          * are SQLite-managed objects and must not be Room @Entity declarations.
          */
@@ -194,7 +208,7 @@ abstract class QuestionBankDatabase : RoomDatabase() {
             Room.databaseBuilder(context, QuestionBankDatabase::class.java, "QuestionBank.db")
                 .setDriver(BundledSQLiteDriver())
                 .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .addCallback(CANONICAL_OBJECTS_CALLBACK)
                 .build()
     }

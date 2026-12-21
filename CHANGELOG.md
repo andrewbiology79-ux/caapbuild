@@ -1,3 +1,16 @@
+## v0.2.203 (versionCode 208) - টাইপ/অধ্যায় কনসেপ্ট, ধাপ T1 (ডাটাবেস)
+
+- ডাটাবেস ভার্সন 4 → 5 (MIGRATION_4_5, শুধু CREATE)।
+- নতুন টেবিল: type_cq_topic_concepts, type_cq_topic_concept_parts, chapter_cq_chapter_concepts, chapter_cq_chapter_concept_parts।
+- ৪টি entity, parts টেবিলের CHECK trigger, canonical SQL ও 4_to_5 মাইগ্রেশন ফাইল যোগ।
+- ছবির reference গণনায় নতুন parts টেবিল যোগ।
+- টেস্ট হালনাগাদ: schema parity (5.json, ৪৭টি টেবিল), canonical SQL contract, migration chain।
+- Gate: নতুন `scripts/check_container_concept.py` (দুটি CI workflow-তেও যোগ); data integrity gate এখন ভার্সন 5 ধরে।
+- `AppSourceInfo.SOURCE_ZIP` হালনাগাদ।
+- পুরোনো (v4) ব্যাকআপ রিস্টোর হবে না।
+- স্ক্রিনে কোনো পরিবর্তন নেই।
+- ছয়টি static gate স্থানীয়ভাবে চালানো হয়েছে: সবগুলো পাস। কম্পাইল, JVM টেস্ট ও instrumented টেস্ট চালানো হয়নি।
+
 ## v0.2.202 (versionCode 207) - গেট স্ক্রিপ্ট ঠিক করা
 
 - `AppSourceInfo.kt`-এ ZIP-এর নাম পুরোনো (v0.2.199) থাকায় দুটি গেট ফেল করছিল; হালনাগাদ করা হয়েছে।

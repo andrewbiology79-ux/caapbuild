@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""Static gate: type/chapter concept tables (DB v5). Reads source only."""
+import re, sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+LOCAL = "app/src/main/java/com/questionbank/app/data/local/"
+read = lambda p: (ROOT / p).read_text(encoding="utf-8")
+failed = []
+
+def require(ok, message):
+    if not ok:
+        failed.append(message)
+
+db = read(LOCAL + "QuestionBankDatabase.kt")
+schema = read(LOCAL + "ConceptSchema.kt")
+triggers = read(LOCAL + "CheckEmulationTriggers.kt")
+media = read(LOCAL + "dao/MediaDataDao.kt")
+canonical = read("database/QuestionBank_SQLite_Schema_v1_4.sql")
+migration = read("database/migrations/4_to_5_container_concepts.sql")
+
+require(re.search(r"version\s*=\s*5\b", db), "database version is not 5")
+require(re.search(r"\.addMigrations\([^)]*MIGRATION_4_5", db), "MIGRATION_4_5 is not registered")
+require("ConceptSchema.containerStatements" in db, "MIGRATION_4_5 does not run containerStatements")
+for base, entity in (("type_cq_topic", "TypeCqTopicConcept"), ("chapter_cq_chapter", "ChapterCqChapterConcept")):
+    for table in (base + "_concepts", base + "_concept_parts"):
+        for name, text in (("ConceptSchema", schema), ("canonical SQL", canonical), ("migration SQL", migration)):
+            require(re.search(rf"CREATE TABLE IF NOT EXISTS `?{table}\b", text), f"{table} missing in {name}")
+    for suffix in ("sEntity", "PartsEntity"):
+        require(f"{entity}{suffix}::class" in db, f"{entity}{suffix} not listed in the database")
+    for kind in ("insert", "update"):
+        require(f"trg_chk_{base}_concept_parts_{kind}" in triggers, f"{base} parts {kind} CHECK trigger missing")
+    require(f"FROM {base}_concept_parts WHERE image_id" in media, f"{base} parts not counted as image references")
+
+if failed:
+    print("\n".join("FAIL: " + m for m in failed))
+    sys.exit(1)
+print("PASS: container concept tables, migration 4->5, triggers and image references are wired")
