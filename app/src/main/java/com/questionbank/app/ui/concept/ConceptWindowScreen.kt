@@ -209,14 +209,14 @@ fun ConceptWindowScreen(
                     Text("কনসেপ্ট লোড করা যায়নি।", color = MaterialTheme.colorScheme.error)
                     TextButton(onClick = viewModel::load) { Text("আবার চেষ্টা করুন") }
                 }
-                is ConceptWindowState.Ready -> ConceptWindowBody(state.concept, state.category, images)
+                is ConceptWindowState.Ready -> ConceptWindowBody(state.concept, state.category, images, viewModel.isContainer)
             }
         }
     }
 }
 
 @Composable
-private fun ConceptWindowBody(concept: Concept?, category: ConceptCategory?, images: ConceptImages?) {
+private fun ConceptWindowBody(concept: Concept?, category: ConceptCategory?, images: ConceptImages?, isContainer: Boolean) {
     val dark = LocalDarkTheme.current
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -232,7 +232,7 @@ private fun ConceptWindowBody(concept: Concept?, category: ConceptCategory?, ima
     ) {
         item(key = "top") {
             ConceptTopBlock(
-                isContainer = viewModel.isContainer,
+                isContainer = isContainer,
                 hasConcept = concept != null,
                 category = category,
                 headings = headings,
