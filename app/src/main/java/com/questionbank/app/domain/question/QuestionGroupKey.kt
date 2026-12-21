@@ -8,6 +8,12 @@ object QuestionGroupKey {
     sealed interface Parsed {
         data class Stimulus(val id: String) : Parsed
         data class Single(val id: String) : Parsed
+
+        /** Not a card: the one concept of a Type CQ topic ("t-<topicId>"). */
+        data class Topic(val id: String) : Parsed
+
+        /** Not a card: the one concept of a Chapter CQ chapter ("c-<chapterId>"). */
+        data class Chapter(val id: String) : Parsed
     }
 
     fun of(group: SavedGroup): String? =
@@ -20,6 +26,8 @@ object QuestionGroupKey {
         return when {
             key.startsWith("s-") -> Parsed.Stimulus(id)
             key.startsWith("q-") -> Parsed.Single(id)
+            key.startsWith("t-") -> Parsed.Topic(id)
+            key.startsWith("c-") -> Parsed.Chapter(id)
             else -> null
         }
     }

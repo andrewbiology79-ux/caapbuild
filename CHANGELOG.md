@@ -1,3 +1,12 @@
+## v0.2.205 — Container concept T2 (রিপোজিটরি ও DAO)
+- `t-<topicId>` ও `c-<chapterId>` key; দুই scope-এর DAO, store ও repository-তে টাইপ/অধ্যায়ের কনসেপ্ট (সেভ, লোড, মোছা, ব্যাজ)।
+- ক্যাটাগরি মোছার গণনায় নতুন টেবিল যোগ। কার্ডের পথগুলো `t-`/`c-` key উপেক্ষা করে।
+- নতুন টেস্ট: `ContainerConceptRepositoryTest`, `RoomMigration4To5Test`। কম্পাইল বা চালানো হয়নি।
+- UI-তে এখনো কিছু বদলায়নি (T4)।
+
+## Instrumented test fix (v0.2.204)
+- Schema v5-এর ৪টি নতুন table অনুযায়ী `RoomRuntimeTest` (43→47) এবং `RoomMigration3To4Test` (table 6→10, trigger 12→16) ঠিক করা হয়েছে। App code বদলায়নি। এখনও চালিয়ে দেখা হয়নি।
+
 ## v0.2.204 (versionCode 209) - T1-এর CI ত্রুটি ঠিক করা
 
 - বাগ: ব্যাকআপ রিস্টোর ভার্সন 4-কে বর্তমান ধরত, ফলে v5 ব্যাকআপ বাতিল হতো এবং পুরোনো ব্যাকআপ মাইগ্রেট হতো না। এখন 5 বর্তমান, 1..4 মাইগ্রেট হয়।

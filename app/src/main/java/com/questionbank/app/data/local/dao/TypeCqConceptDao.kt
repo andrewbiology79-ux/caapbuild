@@ -8,6 +8,8 @@ import androidx.room.Transaction
 import com.questionbank.app.data.local.entity.TypeCqConceptCategoriesEntity
 import com.questionbank.app.data.local.entity.TypeCqConceptPartsEntity
 import com.questionbank.app.data.local.entity.TypeCqConceptsEntity
+import com.questionbank.app.data.local.entity.TypeCqTopicConceptPartsEntity
+import com.questionbank.app.data.local.entity.TypeCqTopicConceptsEntity
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -51,7 +53,7 @@ abstract class TypeCqConceptDao {
     abstract suspend fun setCategoryArchived(id: String, archived: Long, now: Long): Int
 
     /** Used by the delete confirmation dialog ("N concepts will lose their category"). */
-    @Query("SELECT COUNT(*) FROM type_cq_concepts WHERE category_id = :id")
+    @Query("SELECT (SELECT COUNT(*) FROM type_cq_concepts WHERE category_id = :id) + (SELECT COUNT(*) FROM type_cq_topic_concepts WHERE category_id = :id)")
     abstract suspend fun conceptCountInCategory(id: String): Int
 
     /** Concepts of the deleted category stay and lose the category (ON DELETE SET NULL). */
@@ -193,5 +195,49 @@ abstract class TypeCqConceptDao {
         if (orderedIds.size != current.size || orderedIds.toSet() != current.toSet()) return false
         orderedIds.forEachIndexed { index, id -> setCategorySortOrder(id, index.toLong(), now) }
         return true
+    }
+
+    // ---- topic concept (one per topic, plan T2) ----
+
+    @Query("SELECT COUNT(*) FROM type_cq_topics WHERE topic_id = :topicId")
+    abstract suspend fun topicCount(topicId: String): Int
+
+    @Query("SELECT * FROM type_cq_topic_concepts WHERE topic_id = :topicId")
+    abstract suspend fun conceptByTopic(topicId: String): TypeCqTopicConceptsEntity?
+
+    @Query(
+        "SELECT c.concept_id, NULL AS stimulus_id, NULL AS question_id, c.category_id, k.color " +
+            "FROM type_cq_topic_concepts c LEFT JOIN type_cq_concept_categories k ON k.category_id = c.category_id " +
+            "WHERE c.topic_id = :topicId"
+    )
+    abstract fun observeTopicBadge(topicId: String): Flow<ConceptBadgeDb?>
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    abstract suspend fun insertTopicConcept(row: TypeCqTopicConceptsEntity)
+
+    @Query("UPDATE type_cq_topic_concepts SET category_id = :categoryId, updated_at = :now WHERE concept_id = :conceptId")
+    abstract suspend fun setTopicConceptCategory(conceptId: String, categoryId: String?, now: Long): Int
+
+    @Query("DELETE FROM type_cq_topic_concepts WHERE concept_id = :conceptId")
+    abstract suspend fun deleteTopicConcept(conceptId: String): Int
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    abstract suspend fun insertTopicParts(rows: List<TypeCqTopicConceptPartsEntity>)
+
+    @Query("SELECT * FROM type_cq_topic_concept_parts WHERE concept_id = :conceptId ORDER BY position")
+    abstract suspend fun topicPartsOf(conceptId: String): List<TypeCqTopicConceptPartsEntity>
+
+    @Query("DELETE FROM type_cq_topic_concept_parts WHERE concept_id = :conceptId")
+    abstract suspend fun deleteTopicParts(conceptId: String): Int
+
+    @Transaction
+    open suspend fun writeTopicConcept(row: TypeCqTopicConceptsEntity, isNew: Boolean, parts: List<TypeCqTopicConceptPartsEntity>) {
+        if (isNew) {
+            insertTopicConcept(row)
+        } else {
+            check(setTopicConceptCategory(row.conceptId, row.categoryId, row.updatedAt) == 1) { "Concept is gone" }
+        }
+        deleteTopicParts(row.conceptId)
+        if (parts.isNotEmpty()) insertTopicParts(parts)
     }
 }

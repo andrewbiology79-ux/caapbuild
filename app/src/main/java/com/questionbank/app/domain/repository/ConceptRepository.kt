@@ -17,6 +17,9 @@ interface ConceptRepository {
     /** Card key -> badge for every card of a topic (Type CQ) or chapter (Chapter CQ), read by one query. */
     fun observeBadges(containerId: String): Flow<Map<String, ConceptBadge>>
 
+    /** Badge of the topic's (Type CQ) or chapter's (Chapter CQ) own concept, or null when it has none. */
+    fun observeContainerBadge(containerId: String): Flow<ConceptBadge?>
+
     /**
      * The rows of the all-concepts page of a topic (Type CQ) or chapter (Chapter CQ): every card that has a concept, in card
      * order, with its number, category colour, headings and parts. Read by two queries for the whole container (never one

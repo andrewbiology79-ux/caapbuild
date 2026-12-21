@@ -62,6 +62,7 @@ class ConceptJsonImporterTest {
         override suspend fun updateCategory(id: String, name: String, color: String): ConceptCategoryResult = error("not used")
         override suspend fun setCategoryArchived(id: String, archived: Boolean): Boolean = error("not used")
         override suspend fun reorderCategories(orderedIds: List<String>): Boolean = error("not used")
+        override fun observeContainerBadge(containerId: String) = kotlinx.coroutines.flow.flowOf<com.questionbank.app.domain.concept.ConceptBadge?>(null)
         override suspend fun conceptCountInCategory(id: String): Int = 0
         override suspend fun deleteCategory(id: String): Boolean {
             deletedCategories += id

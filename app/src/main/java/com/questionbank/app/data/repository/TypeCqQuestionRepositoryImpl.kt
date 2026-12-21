@@ -541,6 +541,7 @@ class TypeCqQuestionRepositoryImpl(
             null -> null
             is QuestionGroupKey.Parsed.Stimulus -> dao.conceptOfStimulus(key.id)
             is QuestionGroupKey.Parsed.Single -> dao.conceptOfQuestion(key.id)
+            is QuestionGroupKey.Parsed.Topic, is QuestionGroupKey.Parsed.Chapter -> null
         } ?: return null
         val parts = dao.conceptPartsOf(row.conceptId)
         if (parts.isEmpty()) return null
@@ -556,6 +557,7 @@ class TypeCqQuestionRepositoryImpl(
             null -> return null
             is QuestionGroupKey.Parsed.Stimulus -> dao.selectByStimulus(topicId, key.id)
             is QuestionGroupKey.Parsed.Single -> dao.selectBySingle(topicId, key.id)
+            is QuestionGroupKey.Parsed.Topic, is QuestionGroupKey.Parsed.Chapter -> return null
         }
         val stimulusIds = rows.mapNotNull { it.stimulusId }.distinct()
         val questionIds = rows.map { it.questionId }.distinct()

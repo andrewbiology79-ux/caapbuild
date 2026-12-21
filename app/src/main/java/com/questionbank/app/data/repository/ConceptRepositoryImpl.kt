@@ -51,6 +51,9 @@ class ConceptRepositoryImpl private constructor(
             }
         }
 
+    override fun observeContainerBadge(containerId: String): Flow<ConceptBadge?> =
+        store.observeContainerBadge(containerId).map { row -> row?.let { ConceptBadge(it.conceptId, it.categoryId, it.color) } }
+
     override fun observePage(containerId: String): Flow<List<ConceptPageCard>> = combine(
         store.observeCardOrder(containerId).distinctUntilChanged(),
         store.observePageRows(containerId).distinctUntilChanged(),

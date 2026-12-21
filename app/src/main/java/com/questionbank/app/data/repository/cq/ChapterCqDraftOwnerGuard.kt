@@ -24,6 +24,7 @@ internal object ChapterCqDraftOwnerGuard {
         ownerId.startsWith("edit:") -> when (val key = QuestionGroupKey.parse(ownerId.removePrefix("edit:"))) {
             is QuestionGroupKey.Parsed.Stimulus -> dao.stimulusRowExists(key.id) > 0
             is QuestionGroupKey.Parsed.Single -> dao.questionRowExists(key.id) > 0
+            is QuestionGroupKey.Parsed.Topic, is QuestionGroupKey.Parsed.Chapter -> false
             null -> false
         }
         ownerId.startsWith("legacy:edit:") -> ownerId.removePrefix("legacy:edit:").let { questionId ->

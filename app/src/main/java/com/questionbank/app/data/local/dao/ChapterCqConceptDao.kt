@@ -8,6 +8,8 @@ import androidx.room.Transaction
 import com.questionbank.app.data.local.entity.ChapterCqConceptCategoriesEntity
 import com.questionbank.app.data.local.entity.ChapterCqConceptPartsEntity
 import com.questionbank.app.data.local.entity.ChapterCqConceptsEntity
+import com.questionbank.app.data.local.entity.ChapterCqChapterConceptPartsEntity
+import com.questionbank.app.data.local.entity.ChapterCqChapterConceptsEntity
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -51,7 +53,7 @@ abstract class ChapterCqConceptDao {
     abstract suspend fun setCategoryArchived(id: String, archived: Long, now: Long): Int
 
     /** Used by the delete confirmation dialog ("N concepts will lose their category"). */
-    @Query("SELECT COUNT(*) FROM chapter_cq_concepts WHERE category_id = :id")
+    @Query("SELECT (SELECT COUNT(*) FROM chapter_cq_concepts WHERE category_id = :id) + (SELECT COUNT(*) FROM chapter_cq_chapter_concepts WHERE category_id = :id)")
     abstract suspend fun conceptCountInCategory(id: String): Int
 
     /** Concepts of the deleted category stay and lose the category (ON DELETE SET NULL). */
@@ -200,5 +202,49 @@ abstract class ChapterCqConceptDao {
         if (orderedIds.size != current.size || orderedIds.toSet() != current.toSet()) return false
         orderedIds.forEachIndexed { index, id -> setCategorySortOrder(id, index.toLong(), now) }
         return true
+    }
+
+    // ---- chapter concept (one per chapter, plan T2) ----
+
+    @Query("SELECT COUNT(*) FROM chapter_cq_chapters WHERE chapter_id = :chapterId")
+    abstract suspend fun chapterCount(chapterId: String): Int
+
+    @Query("SELECT * FROM chapter_cq_chapter_concepts WHERE chapter_id = :chapterId")
+    abstract suspend fun conceptByChapter(chapterId: String): ChapterCqChapterConceptsEntity?
+
+    @Query(
+        "SELECT c.concept_id, NULL AS stimulus_id, NULL AS question_id, c.category_id, k.color " +
+            "FROM chapter_cq_chapter_concepts c LEFT JOIN chapter_cq_concept_categories k ON k.category_id = c.category_id " +
+            "WHERE c.chapter_id = :chapterId"
+    )
+    abstract fun observeChapterBadge(chapterId: String): Flow<ConceptBadgeDb?>
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    abstract suspend fun insertChapterConcept(row: ChapterCqChapterConceptsEntity)
+
+    @Query("UPDATE chapter_cq_chapter_concepts SET category_id = :categoryId, updated_at = :now WHERE concept_id = :conceptId")
+    abstract suspend fun setChapterConceptCategory(conceptId: String, categoryId: String?, now: Long): Int
+
+    @Query("DELETE FROM chapter_cq_chapter_concepts WHERE concept_id = :conceptId")
+    abstract suspend fun deleteChapterConcept(conceptId: String): Int
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    abstract suspend fun insertChapterParts(rows: List<ChapterCqChapterConceptPartsEntity>)
+
+    @Query("SELECT * FROM chapter_cq_chapter_concept_parts WHERE concept_id = :conceptId ORDER BY position")
+    abstract suspend fun chapterPartsOf(conceptId: String): List<ChapterCqChapterConceptPartsEntity>
+
+    @Query("DELETE FROM chapter_cq_chapter_concept_parts WHERE concept_id = :conceptId")
+    abstract suspend fun deleteChapterParts(conceptId: String): Int
+
+    @Transaction
+    open suspend fun writeChapterConcept(row: ChapterCqChapterConceptsEntity, isNew: Boolean, parts: List<ChapterCqChapterConceptPartsEntity>) {
+        if (isNew) {
+            insertChapterConcept(row)
+        } else {
+            check(setChapterConceptCategory(row.conceptId, row.categoryId, row.updatedAt) == 1) { "Concept is gone" }
+        }
+        deleteChapterParts(row.conceptId)
+        if (parts.isNotEmpty()) insertChapterParts(parts)
     }
 }

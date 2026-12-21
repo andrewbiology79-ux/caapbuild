@@ -250,6 +250,7 @@ class PaperRepositoryImpl(
             is QuestionGroupKey.Parsed.Stimulus ->
                 if (type) typeDao.questionIdsOfStimulus(parsed.id) else chapterDao.questionIdsOfStimulus(parsed.id)
             is QuestionGroupKey.Parsed.Single -> listOf(parsed.id)
+            is QuestionGroupKey.Parsed.Topic, is QuestionGroupKey.Parsed.Chapter -> return null
             null -> return null
         }
         val sources = ids.mapNotNull { id -> if (type) typeDao.paperSource(id) else chapterDao.paperSource(id) }
@@ -280,6 +281,7 @@ class PaperRepositoryImpl(
             is QuestionGroupKey.Parsed.Stimulus ->
                 if (type) typeDao.questionIdsOfStimulus(parsed.id) else chapterDao.questionIdsOfStimulus(parsed.id)
             is QuestionGroupKey.Parsed.Single -> listOf(parsed.id)
+            is QuestionGroupKey.Parsed.Topic, is QuestionGroupKey.Parsed.Chapter -> return 0.0
             null -> return 0.0
         }
         return ids.sumOf { id ->

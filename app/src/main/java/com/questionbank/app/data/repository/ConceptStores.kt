@@ -11,9 +11,13 @@ import com.questionbank.app.data.local.dao.TypeCqConceptDao
 import com.questionbank.app.data.local.entity.ChapterCqConceptCategoriesEntity
 import com.questionbank.app.data.local.entity.ChapterCqConceptPartsEntity
 import com.questionbank.app.data.local.entity.ChapterCqConceptsEntity
+import com.questionbank.app.data.local.entity.ChapterCqChapterConceptPartsEntity
+import com.questionbank.app.data.local.entity.ChapterCqChapterConceptsEntity
 import com.questionbank.app.data.local.entity.TypeCqConceptCategoriesEntity
 import com.questionbank.app.data.local.entity.TypeCqConceptPartsEntity
 import com.questionbank.app.data.local.entity.TypeCqConceptsEntity
+import com.questionbank.app.data.local.entity.TypeCqTopicConceptPartsEntity
+import com.questionbank.app.data.local.entity.TypeCqTopicConceptsEntity
 import com.questionbank.app.domain.concept.ConceptCategory
 import com.questionbank.app.domain.question.QuestionGroupKey
 import kotlinx.coroutines.flow.Flow
@@ -43,6 +47,7 @@ internal interface ConceptStore {
     /** The Profile concept window: the containers of a level (null = no limit; [topicId] is ignored on the Chapter CQ side). */
     fun observeLevelOrder(subjectId: String?, chapterId: String?, topicId: String?): Flow<List<ConceptLevelOrderDb>>
     fun observeLevelRows(subjectId: String?, chapterId: String?, topicId: String?): Flow<List<ConceptLevelRowDb>>
+    fun observeContainerBadge(containerId: String): Flow<ConceptBadgeDb?>
     suspend fun cardExists(card: QuestionGroupKey.Parsed): Boolean
     suspend fun imageExists(imageId: String): Boolean
     suspend fun concept(card: QuestionGroupKey.Parsed): ConceptRow?
@@ -75,34 +80,55 @@ internal class TypeCqConceptStore(
     override suspend fun cardExists(card: QuestionGroupKey.Parsed): Boolean = when (card) {
         is QuestionGroupKey.Parsed.Stimulus -> dao.stimulusCount(card.id) == 1
         is QuestionGroupKey.Parsed.Single -> dao.standAloneQuestionCount(card.id) == 1
+        is QuestionGroupKey.Parsed.Topic -> dao.topicCount(card.id) == 1
+        is QuestionGroupKey.Parsed.Chapter -> false
     }
 
     override suspend fun imageExists(imageId: String) = media.typeImage(imageId) != null
 
+    override fun observeContainerBadge(containerId: String) = dao.observeTopicBadge(containerId)
+
     override suspend fun concept(card: QuestionGroupKey.Parsed): ConceptRow? = when (card) {
-        is QuestionGroupKey.Parsed.Stimulus -> dao.conceptByStimulus(card.id)
-        is QuestionGroupKey.Parsed.Single -> dao.conceptByQuestion(card.id)
-    }?.let { ConceptRow(it.conceptId, card, it.categoryId, it.createdAt, it.updatedAt) }
+        is QuestionGroupKey.Parsed.Stimulus -> dao.conceptByStimulus(card.id)?.let { ConceptRow(it.conceptId, card, it.categoryId, it.createdAt, it.updatedAt) }
+        is QuestionGroupKey.Parsed.Single -> dao.conceptByQuestion(card.id)?.let { ConceptRow(it.conceptId, card, it.categoryId, it.createdAt, it.updatedAt) }
+        is QuestionGroupKey.Parsed.Topic -> dao.conceptByTopic(card.id)?.let { ConceptRow(it.conceptId, card, it.categoryId, it.createdAt, it.updatedAt) }
+        is QuestionGroupKey.Parsed.Chapter -> null
+    }
 
-    override suspend fun parts(conceptId: String) =
+    /** A concept id lives in exactly one of the two part tables. */
+    override suspend fun parts(conceptId: String): List<ConceptPartRow> =
         dao.partsOf(conceptId).map { ConceptPartRow(it.partId, it.partType, it.textContent, it.imageId, it.createdAt) }
+            .ifEmpty { dao.topicPartsOf(conceptId).map { ConceptPartRow(it.partId, it.partType, it.textContent, it.imageId, it.createdAt) } }
 
-    override suspend fun write(concept: ConceptRow, isNew: Boolean, parts: List<ConceptPartRow>) = dao.writeConcept(
-        TypeCqConceptsEntity(
-            concept.id,
-            (concept.card as? QuestionGroupKey.Parsed.Stimulus)?.id,
-            (concept.card as? QuestionGroupKey.Parsed.Single)?.id,
-            concept.categoryId,
-            concept.createdAt,
-            concept.updatedAt,
-        ),
-        isNew,
-        parts.mapIndexed { index, part ->
-            TypeCqConceptPartsEntity(part.id, concept.id, index.toLong(), part.type, part.text, part.imageId, part.createdAt)
-        },
-    )
+    override suspend fun write(concept: ConceptRow, isNew: Boolean, parts: List<ConceptPartRow>) {
+        val card = concept.card
+        if (card is QuestionGroupKey.Parsed.Topic) {
+            dao.writeTopicConcept(
+                TypeCqTopicConceptsEntity(concept.id, card.id, concept.categoryId, concept.createdAt, concept.updatedAt),
+                isNew,
+                parts.mapIndexed { index, part ->
+                    TypeCqTopicConceptPartsEntity(part.id, concept.id, index.toLong(), part.type, part.text, part.imageId, part.createdAt)
+                },
+            )
+            return
+        }
+        dao.writeConcept(
+            TypeCqConceptsEntity(
+                concept.id,
+                (card as? QuestionGroupKey.Parsed.Stimulus)?.id,
+                (card as? QuestionGroupKey.Parsed.Single)?.id,
+                concept.categoryId,
+                concept.createdAt,
+                concept.updatedAt,
+            ),
+            isNew,
+            parts.mapIndexed { index, part ->
+                TypeCqConceptPartsEntity(part.id, concept.id, index.toLong(), part.type, part.text, part.imageId, part.createdAt)
+            },
+        )
+    }
 
-    override suspend fun deleteConcept(conceptId: String) = dao.deleteConcept(conceptId)
+    override suspend fun deleteConcept(conceptId: String) = dao.deleteConcept(conceptId) + dao.deleteTopicConcept(conceptId)
 
     override suspend fun activeCategories() = dao.activeCategories().map { it.toDomain() }
     override suspend fun allCategories() = dao.allCategories().map { it.toDomain() }
@@ -134,34 +160,55 @@ internal class ChapterCqConceptStore(
     override suspend fun cardExists(card: QuestionGroupKey.Parsed): Boolean = when (card) {
         is QuestionGroupKey.Parsed.Stimulus -> dao.stimulusCount(card.id) == 1
         is QuestionGroupKey.Parsed.Single -> dao.standAloneQuestionCount(card.id) == 1
+        is QuestionGroupKey.Parsed.Chapter -> dao.chapterCount(card.id) == 1
+        is QuestionGroupKey.Parsed.Topic -> false
     }
 
     override suspend fun imageExists(imageId: String) = media.chapterImage(imageId) != null
 
+    override fun observeContainerBadge(containerId: String) = dao.observeChapterBadge(containerId)
+
     override suspend fun concept(card: QuestionGroupKey.Parsed): ConceptRow? = when (card) {
-        is QuestionGroupKey.Parsed.Stimulus -> dao.conceptByStimulus(card.id)
-        is QuestionGroupKey.Parsed.Single -> dao.conceptByQuestion(card.id)
-    }?.let { ConceptRow(it.conceptId, card, it.categoryId, it.createdAt, it.updatedAt) }
+        is QuestionGroupKey.Parsed.Stimulus -> dao.conceptByStimulus(card.id)?.let { ConceptRow(it.conceptId, card, it.categoryId, it.createdAt, it.updatedAt) }
+        is QuestionGroupKey.Parsed.Single -> dao.conceptByQuestion(card.id)?.let { ConceptRow(it.conceptId, card, it.categoryId, it.createdAt, it.updatedAt) }
+        is QuestionGroupKey.Parsed.Chapter -> dao.conceptByChapter(card.id)?.let { ConceptRow(it.conceptId, card, it.categoryId, it.createdAt, it.updatedAt) }
+        is QuestionGroupKey.Parsed.Topic -> null
+    }
 
-    override suspend fun parts(conceptId: String) =
+    /** A concept id lives in exactly one of the two part tables. */
+    override suspend fun parts(conceptId: String): List<ConceptPartRow> =
         dao.partsOf(conceptId).map { ConceptPartRow(it.partId, it.partType, it.textContent, it.imageId, it.createdAt) }
+            .ifEmpty { dao.chapterPartsOf(conceptId).map { ConceptPartRow(it.partId, it.partType, it.textContent, it.imageId, it.createdAt) } }
 
-    override suspend fun write(concept: ConceptRow, isNew: Boolean, parts: List<ConceptPartRow>) = dao.writeConcept(
-        ChapterCqConceptsEntity(
-            concept.id,
-            (concept.card as? QuestionGroupKey.Parsed.Stimulus)?.id,
-            (concept.card as? QuestionGroupKey.Parsed.Single)?.id,
-            concept.categoryId,
-            concept.createdAt,
-            concept.updatedAt,
-        ),
-        isNew,
-        parts.mapIndexed { index, part ->
-            ChapterCqConceptPartsEntity(part.id, concept.id, index.toLong(), part.type, part.text, part.imageId, part.createdAt)
-        },
-    )
+    override suspend fun write(concept: ConceptRow, isNew: Boolean, parts: List<ConceptPartRow>) {
+        val card = concept.card
+        if (card is QuestionGroupKey.Parsed.Chapter) {
+            dao.writeChapterConcept(
+                ChapterCqChapterConceptsEntity(concept.id, card.id, concept.categoryId, concept.createdAt, concept.updatedAt),
+                isNew,
+                parts.mapIndexed { index, part ->
+                    ChapterCqChapterConceptPartsEntity(part.id, concept.id, index.toLong(), part.type, part.text, part.imageId, part.createdAt)
+                },
+            )
+            return
+        }
+        dao.writeConcept(
+            ChapterCqConceptsEntity(
+                concept.id,
+                (card as? QuestionGroupKey.Parsed.Stimulus)?.id,
+                (card as? QuestionGroupKey.Parsed.Single)?.id,
+                concept.categoryId,
+                concept.createdAt,
+                concept.updatedAt,
+            ),
+            isNew,
+            parts.mapIndexed { index, part ->
+                ChapterCqConceptPartsEntity(part.id, concept.id, index.toLong(), part.type, part.text, part.imageId, part.createdAt)
+            },
+        )
+    }
 
-    override suspend fun deleteConcept(conceptId: String) = dao.deleteConcept(conceptId)
+    override suspend fun deleteConcept(conceptId: String) = dao.deleteConcept(conceptId) + dao.deleteChapterConcept(conceptId)
 
     override suspend fun activeCategories() = dao.activeCategories().map { it.toDomain() }
     override suspend fun allCategories() = dao.allCategories().map { it.toDomain() }

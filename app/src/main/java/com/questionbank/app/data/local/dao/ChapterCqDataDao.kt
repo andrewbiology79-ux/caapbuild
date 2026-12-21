@@ -1222,6 +1222,7 @@ abstract class ChapterCqDataDao {
         val currentRows = when (parsed) {
             is com.questionbank.app.domain.question.QuestionGroupKey.Parsed.Single -> listOfNotNull(question(parsed.id))
             is com.questionbank.app.domain.question.QuestionGroupKey.Parsed.Stimulus -> questionRowsForStimulusIds(listOf(parsed.id))
+            is com.questionbank.app.domain.question.QuestionGroupKey.Parsed.Topic, is com.questionbank.app.domain.question.QuestionGroupKey.Parsed.Chapter -> return false
         }
         if (currentRows.size != expectedQuestionIds.size || currentRows.any { it.chapterId != chapterId } || currentRows.map { it.questionId }.toSet() != expectedQuestionIds.toSet()) return false
         val currentStimulusId = currentRows.first().stimulusId

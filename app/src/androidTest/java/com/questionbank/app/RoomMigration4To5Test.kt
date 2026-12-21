@@ -1,0 +1,92 @@
+package com.questionbank.app
+
+import android.content.Context
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.useReaderConnection
+import androidx.room.useWriterConnection
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.execSQL
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.questionbank.app.data.local.QuestionBankDatabase
+import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Plan T2: MIGRATION_4_5 only creates tables; old rows stay. */
+@RunWith(AndroidJUnit4::class)
+class RoomMigration4To5Test {
+    private val dbName = "migration_4_to_5_test.db"
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private var room: QuestionBankDatabase? = null
+
+    @After
+    fun tearDown() {
+        runCatching { room?.close() }
+        context.deleteDatabase(dbName)
+    }
+
+    private fun createVersion4Database(rows: List<String>) {
+        context.deleteDatabase(dbName)
+        val file = context.getDatabasePath(dbName)
+        file.parentFile?.mkdirs()
+        val json = InstrumentationRegistry.getInstrumentation().context.assets
+            .open("com.questionbank.app.data.local.QuestionBankDatabase/4.json").bufferedReader().use { it.readText() }
+        val database = JSONObject(json).getJSONObject("database")
+        check(database.getInt("version") == 4) { "4.json must be schema version 4" }
+        val connection = BundledSQLiteDriver().open(file.absolutePath)
+        try {
+            val entities = database.getJSONArray("entities")
+            for (i in 0 until entities.length()) {
+                val entity = entities.getJSONObject(i)
+                val table = entity.getString("tableName")
+                connection.execSQL(entity.getString("createSql").replace("\${TABLE_NAME}", table))
+                val indices = entity.optJSONArray("indices")
+                if (indices != null) {
+                    for (j in 0 until indices.length()) {
+                        connection.execSQL(indices.getJSONObject(j).getString("createSql").replace("\${TABLE_NAME}", table))
+                    }
+                }
+            }
+            val setup = database.getJSONArray("setupQueries")
+            for (i in 0 until setup.length()) connection.execSQL(setup.getString(i))
+            rows.forEach { connection.execSQL(it) }
+            connection.execSQL("PRAGMA user_version = 4")
+        } finally {
+            connection.close()
+        }
+    }
+
+    private fun openWithMigration(): QuestionBankDatabase =
+        Room.databaseBuilder(context, QuestionBankDatabase::class.java, dbName)
+            .setDriver(BundledSQLiteDriver())
+            .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
+            .addMigrations(QuestionBankDatabase.MIGRATION_4_5)
+            .addCallback(QuestionBankDatabase.CANONICAL_OBJECTS_CALLBACK)
+            .build()
+            .also { room = it }
+
+    @Test
+    fun v4DataStaysAndContainerTablesAreAdded() = runBlocking {
+        createVersion4Database(
+            listOf(
+                "INSERT INTO type_cq_subjects(subject_id, name, sort_order, created_at, updated_at) VALUES('s1', 'বিষয়', 0, 1, 1)",
+                "INSERT INTO type_cq_chapters(chapter_id, subject_id, name, sort_order, created_at, updated_at) VALUES('c1', 's1', 'অধ্যায়', 0, 1, 1)",
+                "INSERT INTO type_cq_topics(topic_id, chapter_id, name, sort_order, created_at, updated_at) VALUES('t1', 'c1', 'টপিক', 0, 1, 1)",
+            ),
+        )
+        val db = openWithMigration()
+        db.useReaderConnection { c ->
+            assertEquals(5L, c.scalarLong("PRAGMA user_version"))
+            assertEquals(1L, c.scalarLong("SELECT COUNT(*) FROM type_cq_topics WHERE topic_id='t1'"))
+            assertEquals(10L, c.scalarLong("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE '%\\_concept%' ESCAPE '\\'"))
+            assertEquals(0L, c.scalarLong("SELECT COUNT(*) FROM type_cq_topic_concepts"))
+        }
+    }
+}
