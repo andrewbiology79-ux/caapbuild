@@ -1,5 +1,6 @@
 package com.questionbank.app.ui.concept
 
+import com.questionbank.app.domain.question.QuestionGroupKey
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -62,6 +63,9 @@ class ConceptWindowViewModel(
     private val repository: ConceptRepository,
     private val groupKey: String,
 ) : ViewModel() {
+    /** True for the concept of a whole topic / chapter; the screens then word their messages for that. */
+    val isContainer: Boolean get() = QuestionGroupKey.isContainer(groupKey)
+
     var state by mutableStateOf<ConceptWindowState>(ConceptWindowState.Loading)
         private set
 

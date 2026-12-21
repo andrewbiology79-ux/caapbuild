@@ -45,6 +45,9 @@ interface TypeCqHierarchyRepository {
     suspend fun renameTopic(topicId: String, rawName: String): EditResult
 
     suspend fun deleteSubject(subjectId: String): EditResult
+
+    /** True when the topic has its own concept (the delete confirmation warns that it goes too). */
+    suspend fun topicHasConcept(topicId: String): Boolean = false
     suspend fun deleteChapter(chapterId: String): EditResult
     suspend fun deleteTopic(topicId: String): EditResult
 

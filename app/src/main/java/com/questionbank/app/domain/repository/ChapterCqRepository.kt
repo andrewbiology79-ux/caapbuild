@@ -55,6 +55,9 @@ interface ChapterCqRepository {
     suspend fun renameSubjectItem(subjectId: String, name: String): EditResult
     suspend fun renameChapterItem(chapterId: String, name: String): EditResult
     suspend fun deleteSubjectItem(subjectId: String): EditResult
+
+    /** True when the chapter has its own concept (the delete confirmation warns that it goes too). */
+    suspend fun chapterHasConcept(chapterId: String): Boolean = false
     suspend fun deleteChapterItem(chapterId: String): EditResult
     suspend fun reorderSubjectItems(orderedIds: List<String>): EditResult
     suspend fun reorderChapterItems(subjectId: String, orderedIds: List<String>): EditResult

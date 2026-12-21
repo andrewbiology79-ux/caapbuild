@@ -84,6 +84,8 @@ fun ConceptWindowScreen(
     onEdit: () -> Unit = {},
     /** The pictures of the card's own scope. */
     images: ConceptImages? = null,
+    /** The topic / chapter name, for the title of a topic or chapter concept (null for a card). */
+    containerName: String? = null,
 ) {
     val state = viewModel.state
     // Edit (or add, when the card has no concept yet) and JSON paste live in the blue ribbon as icons only.
@@ -133,7 +135,12 @@ fun ConceptWindowScreen(
         AlertDialog(
             onDismissRequest = { askDelete = false },
             title = { Text("কনসেপ্ট মুছবেন?") },
-            text = { Text("এই কার্ডের কনসেপ্ট (লেখা, হেডিং ও ছবিসহ) মুছে যাবে। প্রশ্ন কার্ডটি যেমন আছে তেমনই থাকবে। এটি ফেরানো যাবে না।") },
+            text = {
+                Text(
+                    if (viewModel.isContainer) "এই কনসেপ্ট (লেখা, হেডিং ও ছবিসহ) মুছে যাবে। প্রশ্নগুলো যেমন আছে তেমনই থাকবে। এটি ফেরানো যাবে না।"
+                    else "এই কার্ডের কনসেপ্ট (লেখা, হেডিং ও ছবিসহ) মুছে যাবে। প্রশ্ন কার্ডটি যেমন আছে তেমনই থাকবে। এটি ফেরানো যাবে না।",
+                )
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -160,7 +167,7 @@ fun ConceptWindowScreen(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             AppHeader(
-                title = "কনসেপ্ট",
+                title = containerName?.let { "কনসেপ্ট: $it" } ?: "কনসেপ্ট",
                 onBack = onBack,
                 actions = {
                     if (ready) {
@@ -225,6 +232,7 @@ private fun ConceptWindowBody(concept: Concept?, category: ConceptCategory?, ima
     ) {
         item(key = "top") {
             ConceptTopBlock(
+                isContainer = viewModel.isContainer,
                 hasConcept = concept != null,
                 category = category,
                 headings = headings,
@@ -255,6 +263,7 @@ private fun ConceptRibbonButton(icon: EdIcon, description: String, onClick: () -
 @Composable
 private fun ConceptTopBlock(
     hasConcept: Boolean,
+    isContainer: Boolean,
     category: ConceptCategory?,
     headings: List<ConceptHeading>,
     onHeadingClick: (Int) -> Unit,
@@ -262,7 +271,7 @@ private fun ConceptTopBlock(
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (!hasConcept) {
             Text(
-                "এই কার্ডে এখনো কনসেপ্ট নেই।",
+                if (isContainer) "এখনো কনসেপ্ট নেই।" else "এই কার্ডে এখনো কনসেপ্ট নেই।",
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.testTag("concept_empty"),
             )

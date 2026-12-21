@@ -1,5 +1,6 @@
 package com.questionbank.app.ui.concept
 
+import com.questionbank.app.domain.question.QuestionGroupKey
 import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +50,9 @@ class ConceptEditorViewModel(
     /** Deletes a picture of this editor that nothing uses any more; the image reference check refuses a picture still in use. */
     private val dropImage: suspend (imageId: String) -> Unit = {},
 ) : ViewModel() {
+    /** True for the concept of a whole topic / chapter; the screens then word their messages for that. */
+    val isContainer: Boolean get() = QuestionGroupKey.isContainer(groupKey)
+
     private val scope: CoroutineScope = uiScope ?: viewModelScope
 
     var load by mutableStateOf(ConceptEditorLoad.LOADING)

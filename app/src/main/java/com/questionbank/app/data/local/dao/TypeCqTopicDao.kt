@@ -70,6 +70,18 @@ abstract class TypeCqTopicDao {
     )
     abstract suspend fun setOrder(chapterId: String, topicId: String, position: Long, now: Long)
 
+    @Query("SELECT COUNT(*) FROM type_cq_topic_concepts WHERE topic_id = :topicId")
+    abstract suspend fun conceptCount(topicId: String): Int
+
+    @Query(
+        "SELECT p.image_id FROM type_cq_topic_concept_parts p JOIN type_cq_topic_concepts c ON c.concept_id = p.concept_id " +
+            "WHERE p.image_id IS NOT NULL AND c.topic_id = :topicId"
+    )
+    abstract suspend fun conceptImageIds(topicId: String): List<String>
+
+    @Query("SELECT value_json FROM app_metadata WHERE \"key\" = 'draft:type_cq:concept:t-' || :topicId")
+    abstract suspend fun conceptDraftJson(topicId: String): List<String>
+
     /** Deletes only a topic without questions (its unsaved draft goes with it). Check and delete are one transaction. */
     @Transaction
     open suspend fun deleteIfEmpty(topicId: String, draftKey: String, editorDraftKey: String? = null): DeleteOutcome {
@@ -78,6 +90,7 @@ abstract class TypeCqTopicDao {
         if (questions > 0) return DeleteOutcome.NotEmpty(0, questions)
         deleteById(topicId)
         deleteMeta(draftKey)
+        deleteMeta(com.questionbank.app.domain.cq.CqScopeSpec.TYPE.conceptDraftKey("t-$topicId"))
         editorDraftKey?.let { deleteMeta(it) }
         return DeleteOutcome.Deleted
     }

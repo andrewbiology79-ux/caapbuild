@@ -128,6 +128,8 @@ fun QuestionListScreen(
     /** The card to scroll to when the list opens (from a concept page); [onFocusHandled] is called once it was scrolled to, or is not in the list. */
     focusKey: String? = null,
     onFocusHandled: () -> Unit = {},
+    /** Opens the concept of this topic / chapter itself. Null = no button in the count row. */
+    onContainerConcept: (() -> Unit)? = null,
 ) {
     val actions = scopeSpec.enabledMenuActions
     val profile = viewModel.profile
@@ -149,6 +151,7 @@ fun QuestionListScreen(
     val searchState by viewModel.searchState.collectAsStateWithLifecycle()
     val boardCatalog by viewModel.boardCatalog.collectAsStateWithLifecycle()
     val conceptBadges by viewModel.conceptBadges.collectAsStateWithLifecycle()
+    val containerBadge by viewModel.containerConceptBadge.collectAsStateWithLifecycle()
     val categoryCatalog by viewModel.categoryCatalog.collectAsStateWithLifecycle()
     val questionTypeCatalog by viewModel.questionTypeCatalog.collectAsStateWithLifecycle()
     val neutralCategories = remember(categoryCatalog) {
@@ -346,18 +349,12 @@ fun QuestionListScreen(
                     )
                 }
                 val totalText = groups?.let(::totalLine) ?: "মোট: —"
-                Row(
-                    modifier = Modifier.fillMaxWidth().height(22.dp).padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text("নির্বাচিত: ${selectedTotal.toBengali()}", fontSize = 12.sp)
-                    Text(
-                        if (showSearch) "${foundLine(visibleGroups)} / $totalText" else totalText,
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                ListCountRow(
+                    selectedText = "নির্বাচিত: ${selectedTotal.toBengali()}",
+                    totalText = if (showSearch) "${foundLine(visibleGroups)} / $totalText" else totalText,
+                    badge = containerBadge,
+                    onConcept = onContainerConcept,
+                )
                 val toggleSelection: (String) -> Unit = onToggleSelected
                 val copyAction: ((SavedGroup) -> Unit)? = if ("duplicate" in actions) onCopy else null
                 val saveCategories: (SavedGroup, List<String>, (Boolean) -> Unit) -> Unit = { group, ids, result ->

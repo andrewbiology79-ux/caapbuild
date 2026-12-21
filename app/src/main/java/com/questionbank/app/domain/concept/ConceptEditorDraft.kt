@@ -75,3 +75,7 @@ object ConceptEditorDraftCodec {
         }
     }
 }
+
+/** Pictures held by unsaved concept drafts (unreadable drafts hold none). */
+fun conceptDraftImageIds(raws: List<String>): List<String> =
+    raws.flatMap { ConceptEditorDraftCodec.decode(it)?.imageIds().orEmpty() }

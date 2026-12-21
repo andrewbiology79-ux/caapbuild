@@ -44,7 +44,18 @@ class HierarchyListViewModel(
     private val previewImportWarnings: (List<JsonSubject>) -> List<String> = { emptyList() },
     /** Chapter CQ has no topic level: its delete texts must not print "০ টি টপিক". */
     val hasTopics: Boolean = true,
+    /** Topic list (Type CQ) and chapter list (Chapter CQ): does this item have its own concept? */
+    private val itemHasConcept: suspend (String) -> Boolean = { false },
 ) : ViewModel() {
+
+    /** A failed check counts as "has one", so the warning is never silently missing. */
+    suspend fun hasConcept(id: String): Boolean = try {
+        itemHasConcept(id)
+    } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        true
+    }
 
     val canDeleteContents: Boolean get() = countContents != null && deleteContents != null
 

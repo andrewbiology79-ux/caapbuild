@@ -19,6 +19,13 @@ object QuestionGroupKey {
     fun of(group: SavedGroup): String? =
         group.stimulusId?.let { "s-$it" } ?: group.subQuestions.firstOrNull()?.let { "q-${it.id}" }
 
+    /** Keys of the concept that belongs to a whole topic / chapter (not to a card). */
+    fun ofTopic(topicId: String): String = "t-$topicId"
+
+    fun ofChapter(chapterId: String): String = "c-$chapterId"
+
+    fun isContainer(key: String): Boolean = parse(key).let { it is Parsed.Topic || it is Parsed.Chapter }
+
     fun parse(key: String): Parsed? {
         if (key.length <= 2) return null
         val id = key.substring(2)

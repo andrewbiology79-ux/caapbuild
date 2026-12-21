@@ -1,8 +1,8 @@
-টাইপ ও অধ্যায়ের কনসেপ্ট বাটন: কাজের প্ল্যান (v4)
+টাইপ ও অধ্যায়ের কনসেপ্ট বাটন: কাজের প্ল্যান (v6)
 ভিত্তি: QuestionBank v0.2.202 (versionCode 207), ডাটাবেস ভার্সন 4
 বর্তমান: v0.2.203 (versionCode 208), ডাটাবেস ভার্সন 5
-অবস্থা: T1 CI পাস, instrumented-এর ২টি পুরোনো সংখ্যা ঠিক করা হয়েছে; T2 কোড লেখা শেষ
-(v0.2.205, versionCode 210), CI ও instrumented বাকি; T3–T6 শুরু হয়নি।
+অবস্থা: T1–T2 CI ও instrumented পাস; T3–T4 কোড লেখা শেষ (v0.2.207, versionCode 212),
+যাচাই বাকি; T5–T6 শুরু হয়নি।
 
 ======================================================================
 ১. কী হবে
@@ -57,7 +57,7 @@
   - বিল্ডে তৈরি হওয়া app/schemas/.../5.json repo-তে commit
   - নতুন টেবিলের টেস্ট (T2-এ সরানো হলো)
 
-ধাপ T2: রিপোজিটরি ও DAO  [কোড লেখা শেষ, CI যাচাই বাকি]
+ধাপ T2: রিপোজিটরি ও DAO  [শেষ]
   - QuestionGroupKey-তে t- ও c- যোগ; যেসব when ভাঙবে সব ঠিক করা
   - TypeCq/ChapterCq concept DAO, ConceptStores.kt:
     exists, load, write, delete, category, badge
@@ -67,7 +67,7 @@
   - T1 থেকে আসা টেস্ট: 4→5 migration (পুরোনো ডাটা অক্ষত),
     CHECK trigger, topic/chapter ও ক্যাটাগরি মুছলে cascade/SET NULL
 
-ধাপ T3: মোছার পথ (বাটন দেওয়ার আগেই)
+ধাপ T3: মোছার পথ (বাটন দেওয়ার আগেই)  [কোড লেখা শেষ, CI যাচাই বাকি]
   - Subject cascade delete (দুই scope): কনসেপ্টের ছবি সংগ্রহ ও
     draft মোছা
   - Type topic/chapter deleteIfEmpty, Chapter CQ deleteChapterIfEmpty:
@@ -76,7 +76,7 @@
     "কনসেপ্টও মুছে যাবে" সতর্কবার্তা
   টেস্ট: মোছার পর orphan ছবি বা draft থাকে না।
 
-ধাপ T4: বাটন ও নেভিগেশন
+ধাপ T4: বাটন ও নেভিগেশন  [কোড লেখা শেষ, CI যাচাই বাকি]
   - QuestionListScreen (Type ও Chapter দুটোই এটা ব্যবহার করে):
     গণনার সারিতে ConceptButton; সারির উচ্চতা 22dp থেকে প্রায় 30dp
   - সার্চ চালু থাকলে ডান পাশের লেখা লম্বা হয়, তাই বাটনের সাথে

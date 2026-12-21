@@ -96,6 +96,11 @@ class QuestionListViewModel(
         .catch { emit(emptyMap()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
+    /** The badge of this topic's / chapter's own concept (the button in the count row). */
+    val containerConceptBadge: StateFlow<ConceptBadge?> = (concepts?.observeContainerBadge(topicId) ?: flowOf<ConceptBadge?>(null))
+        .catch { emit(null) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     /** v0.2.30c-2: the board names for the chips on the cards. */
     val boardCatalog: StateFlow<List<BoardItem>> = repository.observeBoards()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())

@@ -1,6 +1,7 @@
 package com.questionbank.app.data.repository
 
 import com.questionbank.app.data.local.dao.DeleteOutcome
+import com.questionbank.app.domain.concept.conceptDraftImageIds
 import com.questionbank.app.data.local.dao.HierarchyRowDb
 import com.questionbank.app.data.local.dao.TopicPathDb
 import com.questionbank.app.data.local.dao.TypeCqChapterDao
@@ -146,8 +147,25 @@ class TypeCqHierarchyRepositoryImpl(
     override suspend fun deleteChapter(chapterId: String): EditResult =
         guardedDelete { chapters.deleteIfEmpty(chapterId) }
 
-    override suspend fun deleteTopic(topicId: String): EditResult =
-        guardedDelete { topics.deleteIfEmpty(topicId, TypeCqQuestionRepositoryImpl.draftKey(topicId), "draft:type_cq:editor:$topicId") }
+    override suspend fun topicHasConcept(topicId: String): Boolean = topics.conceptCount(topicId) > 0
+
+    override suspend fun deleteTopic(topicId: String): EditResult {
+        var imageIds: List<String> = emptyList()
+        val result = guardedDelete {
+            imageIds = (topics.conceptImageIds(topicId) + conceptDraftImageIds(topics.conceptDraftJson(topicId))).distinct()
+            topics.deleteIfEmpty(topicId, TypeCqQuestionRepositoryImpl.draftKey(topicId), "draft:type_cq:editor:$topicId")
+        }
+        if (result == EditResult.Done && imageIds.isNotEmpty()) {
+            try {
+                cleanupImages(imageIds)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // the topic is already deleted; a picture that stays must not turn that into a failure
+            }
+        }
+        return result
+    }
 
     override suspend fun countSubjectContents(subjectIds: List<String>): DeleteCounts =
         if (subjectIds.isEmpty()) DeleteCounts(0, 0, 0, 0) else subjects.countContents(subjectIds)

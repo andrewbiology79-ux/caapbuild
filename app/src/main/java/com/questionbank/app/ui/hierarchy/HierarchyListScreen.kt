@@ -420,14 +420,19 @@ fun HierarchyListScreen(
     }
 
     val deleteRow = listState?.firstOrNull { it.id == deleteId }
+    var conceptCheck by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    LaunchedEffect(deleteId) { conceptCheck = deleteId?.let { it to viewModel.hasConcept(it) } }
     if (deleteId != null && deleteRow != null) {
         if (deleteRow.isEmpty) {
             AlertDialog(
                 onDismissRequest = { deleteId = null },
                 title = { Text("মুছে ফেলবেন?") },
-                text = { Text("‘${deleteRow.name}’ স্থায়ীভাবে মুছে যাবে।") },
+                text = {
+                    val warning = if (conceptCheck == (deleteRow.id to true)) "\nএর কনসেপ্টও মুছে যাবে।" else ""
+                    Text("‘${deleteRow.name}’ স্থায়ীভাবে মুছে যাবে।$warning")
+                },
                 confirmButton = {
-                    TextButton(onClick = {
+                    TextButton(enabled = conceptCheck?.first == deleteRow.id, onClick = {
                         deleteId = null
                         viewModel.delete(deleteRow.id)
                     }) { Text("মুছে ফেলুন", color = MaterialTheme.colorScheme.error) }

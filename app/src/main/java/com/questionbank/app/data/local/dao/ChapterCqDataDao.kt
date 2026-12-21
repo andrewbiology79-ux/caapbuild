@@ -569,6 +569,11 @@ abstract class ChapterCqDataDao {
           co.stimulus_id IN (SELECT st.stimulus_id FROM chapter_cq_stimuli st JOIN chapter_cq_chapters c ON c.chapter_id=st.chapter_id WHERE c.subject_id IN (:ids))
           OR co.question_id IN (SELECT q.question_id FROM chapter_cq_questions q JOIN chapter_cq_chapters c ON c.chapter_id=q.chapter_id WHERE c.subject_id IN (:ids))
         )
+        UNION
+        SELECT DISTINCT tp.image_id FROM chapter_cq_chapter_concept_parts tp
+        JOIN chapter_cq_chapter_concepts tc ON tc.concept_id=tp.concept_id
+        JOIN chapter_cq_chapters c ON c.chapter_id=tc.chapter_id
+        WHERE tp.image_id IS NOT NULL AND c.subject_id IN (:ids)
     """)
     abstract suspend fun imageIdsInSubjects(ids: List<String>): List<String>
 
@@ -714,6 +719,8 @@ abstract class ChapterCqDataDao {
             FROM chapter_cq_stimuli st JOIN chapter_cq_chapters c ON c.chapter_id=st.chapter_id WHERE c.subject_id IN (:ids)
           UNION SELECT 'draft:chapter_cq:editor:legacy:edit:' || q.question_id
             FROM chapter_cq_questions q JOIN chapter_cq_chapters c ON c.chapter_id=q.chapter_id WHERE c.subject_id IN (:ids)
+          UNION SELECT 'draft:chapter_cq:concept:c-' || c.chapter_id
+            FROM chapter_cq_chapters c WHERE c.subject_id IN (:ids)
           UNION SELECT 'draft:chapter_cq:concept:s-' || st.stimulus_id
             FROM chapter_cq_stimuli st JOIN chapter_cq_chapters c ON c.chapter_id=st.chapter_id WHERE c.subject_id IN (:ids)
           UNION SELECT 'draft:chapter_cq:concept:q-' || q.question_id
@@ -838,6 +845,7 @@ abstract class ChapterCqDataDao {
            OR `key` = 'draft:chapter_cq:editor:legacy:new:' || :chapterId
            OR substr(`key`, 1, length('draft:chapter_cq:editor:legacy:new:' || :chapterId || ':group:')) = 'draft:chapter_cq:editor:legacy:new:' || :chapterId || ':group:'
            OR substr(`key`, 1, length('draft:chapter_cq:editor:new:' || :chapterId || ':group:')) = 'draft:chapter_cq:editor:new:' || :chapterId || ':group:'
+           OR `key` = 'draft:chapter_cq:concept:c-' || :chapterId
            OR `key` IN (SELECT 'draft:chapter_cq:concept:s-' || stimulus_id FROM chapter_cq_stimuli WHERE chapter_id = :chapterId)
     """)
     abstract suspend fun deleteNewDraftsForChapter(chapterId: String): Int
@@ -848,8 +856,24 @@ abstract class ChapterCqDataDao {
         JOIN chapter_cq_concepts co ON co.concept_id=cp.concept_id
         JOIN chapter_cq_stimuli st ON st.stimulus_id=co.stimulus_id
         WHERE cp.image_id IS NOT NULL AND st.chapter_id=:chapterId
+        UNION
+        SELECT tp.image_id FROM chapter_cq_chapter_concept_parts tp
+        JOIN chapter_cq_chapter_concepts tc ON tc.concept_id=tp.concept_id
+        WHERE tp.image_id IS NOT NULL AND tc.chapter_id=:chapterId
     """)
     abstract suspend fun conceptImageIdsForChapter(chapterId: String): List<String>
+
+    @Query("SELECT COUNT(*) FROM chapter_cq_chapter_concepts WHERE chapter_id = :chapterId")
+    abstract suspend fun chapterConceptCount(chapterId: String): Int
+
+    @Query("SELECT value_json FROM app_metadata WHERE `key` = 'draft:chapter_cq:concept:c-' || :chapterId")
+    abstract suspend fun chapterConceptDraftJson(chapterId: String): List<String>
+
+    @Query("""
+        SELECT value_json FROM app_metadata WHERE `key` IN (
+          SELECT 'draft:chapter_cq:concept:c-' || chapter_id FROM chapter_cq_chapters WHERE subject_id IN (:ids))
+    """)
+    abstract suspend fun chapterConceptDraftJsonInSubjects(ids: List<String>): List<String>
 
     @Query("""
         DELETE FROM chapter_cq_stimuli

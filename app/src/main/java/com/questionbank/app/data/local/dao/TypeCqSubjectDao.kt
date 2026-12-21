@@ -1,5 +1,6 @@
 package com.questionbank.app.data.local.dao
 
+import com.questionbank.app.domain.concept.conceptDraftImageIds
 import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Transaction
@@ -167,9 +168,19 @@ abstract class TypeCqSubjectDao {
             "UNION " +
             "SELECT cp.image_id FROM type_cq_concept_parts cp JOIN type_cq_concepts co ON co.concept_id = cp.concept_id " +
             "WHERE cp.image_id IS NOT NULL AND (co.stimulus_id IN (SELECT stimulus_id FROM type_cq_stimuli WHERE topic_id IN ($TOPICS_OF_SUBJECTS)) " +
-            "OR co.question_id IN (SELECT question_id FROM type_cq_questions WHERE topic_id IN ($TOPICS_OF_SUBJECTS)))"
+            "OR co.question_id IN (SELECT question_id FROM type_cq_questions WHERE topic_id IN ($TOPICS_OF_SUBJECTS))) " +
+            "UNION " +
+            "SELECT tp.image_id FROM type_cq_topic_concept_parts tp JOIN type_cq_topic_concepts tc ON tc.concept_id = tp.concept_id " +
+            "WHERE tp.image_id IS NOT NULL AND tc.topic_id IN ($TOPICS_OF_SUBJECTS)"
     )
     abstract suspend fun imageIdsIn(ids: List<String>): List<String>
+
+    /** Unsaved topic-concept drafts below these subjects; their pictures are released after the delete. */
+    @Query(
+        "SELECT value_json FROM app_metadata WHERE \"key\" IN (" +
+            "SELECT 'draft:type_cq:concept:t-' || topic_id FROM type_cq_topics WHERE topic_id IN ($TOPICS_OF_SUBJECTS))"
+    )
+    abstract suspend fun topicConceptDraftJsonIn(ids: List<String>): List<String>
 
     /**
      * Unsaved drafts of the topics, stimuli and questions that are going: topic draft, editor draft, the card edit drafts and concept drafts
@@ -183,6 +194,7 @@ abstract class TypeCqSubjectDao {
             "UNION ALL SELECT 'draft:type_cq:editor:edit:s-' || stimulus_id FROM type_cq_stimuli WHERE topic_id IN ($TOPICS_OF_SUBJECTS) " +
             "UNION ALL SELECT 'draft:type_cq:edit:q-' || question_id FROM type_cq_questions WHERE topic_id IN ($TOPICS_OF_SUBJECTS) " +
             "UNION ALL SELECT 'draft:type_cq:editor:edit:q-' || question_id FROM type_cq_questions WHERE topic_id IN ($TOPICS_OF_SUBJECTS) " +
+            "UNION ALL SELECT 'draft:type_cq:concept:t-' || topic_id FROM type_cq_topics WHERE topic_id IN ($TOPICS_OF_SUBJECTS) " +
             "UNION ALL SELECT 'draft:type_cq:concept:s-' || stimulus_id FROM type_cq_stimuli WHERE topic_id IN ($TOPICS_OF_SUBJECTS) " +
             "UNION ALL SELECT 'draft:type_cq:concept:q-' || question_id FROM type_cq_questions WHERE topic_id IN ($TOPICS_OF_SUBJECTS))"
     )
@@ -252,6 +264,7 @@ abstract class TypeCqSubjectDao {
             val questionCount = countQuestionsIn(chunk)
             val cardCount = countCardsIn(chunk)
             images += imageIdsIn(chunk)
+            images += conceptDraftImageIds(topicConceptDraftJsonIn(chunk))
             deleteDraftsIn(chunk)
             deleteSolutionPartsIn(chunk)
             deleteStimulusImagesIn(chunk)

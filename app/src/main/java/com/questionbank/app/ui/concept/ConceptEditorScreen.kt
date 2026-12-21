@@ -195,7 +195,7 @@ fun ConceptEditorScreen(
                     modifier = Modifier.align(Alignment.Center).padding(24.dp).testTag("concept_ed_card_missing"),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text("কার্ডটি আর নেই, তাই কনসেপ্ট এডিট করা যাবে না।")
+                    Text(if (viewModel.isContainer) "টাইপ বা অধ্যায়টি আর নেই, তাই কনসেপ্ট এডিট করা যাবে না।" else "কার্ডটি আর নেই, তাই কনসেপ্ট এডিট করা যাবে না।")
                     TextButton(onClick = onBack) { Text("পিছনে যান") }
                 }
                 ConceptEditorLoad.READY -> {

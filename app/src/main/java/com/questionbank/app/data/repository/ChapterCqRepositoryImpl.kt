@@ -1,5 +1,6 @@
 package com.questionbank.app.data.repository
 
+import com.questionbank.app.domain.concept.conceptDraftImageIds
 import com.questionbank.app.data.local.dao.ChapterCqDataDao
 import com.questionbank.app.data.local.entity.*
 import com.questionbank.app.domain.repository.ChapterCqRepository
@@ -141,11 +142,13 @@ class ChapterCqRepositoryImpl(
     }
 
     override suspend fun deleteSubjectItem(subjectId: String): EditResult = guardedDelete { dao.deleteSubjectIfEmpty(subjectId) }
+    override suspend fun chapterHasConcept(chapterId: String): Boolean = dao.chapterConceptCount(chapterId) > 0
+
     override suspend fun deleteChapterItem(chapterId: String): EditResult = try {
         beforeWrite()
         var outcome: DeleteOutcome? = null
         withCascadeMediaJournal(
-            { dao.editorDraftJsonForChapter(chapterId).flatMap(::draftImageIds) + dao.stimulusImagesForChapter(chapterId).map { it.imageId } + dao.conceptImageIdsForChapter(chapterId) },
+            { dao.editorDraftJsonForChapter(chapterId).flatMap(::draftImageIds) + dao.stimulusImagesForChapter(chapterId).map { it.imageId } + dao.conceptImageIdsForChapter(chapterId) + conceptDraftImageIds(dao.chapterConceptDraftJson(chapterId)) },
             {
                 outcome = dao.deleteChapterIfEmpty(chapterId)
                 val deleted = outcome == DeleteOutcome.Deleted
@@ -207,7 +210,8 @@ class ChapterCqRepositoryImpl(
             withCascadeMediaJournal(
                 {
                     ids.chunked(com.questionbank.app.data.local.dao.CHAPTER_CQ_SUBJECT_CASCADE_CHUNK_SIZE).flatMap { chunk ->
-                        dao.imageIdsInSubjects(chunk) + dao.editorDraftJsonInSubjects(chunk).flatMap(::draftImageIds)
+                        dao.imageIdsInSubjects(chunk) + dao.editorDraftJsonInSubjects(chunk).flatMap(::draftImageIds) +
+                            conceptDraftImageIds(dao.chapterConceptDraftJsonInSubjects(chunk))
                     }.distinct()
                 },
                 { dao.deleteSubjectsWithContents(ids) },

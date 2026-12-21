@@ -526,6 +526,7 @@ fun AppNavHost() {
                                 addItem = { name -> repo.addTopic(chapterId, name) },
                                 renameItem = { id, name -> repo.renameTopic(id, name) },
                                 deleteItem = { id -> repo.deleteTopic(id) },
+                                itemHasConcept = { id -> repo.topicHasConcept(id) },
                                 reorderItems = { ids -> repo.reorderTopics(chapterId, ids) },
                             )
                         }
@@ -601,6 +602,7 @@ fun AppNavHost() {
                             QuestionGroupKey.of(group)?.let { navController.navigate(Routes.questionConcept(topicId, it)) }
                         },
                         onAllConcepts = { navController.navigate(Routes.questionConcepts(topicId)) },
+                        onContainerConcept = { navController.navigate(Routes.questionConcept(topicId, QuestionGroupKey.ofTopic(topicId))) },
                         focusKey = listFocus.keyFor(topicId),
                         onFocusHandled = { listFocus.clear(topicId) },
                     )
@@ -828,7 +830,10 @@ com.questionbank.app.ui.question.ImportCategoryScope(container.typeCqData.observ
                     )
                     ConceptWindowRefreshOnSave(entry, vm)
                     val openEditor = { navController.navigate(Routes.questionConceptEdit(topicId, groupKey)) }
-                    ConceptWindowScreen(viewModel = vm, onBack = { navController.popBackStack() }, onAdd = openEditor, onEdit = openEditor, images = com.questionbank.app.ui.concept.ConceptImages(container.imagePipeline, com.questionbank.app.media.ImageScope.TYPE_CQ))
+                    val containerName = remember(groupKey) {
+                        if (QuestionGroupKey.isContainer(groupKey)) TypeCqHierarchySource(repo, topicId).observeCrumbs() else kotlinx.coroutines.flow.flowOf(emptyList<com.questionbank.app.domain.cq.CqCrumb>())
+                    }.collectAsState(emptyList()).value.lastOrNull()?.label
+                    ConceptWindowScreen(viewModel = vm, onBack = { navController.popBackStack() }, onAdd = openEditor, onEdit = openEditor, images = com.questionbank.app.ui.concept.ConceptImages(container.imagePipeline, com.questionbank.app.media.ImageScope.TYPE_CQ), containerName = containerName)
                 }
 
                 composable(
@@ -966,6 +971,7 @@ com.questionbank.app.ui.question.ImportCategoryScope(container.typeCqData.observ
                                 addItem = { name -> chapterRepo.addChapterItem(subjectId, name) },
                                 renameItem = chapterRepo::renameChapterItem,
                                 deleteItem = chapterRepo::deleteChapterItem,
+                                itemHasConcept = { id -> chapterRepo.chapterHasConcept(id) },
                                 reorderItems = { ids -> chapterRepo.reorderChapterItems(subjectId, ids) },
                             )
                         }
@@ -1050,6 +1056,9 @@ com.questionbank.app.ui.question.ImportCategoryScope(container.typeCqData.observ
                             QuestionGroupKey.of(group)?.let { navController.navigate(Routes.chapterCqConcept(subjectId, chapterId, it)) }
                         },
                         onAllConcepts = { navController.navigate(Routes.chapterCqConcepts(subjectId, chapterId)) },
+                        onContainerConcept = {
+                            navController.navigate(Routes.chapterCqConcept(subjectId, chapterId, QuestionGroupKey.ofChapter(chapterId)))
+                        },
                         focusKey = listFocus.keyFor(chapterId),
                         onFocusHandled = { listFocus.clear(chapterId) },
                     )
@@ -1391,7 +1400,10 @@ com.questionbank.app.ui.question.ImportCategoryScope(container.chapterCqQuestion
                     )
                     ConceptWindowRefreshOnSave(entry, vm)
                     val openEditor = { navController.navigate(Routes.chapterCqConceptEdit(subjectId, chapterId, groupKey)) }
-                    ConceptWindowScreen(viewModel = vm, onBack = { navController.popBackStack() }, onAdd = openEditor, onEdit = openEditor, images = com.questionbank.app.ui.concept.ConceptImages(container.imagePipeline, com.questionbank.app.media.ImageScope.CHAPTER_CQ))
+                    val containerName = remember(groupKey) {
+                        if (QuestionGroupKey.isContainer(groupKey)) ChapterCqHierarchySource(container.chapterCq, subjectId, chapterId).observeCrumbs() else kotlinx.coroutines.flow.flowOf(emptyList<com.questionbank.app.domain.cq.CqCrumb>())
+                    }.collectAsState(emptyList()).value.lastOrNull()?.label
+                    ConceptWindowScreen(viewModel = vm, onBack = { navController.popBackStack() }, onAdd = openEditor, onEdit = openEditor, images = com.questionbank.app.ui.concept.ConceptImages(container.imagePipeline, com.questionbank.app.media.ImageScope.CHAPTER_CQ), containerName = containerName)
                 }
                 composable(
                     route = Routes.CHAPTER_CQ_CONCEPT_EDIT,
