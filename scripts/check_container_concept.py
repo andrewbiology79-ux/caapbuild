@@ -32,6 +32,10 @@ for base, entity in (("type_cq_topic", "TypeCqTopicConcept"), ("chapter_cq_chapt
         require(f"trg_chk_{base}_concept_parts_{kind}" in triggers, f"{base} parts {kind} CHECK trigger missing")
     require(f"FROM {base}_concept_parts WHERE image_id" in media, f"{base} parts not counted as image references")
 
+backup = read("app/src/main/java/com/questionbank/app/data/backup/BackupService.kt")
+require("sourceVersion == 5 -> Unit" in backup and "sourceVersion in 1..4" in backup, "restore does not treat v5 as current")
+require("QuestionBankDatabase.MIGRATION_4_5" in backup, "restore migration lacks MIGRATION_4_5")
+
 if failed:
     print("\n".join("FAIL: " + m for m in failed))
     sys.exit(1)

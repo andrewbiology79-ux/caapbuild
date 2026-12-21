@@ -105,7 +105,7 @@ class RoomMigration3To4Test {
         // Opening runs the real 3 -> 4 migration; Room validates the final schema and throws on any difference.
         val db = openWithMigration()
         db.useReaderConnection { c ->
-            assertEquals(4L, c.scalarLong("PRAGMA user_version"))
+            assertEquals(5L, c.scalarLong("PRAGMA user_version"))
             // old rows untouched
             assertEquals(1L, c.scalarLong("SELECT COUNT(*) FROM type_cq_stimuli WHERE stimulus_id='st1' AND stimulus_text='উদ্দীপক'"))
             assertEquals(1L, c.scalarLong("SELECT COUNT(*) FROM type_cq_question_categories WHERE category_id='cat1'"))

@@ -154,8 +154,8 @@ class ConceptSchemaTest {
                 val update = c.failure("UPDATE ${prefix}_concept_parts SET part_type='AUDIO' WHERE part_id='t'").orEmpty()
                 assertTrue(update, update.contains("CHECK failed"))
             }
-            // 12 new triggers: (categories, concepts, parts) x (insert, update) x (Type, Chapter)
-            assertEquals(12, c.count("SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name LIKE 'trg_chk_%concept%'"))
+            // 16 triggers: (categories, concepts, parts, container parts) x (insert, update) x (Type, Chapter)
+            assertEquals(16, c.count("SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name LIKE 'trg_chk_%concept%'"))
         }
     }
 

@@ -131,7 +131,7 @@ class CanonicalSqlContractTest {
             connection.createStatement().use { st ->
                 st.executeQuery("SELECT COUNT(*) FROM sqlite_master WHERE type='trigger'").use { rs ->
                     assertTrue(rs.next())
-                    assertEquals(17 + 58, rs.getInt(1))
+                    assertEquals(17 + 62, rs.getInt(1))
                 }
                 st.executeQuery("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('type_cq_question_fts','chapter_cq_question_fts')").use { rs ->
                     assertTrue(rs.next())
@@ -231,7 +231,7 @@ class CanonicalSqlContractTest {
                 }
                 st.executeQuery("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").use { rs ->
                     assertTrue(rs.next())
-                    assertEquals(55, rs.getInt(1))
+                    assertEquals(59, rs.getInt(1))
                 }
             }
             // Exercise a valid Type_CQ insert and verify its FTS trigger.

@@ -72,7 +72,7 @@ class RoomRuntimeTest {
         val expectedTriggers = CanonicalDatabaseObjects.statements.count {
             it.trimStart().startsWith("CREATE TRIGGER", ignoreCase = true)
         }
-        assertEquals("17 canonical + 58 CHECK-emulation", 75, expectedTriggers)
+        assertEquals("17 canonical + 62 CHECK-emulation", 79, expectedTriggers)
         val actualTriggers = write { it.scalarLong("SELECT COUNT(*) FROM sqlite_master WHERE type='trigger'") }
         assertEquals(expectedTriggers.toLong(), actualTriggers)
         val ftsTables = write {

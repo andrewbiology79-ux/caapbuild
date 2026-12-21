@@ -97,7 +97,7 @@ class RoomMigration1To2Test {
             assertEquals(1L, c.scalarLong("SELECT COUNT(*) FROM type_cq_question_category_links WHERE question_id = 'q1' AND category_id = 'cat1' AND assigned_at = 5"))
             assertEquals(0L, c.scalarLong("SELECT COUNT(*) FROM type_cq_stimulus_category_links"))
             assertEquals(1L, c.scalarLong("SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'index_type_cq_stimulus_category_links_category_id_stimulus_id'"))
-            assertEquals(4L, c.scalarLong("PRAGMA user_version"))
+            assertEquals(5L, c.scalarLong("PRAGMA user_version"))
             assertEquals(1L, c.scalarLong("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='chapter_cq_stimulus_category_links'"))
         }
         // the new table works and its foreign keys cascade
