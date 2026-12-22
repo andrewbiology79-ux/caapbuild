@@ -65,7 +65,7 @@ class CardFilterScreenTest {
     private fun start(repository: CardFilterRepository): CardFilterViewModel {
         val viewModel = CardFilterViewModel(repository, { scope, _ -> groups(scope) }, textDelayMs = 0L)
         composeRule.setContent {
-            QuestionBankTheme {
+            QuestionBankTheme(darkTheme = false, textSize = 16) {
                 CardFilterResults(viewModel, emptyList(), emptyList(), emptyList(), null, onDetail = {}, onEdit = {})
             }
         }
@@ -102,7 +102,7 @@ class CardFilterScreenTest {
     fun aDropdownChoiceFiltersAndClearingItBringsAllBack() {
         var filter by mutableStateOf(CardFilter())
         composeRule.setContent {
-            QuestionBankTheme {
+            QuestionBankTheme(darkTheme = false, textSize = 16) {
                 FilterDropdownRow(filter, FilterOptions(), emptyList(), emptyList(), emptyList()) { filter = it }
             }
         }

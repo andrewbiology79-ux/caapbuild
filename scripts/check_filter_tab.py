@@ -49,6 +49,11 @@ if "CardFilterViewModel(" not in (MAIN / "ui/navigation/AppNavHost.kt").read_tex
 if "FilterDropdownRow(" not in (MAIN / "ui/question/FilterDesignScreen.kt").read_text(encoding="utf-8"):
     failed.append("the Filter tab does not show the working dropdowns")
 
+# QuestionBankTheme has no defaults for darkTheme / textSize: a test that omits them does not compile.
+for path in sorted((ROOT / "app/src/androidTest").rglob("*.kt")):
+    if re.search(r"QuestionBankTheme\s*\{", path.read_text(encoding="utf-8")):
+        failed.append(f"{path.name}: QuestionBankTheme needs darkTheme and textSize")
+
 if failed:
     print("\n".join("FAIL: " + m for m in failed))
     sys.exit(1)
