@@ -30,7 +30,8 @@ import org.junit.runner.RunWith
 
 /**
  * Step C1-গ: concepts, their parts (with pictures) and concept categories (archived ones too) survive
- * backup -> restore in both scopes, on the real Room database with the production configuration.
+ * backup -> restore in both scopes, on the real Room database with the production configuration. Plan T6: the same for the
+ * topic's ("t-t") and the chapter's ("c-c") own concept, which live in their own tables.
  */
 @RunWith(AndroidJUnit4::class)
 class BackupRestoreConceptTest {
@@ -80,6 +81,8 @@ class BackupRestoreConceptTest {
         "chapter_cq" to ConceptRepositoryImpl.chapterCq(db.chapterCqConceptDao(), db.mediaDataDao()),
     )
 
+    private fun containerKey(prefix: String) = if (prefix == "type_cq") "t-t" else "c-c"
+
     @Test
     fun conceptsPartsPicturesAndCategoriesSurviveBackupAndRestore() = runBlocking {
         val colors = mutableMapOf<String, String>()
@@ -100,6 +103,12 @@ class BackupRestoreConceptTest {
             assertTrue("$prefix: $first", first is ConceptSaveResult.Saved)
             val second = repo.save("q-q", listOf(ConceptPart(ConceptPartKind.TEXT, "একক প্রশ্নের কনসেপ্ট")), easy.id)
             assertTrue("$prefix: $second", second is ConceptSaveResult.Saved)
+            val own = repo.save(
+                containerKey(prefix),
+                listOf(ConceptPart(ConceptPartKind.TEXT, "নিজস্ব কনসেপ্ট"), ConceptPart(ConceptPartKind.IMAGE, imageId = "img")),
+                hard.id,
+            )
+            assertTrue("$prefix: $own", own is ConceptSaveResult.Saved)
             assertTrue(repo.setCategoryArchived(hard.id, true))
         }
         val expectedParts = listOf("type_cq", "chapter_cq").associateWith { count(source, "SELECT COUNT(*) FROM ${it}_concept_parts") }
@@ -144,6 +153,13 @@ class BackupRestoreConceptTest {
             assertEquals(hard.id, concept.categoryId)
 
             val container = if (prefix == "type_cq") "t" else "c"
+            val own = repo.load(containerKey(prefix))
+            assertNotNull("$prefix: topic / chapter concept lost", own)
+            assertEquals(listOf(ConceptPartKind.TEXT, ConceptPartKind.IMAGE), own!!.parts.map { it.kind })
+            assertEquals(listOf<String?>("নিজস্ব কনসেপ্ট", null), own.parts.map { it.text })
+            assertEquals("img", own.parts.last().imageId)
+            assertEquals(hard.id, own.categoryId)
+            assertEquals(hard.color, repo.observeContainerBadge(container).first()!!.color)
             val badges = repo.observeBadges(container).first()
             assertEquals(setOf("s-st", "q-q"), badges.keys)
             assertEquals(hard.color, badges.getValue("s-st").color)
@@ -166,6 +182,9 @@ class BackupRestoreConceptTest {
             assertEquals(0L, count(live, "SELECT COUNT(*) FROM ${prefix}_concepts"))
             assertEquals(0L, count(live, "SELECT COUNT(*) FROM ${prefix}_concept_parts"))
             assertEquals(0L, count(live, "SELECT COUNT(*) FROM ${prefix}_concept_categories"))
+            val own = if (prefix == "type_cq") "type_cq_topic" else "chapter_cq_chapter"
+            assertEquals(0L, count(live, "SELECT COUNT(*) FROM ${own}_concepts"))
+            assertEquals(0L, count(live, "SELECT COUNT(*) FROM ${own}_concept_parts"))
         }
     }
 }
