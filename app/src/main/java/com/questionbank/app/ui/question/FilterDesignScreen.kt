@@ -1,5 +1,8 @@
 package com.questionbank.app.ui.question
 
+import com.questionbank.app.data.repository.SelectedQuestionStore
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.LaunchedEffect
@@ -106,6 +109,7 @@ val filterDesignSheetSectionTitles: List<String> = listOf(
 @Composable
 fun FilterDesignScreen(
     viewModel: CardFilterViewModel,
+    selectionStore: SelectedQuestionStore? = null,
     boardsFlow: Flow<List<BoardItem>>,
     typeCategoriesFlow: Flow<List<CqCategory>>,
     chapterCategoriesFlow: Flow<List<CqCategory>>,
@@ -121,6 +125,9 @@ fun FilterDesignScreen(
     val typeCategories by typeCategoriesFlow.collectAsState(initial = emptyList())
     val chapterCategories by chapterCategoriesFlow.collectAsState(initial = emptyList())
     val filter = viewModel.filter
+    val selectedItems = selectionStore?.items?.collectAsState()?.value.orEmpty()
+    val selected = remember(selectedItems) { selectedItems.toSet() }
+    val scope = rememberCoroutineScope()
     val ready = filter.source != null && filter.subjects.isNotEmpty()
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var focusSearch by remember { mutableStateOf(false) }
@@ -176,7 +183,28 @@ fun FilterDesignScreen(
                                 openSearch()
                             },
                         )
-                        filterDesignMenuLabels.drop(1).forEach { label -> NotYetMenuItem(label) }
+                        filterDesignMenuLabels.drop(1).forEachIndexed { i, label ->
+                            // 4..6 of the menu: select all, invert, clear.
+                            val index = i + 1
+                            if (index !in 4..6 || selectionStore == null) NotYetMenuItem(label)
+                            else DropdownMenuItem(
+                                text = { Text(label) },
+                                enabled = if (index == 6) selected.isNotEmpty() else ready,
+                                onClick = {
+                                    menuOpen = false
+                                    if (index == 6) selectionStore.clear()
+                                    else scope.launch {
+                                        val matching = viewModel.matchingRefs() ?: return@launch
+                                        if (index == 4) selectionStore.setAll(matching, true)
+                                        else {
+                                            val (on, off) = matching.partition { it in selectionStore.items.value }
+                                            selectionStore.setAll(on, false)
+                                            selectionStore.setAll(off, true)
+                                        }
+                                    }
+                                },
+                            )
+                        }
                         HorizontalDivider()
                         DropdownMenuItem(
                             text = { Text(FILTER_OPEN_CURRENT_LABEL) },
@@ -196,7 +224,7 @@ fun FilterDesignScreen(
             FilterDropdownRow(filter, viewModel.options, boards, typeCategories, chapterCategories, viewModel::update)
             if (ready) Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    if (viewModel.state.loading) "খোঁজা হচ্ছে…" else "${viewModel.state.total.toBengali()}টি ফলাফল",
+                    if (viewModel.state.loading) "খোঁজা হচ্ছে…" else "${viewModel.state.total.toBengali()}টি ফলাফল" + if (selected.isEmpty()) "" else " · ${selected.size.toBengali()}টি নির্বাচিত",
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.labelLarge,
                 )
@@ -212,6 +240,8 @@ fun FilterDesignScreen(
             CardFilterResults(
                 viewModel, boards, typeCategories, chapterCategories, imagePipeline, onDetail, onEdit,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
+                selected = selected,
+                onToggleSelected = selectionStore?.let { store -> store::toggle },
             )
         } else {
             Text("প্রথমে উৎস ও বিষয় নির্বাচন করুন।", Modifier.fillMaxWidth().padding(24.dp), textAlign = TextAlign.Center)

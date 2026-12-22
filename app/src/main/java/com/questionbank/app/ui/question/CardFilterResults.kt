@@ -1,5 +1,6 @@
 package com.questionbank.app.ui.question
 
+import com.questionbank.app.domain.paper.SelectedQuestionRef
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +43,8 @@ internal fun CardFilterResults(
     onDetail: (FilterResultItem) -> Unit,
     onEdit: (FilterResultItem) -> Unit,
     modifier: Modifier = Modifier,
+    selected: Set<SelectedQuestionRef> = emptySet(),
+    onToggleSelected: ((SelectedQuestionRef) -> Unit)? = null,
 ) {
     val state = viewModel.state
     val listState = rememberLazyListState()
@@ -90,6 +93,8 @@ internal fun CardFilterResults(
                         )
                         QuestionCard(
                             number = index + 1,
+                            selected = item.card.selectionRef() in selected,
+                            onToggleSelected = onToggleSelected?.let { toggle -> { _: Boolean -> toggle(item.card.selectionRef()) } },
                             group = item.group,
                             boards = boards,
                             categories = if (type) typeCategories else chapterCategories,

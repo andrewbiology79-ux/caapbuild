@@ -1,5 +1,7 @@
 package com.questionbank.app.ui.question
 
+import com.questionbank.app.domain.paper.SelectedQuestionRef
+import com.questionbank.app.domain.paper.SelectedQuestions
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -123,6 +125,15 @@ class CardFilterViewModel(
         requests.value = Request(next, CardFilterRepository.PAGE_SIZE, requests.value.attempt)
     }
 
+    /** Every match of the current filter, not only the loaded cards. Null when the database read fails. */
+    suspend fun matchingRefs(): List<SelectedQuestionRef>? = try {
+        repository.search(filter, 0, Int.MAX_VALUE).cards.map { it.selectionRef() }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    }
+
     fun setQuery(query: String) = update(filter.copy(query = query))
 
     fun clearFilters() = update(CardFilterRules.cleared(filter))
@@ -155,3 +166,8 @@ class CardFilterViewModel(
         fun factory(create: () -> CardFilterViewModel) = viewModelFactory { initializer { create() } }
     }
 }
+
+internal fun FilterCard.selectionRef() = SelectedQuestionRef(
+    if (scope == FilterScope.TYPE_CQ) SelectedQuestions.SCOPE_TYPE_CQ else SelectedQuestions.SCOPE_CHAPTER_CQ,
+    groupKey,
+)

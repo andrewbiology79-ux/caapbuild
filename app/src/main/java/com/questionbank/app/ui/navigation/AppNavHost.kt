@@ -1470,6 +1470,7 @@ com.questionbank.app.ui.question.ImportCategoryScope(container.chapterCqQuestion
                     )
                     FilterDesignScreen(
                         viewModel = vm,
+                        selectionStore = container.selectedQuestions,
                         boardsFlow = remember { container.typeCqQuestionStore.observeBoards() },
                         typeCategoriesFlow = remember { container.typeCqQuestionStore.observeCategories() },
                         chapterCategoriesFlow = remember { container.chapterCqQuestionStore.observeCategories() },
