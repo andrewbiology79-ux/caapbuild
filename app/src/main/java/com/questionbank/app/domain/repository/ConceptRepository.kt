@@ -21,8 +21,9 @@ interface ConceptRepository {
     fun observeContainerBadge(containerId: String): Flow<ConceptBadge?>
 
     /**
-     * The rows of the all-concepts page of a topic (Type CQ) or chapter (Chapter CQ): every card that has a concept, in card
-     * order, with its number, category colour, headings and parts. Read by two queries for the whole container (never one
+     * The rows of the all-concepts page of a topic (Type CQ) or chapter (Chapter CQ): the topic's / chapter's own concept
+     * first, then every card that has a concept, in card
+     * order, with its number, category colour, headings and parts. Read by three queries for the whole container (never one
      * per card); cards without a concept are not in it. Re-emits when concepts, categories or the card order change.
      */
     fun observePage(containerId: String): Flow<List<ConceptPageCard>>
@@ -31,7 +32,8 @@ interface ConceptRepository {
      * The Profile concept window: the rows of every container inside a level, one list. Level = all (every argument null), one
      * subject, one chapter, or (Type CQ only) one topic; a more precise argument wins. Containers come in hierarchy order, each
      * with its own card order; a row carries its container, subject and path ([ConceptPageCard.containerTitle]) and its number is
-     * the number inside its own container. Containers without a concept are not in it. Re-emits like [observePage].
+     * the number inside its own container. A container's own concept is its first row, even when no card of it has a concept.
+     * Containers without any concept are not in it. Re-emits like [observePage].
      */
     fun observeLevel(subjectId: String?, chapterId: String?, topicId: String?): Flow<List<ConceptPageCard>>
 

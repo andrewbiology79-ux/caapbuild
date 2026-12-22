@@ -810,8 +810,12 @@ com.questionbank.app.ui.question.ImportCategoryScope(container.typeCqData.observ
                         onBack = { navController.popBackStack() },
                         onOpenCard = { groupKey ->
                             // Back to this topic's question list, scrolled to the card (the list is under this page; open it if it is not).
-                            listFocus.request(topicId, groupKey)
-                            if (!navController.popBackStack(Routes.QUESTIONS, false)) navController.navigate(Routes.questions(topicId))
+                            if (QuestionGroupKey.isContainer(groupKey)) {
+                                navController.navigate(Routes.questionConcept(topicId, groupKey))
+                            } else {
+                                listFocus.request(topicId, groupKey)
+                                if (!navController.popBackStack(Routes.QUESTIONS, false)) navController.navigate(Routes.questions(topicId))
+                            }
                         },
                         images = com.questionbank.app.ui.concept.ConceptImages(container.imagePipeline, com.questionbank.app.media.ImageScope.TYPE_CQ),
                     )
@@ -1376,8 +1380,12 @@ com.questionbank.app.ui.question.ImportCategoryScope(container.chapterCqQuestion
                         viewModel = vm,
                         onBack = { navController.popBackStack() },
                         onOpenCard = { groupKey ->
-                            listFocus.request(chapterId, groupKey)
-                            if (!navController.popBackStack(Routes.CHAPTER_CQ_QUESTIONS, false)) navController.navigate(Routes.chapterCqQuestions(subjectId, chapterId))
+                            if (QuestionGroupKey.isContainer(groupKey)) {
+                                navController.navigate(Routes.chapterCqConcept(subjectId, chapterId, groupKey))
+                            } else {
+                                listFocus.request(chapterId, groupKey)
+                                if (!navController.popBackStack(Routes.CHAPTER_CQ_QUESTIONS, false)) navController.navigate(Routes.chapterCqQuestions(subjectId, chapterId))
+                            }
                         },
                         images = com.questionbank.app.ui.concept.ConceptImages(container.imagePipeline, com.questionbank.app.media.ImageScope.CHAPTER_CQ),
                     )
@@ -1489,12 +1497,16 @@ com.questionbank.app.ui.question.ImportCategoryScope(container.chapterCqQuestion
                             val subjectId = card.subjectId
                             when (scope) {
                                 com.questionbank.app.domain.concept.ConceptFilterScope.TYPE_CQ ->
-                                    if (containerId != null) {
+                                    if (containerId != null && QuestionGroupKey.isContainer(card.groupKey)) {
+                                        navController.navigate(Routes.questionConcept(containerId, card.groupKey))
+                                    } else if (containerId != null) {
                                         listFocus.request(containerId, card.groupKey)
                                         navController.navigate(Routes.questions(containerId))
                                     }
                                 com.questionbank.app.domain.concept.ConceptFilterScope.CHAPTER_CQ ->
-                                    if (containerId != null && subjectId != null) {
+                                    if (containerId != null && subjectId != null && QuestionGroupKey.isContainer(card.groupKey)) {
+                                        navController.navigate(Routes.chapterCqConcept(subjectId, containerId, card.groupKey))
+                                    } else if (containerId != null && subjectId != null) {
                                         listFocus.request(containerId, card.groupKey)
                                         navController.navigate(Routes.chapterCqQuestions(subjectId, containerId))
                                     }

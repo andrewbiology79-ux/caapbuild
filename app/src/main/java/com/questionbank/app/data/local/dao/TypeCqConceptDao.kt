@@ -240,4 +240,36 @@ abstract class TypeCqConceptDao {
         deleteTopicParts(row.conceptId)
         if (parts.isNotEmpty()) insertTopicParts(parts)
     }
+
+    /** The topic's own concept in the same row shape as [observePageRows] (plan T5). */
+    @Query(
+        "SELECT c.concept_id AS concept_id, NULL AS stimulus_id, NULL AS question_id, " +
+            "c.category_id AS category_id, k.name AS category_name, k.color AS color, " +
+            "p.part_id AS part_id, p.part_type AS part_type, p.text_content AS text_content, p.image_id AS image_id " +
+            "FROM type_cq_topic_concepts c " +
+            "LEFT JOIN type_cq_concept_categories k ON k.category_id = c.category_id " +
+            "LEFT JOIN type_cq_topic_concept_parts p ON p.concept_id = c.concept_id " +
+            "WHERE c.topic_id = :containerId " +
+            "ORDER BY p.position"
+    )
+    abstract fun observeContainerPageRows(containerId: String): Flow<List<ConceptPageRowDb>>
+
+    /** The own concepts of every topic of the level, in the row shape of [observeLevelRows]; a topic needs no card (plan T5). */
+    @Query(
+        "SELECT c.concept_id AS concept_id, NULL AS stimulus_id, NULL AS question_id, " +
+            "c.category_id AS category_id, k.name AS category_name, k.color AS color, " +
+            "p.part_id AS part_id, p.part_type AS part_type, p.text_content AS text_content, p.image_id AS image_id, " +
+            "t.topic_id AS container_id, sb.subject_id AS subject_id, sb.name AS subject_name, ch.name AS chapter_name, t.name AS topic_name, " +
+            "sb.sort_order AS subject_sort, ch.sort_order AS chapter_sort, t.sort_order AS topic_sort " +
+            "FROM type_cq_topic_concepts c " +
+            "JOIN type_cq_topics t ON t.topic_id = c.topic_id " +
+            "JOIN type_cq_chapters ch ON ch.chapter_id = t.chapter_id " +
+            "JOIN type_cq_subjects sb ON sb.subject_id = ch.subject_id " +
+            "LEFT JOIN type_cq_concept_categories k ON k.category_id = c.category_id " +
+            "LEFT JOIN type_cq_topic_concept_parts p ON p.concept_id = c.concept_id " +
+            "WHERE (:subjectId IS NULL OR sb.subject_id = :subjectId) AND (:chapterId IS NULL OR ch.chapter_id = :chapterId) " +
+            "AND (:topicId IS NULL OR t.topic_id = :topicId) " +
+            "ORDER BY c.concept_id, p.position"
+    )
+    abstract fun observeContainerLevelRows(subjectId: String?, chapterId: String?, topicId: String?): Flow<List<ConceptLevelRowDb>>
 }

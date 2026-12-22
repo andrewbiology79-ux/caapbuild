@@ -57,14 +57,16 @@ class ConceptRepositoryImpl private constructor(
     override fun observePage(containerId: String): Flow<List<ConceptPageCard>> = combine(
         store.observeCardOrder(containerId).distinctUntilChanged(),
         store.observePageRows(containerId).distinctUntilChanged(),
-    ) { orderRows, pageRows ->
+        store.observeContainerPageRows(containerId).distinctUntilChanged(),
+    ) { orderRows, cardRows, containerRows ->
+        val pageRows = containerRows + cardRows
         val order = orderRows.map { ConceptCardOrder(it.stimulusId, it.questionId) }
         // The rows of one concept are next to each other (the query orders by concept, then part position).
         val concepts = LinkedHashMap<String, MutableList<ConceptPageRowDb>>()
         for (row in pageRows) concepts.getOrPut(row.conceptId) { ArrayList() }.add(row)
         val stored = concepts.values.mapNotNull { rows ->
             val first = rows.first()
-            val key = first.stimulusId?.let { "s-$it" } ?: first.questionId?.let { "q-$it" } ?: return@mapNotNull null
+            val key = first.stimulusId?.let { "s-$it" } ?: first.questionId?.let { "q-$it" } ?: store.containerKey(containerId)
             val parts = rows.mapNotNull { row ->
                 val type = row.partType ?: return@mapNotNull null
                 val kind = ConceptPartKind.entries.firstOrNull { it.name == type } ?: ConceptPartKind.TEXT
@@ -78,7 +80,9 @@ class ConceptRepositoryImpl private constructor(
     override fun observeLevel(subjectId: String?, chapterId: String?, topicId: String?): Flow<List<ConceptPageCard>> = combine(
         store.observeLevelOrder(subjectId, chapterId, topicId).distinctUntilChanged(),
         store.observeLevelRows(subjectId, chapterId, topicId).distinctUntilChanged(),
-    ) { orderRows, levelRows ->
+        store.observeContainerLevelRows(subjectId, chapterId, topicId).distinctUntilChanged(),
+    ) { orderRows, cardRows, containerRows ->
+        val levelRows = containerRows + cardRows
         val orderByContainer = orderRows.groupBy({ it.containerId }, { ConceptCardOrder(it.stimulusId, it.questionId) })
         // The rows of one concept are next to each other (the query orders by concept, then part position).
         val byConcept = LinkedHashMap<String, MutableList<ConceptLevelRowDb>>()
@@ -87,7 +91,7 @@ class ConceptRepositoryImpl private constructor(
         val firstRowOf = HashMap<String, ConceptLevelRowDb>()
         for (rows in byConcept.values) {
             val first = rows.first()
-            val key = first.stimulusId?.let { "s-$it" } ?: first.questionId?.let { "q-$it" } ?: continue
+            val key = first.stimulusId?.let { "s-$it" } ?: first.questionId?.let { "q-$it" } ?: store.containerKey(first.containerId)
             val parts = rows.mapNotNull { row ->
                 val type = row.partType ?: return@mapNotNull null
                 val kind = ConceptPartKind.entries.firstOrNull { it.name == type } ?: ConceptPartKind.TEXT

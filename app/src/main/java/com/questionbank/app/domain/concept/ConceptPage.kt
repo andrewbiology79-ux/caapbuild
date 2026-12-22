@@ -1,5 +1,7 @@
 package com.questionbank.app.domain.concept
 
+import com.questionbank.app.domain.question.QuestionGroupKey
+
 /**
  * One row of the card order of a container, as the card list reads it: the card of a question is its stimulus, or the
  * question itself when it has none. Only ids, no text (step C4: the all-concepts page needs the card number, not the card).
@@ -9,7 +11,7 @@ data class ConceptCardOrder(val stimulusId: String?, val questionId: String)
 /** One stored concept of a container with its category and ordered parts, as the all-concepts page reads it. */
 data class ConceptPageConcept(
     val conceptId: String,
-    /** "s-<stimulusId>" or "q-<questionId>" (QuestionGroupKey form). */
+    /** "s-<stimulusId>", "q-<questionId>", or "t-<topicId>" / "c-<chapterId>" (QuestionGroupKey form). */
     val groupKey: String,
     val categoryId: String?,
     val categoryName: String?,
@@ -20,7 +22,8 @@ data class ConceptPageConcept(
 
 /**
  * One row of the all-concepts page (plan §1.5). [number] is the card's position in the container's card list in its
- * default order (the "প্রশ্ন N" of the list); [headings] are what a closed row shows next to the number and the colour.
+ * default order (the "প্রশ্ন N" of the list), or [ConceptPageRules.CONTAINER_NUMBER] for the concept of the topic /
+ * chapter itself, which is not a card; [headings] are what a closed row shows next to the number and the colour.
  */
 data class ConceptPageCard(
     val groupKey: String,
@@ -43,6 +46,9 @@ data class ConceptPageCard(
 
 /** Pure rules of the all-concepts page (step C4), shared by both scopes. */
 object ConceptPageRules {
+    /** The "number" of the topic's / chapter's own concept: below every card number, so it sorts above all cards. */
+    const val CONTAINER_NUMBER = 0
+
     fun cardKey(row: ConceptCardOrder): String = row.stimulusId?.let { "s-$it" } ?: "q-${row.questionId}"
 
     /**
@@ -58,14 +64,18 @@ object ConceptPageRules {
     }
 
     /**
-     * The rows of the page: only cards that still exist (a concept whose card is not in [order] is left out), in card order.
-     * A card without a concept never appears (plan §1.5, §5-৬).
+     * The rows of the page: the topic's / chapter's own concept first (it needs no card, plan T5), then only cards that still
+     * exist (a concept whose card is not in [order] is left out), in card order. A card without a concept never appears (plan §1.5, §5-৬).
      */
     fun build(order: List<ConceptCardOrder>, concepts: List<ConceptPageConcept>): List<ConceptPageCard> {
         val numbers = numbers(order)
         return concepts
             .mapNotNull { concept ->
-                val number = numbers[concept.groupKey] ?: return@mapNotNull null
+                val number = if (QuestionGroupKey.isContainer(concept.groupKey)) {
+                    CONTAINER_NUMBER
+                } else {
+                    numbers[concept.groupKey] ?: return@mapNotNull null
+                }
                 ConceptPageCard(
                     groupKey = concept.groupKey,
                     number = number,

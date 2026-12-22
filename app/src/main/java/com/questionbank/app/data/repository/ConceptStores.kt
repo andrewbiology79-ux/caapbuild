@@ -48,6 +48,11 @@ internal interface ConceptStore {
     fun observeLevelOrder(subjectId: String?, chapterId: String?, topicId: String?): Flow<List<ConceptLevelOrderDb>>
     fun observeLevelRows(subjectId: String?, chapterId: String?, topicId: String?): Flow<List<ConceptLevelRowDb>>
     fun observeContainerBadge(containerId: String): Flow<ConceptBadgeDb?>
+
+    /** The key of the topic's / chapter's own concept, and its rows for the page and for the Profile window. */
+    fun containerKey(containerId: String): String
+    fun observeContainerPageRows(containerId: String): Flow<List<ConceptPageRowDb>>
+    fun observeContainerLevelRows(subjectId: String?, chapterId: String?, topicId: String?): Flow<List<ConceptLevelRowDb>>
     suspend fun cardExists(card: QuestionGroupKey.Parsed): Boolean
     suspend fun imageExists(imageId: String): Boolean
     suspend fun concept(card: QuestionGroupKey.Parsed): ConceptRow?
@@ -87,6 +92,10 @@ internal class TypeCqConceptStore(
     override suspend fun imageExists(imageId: String) = media.typeImage(imageId) != null
 
     override fun observeContainerBadge(containerId: String) = dao.observeTopicBadge(containerId)
+    override fun containerKey(containerId: String) = QuestionGroupKey.ofTopic(containerId)
+    override fun observeContainerPageRows(containerId: String) = dao.observeContainerPageRows(containerId)
+    override fun observeContainerLevelRows(subjectId: String?, chapterId: String?, topicId: String?) =
+        dao.observeContainerLevelRows(subjectId, chapterId, topicId)
 
     override suspend fun concept(card: QuestionGroupKey.Parsed): ConceptRow? = when (card) {
         is QuestionGroupKey.Parsed.Stimulus -> dao.conceptByStimulus(card.id)?.let { ConceptRow(it.conceptId, card, it.categoryId, it.createdAt, it.updatedAt) }
@@ -167,6 +176,10 @@ internal class ChapterCqConceptStore(
     override suspend fun imageExists(imageId: String) = media.chapterImage(imageId) != null
 
     override fun observeContainerBadge(containerId: String) = dao.observeChapterBadge(containerId)
+    override fun containerKey(containerId: String) = QuestionGroupKey.ofChapter(containerId)
+    override fun observeContainerPageRows(containerId: String) = dao.observeContainerPageRows(containerId)
+    override fun observeContainerLevelRows(subjectId: String?, chapterId: String?, topicId: String?) =
+        dao.observeContainerLevelRows(subjectId, chapterId)
 
     override suspend fun concept(card: QuestionGroupKey.Parsed): ConceptRow? = when (card) {
         is QuestionGroupKey.Parsed.Stimulus -> dao.conceptByStimulus(card.id)?.let { ConceptRow(it.conceptId, card, it.categoryId, it.createdAt, it.updatedAt) }

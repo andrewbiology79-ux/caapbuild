@@ -50,6 +50,7 @@ import com.questionbank.app.domain.concept.ConceptPageItem
 import com.questionbank.app.domain.concept.ConceptPageList
 import com.questionbank.app.domain.concept.ConceptPageOpen
 import com.questionbank.app.domain.concept.ConceptView
+import com.questionbank.app.domain.question.QuestionGroupKey
 import com.questionbank.app.ui.components.AppHeader
 import com.questionbank.app.ui.format.toBengali
 import com.questionbank.app.ui.theme.LocalDarkTheme
@@ -60,7 +61,8 @@ import kotlinx.coroutines.launch
  * The all-concepts page of one topic (Type CQ) or chapter (Chapter CQ), step C4-খ (plan §1.5): one row per card that has a
  * concept, in card order, every row closed at first. A closed row shows the number "প্রশ্ন N", the category colour and the
  * headings; tapping the row opens it, and an open row shows its heading index and its parts. Tapping "প্রশ্ন N" opens the full
- * card ([onOpenCard], with the card key). The list is lazy and only open rows have parts, so a closed row costs no formula.
+ * card ([onOpenCard], with the card key). The topic's / chapter's own concept is the first row; tapping its name opens its
+ * concept window (same callback, with its "t-" / "c-" key). The list is lazy and only open rows have parts, so a closed row costs no formula.
  */
 @Composable
 fun ConceptPageScreen(
@@ -196,6 +198,13 @@ internal fun PageList(
     }
 }
 
+/** "প্রশ্ন N" for a card; the topic's / chapter's own concept is named instead (it has no card number). */
+private fun rowTitle(card: ConceptPageCard): String = when (QuestionGroupKey.parse(card.groupKey)) {
+    is QuestionGroupKey.Parsed.Topic -> "টাইপের কনসেপ্ট"
+    is QuestionGroupKey.Parsed.Chapter -> "অধ্যায়ের কনসেপ্ট"
+    else -> "প্রশ্ন ${card.number.toBengali()}"
+}
+
 @Composable
 private fun RowHeader(
     card: ConceptPageCard,
@@ -241,7 +250,7 @@ private fun RowHeader(
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "প্রশ্ন ${card.number.toBengali()}",
+                    rowTitle(card),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,

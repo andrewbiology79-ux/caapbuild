@@ -247,4 +247,34 @@ abstract class ChapterCqConceptDao {
         deleteChapterParts(row.conceptId)
         if (parts.isNotEmpty()) insertChapterParts(parts)
     }
+
+    /** The chapter's own concept in the same row shape as [observePageRows] (plan T5). */
+    @Query(
+        "SELECT c.concept_id AS concept_id, NULL AS stimulus_id, NULL AS question_id, " +
+            "c.category_id AS category_id, k.name AS category_name, k.color AS color, " +
+            "p.part_id AS part_id, p.part_type AS part_type, p.text_content AS text_content, p.image_id AS image_id " +
+            "FROM chapter_cq_chapter_concepts c " +
+            "LEFT JOIN chapter_cq_concept_categories k ON k.category_id = c.category_id " +
+            "LEFT JOIN chapter_cq_chapter_concept_parts p ON p.concept_id = c.concept_id " +
+            "WHERE c.chapter_id = :containerId " +
+            "ORDER BY p.position"
+    )
+    abstract fun observeContainerPageRows(containerId: String): Flow<List<ConceptPageRowDb>>
+
+    /** The own concepts of every chapter of the level, in the row shape of [observeLevelRows]; a chapter needs no card (plan T5). */
+    @Query(
+        "SELECT c.concept_id AS concept_id, NULL AS stimulus_id, NULL AS question_id, " +
+            "c.category_id AS category_id, k.name AS category_name, k.color AS color, " +
+            "p.part_id AS part_id, p.part_type AS part_type, p.text_content AS text_content, p.image_id AS image_id, " +
+            "ch.chapter_id AS container_id, sb.subject_id AS subject_id, sb.name AS subject_name, ch.name AS chapter_name, NULL AS topic_name, " +
+            "sb.sort_order AS subject_sort, ch.sort_order AS chapter_sort, 0 AS topic_sort " +
+            "FROM chapter_cq_chapter_concepts c " +
+            "JOIN chapter_cq_chapters ch ON ch.chapter_id = c.chapter_id " +
+            "JOIN chapter_cq_subjects sb ON sb.subject_id = ch.subject_id " +
+            "LEFT JOIN chapter_cq_concept_categories k ON k.category_id = c.category_id " +
+            "LEFT JOIN chapter_cq_chapter_concept_parts p ON p.concept_id = c.concept_id " +
+            "WHERE (:subjectId IS NULL OR sb.subject_id = :subjectId) AND (:chapterId IS NULL OR ch.chapter_id = :chapterId) " +
+            "ORDER BY c.concept_id, p.position"
+    )
+    abstract fun observeContainerLevelRows(subjectId: String?, chapterId: String?): Flow<List<ConceptLevelRowDb>>
 }

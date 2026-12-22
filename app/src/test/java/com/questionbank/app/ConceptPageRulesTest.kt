@@ -94,6 +94,17 @@ class ConceptPageRulesTest {
     }
 
     @Test
+    fun theTopicOrChapterConceptIsAboveEveryCardAndNeedsNone() {
+        val order = listOf(ConceptCardOrder("a", "q1"))
+        for (key in listOf("t-topic", "c-chapter")) {
+            val rows = ConceptPageRules.build(order, listOf(concept("s-a", body("ক")), concept(key, body("খ"))))
+            assertEquals(listOf(key, "s-a"), rows.map { it.groupKey })
+            assertEquals(listOf(ConceptPageRules.CONTAINER_NUMBER, 1), rows.map { it.number })
+            assertEquals(listOf(key), ConceptPageRules.build(emptyList(), listOf(concept(key, body("খ")))).map { it.groupKey })
+        }
+    }
+
+    @Test
     fun rowsThatAreGoneDropOutOfTheOpenSet() {
         val state = ConceptPageOpen(setOf("s-a", "q-b"))
         assertEquals(setOf("s-a"), state.keepOnly(cards("s-a", "s-c")).keys)
