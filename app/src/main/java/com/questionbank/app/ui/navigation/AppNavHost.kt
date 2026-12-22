@@ -1444,7 +1444,58 @@ com.questionbank.app.ui.question.ImportCategoryScope(container.chapterCqQuestion
 
             navigation(startDestination = Routes.FILTER_HOME, route = Routes.TAB_FILTER) {
                 composable(Routes.FILTER_HOME) {
-                    FilterDesignScreen(onOpenCurrent = { navController.navigate(Routes.FILTER_CURRENT) })
+                    val vm: com.questionbank.app.ui.question.CardFilterViewModel = viewModel(
+                        factory = com.questionbank.app.ui.question.CardFilterViewModel.factory {
+                            com.questionbank.app.ui.question.CardFilterViewModel(
+                                repository = container.cardFilter,
+                                observeGroups = { scope, containerId ->
+                                    if (scope == com.questionbank.app.domain.search.FilterScope.TYPE_CQ) {
+                                        container.typeCqQuestionStore.observeGroups(containerId)
+                                    } else {
+                                        container.chapterCqQuestionStore.observeGroups(containerId)
+                                    }
+                                },
+                                saveCategories = { card, group, ids ->
+                                    val single = if (group.stimulusId == null) group.subQuestions.singleOrNull()?.id else null
+                                    val store = if (card.scope == com.questionbank.app.domain.search.FilterScope.TYPE_CQ) {
+                                        container.typeCqQuestionStore
+                                    } else {
+                                        container.chapterCqQuestionStore
+                                    }
+                                    (group.stimulusId != null || single != null) &&
+                                        store.setStimulusCategories(card.containerId, group.stimulusId, single, ids)
+                                },
+                            )
+                        },
+                    )
+                    FilterDesignScreen(
+                        viewModel = vm,
+                        boardsFlow = remember { container.typeCqQuestionStore.observeBoards() },
+                        typeCategoriesFlow = remember { container.typeCqQuestionStore.observeCategories() },
+                        chapterCategoriesFlow = remember { container.chapterCqQuestionStore.observeCategories() },
+                        imagePipeline = container.imagePipeline,
+                        onDetail = { item ->
+                            val card = item.card
+                            navController.navigate(
+                                if (card.scope == com.questionbank.app.domain.search.FilterScope.TYPE_CQ) {
+                                    Routes.questionDetail(card.containerId, card.groupKey)
+                                } else {
+                                    Routes.chapterCqDetail(card.subjectId, card.containerId, card.groupKey)
+                                }
+                            )
+                        },
+                        onEdit = { item ->
+                            val card = item.card
+                            navController.navigate(
+                                if (card.scope == com.questionbank.app.domain.search.FilterScope.TYPE_CQ) {
+                                    Routes.questionEdit(card.containerId, card.groupKey)
+                                } else {
+                                    Routes.chapterCqEdit(card.subjectId, card.containerId, card.groupKey)
+                                }
+                            )
+                        },
+                        onOpenCurrent = { navController.navigate(Routes.FILTER_CURRENT) },
+                    )
                 }
                 composable(Routes.FILTER_CURRENT) {
                     GlobalSearchScreen(

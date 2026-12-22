@@ -1,5 +1,7 @@
 package com.questionbank.app.domain.search
 
+import kotlinx.coroutines.flow.Flow
+
 /** Filter tab (Filter_Tab_Plan F1): the filter state and its pure rules. Results are cards, not single questions. */
 enum class FilterScope { TYPE_CQ, CHAPTER_CQ }
 
@@ -77,6 +79,17 @@ object CardFilterRules {
         return filter.copy(chapters = chapters, topicIds = topics)
     }
 
+    /** New chapter choice: topics outside the chosen chapters are dropped. */
+    fun withChapters(filter: CardFilter, chapters: Set<FilterRef>, options: FilterOptions): CardFilter =
+        reconcile(filter.copy(chapters = chapters), options)
+
+    /** Drops choices that the hierarchy no longer allows, and chapters, topics and years that no longer exist. */
+    fun reconcile(filter: CardFilter, options: FilterOptions): CardFilter = pruneHierarchy(
+        filter,
+        subjectOfChapter = options.chapters.associate { it.ref to it.subject },
+        chapterOfTopic = options.topics.associate { it.id to it.chapter },
+    ).copy(years = filter.years.filterTo(LinkedHashSet()) { it in options.years })
+
     /** "ফিল্টার মুছুন": every filter goes; the search text and the sort order stay. */
     fun cleared(filter: CardFilter): CardFilter = CardFilter(query = filter.query, sort = filter.sort)
 }
@@ -99,6 +112,11 @@ data class FilterCard(
 data class FilterPage(val cards: List<FilterCard>, val total: Int)
 
 interface CardFilterRepository {
+    /** Emits once at the start and again after every change of a table the result is built from. */
+    fun changes(): Flow<Unit>
+
+    suspend fun options(): FilterOptions
+
     suspend fun search(filter: CardFilter, offset: Int = 0, limit: Int = PAGE_SIZE): FilterPage
 
     companion object {

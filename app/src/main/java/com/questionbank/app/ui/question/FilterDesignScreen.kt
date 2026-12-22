@@ -1,23 +1,13 @@
 package com.questionbank.app.ui.question
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -25,6 +15,14 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import com.questionbank.app.domain.cq.CqCategory
+import com.questionbank.app.domain.question.BoardItem
+import com.questionbank.app.media.ImagePipeline
+import kotlinx.coroutines.flow.Flow
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -37,41 +35,34 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.questionbank.app.data.local.SeedData
 import com.questionbank.app.ui.components.AppHeader
 import com.questionbank.app.ui.components.DesignOnlyButton
-import com.questionbank.app.ui.components.DesignOnlyChip
 import com.questionbank.app.ui.components.DesignOnlyChipSection
 import com.questionbank.app.ui.components.DesignOnlyNotice
 import com.questionbank.app.ui.components.DesignOnlySegmented
 import com.questionbank.app.ui.components.DesignOnlySectionTitle
 import com.questionbank.app.ui.components.FilterHeaderButton
 import com.questionbank.app.ui.components.NotYetMenuItem
-import com.questionbank.app.ui.components.SearchGlyph
-import com.questionbank.app.ui.components.designOnlyBorder
-import com.questionbank.app.ui.components.designOnlyFill
-import com.questionbank.app.ui.components.designOnlyStrongText
 import com.questionbank.app.ui.components.noFunctionColor
 import com.questionbank.app.ui.format.toBengali
 
 /**
- * The Filter window (design from the legacy caapbuild app, "Filter"). DESIGN ONLY: the dropdown buttons, the search box, the
- * result card and every option of the filter sheet are drawn in grey and have no function. What works: opening and closing the
- * filter sheet (so the design can be seen), the ⋮ menu itself, and its last item, which opens the current working search.
+ * The Filter tab (design from the legacy caapbuild app). Working: the search box, the result count, "ফিল্টার মুছুন", the
+ * result cards (plan F2), the nine dropdown buttons (F3) and the ⋮ items "প্রশ্ন সার্চ" and the old search page. Still grey:
+ * every option of the filter sheet (F4) and the other ⋮ items (F5, F6).
  */
 
 /** The dropdown buttons of the control bar, in the legacy order ("উৎস" is the small one). */
 val filterDesignDropdownLabels: List<String> = listOf("উৎস", "অধ্যায়", "টাইপ", "বোর্ড", "সাল", "রেটিং", "ক্যাটাগরি", "ধরন (ক–ঘ)", "সাজান")
 
-/** Options of the Filter header ⋮ menu (legacy order). All grey, no function. */
+/** Options of the Filter header ⋮ menu (legacy order). Only the first works; the others are grey. */
 val filterDesignMenuLabels: List<String> = listOf(
     "প্রশ্ন সার্চ",
     "এই ফিল্টার সংরক্ষণ করুন",
@@ -107,21 +98,41 @@ val filterDesignSheetSectionTitles: List<String> = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FilterDesignScreen(onOpenCurrent: () -> Unit) {
+fun FilterDesignScreen(
+    viewModel: CardFilterViewModel,
+    boardsFlow: Flow<List<BoardItem>>,
+    typeCategoriesFlow: Flow<List<CqCategory>>,
+    chapterCategoriesFlow: Flow<List<CqCategory>>,
+    imagePipeline: ImagePipeline,
+    onDetail: (FilterResultItem) -> Unit,
+    onEdit: (FilterResultItem) -> Unit,
+    onOpenCurrent: () -> Unit,
+) {
     var menuOpen by remember { mutableStateOf(false) }
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
+    val searchFocus = remember { FocusRequester() }
+    val boards by boardsFlow.collectAsState(initial = emptyList())
+    val typeCategories by typeCategoriesFlow.collectAsState(initial = emptyList())
+    val chapterCategories by chapterCategoriesFlow.collectAsState(initial = emptyList())
+    val filter = viewModel.filter
     Column(modifier = Modifier.fillMaxSize()) {
         AppHeader(
             title = "Filter",
-            subtitle = "ডিজাইন নমুনা",
             actions = {
-                FilterHeaderButton(activeCount = 0, onClick = { sheetOpen = true })
+                FilterHeaderButton(activeCount = filter.activeCount, onClick = { sheetOpen = true })
                 Box {
                     IconButton(onClick = { menuOpen = true }, modifier = Modifier.semantics { contentDescription = "আরও বিকল্প" }) {
                         Text("⋮", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        filterDesignMenuLabels.forEach { label -> NotYetMenuItem(label) }
+                        DropdownMenuItem(
+                            text = { Text(filterDesignMenuLabels.first()) },
+                            onClick = {
+                                menuOpen = false
+                                searchFocus.requestFocus()
+                            },
+                        )
+                        filterDesignMenuLabels.drop(1).forEach { label -> NotYetMenuItem(label) }
                         HorizontalDivider()
                         DropdownMenuItem(
                             text = { Text(FILTER_OPEN_CURRENT_LABEL) },
@@ -135,153 +146,40 @@ fun FilterDesignScreen(onOpenCurrent: () -> Unit) {
             },
         )
         Column(
-            modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            DesignOnlyNotice("শুধু ডিজাইন: ধূসর অংশগুলো এখনো কাজ করে না। উপরের ফিল্টার আইকনে চাপলে ফিল্টার-উইন্ডোর ডিজাইন দেখা যায়।")
-            ControlBar()
-            OpenDropdownSample()
-            SampleResultCard()
-            Spacer(Modifier.height(24.dp))
+            OutlinedTextField(
+                value = filter.query,
+                onValueChange = viewModel::setQuery,
+                modifier = Modifier.fillMaxWidth().focusRequester(searchFocus),
+                singleLine = true,
+                placeholder = { Text("প্রশ্ন, উদ্দীপক বা সমাধান খুঁজুন...", fontSize = 12.sp) },
+                trailingIcon = if (filter.query.isEmpty()) null else {
+                    {
+                        IconButton(
+                            onClick = { viewModel.setQuery("") },
+                            modifier = Modifier.semantics { contentDescription = "লেখা মুছুন" },
+                        ) { Text("✕") }
+                    }
+                },
+            )
+            FilterDropdownRow(filter, viewModel.options, boards, typeCategories, chapterCategories, viewModel::update)
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (viewModel.state.loading) "খোঁজা হচ্ছে…" else "${viewModel.state.total.toBengali()}টি ফলাফল",
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                TextButton(onClick = viewModel::clearFilters, enabled = filter.activeCount > 0) { Text("ফিল্টার মুছুন") }
+            }
         }
+        CardFilterResults(
+            viewModel, boards, typeCategories, chapterCategories, imagePipeline, onDetail, onEdit,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+        )
     }
     if (sheetOpen) FilterSheetDesign(onDismiss = { sheetOpen = false })
-}
-
-@Composable
-private fun ControlBar() {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SearchBox()
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            filterDesignDropdownLabels.forEachIndexed { index, label ->
-                DesignOnlyChip(label, compact = index == 0, showArrow = true)
-            }
-        }
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("০টি ফলাফল", modifier = Modifier.weight(1f), color = designOnlyStrongText(), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Text("ফিল্টার মুছুন", color = noFunctionColor(), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-        }
-    }
-}
-
-@Composable
-private fun SearchBox() {
-    val shape = RoundedCornerShape(12.dp)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(44.dp)
-            .clip(shape)
-            .background(designOnlyFill())
-            .border(1.dp, designOnlyBorder(), shape)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        SearchGlyph(color = noFunctionColor(), iconSize = 18.dp)
-        Text("প্রশ্ন, উদ্দীপক বা সমাধান খুঁজুন...", modifier = Modifier.weight(1f), color = noFunctionColor(), fontSize = 12.sp)
-        Text("✕", color = noFunctionColor(), fontSize = 14.sp)
-    }
-}
-
-/** What a dropdown button shows when it is open (legacy panel): title row with "মুছুন" and ✕, then the options, a check on the chosen one. */
-@Composable
-private fun OpenDropdownSample() {
-    val shape = RoundedCornerShape(12.dp)
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        DesignOnlySectionTitle("খোলা ড্রপডাউনের নমুনা (বোর্ড)")
-        Column(modifier = Modifier.fillMaxWidth().clip(shape).border(1.dp, designOnlyBorder(), shape)) {
-            Row(
-                modifier = Modifier.fillMaxWidth().background(designOnlyFill(strong = true)).padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("বোর্ড", modifier = Modifier.weight(1f), color = designOnlyStrongText(), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text("মুছুন", color = noFunctionColor(), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.width(12.dp))
-                Text("✕", color = noFunctionColor(), fontSize = 14.sp)
-            }
-            filterDesignBoardLabels().take(4).forEachIndexed { index, name ->
-                Row(
-                    modifier = Modifier.fillMaxWidth().background(designOnlyFill()).padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(name, modifier = Modifier.weight(1f), color = noFunctionColor(), fontSize = 12.sp)
-                    if (index == 0) Text("✓", color = designOnlyStrongText(), fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                }
-                if (index < 3) HorizontalDivider(color = designOnlyBorder())
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun SampleResultCard() {
-    val shape = RoundedCornerShape(16.dp)
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        DesignOnlySectionTitle("ফলাফল কার্ডের নমুনা")
-        Column(modifier = Modifier.fillMaxWidth().clip(shape).background(designOnlyFill()).border(1.dp, designOnlyBorder(), shape)) {
-            Row(
-                modifier = Modifier.fillMaxWidth().background(designOnlyFill(strong = true)).padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text("প্রশ্ন ১", color = designOnlyStrongText(), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Box(modifier = Modifier.size(20.dp).border(2.dp, noFunctionColor(), RoundedCornerShape(4.dp)))
-                Text(
-                    "৩★",
-                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(designOnlyFill()).padding(horizontal = 6.dp, vertical = 1.dp),
-                    color = noFunctionColor(),
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Spacer(Modifier.weight(1f))
-                Text("⋮", color = noFunctionColor(), fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            }
-            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("Type CQ", "টাইপ: টপিকের নাম", "অধ্যায়: অধ্যায়ের নাম", "নম্বর ১").forEach { TagText(it) }
-                }
-                Text("বিষয়ের নাম", color = noFunctionColor(), fontSize = 10.sp)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf("DHA'26", "RAJ'25").forEach { TagText(it, small = true) }
-                }
-                HorizontalDivider(color = designOnlyBorder())
-                Text("উদ্দীপক", color = designOnlyStrongText(), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text("উদ্দীপকের লেখা এখানে দেখাবে", color = noFunctionColor(), fontSize = 12.sp)
-                listOf("ক" to "প্রথম প্রশ্নের লেখা এখানে দেখাবে", "খ" to "দ্বিতীয় প্রশ্নের লেখা এখানে দেখাবে").forEachIndexed { index, (letter, text) ->
-                    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(letter, color = designOnlyStrongText(), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Text(text, modifier = Modifier.weight(1f), color = noFunctionColor(), fontSize = 12.sp)
-                        Text((index + 1).toBengali(), color = noFunctionColor(), fontSize = 11.sp)
-                    }
-                    DesignOnlyButton("সমাধান দেখো", filled = false)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TagText(text: String, small: Boolean = false) {
-    val shape = if (small) RoundedCornerShape(5.dp) else RoundedCornerShape(50)
-    Text(
-        text,
-        modifier = Modifier
-            .clip(shape)
-            .background(designOnlyFill())
-            .border(1.dp, designOnlyBorder(), shape)
-            .padding(horizontal = if (small) 4.dp else 8.dp, vertical = if (small) 1.dp else 2.dp),
-        color = noFunctionColor(),
-        fontSize = if (small) 9.sp else 11.sp,
-        fontWeight = FontWeight.Bold,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-    )
 }
 
 /** The bottom-sheet filter window (legacy "ফিল্টার" sheet): every section and option is grey; only "বন্ধ করুন" works. */

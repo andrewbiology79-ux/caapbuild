@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static gate: Filter tab card query (plan F1). Compiles the SQL constants of CardFilterSearch.kt on the canonical schema."""
+"""Static gate: Filter tab card query (plan F1-F3). Compiles the SQL constants of CardFilterSearch.kt on the canonical schema."""
 import re, sqlite3, sys
 from pathlib import Path
 
@@ -26,6 +26,8 @@ try:
             prefix_order = sql[f"SQL_ORDER_{order}"] if order else ""
             full = f"SELECT * FROM ({query}) ORDER BY {prefix_order}{sql['SQL_ORDER_DEFAULT']}".replace("__P__", prefix)
             db.execute(full, ["x"] * full.count("?")).fetchall()
+    for name in ("SQL_OPTION_CHAPTERS", "SQL_OPTION_TOPICS", "SQL_OPTION_YEARS"):
+        db.execute(sql[name]).fetchall()
 except (KeyError, sqlite3.Error) as error:
     failed.append(f"card filter SQL does not compile: {error!r}")
 
@@ -34,6 +36,18 @@ if not repository.exists() or "searchCards" not in repository.read_text(encoding
     failed.append("CardFilterRepositoryImpl does not use searchCards")
 if "CardFilterRepositoryImpl(database)" not in (MAIN / "AppContainer.kt").read_text(encoding="utf-8"):
     failed.append("AppContainer does not provide the card filter repository")
+
+entities = set()
+for path in (MAIN / "data/local").rglob("*.kt"):
+    entities.update(re.findall(r'tableName\s*=\s*"(\w+)"', path.read_text(encoding="utf-8")))
+watched = re.findall(r'^\s*"(\w+)",$', repository.read_text(encoding="utf-8"), re.M) if repository.exists() else []
+if not watched or set(watched) - entities:
+    failed.append(f"watched tables must be Room entities, unknown: {sorted(set(watched) - entities)}")
+if "CardFilterViewModel(" not in (MAIN / "ui/navigation/AppNavHost.kt").read_text(encoding="utf-8"):
+    failed.append("the Filter tab is not connected to CardFilterViewModel")
+
+if "FilterDropdownRow(" not in (MAIN / "ui/question/FilterDesignScreen.kt").read_text(encoding="utf-8"):
+    failed.append("the Filter tab does not show the working dropdowns")
 
 if failed:
     print("\n".join("FAIL: " + m for m in failed))

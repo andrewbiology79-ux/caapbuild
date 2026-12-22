@@ -4,6 +4,10 @@ import androidx.room.useReaderConnection
 import com.questionbank.app.domain.question.QuestionSearchRules
 import com.questionbank.app.domain.search.CardFilter
 import com.questionbank.app.domain.search.FilterCard
+import com.questionbank.app.domain.search.FilterChapterOption
+import com.questionbank.app.domain.search.FilterOptions
+import com.questionbank.app.domain.search.FilterRef
+import com.questionbank.app.domain.search.FilterTopicOption
 import com.questionbank.app.domain.search.FilterPage
 import com.questionbank.app.domain.search.FilterScope
 import com.questionbank.app.domain.search.FilterSort
@@ -62,6 +66,47 @@ private const val SQL_ORDER_RATING_DESC = "card_rating DESC, "
 private const val SQL_ORDER_RATING_ASC = "card_rating ASC, "
 private const val SQL_ORDER_MARKS_DESC = "total_marks DESC, "
 private const val SQL_ORDER_QUESTION_TYPE = "type_rank ASC, "
+
+private const val SQL_OPTION_CHAPTERS =
+    "SELECT scope, chapter_id, subject_id, name, subject_name FROM (" +
+        "SELECT 'TYPE_CQ' AS scope, ch.chapter_id AS chapter_id, sb.subject_id AS subject_id, ch.name AS name, " +
+        "sb.name AS subject_name, 0 AS scope_rank, sb.sort_order AS subject_sort, ch.sort_order AS chapter_sort " +
+        "FROM type_cq_chapters ch JOIN type_cq_subjects sb ON sb.subject_id = ch.subject_id " +
+        "UNION ALL SELECT 'CHAPTER_CQ', ch.chapter_id, sb.subject_id, ch.name, sb.name, 1, sb.sort_order, ch.sort_order " +
+        "FROM chapter_cq_chapters ch JOIN chapter_cq_subjects sb ON sb.subject_id = ch.subject_id" +
+        ") ORDER BY scope_rank, subject_sort, subject_name, subject_id, chapter_sort, name, chapter_id"
+private const val SQL_OPTION_TOPICS =
+    "SELECT tp.topic_id, tp.chapter_id, tp.name, ch.name FROM type_cq_topics tp " +
+        "JOIN type_cq_chapters ch ON ch.chapter_id = tp.chapter_id JOIN type_cq_subjects sb ON sb.subject_id = ch.subject_id " +
+        "ORDER BY sb.sort_order, sb.name, sb.subject_id, ch.sort_order, ch.name, ch.chapter_id, tp.sort_order, tp.name, tp.topic_id"
+private const val SQL_OPTION_YEARS =
+    "SELECT year FROM type_cq_question_boards UNION SELECT year FROM type_cq_stimulus_boards " +
+        "UNION SELECT year FROM chapter_cq_question_boards UNION SELECT year FROM chapter_cq_stimulus_boards ORDER BY year DESC"
+
+/** The database choices of the dropdowns. */
+suspend fun QuestionBankDatabase.filterOptions(): FilterOptions = useReaderConnection { connection ->
+    val chapters = connection.usePrepared(SQL_OPTION_CHAPTERS) { st ->
+        val found = ArrayList<FilterChapterOption>()
+        while (st.step()) {
+            val scope = FilterScope.valueOf(st.getText(0))
+            found += FilterChapterOption(FilterRef(scope, st.getText(1)), FilterRef(scope, st.getText(2)), st.getText(3), st.getText(4))
+        }
+        found
+    }
+    val topics = connection.usePrepared(SQL_OPTION_TOPICS) { st ->
+        val found = ArrayList<FilterTopicOption>()
+        while (st.step()) {
+            found += FilterTopicOption(st.getText(0), FilterRef(FilterScope.TYPE_CQ, st.getText(1)), st.getText(2), st.getText(3))
+        }
+        found
+    }
+    val years = connection.usePrepared(SQL_OPTION_YEARS) { st ->
+        val found = ArrayList<Int>()
+        while (st.step()) found += st.getLong(0).toInt()
+        found
+    }
+    FilterOptions(chapters, topics, years)
+}
 
 /** One SQL piece with the values of its "?" marks, in text order. */
 private class Part(val sql: String, val args: List<Any> = emptyList())
@@ -166,7 +211,7 @@ suspend fun QuestionBankDatabase.searchCards(filter: CardFilter, offset: Int, li
     } + SQL_ORDER_DEFAULT
     val pageSql = "SELECT scope, group_key, container_id, subject_id, chapter_id, subject_name, chapter_name, container_name, " +
         "card_rating, total_marks FROM ($union) ORDER BY $order LIMIT ? OFFSET ?"
-    val pageArgs = args + listOf<Any>(limit.coerceIn(1, 500), offset.coerceAtLeast(0))
+    val pageArgs = args + listOf<Any>(limit.coerceAtLeast(1), offset.coerceAtLeast(0))
 
     fun androidx.sqlite.SQLiteStatement.bind(values: List<Any>) = values.forEachIndexed { i, value ->
         when (value) {

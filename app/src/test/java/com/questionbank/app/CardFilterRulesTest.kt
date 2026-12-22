@@ -2,6 +2,9 @@ package com.questionbank.app
 
 import com.questionbank.app.domain.search.CardFilter
 import com.questionbank.app.domain.search.CardFilterRules
+import com.questionbank.app.domain.search.FilterChapterOption
+import com.questionbank.app.domain.search.FilterOptions
+import com.questionbank.app.domain.search.FilterTopicOption
 import com.questionbank.app.domain.search.FilterRef
 import com.questionbank.app.domain.search.FilterScope
 import com.questionbank.app.domain.search.FilterSort
@@ -39,6 +42,20 @@ class CardFilterRulesTest {
         )
         assertEquals(setOf(type("c1")), pruned.chapters)
         assertEquals(setOf("t1"), pruned.topicIds)
+    }
+
+    @Test
+    fun choosingChaptersDropsOtherTopicsAndDeletedChoices() {
+        val options = FilterOptions(
+            chapters = listOf("c1", "c2").map { FilterChapterOption(type(it), type("s"), it, "s") },
+            topics = listOf(FilterTopicOption("t1", type("c1"), "t1", "c1"), FilterTopicOption("t2", type("c2"), "t2", "c2")),
+            years = listOf(2024),
+        )
+        val filter = CardFilter(topicIds = setOf("t1", "t2"), years = setOf(2024, 1999))
+        val chosen = CardFilterRules.withChapters(filter, setOf(type("c1")), options)
+        assertEquals(setOf("t1"), chosen.topicIds)
+        assertEquals(setOf(2024), chosen.years)
+        assertEquals(emptySet<FilterRef>(), CardFilterRules.reconcile(CardFilter(chapters = setOf(type("gone"))), options).chapters)
     }
 
     @Test
