@@ -1,3 +1,10 @@
+## v0.2.211 — Filter ট্যাব F1 (নিয়ম ও query)
+- `domain/search/CardFilter.kt`: ফিল্টার অবস্থা ও নিয়ম। ফলাফল কার্ড ধরে; এক ফিল্টারে একাধিক পছন্দ OR, আলাদা ফিল্টার AND।
+- `data/local/CardFilterSearch.kt`: দুই scope-এর কার্ড query, মোট সংখ্যা ও পাতায় পাতায় ফলাফল। উদ্দীপকের ক্যাটাগরিও ধরা হয়।
+- নতুন gate `scripts/check_filter_tab.py` (দুই workflow-এ যুক্ত)।
+- টেস্ট: `CardFilterRulesTest`, `CardFilterSearchTest`। কম্পাইল বা চালানো হয়নি।
+- পর্দায় কোনো পরিবর্তন নেই (F2 থেকে)। ডাটাবেস স্কিমা বদলায়নি।
+
 ## v0.2.210 — Container concept T6 (যাচাই)
 - `BackupRestoreConceptTest`: টাইপ/অধ্যায়ের কনসেপ্ট, ক্যাটাগরি ও ছবির reference রিস্টোরের পরে থাকে কিনা যাচাই যোগ।
 - ফোন চেকলিস্ট: `docs/Container_Concept_Phone_Check.md`।

@@ -108,6 +108,11 @@ class AppContainer(private val appContext: Context) {
         GlobalQuestionSearchUseCase(GlobalQuestionSearchRepositoryImpl(database))
     }
 
+    /** Filter tab (plan F1): cards of both scopes that match a [com.questionbank.app.domain.search.CardFilter]. */
+    val cardFilter: com.questionbank.app.domain.search.CardFilterRepository by lazy {
+        com.questionbank.app.data.repository.CardFilterRepositoryImpl(database)
+    }
+
     /** One instance serves both doors below, so the question list and the import see the same repository. */
     private val typeCqQuestionsImpl: TypeCqQuestionRepositoryImpl by lazy {
         TypeCqQuestionRepositoryImpl(

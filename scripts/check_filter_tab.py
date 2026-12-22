@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+"""Static gate: Filter tab card query (plan F1). Compiles the SQL constants of CardFilterSearch.kt on the canonical schema."""
+import re, sqlite3, sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+MAIN = ROOT / "app/src/main/java/com/questionbank/app"
+source = (MAIN / "data/local/CardFilterSearch.kt").read_text(encoding="utf-8")
+sql = {}
+for name, body in re.findall(r'private const val (SQL_\w+) =\s*((?:"[^"]*"\s*\+?\s*)+)', source):
+    sql[name] = "".join(re.findall(r'"([^"]*)"', body))
+
+failed = []
+db = sqlite3.connect(":memory:")
+db.executescript((ROOT / "database/QuestionBank_SQLite_Schema_v1_4.sql").read_text(encoding="utf-8"))
+
+try:
+    for prefix, kind in (("type_cq", "TYPE"), ("chapter_cq", "CHAPTER")):
+        base = sql[f"SQL_{kind}_SELECT"] + sql["SQL_CARD_COLUMNS"] + sql[f"SQL_{kind}_FROM"] + " GROUP BY group_key"
+        conditions = [
+            sql["SQL_FTS"], sql["SQL_WORD"], sql["SQL_BOARD_TAGS"] + ")", sql["SQL_QUESTION_CATEGORY"] + "(?))",
+            sql["SQL_STIMULUS_CATEGORY"] + "(?))", sql["SQL_PAPER_CATEGORY"] + "(?))", sql["SQL_SOLUTION"],
+        ]
+        query = base + " HAVING " + " AND ".join(f"MAX({c}) = 1" for c in conditions)
+        for order in ("", "RATING_DESC", "RATING_ASC", "MARKS_DESC", "QUESTION_TYPE"):
+            prefix_order = sql[f"SQL_ORDER_{order}"] if order else ""
+            full = f"SELECT * FROM ({query}) ORDER BY {prefix_order}{sql['SQL_ORDER_DEFAULT']}".replace("__P__", prefix)
+            db.execute(full, ["x"] * full.count("?")).fetchall()
+except (KeyError, sqlite3.Error) as error:
+    failed.append(f"card filter SQL does not compile: {error!r}")
+
+repository = MAIN / "data/repository/CardFilterRepositoryImpl.kt"
+if not repository.exists() or "searchCards" not in repository.read_text(encoding="utf-8"):
+    failed.append("CardFilterRepositoryImpl does not use searchCards")
+if "CardFilterRepositoryImpl(database)" not in (MAIN / "AppContainer.kt").read_text(encoding="utf-8"):
+    failed.append("AppContainer does not provide the card filter repository")
+
+if failed:
+    print("\n".join("FAIL: " + m for m in failed))
+    sys.exit(1)
+print("PASS: filter tab card query compiles on the canonical schema and is wired")
