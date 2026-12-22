@@ -132,4 +132,19 @@ class CardFilterScreenTest {
         composeRule.waitUntil(10_000) { viewModel.state.failed }
         composeRule.onNodeWithText("আবার চেষ্টা করুন").assertExists()
     }
+
+    @Test
+    fun sheetChipChangesTheSharedFilter() {
+        var filter by mutableStateOf(CardFilter(source = FilterScope.TYPE_CQ,
+            subjects = setOf(com.questionbank.app.domain.search.FilterRef(FilterScope.TYPE_CQ, "s"))))
+        composeRule.setContent {
+            com.questionbank.app.ui.question.FilterSheetContent(
+                com.questionbank.app.ui.question.filterSections(filter,
+                    com.questionbank.app.domain.search.FilterOptions(), emptyList(), emptyList(), emptyList()),
+                "results", true, { filter = it }, {}, {},
+            )
+        }
+        composeRule.onNodeWithTag("sheet_প্রশ্নের ধরন_ক").performScrollTo().performClick()
+        composeRule.runOnIdle { org.junit.Assert.assertEquals(setOf("ক"), filter.labels) }
+    }
 }

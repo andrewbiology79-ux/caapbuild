@@ -35,10 +35,11 @@ import com.questionbank.app.domain.search.FilterOptions
 import com.questionbank.app.domain.search.FilterRef
 import com.questionbank.app.domain.search.FilterScope
 import com.questionbank.app.domain.search.FilterSort
+import com.questionbank.app.domain.search.Presence
 import com.questionbank.app.ui.format.toBengali
 
 /** One line of a dropdown. */
-private class Choice(val label: String, val checked: Boolean, val next: CardFilter)
+internal class Choice(val label: String, val checked: Boolean, val next: CardFilter)
 
 private fun <T> Set<T>.toggled(value: T): Set<T> = if (value in this) this - value else this + value
 
@@ -55,6 +56,35 @@ internal fun FilterDropdownRow(
     chapterCategories: List<CqCategory>,
     onChange: (CardFilter) -> Unit,
 ) {
+    val sections = filterSections(filter, options, boards, typeCategories, chapterCategories)
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        sections.take(filterDesignDropdownLabels.size).forEach {
+            Dropdown(it.name, it.selected, it.choices, it.several, it.cleared, onChange, it.available)
+        }
+    }
+}
+
+internal class FilterSection(
+    val name: String,
+    val selected: Int,
+    val choices: List<Choice>,
+    val several: Boolean,
+    val cleared: CardFilter,
+    val available: Boolean,
+)
+
+/** One source of choices for the dropdowns (first ten) and the sheet (the rest follow), so both share one state. */
+internal fun filterSections(
+    filter: CardFilter,
+    options: FilterOptions,
+    boards: List<BoardItem>,
+    typeCategories: List<CqCategory>,
+    chapterCategories: List<CqCategory>,
+): List<FilterSection> {
     val ready = filter.source != null && filter.subjects.isNotEmpty()
     fun shown(scope: FilterScope) = filter.source == null || filter.source == scope
 
@@ -93,27 +123,36 @@ internal fun FilterDropdownRow(
         Choice(filterDesignSortLabels[i], filter.sort == sort, filter.copy(sort = sort))
     }
 
-    Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val names = filterDesignDropdownLabels
-        Dropdown(names[0], if (filter.source == null) 0 else 1, source, false,
-            CardFilterRules.cleared(filter), onChange)
-        Dropdown(names[1], filter.subjects.size, subjects, true,
-            filter.copy(subjects = emptySet(), chapters = emptySet(), topicIds = emptySet()), onChange)
-        Dropdown(names[2], filter.chapters.size, chapters, true,
-            CardFilterRules.withChapters(filter, emptySet(), options), onChange, ready)
-        Dropdown(names[3], filter.topicIds.size, topics, true, filter.copy(topicIds = emptySet()), onChange, ready)
-        Dropdown(names[4], filter.boardCodes.size, boardChoices, true, filter.copy(boardCodes = emptySet()), onChange, ready)
-        Dropdown(names[5], filter.years.size, years, true, filter.copy(years = emptySet()), onChange, ready)
-        Dropdown(names[6], filter.ratings.size, ratings, true, filter.copy(ratings = emptySet()), onChange, ready)
-        Dropdown(names[7], filter.categories.size, categories, true, filter.copy(categories = emptySet()), onChange, ready)
-        Dropdown(names[8], filter.labels.size, labels, true, filter.copy(labels = emptySet()), onChange, ready)
-        Dropdown(names[9], if (filter.sort == FilterSort.DEFAULT) 0 else 1, sorts, false,
-            filter.copy(sort = FilterSort.DEFAULT), onChange, ready)
+    val marks = (1..4).map { Choice(it.toString().toBengaliDigits(), it in filter.marks, filter.copy(marks = filter.marks.toggled(it))) }
+    val papers = options.paperCategories.map { (id, name) ->
+        Choice(name, id in filter.paperCategoryIds, filter.copy(paperCategoryIds = filter.paperCategoryIds.toggled(id)))
     }
+    fun presence(current: Presence, yes: String, no: String, next: (Presence) -> CardFilter) =
+        listOf(Choice(yes, current == Presence.YES, next(Presence.YES)), Choice(no, current == Presence.NO, next(Presence.NO)))
+    fun set(value: Presence) = if (value == Presence.ANY) 0 else 1
+    val n = filterDesignDropdownLabels
+    fun section(name: String, selected: Int, choices: List<Choice>, cleared: CardFilter, several: Boolean = true, available: Boolean = ready) =
+        FilterSection(name, selected, choices, several, cleared, available)
+    return listOf(
+        section(n[0], if (filter.source == null) 0 else 1, source, CardFilterRules.cleared(filter), false, true),
+        section(n[1], filter.subjects.size, subjects, filter.copy(subjects = emptySet(), chapters = emptySet(), topicIds = emptySet()), available = true),
+        section(n[2], filter.chapters.size, chapters, CardFilterRules.withChapters(filter, emptySet(), options)),
+        section(n[3], filter.topicIds.size, topics, filter.copy(topicIds = emptySet())),
+        section(n[4], filter.boardCodes.size, boardChoices, filter.copy(boardCodes = emptySet())),
+        section(n[5], filter.years.size, years, filter.copy(years = emptySet())),
+        section(n[6], filter.ratings.size, ratings, filter.copy(ratings = emptySet())),
+        section(n[7], filter.categories.size, categories, filter.copy(categories = emptySet())),
+        section(n[8], filter.labels.size, labels, filter.copy(labels = emptySet())),
+        section(n[9], if (filter.sort == FilterSort.DEFAULT) 0 else 1, sorts, filter.copy(sort = FilterSort.DEFAULT), false),
+        section("নম্বর", filter.marks.size, marks, filter.copy(marks = emptySet())),
+        section("যে ক্যাটাগরিতে ব্যবহৃত হয়েছে", filter.paperCategoryIds.size, papers, filter.copy(paperCategoryIds = emptySet())),
+        section("বোর্ডে এসেছে কিনা", set(filter.onBoard), presence(filter.onBoard, "এসেছে", "আসেনি") { filter.copy(onBoard = it) },
+            filter.copy(onBoard = Presence.ANY), false),
+        section("উদ্দীপক", set(filter.stimulus), presence(filter.stimulus, "আছে", "নেই") { filter.copy(stimulus = it) },
+            filter.copy(stimulus = Presence.ANY), false),
+        section("সমাধান", set(filter.solution), presence(filter.solution, "আছে", "নেই") { filter.copy(solution = it) },
+            filter.copy(solution = Presence.ANY), false),
+    )
 }
 
 private fun String.toBengaliDigits(): String = map { if (it in '0'..'9') '০' + (it - '0') else it }.joinToString("")

@@ -42,6 +42,7 @@ class CardFilterRepositoryImpl(private val database: QuestionBankDatabase) : Car
             "chapter_cq_stimulus_images",
             "type_cq_topics",
             "papers",
+            "paper_categories",
             "paper_question_items",
             "type_cq_question_categories",
             "chapter_cq_question_categories",

@@ -217,52 +217,21 @@ fun FilterDesignScreen(
             Text("প্রথমে উৎস ও বিষয় নির্বাচন করুন।", Modifier.fillMaxWidth().padding(24.dp), textAlign = TextAlign.Center)
         }
     }
-    if (sheetOpen) FilterSheetDesign(onDismiss = { sheetOpen = false })
-}
-
-/** The bottom-sheet filter window (legacy "ফিল্টার" sheet): every section and option is grey; only "বন্ধ করুন" works. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun FilterSheetDesign(onDismiss: () -> Unit) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
+    if (sheetOpen) ModalBottomSheet(
+        onDismissRequest = { sheetOpen = false },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("ফিল্টার", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                Text("সব মুছুন", color = noFunctionColor(), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                TextButton(onClick = onDismiss) { Text("বন্ধ করুন") }
-            }
-            HorizontalDivider()
-            Column(
-                modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                DesignOnlyNotice("সব অপশন ধূসর: এখনো কাজ করে না। সেগুলো পরে ডাটার সাথে জোড়া হবে।")
-                DesignOnlySegmented("উৎস", listOf("সব", "Type CQ", "Chapter CQ"), selectedIndex = 0)
-                DesignOnlyChipSection("সাজান", filterDesignSortLabels, selected = setOf(0))
-                DesignOnlyChipSection("বিষয়", listOf("বিষয় ১", "বিষয় ২", "বিষয় ৩"), hint = "নমুনা")
-                DesignOnlyChipSection("অধ্যায়", listOf("অধ্যায় ১", "অধ্যায় ২", "অধ্যায় ৩"), hint = "নমুনা")
-                DesignOnlyChipSection("টাইপ / টপিক (Type CQ)", listOf("টপিক ১", "টপিক ২"), hint = "নমুনা")
-                DesignOnlyChipSection("প্রশ্নের ধরন", filterDesignQuestionTypes)
-                DesignOnlyChipSection("রেটিং", filterDesignRatings)
-                DesignOnlyChipSection("নম্বর", filterDesignMarks)
-                DesignOnlyChipSection("বোর্ড", filterDesignBoardLabels())
-                DesignOnlyChipSection("সাল", filterDesignYears, hint = "নমুনা")
-                DesignOnlyChipSection("যে ক্যাটাগরিতে ব্যবহৃত হয়েছে", listOf("ক্যাটাগরি ১", "ক্যাটাগরি ২"), hint = "নমুনা")
-                DesignOnlySegmented("বোর্ডে এসেছে কিনা", listOf("সব", "এসেছে", "আসেনি"), selectedIndex = 0)
-                DesignOnlySegmented("উদ্দীপক", listOf("সব", "আছে", "নেই"), selectedIndex = 0)
-                DesignOnlySegmented("সমাধান", listOf("সব", "আছে", "নেই"), selectedIndex = 0)
-            }
-            HorizontalDivider()
-            DesignOnlyButton(
-                label = "০টি ফলাফল দেখুন",
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-            )
-        }
+        FilterSheetContent(
+            sections = filterSections(filter, viewModel.options, boards, typeCategories, chapterCategories),
+            resultText = when {
+                !ready -> "উৎস ও বিষয় নির্বাচন করুন"
+                viewModel.state.loading -> "খোঁজা হচ্ছে…"
+                else -> "${viewModel.state.total.toBengali()}টি ফলাফল দেখুন"
+            },
+            canShow = ready,
+            onChange = viewModel::update,
+            onClearAll = viewModel::clearFilters,
+            onDismiss = { sheetOpen = false },
+        )
     }
 }

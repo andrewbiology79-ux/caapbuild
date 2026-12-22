@@ -1,13 +1,21 @@
-## v0.2.214 — F3 টেস্ট কম্পাইল ঠিক করা
+## v0.2.218 (223) — Filter ট্যাব F4 (ফিল্টার-শিট)
+- শিটের ১৪টি অংশ চালু; ড্রপডাউনের সাথে একই অবস্থা। ফলাফলের সংখ্যার বাটন ও "সব মুছুন" কাজ করে।
+- প্রশ্নপত্রের ক্যাটাগরি ফিল্টারের অপশন যোগ। একটি নতুন instrumented টেস্ট।
+- CI ও instrumented টেস্ট এখনো চালানো হয়নি। ডাটাবেস স্কিমা বদলায়নি।
+- ডকুমেন্ট: প্ল্যান v6।
 
 ## v0.2.217 (222)
-- Filter: "টাইপ" lists only topics of the chosen subjects.
+- "টাইপ"-এ শুধু বাছা বিষয়ের টাইপ দেখায়।
+- CI ও instrumented টেস্ট পাস।
 
 ## v0.2.216 (221)
-- Filter: several subjects can be chosen; at least one is still required.
+- একাধিক বিষয় বাছা যায়; অন্তত একটি বাধ্যতামূলক।
 
 ## v0.2.215 (220)
-- Filter: search icon in header; smaller gaps; new filter buttons; "বিষয়" dropdown; names only; উৎস and বিষয় required.
+- সার্চ রিবনের আইকনে; ফাঁকা জায়গা কমানো; ফিল্টার বাটনের নতুন ডিজাইন।
+- "বিষয়" ড্রপডাউন; তালিকায় শুধু নাম; উৎস ও বিষয় বাধ্যতামূলক।
+
+## v0.2.214 — F3 টেস্ট কম্পাইল ঠিক করা
 - v0.2.213: release build ও 1015টি JVM টেস্ট পাস; `compileDebugAndroidTestKotlin` ফেল।
 - কারণ: `CardFilterScreenTest`-এ `QuestionBankTheme`-এর `darkTheme` ও `textSize` দেওয়া হয়নি। ঠিক করা হয়েছে।
 - `check_filter_tab.py` এখন এই ভুল আগেই ধরে।

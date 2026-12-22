@@ -12,4 +12,6 @@ data class FilterOptions(
     val topics: List<FilterTopicOption> = emptyList(),
     /** Years used by any board tag, newest first. */
     val years: List<Int> = emptyList(),
+    /** Paper categories as (id, name). */
+    val paperCategories: List<Pair<String, String>> = emptyList(),
 )

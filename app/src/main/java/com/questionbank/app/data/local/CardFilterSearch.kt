@@ -105,7 +105,12 @@ suspend fun QuestionBankDatabase.filterOptions(): FilterOptions = useReaderConne
         while (st.step()) found += st.getLong(0).toInt()
         found
     }
-    FilterOptions(chapters, topics, years)
+    val papers = connection.usePrepared("SELECT paper_category_id, name FROM paper_categories ORDER BY sort_order, name") { st ->
+        val found = ArrayList<Pair<String, String>>()
+        while (st.step()) found += st.getText(0) to st.getText(1)
+        found
+    }
+    FilterOptions(chapters, topics, years, papers)
 }
 
 /** One SQL piece with the values of its "?" marks, in text order. */
