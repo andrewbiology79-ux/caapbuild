@@ -1,5 +1,12 @@
 package com.questionbank.app.ui.question
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +22,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -60,7 +66,7 @@ import com.questionbank.app.ui.format.toBengali
  */
 
 /** The dropdown buttons of the control bar, in the legacy order ("উৎস" is the small one). */
-val filterDesignDropdownLabels: List<String> = listOf("উৎস", "অধ্যায়", "টাইপ", "বোর্ড", "সাল", "রেটিং", "ক্যাটাগরি", "ধরন (ক–ঘ)", "সাজান")
+val filterDesignDropdownLabels: List<String> = listOf("উৎস", "বিষয়", "অধ্যায়", "টাইপ", "বোর্ড", "সাল", "রেটিং", "ক্যাটাগরি", "ধরন (ক–ঘ)", "সাজান")
 
 /** Options of the Filter header ⋮ menu (legacy order). Only the first works; the others are grey. */
 val filterDesignMenuLabels: List<String> = listOf(
@@ -115,10 +121,48 @@ fun FilterDesignScreen(
     val typeCategories by typeCategoriesFlow.collectAsState(initial = emptyList())
     val chapterCategories by chapterCategoriesFlow.collectAsState(initial = emptyList())
     val filter = viewModel.filter
+    val ready = filter.source != null && filter.subjects.isNotEmpty()
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var focusSearch by remember { mutableStateOf(false) }
+    fun openSearch() {
+        searchOpen = true
+        focusSearch = true
+    }
     Column(modifier = Modifier.fillMaxSize()) {
         AppHeader(
             title = "Filter",
+            titleContent = if (!searchOpen) null else {
+                {
+                    BasicTextField(
+                        value = filter.query,
+                        onValueChange = viewModel::setQuery,
+                        singleLine = true,
+                        textStyle = TextStyle(color = Color.White, fontSize = 15.sp),
+                        cursorBrush = SolidColor(Color.White),
+                        modifier = Modifier.weight(1f).focusRequester(searchFocus).testTag("filter_search"),
+                        decorationBox = { field ->
+                            if (filter.query.isEmpty()) Text("প্রশ্ন, উদ্দীপক বা সমাধান খুঁজুন...", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp, maxLines = 1)
+                            field()
+                        },
+                    )
+                    LaunchedEffect(focusSearch) {
+                        if (focusSearch) {
+                            searchFocus.requestFocus()
+                            focusSearch = false
+                        }
+                    }
+                }
+            },
             actions = {
+                IconButton(
+                    onClick = {
+                        if (searchOpen) {
+                            viewModel.setQuery("")
+                            searchOpen = false
+                        } else openSearch()
+                    },
+                    modifier = Modifier.semantics { contentDescription = if (searchOpen) "সার্চ বন্ধ করুন" else "সার্চ" },
+                ) { if (searchOpen) Text("✕", color = Color.White, fontSize = 18.sp) else Text("🔍", fontSize = 17.sp) }
                 FilterHeaderButton(activeCount = filter.activeCount, onClick = { sheetOpen = true })
                 Box {
                     IconButton(onClick = { menuOpen = true }, modifier = Modifier.semantics { contentDescription = "আরও বিকল্প" }) {
@@ -129,7 +173,7 @@ fun FilterDesignScreen(
                             text = { Text(filterDesignMenuLabels.first()) },
                             onClick = {
                                 menuOpen = false
-                                searchFocus.requestFocus()
+                                openSearch()
                             },
                         )
                         filterDesignMenuLabels.drop(1).forEach { label -> NotYetMenuItem(label) }
@@ -146,38 +190,32 @@ fun FilterDesignScreen(
             },
         )
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            OutlinedTextField(
-                value = filter.query,
-                onValueChange = viewModel::setQuery,
-                modifier = Modifier.fillMaxWidth().focusRequester(searchFocus),
-                singleLine = true,
-                placeholder = { Text("প্রশ্ন, উদ্দীপক বা সমাধান খুঁজুন...", fontSize = 12.sp) },
-                trailingIcon = if (filter.query.isEmpty()) null else {
-                    {
-                        IconButton(
-                            onClick = { viewModel.setQuery("") },
-                            modifier = Modifier.semantics { contentDescription = "লেখা মুছুন" },
-                        ) { Text("✕") }
-                    }
-                },
-            )
             FilterDropdownRow(filter, viewModel.options, boards, typeCategories, chapterCategories, viewModel::update)
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (ready) Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     if (viewModel.state.loading) "খোঁজা হচ্ছে…" else "${viewModel.state.total.toBengali()}টি ফলাফল",
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.labelLarge,
                 )
-                TextButton(onClick = viewModel::clearFilters, enabled = filter.activeCount > 0) { Text("ফিল্টার মুছুন") }
+                Text(
+                    "ফিল্টার মুছুন",
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.clickable(onClick = viewModel::clearFilters).padding(vertical = 4.dp),
+                )
             }
         }
-        CardFilterResults(
-            viewModel, boards, typeCategories, chapterCategories, imagePipeline, onDetail, onEdit,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-        )
+        if (ready) {
+            CardFilterResults(
+                viewModel, boards, typeCategories, chapterCategories, imagePipeline, onDetail, onEdit,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            )
+        } else {
+            Text("প্রথমে উৎস ও বিষয় নির্বাচন করুন।", Modifier.fillMaxWidth().padding(24.dp), textAlign = TextAlign.Center)
+        }
     }
     if (sheetOpen) FilterSheetDesign(onDismiss = { sheetOpen = false })
 }

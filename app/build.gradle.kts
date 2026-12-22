@@ -13,8 +13,8 @@ android {
         applicationId = "com.questionbank.app"
         minSdk = 26
         targetSdk = 36
-versionCode = 219
-        versionName = "0.2.214-filter-tab-f3-testfix"
+versionCode = 222
+        versionName = "0.2.217-filter-topic-list"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

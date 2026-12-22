@@ -1,4 +1,13 @@
 ## v0.2.214 — F3 টেস্ট কম্পাইল ঠিক করা
+
+## v0.2.217 (222)
+- Filter: "টাইপ" lists only topics of the chosen subjects.
+
+## v0.2.216 (221)
+- Filter: several subjects can be chosen; at least one is still required.
+
+## v0.2.215 (220)
+- Filter: search icon in header; smaller gaps; new filter buttons; "বিষয়" dropdown; names only; উৎস and বিষয় required.
 - v0.2.213: release build ও 1015টি JVM টেস্ট পাস; `compileDebugAndroidTestKotlin` ফেল।
 - কারণ: `CardFilterScreenTest`-এ `QuestionBankTheme`-এর `darkTheme` ও `textSize` দেওয়া হয়নি। ঠিক করা হয়েছে।
 - `check_filter_tab.py` এখন এই ভুল আগেই ধরে।

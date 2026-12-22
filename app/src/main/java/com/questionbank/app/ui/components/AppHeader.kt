@@ -38,6 +38,7 @@ fun AppHeader(
     title: String,
     subtitle: String? = null,
     onBack: (() -> Unit)? = null,
+    titleContent: (@Composable RowScope.() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val container = if (LocalDarkTheme.current) HeaderDark else HeaderLight
@@ -57,7 +58,7 @@ fun AppHeader(
             } else {
                 Spacer(Modifier.width(12.dp))
             }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+            if (titleContent != null) titleContent() else Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
                 Text(
                     title,
                     fontSize = 16.sp,

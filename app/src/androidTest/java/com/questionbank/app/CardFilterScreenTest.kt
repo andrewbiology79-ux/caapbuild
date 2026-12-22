@@ -100,7 +100,8 @@ class CardFilterScreenTest {
 
     @Test
     fun aDropdownChoiceFiltersAndClearingItBringsAllBack() {
-        var filter by mutableStateOf(CardFilter())
+        var filter by mutableStateOf(CardFilter(source = FilterScope.TYPE_CQ,
+            subjects = setOf(com.questionbank.app.domain.search.FilterRef(FilterScope.TYPE_CQ, "s"))))
         composeRule.setContent {
             QuestionBankTheme(darkTheme = false, textSize = 16) {
                 FilterDropdownRow(filter, FilterOptions(), emptyList(), emptyList(), emptyList()) { filter = it }

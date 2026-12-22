@@ -49,9 +49,9 @@ class DesignOnlyScreensTest {
     }
 
     @Test
-    fun filterDropdownButtonsAreNineInLegacyOrder() {
+    fun filterDropdownButtonsAreTenInLegacyOrder() {
         assertEquals(
-            listOf("উৎস", "অধ্যায়", "টাইপ", "বোর্ড", "সাল", "রেটিং", "ক্যাটাগরি", "ধরন (ক–ঘ)", "সাজান"),
+            listOf("উৎস", "বিষয়", "অধ্যায়", "টাইপ", "বোর্ড", "সাল", "রেটিং", "ক্যাটাগরি", "ধরন (ক–ঘ)", "সাজান"),
             filterDesignDropdownLabels,
         )
     }

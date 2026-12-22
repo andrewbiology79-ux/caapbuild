@@ -1,6 +1,12 @@
 package com.questionbank.app.ui.question
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -8,7 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,17 +55,25 @@ internal fun FilterDropdownRow(
     chapterCategories: List<CqCategory>,
     onChange: (CardFilter) -> Unit,
 ) {
-    fun scopeName(scope: FilterScope) = if (scope == FilterScope.TYPE_CQ) "Type" else "Chapter"
+    val ready = filter.source != null && filter.subjects.isNotEmpty()
     fun shown(scope: FilterScope) = filter.source == null || filter.source == scope
 
-    val source = listOf<Pair<String, FilterScope?>>("সব" to null, "Type CQ" to FilterScope.TYPE_CQ, "Chapter CQ" to FilterScope.CHAPTER_CQ)
+    val source = listOf("Type CQ" to FilterScope.TYPE_CQ, "Chapter CQ" to FilterScope.CHAPTER_CQ)
         .map { (label, scope) -> Choice(label, filter.source == scope, CardFilterRules.withSource(filter, scope)) }
-    val chapters = options.chapters.filter { shown(it.ref.scope) && (filter.subjects.isEmpty() || it.subject in filter.subjects) }
-        .map { Choice("${scopeName(it.ref.scope)}: ${it.subjectName} › ${it.name}", it.ref in filter.chapters,
+    // Several subjects may be chosen; chapters and topics go when the last one is unchecked.
+    val subjects = options.chapters.filter { it.ref.scope == filter.source }.distinctBy { it.subject }
+        .map { Choice(it.subjectName, it.subject in filter.subjects,
+            filter.subjects.toggled(it.subject).let { next ->
+                if (next.isEmpty()) filter.copy(subjects = next, chapters = emptySet(), topicIds = emptySet())
+                else CardFilterRules.reconcile(filter.copy(subjects = next), options)
+            }) }
+    val chapters = options.chapters.filter { ready && shown(it.ref.scope) && it.subject in filter.subjects }
+        .map { Choice(it.name, it.ref in filter.chapters,
             CardFilterRules.withChapters(filter, filter.chapters.toggled(it.ref), options)) }
+    val subjectChapters = options.chapters.filter { it.subject in filter.subjects }.map { it.ref }.toSet()
     val topics = options.topics.filter { topic ->
-        shown(FilterScope.TYPE_CQ) && (filter.chapters.isEmpty() || topic.chapter in filter.chapters)
-    }.map { Choice("${it.chapterName} › ${it.name}", it.id in filter.topicIds, filter.copy(topicIds = filter.topicIds.toggled(it.id))) }
+        shown(FilterScope.TYPE_CQ) && topic.chapter in subjectChapters && (filter.chapters.isEmpty() || topic.chapter in filter.chapters)
+    }.map { Choice(it.name, it.id in filter.topicIds, filter.copy(topicIds = filter.topicIds.toggled(it.id))) }
     val boardChoices = boards.map {
         Choice(it.displayName, it.code in filter.boardCodes, filter.copy(boardCodes = filter.boardCodes.toggled(it.code)))
     }
@@ -69,7 +83,7 @@ internal fun FilterDropdownRow(
         chapterCategories.map { FilterRef(FilterScope.CHAPTER_CQ, it.id) to it })
         .filter { (ref, category) -> shown(ref.scope) && (!category.archived || ref in filter.categories) }
         .map { (ref, category) ->
-            Choice("${scopeName(ref.scope)}: ${category.name}", ref in filter.categories,
+            Choice(category.name, ref in filter.categories,
                 filter.copy(categories = filter.categories.toggled(ref)))
         }
     val labels = CqLabel.entries.map {
@@ -86,17 +100,19 @@ internal fun FilterDropdownRow(
     ) {
         val names = filterDesignDropdownLabels
         Dropdown(names[0], if (filter.source == null) 0 else 1, source, false,
-            CardFilterRules.withSource(filter, null), onChange)
-        Dropdown(names[1], filter.chapters.size, chapters, true,
-            CardFilterRules.withChapters(filter, emptySet(), options), onChange)
-        Dropdown(names[2], filter.topicIds.size, topics, true, filter.copy(topicIds = emptySet()), onChange)
-        Dropdown(names[3], filter.boardCodes.size, boardChoices, true, filter.copy(boardCodes = emptySet()), onChange)
-        Dropdown(names[4], filter.years.size, years, true, filter.copy(years = emptySet()), onChange)
-        Dropdown(names[5], filter.ratings.size, ratings, true, filter.copy(ratings = emptySet()), onChange)
-        Dropdown(names[6], filter.categories.size, categories, true, filter.copy(categories = emptySet()), onChange)
-        Dropdown(names[7], filter.labels.size, labels, true, filter.copy(labels = emptySet()), onChange)
-        Dropdown(names[8], if (filter.sort == FilterSort.DEFAULT) 0 else 1, sorts, false,
-            filter.copy(sort = FilterSort.DEFAULT), onChange)
+            CardFilterRules.cleared(filter), onChange)
+        Dropdown(names[1], filter.subjects.size, subjects, true,
+            filter.copy(subjects = emptySet(), chapters = emptySet(), topicIds = emptySet()), onChange)
+        Dropdown(names[2], filter.chapters.size, chapters, true,
+            CardFilterRules.withChapters(filter, emptySet(), options), onChange, ready)
+        Dropdown(names[3], filter.topicIds.size, topics, true, filter.copy(topicIds = emptySet()), onChange, ready)
+        Dropdown(names[4], filter.boardCodes.size, boardChoices, true, filter.copy(boardCodes = emptySet()), onChange, ready)
+        Dropdown(names[5], filter.years.size, years, true, filter.copy(years = emptySet()), onChange, ready)
+        Dropdown(names[6], filter.ratings.size, ratings, true, filter.copy(ratings = emptySet()), onChange, ready)
+        Dropdown(names[7], filter.categories.size, categories, true, filter.copy(categories = emptySet()), onChange, ready)
+        Dropdown(names[8], filter.labels.size, labels, true, filter.copy(labels = emptySet()), onChange, ready)
+        Dropdown(names[9], if (filter.sort == FilterSort.DEFAULT) 0 else 1, sorts, false,
+            filter.copy(sort = FilterSort.DEFAULT), onChange, ready)
     }
 }
 
@@ -111,15 +127,29 @@ private fun Dropdown(
     several: Boolean,
     cleared: CardFilter,
     onChange: (CardFilter) -> Unit,
+    available: Boolean = true,
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
-        FilterChip(
-            selected = selected > 0,
-            onClick = { open = true },
-            enabled = choices.isNotEmpty() || selected > 0,
-            label = { Text(if (several && selected > 0) "$name (${selected.toBengali()}) ▾" else "$name ▾") },
-            modifier = Modifier.testTag("filter_dropdown_$name"),
+        val active = selected > 0
+        val usable = available && (choices.isNotEmpty() || active)
+        val colors = MaterialTheme.colorScheme
+        val shape = RoundedCornerShape(50)
+        // A plain clickable box: FilterChip reserves 48dp, which left a gap under the row.
+        Text(
+            if (several && active) "$name (${selected.toBengali()}) ▾" else "$name ▾",
+            color = when {
+                active -> colors.onPrimary
+                usable -> colors.onSurface
+                else -> colors.onSurface.copy(alpha = 0.38f)
+            },
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.testTag("filter_dropdown_$name")
+                .clip(shape)
+                .background(if (active) colors.primary else colors.surface)
+                .border(1.dp, if (active) colors.primary else colors.outlineVariant, shape)
+                .clickable(enabled = usable) { open = true }
+                .padding(horizontal = 14.dp, vertical = 8.dp),
         )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(
