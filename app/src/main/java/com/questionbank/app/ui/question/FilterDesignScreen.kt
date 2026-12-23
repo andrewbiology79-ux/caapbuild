@@ -1,5 +1,6 @@
 package com.questionbank.app.ui.question
 
+import androidx.compose.material3.AlertDialog
 import com.questionbank.app.data.repository.SelectedQuestionStore
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -128,6 +129,12 @@ fun FilterDesignScreen(
     val selectedItems = selectionStore?.items?.collectAsState()?.value.orEmpty()
     val selected = remember(selectedItems) { selectedItems.toSet() }
     val scope = rememberCoroutineScope()
+    var action by remember { mutableStateOf<FilterAction?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    val finished: (Boolean) -> Unit = { done ->
+        failed = !done
+        selectionStore?.requestPrune()
+    }
     val ready = filter.source != null && filter.subjects.isNotEmpty()
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var focusSearch by remember { mutableStateOf(false) }
@@ -186,7 +193,20 @@ fun FilterDesignScreen(
                         filterDesignMenuLabels.drop(1).forEachIndexed { i, label ->
                             // 4..6 of the menu: select all, invert, clear.
                             val index = i + 1
-                            if (index !in 4..6 || selectionStore == null) NotYetMenuItem(label)
+                            // 8 and 11: change the rating and delete.
+                            if ((index == 8 || index == 11) && selectionStore != null) DropdownMenuItem(
+                                text = { Text(label) },
+                                enabled = ready && selected.isNotEmpty(),
+                                onClick = {
+                                    menuOpen = false
+                                    scope.launch {
+                                        val cards = viewModel.selectedMatching(selected)
+                                        if (cards == null) failed = true
+                                        else if (cards.isNotEmpty()) action = FilterAction(index == 11, cards)
+                                    }
+                                },
+                            )
+                            else if (index !in 4..6 || selectionStore == null) NotYetMenuItem(label)
                             else DropdownMenuItem(
                                 text = { Text(label) },
                                 enabled = if (index == 6) selected.isNotEmpty() else ready,
@@ -242,11 +262,25 @@ fun FilterDesignScreen(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 selected = selected,
                 onToggleSelected = selectionStore?.let { store -> store::toggle },
+                onSetRating = { card, rating -> viewModel.rate(listOf(card), rating, finished) },
             )
         } else {
             Text("প্রথমে উৎস ও বিষয় নির্বাচন করুন।", Modifier.fillMaxWidth().padding(24.dp), textAlign = TextAlign.Center)
         }
     }
+    action?.let { current ->
+        FilterActionDialog(
+            current,
+            onRate = { rating -> action = null; viewModel.rate(current.cards, rating, finished) },
+            onDelete = { action = null; viewModel.delete(current.cards, finished) },
+            onDismiss = { action = null },
+        )
+    }
+    if (failed) AlertDialog(
+        onDismissRequest = { failed = false },
+        text = { Text("কাজটি সম্পূর্ণ করা যায়নি। আবার চেষ্টা করুন।") },
+        confirmButton = { TextButton(onClick = { failed = false }) { Text("ঠিক আছে") } },
+    )
     if (sheetOpen) ModalBottomSheet(
         onDismissRequest = { sheetOpen = false },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),

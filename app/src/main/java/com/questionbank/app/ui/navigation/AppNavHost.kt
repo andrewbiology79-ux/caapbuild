@@ -1455,6 +1455,24 @@ com.questionbank.app.ui.question.ImportCategoryScope(container.chapterCqQuestion
                                         container.chapterCqQuestionStore.observeGroups(containerId)
                                     }
                                 },
+                                saveRating = { card, rating ->
+                                    val store = if (card.scope == com.questionbank.app.domain.search.FilterScope.TYPE_CQ) {
+                                        container.typeCqQuestionStore
+                                    } else {
+                                        container.chapterCqQuestionStore
+                                    }
+                                    val key = card.groupKey
+                                    store.setCardRating(card.containerId,
+                                        key.removePrefix("s-").takeIf { key.startsWith("s-") },
+                                        key.removePrefix("q-").takeIf { key.startsWith("q-") }, rating)
+                                },
+                                deleteCards = { scope, containerId, keys ->
+                                    if (scope == com.questionbank.app.domain.search.FilterScope.TYPE_CQ) {
+                                        container.typeCqQuestionStore.deleteGroups(containerId, keys)
+                                    } else {
+                                        container.chapterCqQuestionStore.deleteGroups(containerId, keys)
+                                    }
+                                },
                                 saveCategories = { card, group, ids ->
                                     val single = if (group.stimulusId == null) group.subQuestions.singleOrNull()?.id else null
                                     val store = if (card.scope == com.questionbank.app.domain.search.FilterScope.TYPE_CQ) {

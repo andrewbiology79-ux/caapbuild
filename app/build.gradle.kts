@@ -13,8 +13,8 @@ android {
         applicationId = "com.questionbank.app"
         minSdk = 26
         targetSdk = 36
-versionCode = 224
-        versionName = "0.2.219-filter-select-f5a"
+versionCode = 225
+        versionName = "0.2.220-filter-rate-delete-f5b"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

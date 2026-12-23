@@ -48,6 +48,8 @@ class CardFilterViewModel(
     private val observeGroups: (FilterScope, String) -> Flow<List<SavedGroup>>,
     private val saveCategories: suspend (FilterCard, SavedGroup, List<String>) -> Boolean = { _, _, _ -> false },
     private val textDelayMs: Long = 300L,
+    private val saveRating: suspend (FilterCard, Int) -> Boolean = { _, _ -> false },
+    private val deleteCards: suspend (FilterScope, String, List<String>) -> Boolean = { _, _, _ -> false },
 ) : ViewModel() {
     private data class Request(val filter: CardFilter, val limit: Int, val attempt: Int)
 
@@ -132,6 +134,40 @@ class CardFilterViewModel(
         throw cancelled
     } catch (_: Exception) {
         null
+    }
+
+    /** The selected cards that match the current filter; actions never touch a card the filter hides. Null on a read error. */
+    suspend fun selectedMatching(selected: Set<SelectedQuestionRef>): List<FilterCard>? = try {
+        repository.search(filter, 0, Int.MAX_VALUE).cards.filter { it.selectionRef() in selected }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    }
+
+    /** Sets the rating of every card; [onResult] is false when any save failed. */
+    fun rate(cards: List<FilterCard>, rating: Int, onResult: (Boolean) -> Unit) = write(onResult) {
+        cards.map { saveRating(it, rating) }.all { it }
+    }
+
+    /** Deletes the cards, one call per topic / chapter; [onResult] is false when any call failed. */
+    fun delete(cards: List<FilterCard>, onResult: (Boolean) -> Unit) = write(onResult) {
+        cards.groupBy { it.scope to it.containerId }
+            .map { (place, list) -> deleteCards(place.first, place.second, list.map { it.groupKey }) }
+            .all { it }
+    }
+
+    private fun write(onResult: (Boolean) -> Unit, block: suspend () -> Boolean) {
+        viewModelScope.launch {
+            val done = try {
+                block()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            }
+            onResult(done)
+        }
     }
 
     fun setQuery(query: String) = update(filter.copy(query = query))
