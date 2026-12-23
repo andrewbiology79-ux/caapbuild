@@ -44,7 +44,7 @@ internal class Choice(val label: String, val checked: Boolean, val next: CardFil
 private fun <T> Set<T>.toggled(value: T): Set<T> = if (value in this) this - value else this + value
 
 /**
- * The nine dropdown buttons of the Filter tab (plan F3), in the order of [filterDesignDropdownLabels]. "উৎস" and "সাজান" take
+ * The ten dropdown buttons of the Filter tab (plan F3), in the order of [filterDesignDropdownLabels]. "উৎস" and "সাজান" take
  * one choice; the others take several and stay open while choosing. "মুছুন" empties that dropdown only.
  */
 @Composable

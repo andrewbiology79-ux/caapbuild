@@ -1470,7 +1470,11 @@ com.questionbank.app.ui.question.ImportCategoryScope(container.chapterCqQuestion
                                     if (scope == com.questionbank.app.domain.search.FilterScope.TYPE_CQ) {
                                         container.typeCqQuestionStore.deleteGroups(containerId, keys)
                                     } else {
-                                        container.chapterCqQuestionStore.deleteGroups(containerId, keys)
+                                        container.chapterCqQuestionStore.deleteGroups(containerId, keys).also { deleted ->
+                                            // Same rule as the chapter list (K1): deleted cards leave the clipboard.
+                                            if (deleted) container.cardClipboard.removeGroups(
+                                                com.questionbank.app.domain.cq.CqScopeSpec.CHAPTER_CQ, containerId, keys.toSet())
+                                        }
                                     }
                                 },
                                 saveCategories = { card, group, ids ->

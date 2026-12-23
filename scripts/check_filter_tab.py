@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static gate: Filter tab card query (plan F1-F3). Compiles the SQL constants of CardFilterSearch.kt on the canonical schema."""
+"""Static gate: Filter tab card query (plan F1-F5). Compiles the SQL constants of CardFilterSearch.kt on the canonical schema."""
 import re, sqlite3, sys
 from pathlib import Path
 
@@ -48,6 +48,20 @@ if "CardFilterViewModel(" not in (MAIN / "ui/navigation/AppNavHost.kt").read_tex
 
 if "FilterDropdownRow(" not in (MAIN / "ui/question/FilterDesignScreen.kt").read_text(encoding="utf-8"):
     failed.append("the Filter tab does not show the working dropdowns")
+
+# F5: both scopes must really save a rating; the port's default silently returns false.
+for name in ("TypeCqQuestionStoreAdapter.kt", "ChapterCqQuestionStoreImpl.kt"):
+    if "override suspend fun setCardRating(" not in (MAIN / "data/repository/cq" / name).read_text(encoding="utf-8"):
+        failed.append(f"{name} must override setCardRating")
+nav = (MAIN / "ui/navigation/AppNavHost.kt").read_text(encoding="utf-8")
+if "saveRating =" not in nav or "deleteCards =" not in nav:
+    failed.append("the Filter tab rating / delete actions are not connected")
+
+# toBengali() is an extension in ui.format: a file that calls it needs the import, or the build fails.
+for path in sorted((MAIN / "ui/question").glob("CardFilter*.kt")):
+    text = path.read_text(encoding="utf-8")
+    if ".toBengali()" in text and "import com.questionbank.app.ui.format.toBengali" not in text:
+        failed.append(f"{path.name} calls toBengali() without its import")
 
 # QuestionBankTheme has no defaults for darkTheme / textSize: a test that omits them does not compile.
 for path in sorted((ROOT / "app/src/androidTest").rglob("*.kt")):

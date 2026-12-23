@@ -64,15 +64,15 @@ import com.questionbank.app.ui.components.noFunctionColor
 import com.questionbank.app.ui.format.toBengali
 
 /**
- * The Filter tab (design from the legacy caapbuild app). Working: the search box, the result count, "ফিল্টার মুছুন", the
- * result cards (plan F2), the nine dropdown buttons (F3) and the ⋮ items "প্রশ্ন সার্চ" and the old search page. Still grey:
- * every option of the filter sheet (F4) and the other ⋮ items (F5, F6).
+ * The Filter tab (design from the legacy caapbuild app). Working: search, result count, "ফিল্টার মুছুন", result cards (plan F2),
+ * the ten dropdowns (F3), the filter sheet (F4), selection, rating and delete (F5). Still grey: saved filters (F6), PDF, copy
+ * and cut (F5).
  */
 
 /** The dropdown buttons of the control bar, in the legacy order ("উৎস" is the small one). */
 val filterDesignDropdownLabels: List<String> = listOf("উৎস", "বিষয়", "অধ্যায়", "টাইপ", "বোর্ড", "সাল", "রেটিং", "ক্যাটাগরি", "ধরন (ক–ঘ)", "সাজান")
 
-/** Options of the Filter header ⋮ menu (legacy order). Only the first works; the others are grey. */
+/** Options of the Filter header ⋮ menu (legacy order). Saved filters, PDF, copy and cut are still grey. */
 val filterDesignMenuLabels: List<String> = listOf(
     "প্রশ্ন সার্চ",
     "এই ফিল্টার সংরক্ষণ করুন",
@@ -88,7 +88,7 @@ val filterDesignMenuLabels: List<String> = listOf(
     "ডিলিট করুন",
 )
 
-/** The one ⋮ item that works: opens the current global search. */
+/** The extra ⋮ item that opens the old global search page (until F7). */
 const val FILTER_OPEN_CURRENT_LABEL = "বর্তমান সার্চ খুলুন (কাজ করে)"
 
 val filterDesignSortLabels: List<String> = listOf("স্বাভাবিক ক্রম", "রেটিং: বেশি → কম", "রেটিং: কম → বেশি", "নম্বর: বেশি → কম", "টাইপ (ক → ঘ)")
@@ -130,9 +130,10 @@ fun FilterDesignScreen(
     val selected = remember(selectedItems) { selectedItems.toSet() }
     val scope = rememberCoroutineScope()
     var action by remember { mutableStateOf<FilterAction?>(null) }
-    var failed by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    val failedText = "কাজটি সম্পূর্ণ করা যায়নি। আবার চেষ্টা করুন।"
     val finished: (Boolean) -> Unit = { done ->
-        failed = !done
+        if (!done) message = failedText
         selectionStore?.requestPrune()
     }
     val ready = filter.source != null && filter.subjects.isNotEmpty()
@@ -201,8 +202,9 @@ fun FilterDesignScreen(
                                     menuOpen = false
                                     scope.launch {
                                         val cards = viewModel.selectedMatching(selected)
-                                        if (cards == null) failed = true
-                                        else if (cards.isNotEmpty()) action = FilterAction(index == 11, cards)
+                                        if (cards == null) message = failedText
+                                        else if (cards.isEmpty()) message = "নির্বাচিত কোনো কার্ড এই ফিল্টারে নেই।"
+                                        else action = FilterAction(index == 11, cards, (selected.size - cards.size).coerceAtLeast(0))
                                     }
                                 },
                             )
@@ -276,11 +278,13 @@ fun FilterDesignScreen(
             onDismiss = { action = null },
         )
     }
-    if (failed) AlertDialog(
-        onDismissRequest = { failed = false },
-        text = { Text("কাজটি সম্পূর্ণ করা যায়নি। আবার চেষ্টা করুন।") },
-        confirmButton = { TextButton(onClick = { failed = false }) { Text("ঠিক আছে") } },
-    )
+    message?.let { text ->
+        AlertDialog(
+            onDismissRequest = { message = null },
+            text = { Text(text) },
+            confirmButton = { TextButton(onClick = { message = null }) { Text("ঠিক আছে") } },
+        )
+    }
     if (sheetOpen) ModalBottomSheet(
         onDismissRequest = { sheetOpen = false },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),

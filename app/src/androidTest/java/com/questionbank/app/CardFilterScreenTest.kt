@@ -124,6 +124,29 @@ class CardFilterScreenTest {
     }
 
     @Test
+    fun actionsTakeOnlyShownCardsAndReportAFailedSave() {
+        val deleted = mutableListOf<String>()
+        val viewModel = CardFilterViewModel(
+            CardFilterRepositoryImpl(db), { scope, _ -> groups(scope) }, textDelayMs = 0L,
+            saveRating = { card, _ -> card.scope == FilterScope.CHAPTER_CQ },
+            deleteCards = { _, _, keys -> deleted.addAll(keys) },
+        )
+        composeRule.setContent {}
+        val all = runBlocking { viewModel.matchingRefs()!! }.toSet()
+        composeRule.runOnIdle {
+            viewModel.update(com.questionbank.app.domain.search.CardFilterRules.withSource(viewModel.filter, FilterScope.CHAPTER_CQ))
+        }
+        val shown = runBlocking { viewModel.selectedMatching(all)!! }
+        assertEquals(2, shown.size)
+        var rated: Boolean? = null
+        composeRule.runOnIdle { viewModel.rate(shown, 4) { rated = it } }
+        composeRule.waitUntil(10_000) { rated != null }
+        assertTrue(rated!!)
+        composeRule.runOnIdle { viewModel.delete(shown) {} }
+        composeRule.waitUntil(10_000) { deleted.size == 2 }
+    }
+
+    @Test
     fun aFailedQueryShowsAnErrorWithRetry() {
         val failing = object : CardFilterRepository by CardFilterRepositoryImpl(db) {
             override suspend fun search(filter: CardFilter, offset: Int, limit: Int): FilterPage = error("boom")

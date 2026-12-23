@@ -39,6 +39,8 @@ class TypeCqQuestionStoreAdapter(
     override suspend fun duplicateGroup(containerId: String, groupKey: String): SaveResult = repository.duplicateGroup(containerId, groupKey)
     override suspend fun copyGroupToContainer(sourceContainerId: String, groupKey: String, targetContainerId: String): SaveResult =
         repository.copyGroupToTopic(sourceContainerId, groupKey, targetContainerId)
+    override suspend fun setCardRating(containerId: String, stimulusId: String?, singleQuestionId: String?, rating: Int): Boolean =
+        repository.setCardRating(containerId, stimulusId, singleQuestionId, rating)
     override suspend fun setStimulusCategories(containerId: String, stimulusId: String?, singleQuestionId: String?, categoryIds: List<String>): Boolean =
         repository.setStimulusCategories(containerId, stimulusId, singleQuestionId, categoryIds)
     override suspend fun loadDraft(containerId: String): DraftText? = repository.loadDraft(containerId)

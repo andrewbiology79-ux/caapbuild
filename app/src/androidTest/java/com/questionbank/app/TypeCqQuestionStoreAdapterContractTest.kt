@@ -76,6 +76,15 @@ class TypeCqQuestionStoreAdapterContractTest {
         return first to second
     }
 
+    /** The Filter tab saves a rating through the adapter; the default of the port saves nothing. */
+    @Test
+    fun cardRatingIsSavedThroughTheAdapter() = runBlocking<Unit> {
+        assertTrue(adapter.saveGroup(topicId, input("উদ্দীপক", "রেটিং প্রশ্ন")) is SaveResult.Saved)
+        val stimulusId = adapter.observeGroups(topicId).first().single().stimulusId!!
+        assertTrue(adapter.setCardRating(topicId, stimulusId, null, 5))
+        assertEquals(5, adapter.observeGroups(topicId).first().single().stimulusRating)
+    }
+
     private fun input(stimulus: String, text: String, topic: String = topicId) =
         QuestionGroupInput(topic, stimulus, listOf(SubQuestionInput(CqLabel.KA, text, "")))
 
