@@ -540,6 +540,18 @@ class ChapterCqQuestionStoreImpl(
         UpdateResult.Failed("সংরক্ষণ প্রত্যাখ্যাত হয়েছে, কিন্তু কারণ যাচাই করা যায়নি")
     }
 
+    override suspend fun placeCards(containerId: String, movedKeys: List<String>, anchorKey: String, after: Boolean): Boolean =
+        try {
+            loggedWrite("placeCards", "chapter=$containerId anchor=$anchorKey after=$after moved=${movedKeys.size}") {
+                beforeWrite()
+                dao.placeCards(containerId, movedKeys, anchorKey, after)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+
     override suspend fun duplicateGroup(containerId: String, groupKey: String): SaveResult =
         copyGroupToContainer(containerId, groupKey, containerId)
 

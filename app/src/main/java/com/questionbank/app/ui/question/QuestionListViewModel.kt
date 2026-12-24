@@ -1,5 +1,7 @@
 package com.questionbank.app.ui.question
 
+import com.questionbank.app.domain.question.QuestionGroupKey
+import com.questionbank.app.domain.question.PasteAnchor
 import com.questionbank.app.domain.cq.CqScopeSpec
 import com.questionbank.app.domain.concept.ConceptBadge
 import com.questionbank.app.domain.repository.ConceptRepository
@@ -294,8 +296,10 @@ class QuestionListViewModel(
      * "পেস্ট করুন": saves a full copy of every clipboard card in this topic. For a cut, the originals are then deleted (one batch per
      * source topic); if that fails the copies stay and the clipboard is kept, so nothing is lost. Cards cut from this same topic are skipped.
      * [onDone] gets true when the clipboard should be cleared.
+     * With an [anchor] ("এর আগে / পরে পেস্ট") the pasted cards are then put beside that card; cards cut from this same
+     * list are not copied, only moved.
      */
-    fun pasteCards(content: CardClipboard.Content, onDone: (Boolean) -> Unit) {
+    fun pasteCards(content: CardClipboard.Content, anchor: PasteAnchor? = null, onDone: (Boolean) -> Unit) {
         viewModelScope.launch {
             if (!content.isExclusiveTo(scopeSpec.scopeId)) {
                 val containsTypeCards = content.entries.any { it.scope == scopeSpec.scopeId }
@@ -309,19 +313,40 @@ class QuestionListViewModel(
                 return@launch
             }
             val entries = if (content.cut) content.entries.filter { it.containerId != topicId } else content.entries
-            if (entries.isEmpty()) {
+            val movedHere = if (content.cut && anchor != null) {
+                val live = groups.value.orEmpty().mapNotNull { QuestionGroupKey.of(it) }.toSet()
+                content.entries.filter { it.containerId == topicId && it.groupKey in live }
+            } else {
+                emptyList()
+            }
+            if (anchor != null && movedHere.any { it.groupKey == anchor.groupKey }) {
+                deleteMessage = "কাট করা কার্ডের আগে বা পরে সেটিকেই পেস্ট করা যায় না। অন্য কার্ড বেছে নিন।"
+                onDone(false)
+                return@launch
+            }
+            if (entries.isEmpty() && movedHere.isEmpty()) {
                 deleteMessage = "কাট করা কার্ড এই ${profile.containerLocative}ই আছে, তাই সরানোর কিছু নেই।"
                 onDone(content.cut)
                 return@launch
             }
             var copied = 0
             val done = ArrayList<CardClipboard.Entry>()
+            val newKeys = HashMap<CardClipboard.Entry, String>()
             for (entry in entries) {
                 val result = repository.copyGroupToTopic(entry.containerId, entry.groupKey, topicId)
-                if (result is SaveResult.Saved) { copied++; done += entry }
+                if (result is SaveResult.Saved) {
+                    copied++
+                    done += entry
+                    val key = result.stimulusId?.let { "s-$it" } ?: result.questionIds.firstOrNull()?.let { "q-$it" }
+                    if (key != null) newKeys[entry] = key
+                }
             }
-            val failed = entries.size - copied
-            if (!content.cut) {
+            val failed = if (anchor == null) entries.size - copied else content.entries.size - copied - movedHere.size
+            // Clipboard order is kept: moved cards keep their own key, copied cards have a new one.
+            val pasted = content.entries.mapNotNull { if (it in movedHere) it.groupKey else newKeys[it] }
+            val placed = anchor != null && pasted.isNotEmpty() &&
+                repository.placeCards(topicId, pasted, anchor.groupKey, anchor.after)
+            if (!content.cut && anchor == null) {
                 deleteMessage = if (failed == 0) "${copied.toBengali()} টি কার্ড পেস্ট হয়েছে।" else
                     "${copied.toBengali()} টি কার্ড পেস্ট হয়েছে, ${failed.toBengali()} টি পাওয়া যায়নি।"
                 onDone(false)
@@ -330,6 +355,19 @@ class QuestionListViewModel(
             var removed = true
             for ((sourceTopic, list) in done.groupBy { it.containerId }) {
                 if (!repository.deleteGroups(sourceTopic, list.map { it.groupKey })) removed = false
+            }
+            if (anchor != null) {
+                val missing = if (failed > 0) " ${failed.toBengali()} টি কার্ড পেস্ট করা যায়নি।" else ""
+                val side = if (anchor.after) "পরে" else "আগে"
+                val sortedNote = if (sort != CardSort.DEFAULT) " আসল অবস্থান দেখতে সাজানো বন্ধ করুন।" else ""
+                deleteMessage = when {
+                    !removed -> "${copied.toBengali()} টি কার্ড পেস্ট হয়েছে, কিন্তু আগের জায়গা থেকে মুছতে পারেনি ${profile.cutSourceKept}"
+                    !placed && copied > 0 -> "${copied.toBengali()} টি কার্ড পেস্ট হয়েছে, কিন্তু বেছে নেওয়া জায়গায় বসানো যায়নি; তালিকার শেষে আছে।$missing"
+                    !placed -> "কার্ড পেস্ট করা যায়নি। আবার চেষ্টা করুন।"
+                    else -> "${pasted.size.toBengali()} টি কার্ড বেছে নেওয়া কার্ডের $side পেস্ট হয়েছে।$missing$sortedNote"
+                }
+                onDone(content.cut && removed && failed == 0 && (placed || movedHere.isEmpty()))
+                return@launch
             }
             deleteMessage = when {
                 failed == 0 && removed -> "${copied.toBengali()} টি কার্ড সরানো হয়েছে।"

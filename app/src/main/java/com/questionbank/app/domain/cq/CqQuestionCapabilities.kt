@@ -41,6 +41,8 @@ interface CqStimulusCategoryStore : CqQuestionStore {
 interface CqQuestionClipboardStore : CqQuestionStore {
     suspend fun duplicateGroup(containerId: String, groupKey: String): SaveResult
     suspend fun copyGroupToContainer(sourceContainerId: String, groupKey: String, targetContainerId: String): SaveResult
+    /** Moves the cards [movedKeys] of this container right before / after the card [anchorKey]. False = order unchanged. */
+    suspend fun placeCards(containerId: String, movedKeys: List<String>, anchorKey: String, after: Boolean): Boolean = false
 }
 
 /** Transitional adapter only: the canonical EditorSessionDraft port is introduced with the editor slice. */

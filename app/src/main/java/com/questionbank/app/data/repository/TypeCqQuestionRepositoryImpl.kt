@@ -508,6 +508,15 @@ class TypeCqQuestionRepositoryImpl(
         false
     }
 
+    override suspend fun placeCards(containerId: String, movedKeys: List<String>, anchorKey: String, after: Boolean): Boolean = try {
+        beforeWrite()
+        dao.placeCards(containerId, movedKeys, anchorKey, after)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
+    }
+
     override suspend fun duplicateGroup(topicId: String, groupKey: String): SaveResult = copyGroupToTopic(topicId, groupKey, topicId)
 
     override suspend fun copyGroupToTopic(sourceTopicId: String, groupKey: String, targetTopicId: String): SaveResult {

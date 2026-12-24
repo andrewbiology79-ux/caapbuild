@@ -2,7 +2,7 @@ package com.questionbank.app.ui.question
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -12,10 +12,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.questionbank.app.ui.components.IconMenuItem
+import com.questionbank.app.ui.components.MenuIcons
 import com.questionbank.app.ui.components.NotYetMenuItem
 import com.questionbank.app.ui.format.toBengali
 
@@ -35,6 +38,20 @@ fun typeCqHeaderMenuLabels(selectedCount: Int, allSelected: Boolean = false, pas
         "নির্বাচিত ZIP করুন (${n}টি)",
     )
 }
+
+/** Icons of [typeCqHeaderMenuLabels], in the same order. */
+fun typeCqHeaderMenuIcons(allSelected: Boolean = false): List<ImageVector> = listOf(
+    MenuIcons.JsonAdd,
+    if (allSelected) MenuIcons.Deselect else MenuIcons.SelectAll,
+    MenuIcons.Copy,
+    MenuIcons.Cut,
+    MenuIcons.Paste,
+    MenuIcons.Delete,
+    MenuIcons.FolderAdd,
+    MenuIcons.FolderSync,
+    MenuIcons.Concept,
+    MenuIcons.Zip,
+)
 
 /** Index of the "ফোল্ডার থেকে প্রশ্ন তৈরি কর" option in [typeCqHeaderMenuLabels] (plan 2026-11-29, step 1). */
 const val CREATE_FROM_FOLDER_MENU_INDEX = 6
@@ -89,6 +106,7 @@ fun TypeCqHeaderMenu(
             Text("⋮", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            val icons = typeCqHeaderMenuIcons(allSelected)
             typeCqHeaderMenuLabels(selectedCount, allSelected, pasteCount).forEachIndexed { index, label ->
                 val action: (() -> Unit)? = when (index) {
                     CREATE_FROM_FOLDER_MENU_INDEX -> onCreateFromFolder
@@ -102,15 +120,13 @@ fun TypeCqHeaderMenu(
                     else -> null
                 }
                 if (action != null) {
-                    DropdownMenuItem(
-                        text = { Text(label) },
-                        onClick = {
-                            open = false
-                            action()
-                        },
-                    )
+                    val tint = if (index == DELETE_SELECTED_MENU_INDEX) MaterialTheme.colorScheme.error else Color.Unspecified
+                    IconMenuItem(label, icons[index], tint) {
+                        open = false
+                        action()
+                    }
                 } else {
-                    NotYetMenuItem(label)
+                    NotYetMenuItem(label, icons[index])
                 }
             }
         }

@@ -46,6 +46,8 @@ class ChapterCqQuestionRepositoryAdapter(
     override suspend fun duplicateGroup(topicId: String, groupKey: String): SaveResult = clipboardStore.duplicateGroup(topicId, groupKey)
     override suspend fun copyGroupToTopic(sourceTopicId: String, groupKey: String, targetTopicId: String): SaveResult =
         clipboardStore.copyGroupToContainer(sourceTopicId, groupKey, targetTopicId)
+    override suspend fun placeCards(containerId: String, movedKeys: List<String>, anchorKey: String, after: Boolean): Boolean =
+        clipboardStore.placeCards(containerId, movedKeys, anchorKey, after)
     override suspend fun updateGroup(input: GroupEditInput): UpdateResult = store.updateGroup(input.topicId, input)
 
     // Chapter drafts use only the canonical `chapter_cq` EditorSessionDraft owner/key contract.

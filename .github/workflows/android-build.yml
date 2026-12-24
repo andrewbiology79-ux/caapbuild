@@ -70,6 +70,7 @@ jobs:
           python3 scripts/check_import_scope_folders.py
           python3 scripts/check_container_concept.py
           python3 scripts/check_filter_tab.py
+          python3 scripts/check_card_menu.py
 
       # Keep the complete Gradle output even when KAPT, tests, or APK assembly fails.
       - name: Run tests and build debug APK (capture full log)

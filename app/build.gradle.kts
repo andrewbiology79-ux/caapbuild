@@ -13,8 +13,8 @@ android {
         applicationId = "com.questionbank.app"
         minSdk = 26
         targetSdk = 36
-versionCode = 229
-        versionName = "0.2.224-filter-f7-cleanup"
+versionCode = 231
+        versionName = "0.2.226-card-cut"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

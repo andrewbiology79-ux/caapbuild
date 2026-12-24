@@ -66,6 +66,8 @@ import com.questionbank.app.domain.question.QuestionCardRules
 import com.questionbank.app.domain.question.SavedGroup
 import com.questionbank.app.media.ImagePipeline
 import com.questionbank.app.media.ImageScope
+import com.questionbank.app.ui.components.IconMenuItem
+import com.questionbank.app.ui.components.MenuIcons
 import com.questionbank.app.ui.components.NotYetMenuItem
 import com.questionbank.app.ui.concept.ConceptButton
 import com.questionbank.app.ui.format.toBengali
@@ -77,6 +79,12 @@ val LocalAddCardCategory = androidx.compose.runtime.staticCompositionLocalOf<((S
 
 /** Provided by the saved-card list; absent in import previews, so their badge stays read only. */
 val LocalSetCardRating = androidx.compose.runtime.staticCompositionLocalOf<((SavedGroup, Int) -> Unit)?> { null }
+
+/** "এর আগে / পরে পেস্ট" (true = after). Null (empty clipboard, or a page without paste) = both options are grey. */
+val LocalPasteAtCard = androidx.compose.runtime.staticCompositionLocalOf<((SavedGroup, Boolean) -> Unit)?> { null }
+
+/** The card menu's "কাট": puts this one card on the clipboard to be moved. Null (a page without cut) = grey. */
+val LocalCutCard = androidx.compose.runtime.staticCompositionLocalOf<((SavedGroup) -> Unit)?> { null }
 
 /** One visual card represents a complete stimulus/question group. */
 @Composable
@@ -109,6 +117,8 @@ fun QuestionCard(
     }
     val listSetRating = LocalSetCardRating.current
     val setRating: ((Int) -> Unit)? = onSetRating ?: listSetRating?.let { save -> { value: Int -> save(group, value) } }
+    val pasteAt = LocalPasteAtCard.current
+    val cutCard = LocalCutCard.current
     var menuOpen by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var showReference by remember(group.referenceText) { mutableStateOf(false) }
@@ -264,28 +274,37 @@ fun QuestionCard(
                         }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             if (onDetail != null) {
-                                DropdownMenuItem(text = { Text("বিস্তারিত খুলুন") }, onClick = { menuOpen = false; onDetail() })
+                                IconMenuItem("বিস্তারিত খুলুন", MenuIcons.Open) { menuOpen = false; onDetail() }
                             }
                             if (onEdit != null) {
-                                DropdownMenuItem(text = { Text("প্রশ্ন সম্পাদনা") }, onClick = { menuOpen = false; onEdit() })
+                                IconMenuItem("প্রশ্ন সম্পাদনা", MenuIcons.Edit) { menuOpen = false; onEdit() }
                             }
-                            DropdownMenuItem(
-                                text = { Text("রেফারেন্স দেখুন") },
-                                onClick = { menuOpen = false; showReference = true },
-                                enabled = group.stimulusId != null,
-                            )
+                            if (group.stimulusId != null) {
+                                IconMenuItem("রেফারেন্স দেখুন", MenuIcons.Reference) { menuOpen = false; showReference = true }
+                            } else {
+                                NotYetMenuItem("রেফারেন্স দেখুন", MenuIcons.Reference)
+                            }
                             if (onCopy != null) {
-                                DropdownMenuItem(text = { Text("সম্পূর্ণ গ্রুপ কপি") }, onClick = { menuOpen = false; onCopy() })
+                                IconMenuItem("সম্পূর্ণ গ্রুপ কপি", MenuIcons.Copy) { menuOpen = false; onCopy() }
                             }
-                            // ReviewFix10 (plan D2): listed only, grey and disabled: these have no function yet.
-                            NotYetMenuItem("কাট")
-                            NotYetMenuItem("এর পরে পেস্ট")
-                            NotYetMenuItem("এর আগে পেস্ট")
+                            if (cutCard != null) {
+                                IconMenuItem("কাট", MenuIcons.Cut) { menuOpen = false; cutCard(group) }
+                            } else {
+                                NotYetMenuItem("কাট", MenuIcons.Cut)
+                            }
+                            listOf(true, false).forEach { after ->
+                                val label = if (after) "এর পরে পেস্ট" else "এর আগে পেস্ট"
+                                val icon = if (after) MenuIcons.PasteAfter else MenuIcons.PasteBefore
+                                if (pasteAt != null) {
+                                    IconMenuItem(label, icon) { menuOpen = false; pasteAt(group, after) }
+                                } else {
+                                    NotYetMenuItem(label, icon)
+                                }
+                            }
                             if (onDelete != null) {
-                                DropdownMenuItem(
-                                    text = { Text("সম্পূর্ণ গ্রুপ মুছুন", color = MaterialTheme.colorScheme.error) },
-                                    onClick = { menuOpen = false; confirmDelete = true },
-                                )
+                                IconMenuItem("সম্পূর্ণ গ্রুপ মুছুন", MenuIcons.Delete, MaterialTheme.colorScheme.error) {
+                                    menuOpen = false; confirmDelete = true
+                                }
                             }
                         }
                     }

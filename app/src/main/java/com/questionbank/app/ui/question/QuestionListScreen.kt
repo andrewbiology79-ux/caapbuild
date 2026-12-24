@@ -1,5 +1,6 @@
 package com.questionbank.app.ui.question
 
+import com.questionbank.app.domain.question.PasteAnchor
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -362,6 +363,23 @@ fun QuestionListScreen(
                 }
                 androidx.compose.runtime.CompositionLocalProvider(
                     LocalSetCardRating provides viewModel::setRating,
+                    LocalCutCard provides if ("cut" !in actions || clipboard == null || topicIdHere == null) null else {
+                        { group: SavedGroup ->
+                            QuestionGroupKey.of(group)?.let { key ->
+                                clipboard.put(listOf(CardClipboard.Entry(scopeSpec.scopeId, topicIdHere, key)), cut = true)
+                                viewModel.showMessage("কার্ডটি কাট হয়েছে। যেখানে বসাতে চান সেখানকার কার্ডের ⋮ থেকে পেস্ট করুন।")
+                            }
+                            Unit
+                        }
+                    },
+                    LocalPasteAtCard provides clip?.takeIf { "paste" in actions }?.let { c ->
+                        { group: SavedGroup, after: Boolean ->
+                            QuestionGroupKey.of(group)?.let { key ->
+                                viewModel.pasteCards(c, PasteAnchor(key, after)) { clear -> if (clear) clipboard?.clear() }
+                            }
+                            Unit
+                        }
+                    },
                     LocalAddCardCategory provides viewModel::addCategory,
                 ) {
                 if (showSearch) SearchBody(

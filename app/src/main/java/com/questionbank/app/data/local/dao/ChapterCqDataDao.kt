@@ -1,5 +1,7 @@
 package com.questionbank.app.data.local.dao
 
+import com.questionbank.app.domain.question.CardOrderRow
+import com.questionbank.app.domain.question.CardOrderRules
 import androidx.room.Dao
 import androidx.room.ColumnInfo
 import androidx.room.Insert
@@ -1628,5 +1630,19 @@ abstract class ChapterCqDataDao {
         clearStimulusImages(stimulusId)
         rows.sortedWith(compareBy<ChapterCqStimulusImagesEntity> { it.position }.thenBy { it.imageId })
             .forEach { insertStimulusImage(it) }
+    }
+
+    @Query("SELECT question_id AS questionId, stimulus_id AS stimulusId FROM chapter_cq_questions WHERE chapter_id = :containerId ORDER BY sort_order, question_id")
+    abstract suspend fun cardOrderRows(containerId: String): List<CardOrderRow>
+
+    @Query("UPDATE chapter_cq_questions SET sort_order = :sortOrder WHERE question_id = :questionId AND chapter_id = :containerId")
+    abstract suspend fun setQuestionSortOrder(containerId: String, questionId: String, sortOrder: Long): Int
+
+    /** "এর আগে / পরে পেস্ট": renumbers the whole list in one transaction. False = nothing was written. */
+    @Transaction
+    open suspend fun placeCards(containerId: String, movedKeys: List<String>, anchorKey: String, after: Boolean): Boolean {
+        val ids = CardOrderRules.place(cardOrderRows(containerId), movedKeys, anchorKey, after) ?: return false
+        ids.forEachIndexed { index, id -> check(setQuestionSortOrder(containerId, id, index + 1L) == 1) }
+        return true
     }
 }

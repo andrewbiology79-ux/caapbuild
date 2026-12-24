@@ -56,6 +56,9 @@ interface TypeCqQuestionRepository {
     /** Copy / paste: a full copy of the card [groupKey] of [sourceTopicId], saved as a new card in [targetTopicId] (may be the same topic). */
     suspend fun copyGroupToTopic(sourceTopicId: String, groupKey: String, targetTopicId: String): SaveResult
 
+    /** Moves the cards [movedKeys] of this container right before / after the card [anchorKey]. False = order unchanged. */
+    suspend fun placeCards(containerId: String, movedKeys: List<String>, anchorKey: String, after: Boolean): Boolean = false
+
     /**
      * Saves changes to an EXISTING group (v0.2.28) in ONE transaction: stimulus text, texts and short answers of stored
      * sub-questions (the FTS update trigger replaces their FTS rows), new rows for labels that were empty, `updated_at`. Reported
