@@ -52,6 +52,7 @@ fun ProfileScreen(
     onOpenMedia: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenConcepts: () -> Unit,
+    onOpenFilter: () -> Unit,
 ) {
     val versionName = rememberAppVersionName()
     Column(modifier = Modifier.fillMaxSize()) {
@@ -69,6 +70,8 @@ fun ProfileScreen(
                 NavRow(SectionIcon.REFERENCE, "রেফারেন্স ডেটা", "প্রশ্নের শ্রেণি (Question type), বোর্ড ও ক্যাটাগরির তালিকা", onOpenReferences)
                 RowDivider()
                 NavRow(SectionIcon.REFERENCE, "কনসেপ্ট", "Type CQ ও Chapter CQ-র কনসেপ্ট ফিল্টার করে দেখুন; ক্যাটাগরি পরিচালনা ভেতরের ⋮ মেনুতে", onOpenConcepts)
+                RowDivider()
+                NavRow(SectionIcon.REFERENCE, "প্রশ্ন ফিল্টার", "Type CQ ও Chapter CQ-র প্রশ্ন সার্চ, বাছাই ও পরিচালনা", onOpenFilter)
                 RowDivider()
                 NavRow(SectionIcon.MEDIA, "ছবি ও মিডিয়া", "ছবি আমদানি, যাচাই, Rotate/Crop, Export ও নিরাপদ মুছে ফেলা", onOpenMedia)
             }
@@ -119,7 +122,7 @@ private fun IdentityCard(versionName: String) {
                 contentAlignment = Alignment.Center,
             ) { Text("QB", color = MaterialTheme.colorScheme.onPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Question Bank", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                Text("Mcq & Qb", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                 Text("প্রশ্নব্যাংক", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
                 Text(
                     "সংস্করণ $versionName",

@@ -1,0 +1,16 @@
+# QuestionBank / "Mcq & Qb" — MCQ Module Plan v4
+
+Delivery: McqQb_v0_2_231_Fixes.zip
+App version: 0.2.231-mcq-qb (versionCode 236)
+Base: MCQ_Module_Plan_v3.txt (all decisions there still apply unless changed below). Room schema stays 6.
+
+## Changes
+1. App name is "Mcq & Qb". applicationId is com.mcqqb.app. The Kotlin namespace stays com.questionbank.app.
+2. A new applicationId installs as a separate app. Data moves only by backup in the old app and restore in the new one.
+3. MCQ screens: navigation-bar and keyboard padding, scrolling practice setup, lazy question list,
+   green/red answer colours, readable option letters, discard warning in the editor,
+   $...$ formula rendering, corrected delete message.
+4. Instrumented workflow also runs the card-menu and MCQ static gates.
+
+## Not verified
+Gradle build, KSP, JUnit, instrumented tests and a real device were not run.

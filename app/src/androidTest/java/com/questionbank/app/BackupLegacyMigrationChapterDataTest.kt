@@ -132,7 +132,7 @@ class BackupLegacyMigrationChapterDataTest {
             assertEquals("The picked v$version backup must stay byte-for-byte untouched", originalHash, sha256(source))
             val migrated = BackupInspector.inspect(candidate, expectedHash = currentHash)
             assertTrue("v$version migration failed: ${migrated.problem}", migrated.ok)
-            assertEquals(5, migrated.databaseVersion)
+            assertEquals(6, migrated.databaseVersion)
             val counts = migrated.counts!!
             // what the owner sees in the restore preview
             assertEquals(1L, counts.chapterSubjects)

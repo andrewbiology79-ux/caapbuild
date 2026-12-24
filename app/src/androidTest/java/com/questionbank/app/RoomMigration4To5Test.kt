@@ -19,7 +19,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Plan T2: MIGRATION_4_5 only creates tables; old rows stay. */
+/** Plan T2: MIGRATION_4_5 and MIGRATION_5_6 only create tables; old rows stay. */
 @RunWith(AndroidJUnit4::class)
 class RoomMigration4To5Test {
     private val dbName = "migration_4_to_5_test.db"
@@ -67,13 +67,13 @@ class RoomMigration4To5Test {
         Room.databaseBuilder(context, QuestionBankDatabase::class.java, dbName)
             .setDriver(BundledSQLiteDriver())
             .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
-            .addMigrations(QuestionBankDatabase.MIGRATION_4_5)
+            .addMigrations(QuestionBankDatabase.MIGRATION_4_5, QuestionBankDatabase.MIGRATION_5_6)
             .addCallback(QuestionBankDatabase.CANONICAL_OBJECTS_CALLBACK)
             .build()
             .also { room = it }
 
     @Test
-    fun v4DataStaysAndContainerTablesAreAdded() = runBlocking {
+    fun v4DataStaysAndContainerAndMcqTablesAreAdded() = runBlocking {
         createVersion4Database(
             listOf(
                 "INSERT INTO type_cq_subjects(subject_id, name, sort_order, created_at, updated_at) VALUES('s1', 'বিষয়', 0, 1, 1)",
@@ -83,10 +83,12 @@ class RoomMigration4To5Test {
         )
         val db = openWithMigration()
         db.useReaderConnection { c ->
-            assertEquals(5L, c.scalarLong("PRAGMA user_version"))
+            assertEquals(6L, c.scalarLong("PRAGMA user_version"))
             assertEquals(1L, c.scalarLong("SELECT COUNT(*) FROM type_cq_topics WHERE topic_id='t1'"))
             assertEquals(10L, c.scalarLong("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE '%\\_concept%' ESCAPE '\\'"))
             assertEquals(0L, c.scalarLong("SELECT COUNT(*) FROM type_cq_topic_concepts"))
+            assertEquals(0L, c.scalarLong("SELECT COUNT(*) FROM mcq_questions"))
+            assertEquals(0L, c.scalarLong("SELECT COUNT(*) FROM mcq_attempts"))
         }
     }
 }

@@ -85,8 +85,8 @@ class RoomRuntimeTest {
                     "AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '%_fts_%' AND name <> 'room_master_table'"
             )
         }
-        // Schema v5: 35 (v1) + 2 stimulus-category link tables (v2, v3) + 6 concept tables (v4) + 4 topic/chapter concept tables (v5) = 47 ordinary tables.
-        assertEquals(47L, ordinary)
+        // Schema v6 adds two standalone MCQ tables to the 47 ordinary tables from schema v5.
+        assertEquals(49L, ordinary)
     }
 
     @Test

@@ -1,0 +1,64 @@
+QuestionBank MCQ — Recheck Report
+=================================
+
+Audited source: QuestionBank_v0_2_227_Menu_Clipboard.zip
+Prior MCQ build reviewed: QuestionBank_v0_2_228_MCQ.zip
+Corrected delivery: QuestionBank_v0_2_229_MCQ_Recheck.zip
+App version: 0.2.229-mcq-recheck (versionCode 234)
+Database: Room schema 6
+
+1. Findings from the second review
+----------------------------------
+A. McqViewModel used Flow.collect with a lambda but did not explicitly import
+   kotlinx.coroutines.flow.collect. The import has now been added.
+B. McqMigration5To6Test opened a direct androidx.sqlite.SQLiteConnection but
+   called scalarLong/scalarText helpers that were defined only for Room's
+   PooledConnection elsewhere in the test source. Local SQLiteConnection
+   helpers have now been added to this test.
+C. The final quiz action could be tapped repeatedly while the attempt save was
+   still running, potentially recording multiple attempts for one completed
+   quiz. The state is now locked immediately and the button shows a save state.
+D. If saving an attempt fails, the result screen now shows the failure notice.
+E. Filter remains reachable from Profile. The Profile tab now remains selected
+   while its Filter sub-destination is open.
+
+2. Changes retained from the original MCQ feature
+-------------------------------------------------
+- Standalone MCQ question bank; it does not reuse or mutate Type CQ/Chapter CQ
+  question rows.
+- Four-option, single-answer questions with subject, optional chapter and
+  optional explanation.
+- MCQ search, create/edit/delete, randomized practice, skip/check-answer,
+  score summary and the latest 50 completed attempts.
+- Room schema migration 5 -> 6 with mcq_questions and mcq_attempts.
+- Backup inspection counts old backups with no MCQ table as zero; valid schema
+  versions 1..5 can be migrated to schema 6 during restore.
+- No sample MCQ rows were added.
+
+3. Verification performed in this session
+-----------------------------------------
+- All 9 scripts/check_*.py project static gates passed after the fixes.
+- McqModels.kt compiled with the installed Kotlin compiler.
+- A SQLite database was built from the repository's exported Room schema 5
+  JSON, populated with an existing Type CQ subject, and migrated using the
+  delivered 5_to_6_mcq.sql file.
+- The pre-existing Type CQ subject remained intact after migration.
+- The new MCQ question and attempt tables accepted insert/read checks.
+- SQLite PRAGMA integrity_check returned 'ok'; foreign_key_check returned no
+  rows. The v5 export had 47 Room entities; v6 adds the 2 MCQ entities (49).
+- Both the original and corrected ZIP archives passed unzip -t.
+- Diff review found no original project files removed from the v0.2.227 base.
+
+4. Not verified here — still required
+------------------------------------
+- Full Android Gradle compile and assembleDebug/assembleRelease.
+- Full JVM unit-test suite.
+- compileDebugAndroidTestKotlin and execution of the MCQ migration
+  instrumentation test on an emulator/device.
+- Real-device UI, navigation, font/keyboard, touch-target and screen-size test.
+- Actual restore of representative user backups on Android.
+
+The repository's GitHub Actions workflow includes blocking Gradle build,
+Android test-source compilation and APK assembly steps. Those results must be
+checked after pushing this ZIP's source to GitHub. This report does not claim
+that an APK has been built or that Android tests have passed.

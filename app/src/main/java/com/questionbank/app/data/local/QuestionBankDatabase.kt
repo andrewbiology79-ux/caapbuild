@@ -19,6 +19,8 @@ import com.questionbank.app.data.local.entity.TypeCqTopicConceptPartsEntity
 import com.questionbank.app.data.local.entity.ChapterCqChapterConceptsEntity
 import com.questionbank.app.data.local.entity.ChapterCqChapterConceptPartsEntity
 import com.questionbank.app.data.local.entity.AppMetadataEntity
+import com.questionbank.app.data.local.entity.McqAttemptEntity
+import com.questionbank.app.data.local.entity.McqQuestionEntity
 import com.questionbank.app.data.local.entity.BoardCatalogEntity
 import com.questionbank.app.data.local.entity.ChapterCqChaptersEntity
 import com.questionbank.app.data.local.entity.ChapterCqConceptCategoriesEntity
@@ -110,9 +112,11 @@ import com.questionbank.app.data.local.entity.TypeCqTopicsEntity
         TypeCqStimulusCategoryLinksEntity::class,
         TypeCqStimulusImagesEntity::class,
         TypeCqSubjectsEntity::class,
-        TypeCqTopicsEntity::class
+        TypeCqTopicsEntity::class,
+        McqQuestionEntity::class,
+        McqAttemptEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = true
 )
 abstract class QuestionBankDatabase : RoomDatabase() {
@@ -128,6 +132,7 @@ abstract class QuestionBankDatabase : RoomDatabase() {
     abstract fun mediaDataDao(): com.questionbank.app.data.local.dao.MediaDataDao
     abstract fun typeCqConceptDao(): TypeCqConceptDao
     abstract fun chapterCqConceptDao(): ChapterCqConceptDao
+    abstract fun mcqDao(): com.questionbank.app.data.local.dao.McqDao
 
     companion object {
         /** Adds the separate stimulus-to-category relation without changing the existing question-category links. */
@@ -188,8 +193,54 @@ abstract class QuestionBankDatabase : RoomDatabase() {
             }
         }
 
+        /** Adds standalone MCQ questions and completed practice summaries; all existing CQ tables stay untouched. */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(connection: SQLiteConnection) {
+                connection.execSQL(
+                    """CREATE TABLE IF NOT EXISTS mcq_questions (
+                        question_id TEXT NOT NULL,
+                        subject TEXT NOT NULL,
+                        chapter TEXT NOT NULL DEFAULT '',
+                        question_text TEXT NOT NULL,
+                        option_a TEXT NOT NULL,
+                        option_b TEXT NOT NULL,
+                        option_c TEXT NOT NULL,
+                        option_d TEXT NOT NULL,
+                        correct_option INTEGER NOT NULL,
+                        explanation TEXT NOT NULL DEFAULT '',
+                        is_archived INTEGER NOT NULL DEFAULT 0,
+                        created_at INTEGER NOT NULL,
+                        updated_at INTEGER NOT NULL,
+                        PRIMARY KEY(question_id)
+                    )""".trimIndent()
+                )
+                connection.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_mcq_questions_subject_chapter ON mcq_questions(subject, chapter)"
+                )
+                connection.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_mcq_questions_updated_at ON mcq_questions(updated_at)"
+                )
+                connection.execSQL(
+                    """CREATE TABLE IF NOT EXISTS mcq_attempts (
+                        attempt_id TEXT NOT NULL,
+                        total_questions INTEGER NOT NULL,
+                        correct_answers INTEGER NOT NULL,
+                        wrong_answers INTEGER NOT NULL,
+                        skipped_questions INTEGER NOT NULL,
+                        percentage REAL NOT NULL,
+                        elapsed_seconds INTEGER NOT NULL,
+                        completed_at INTEGER NOT NULL,
+                        PRIMARY KEY(attempt_id)
+                    )""".trimIndent()
+                )
+                connection.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_mcq_attempts_completed_at ON mcq_attempts(completed_at)"
+                )
+            }
+        }
+
         /**
-         * Room owns the 47 ordinary application tables. FTS virtual tables and
+         * Room owns the 49 ordinary application tables. FTS virtual tables and
          * canonical triggers are installed separately because FTS shadow tables
          * are SQLite-managed objects and must not be Room @Entity declarations.
          */
@@ -208,7 +259,7 @@ abstract class QuestionBankDatabase : RoomDatabase() {
             Room.databaseBuilder(context, QuestionBankDatabase::class.java, "QuestionBank.db")
                 .setDriver(BundledSQLiteDriver())
                 .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .addCallback(CANONICAL_OBJECTS_CALLBACK)
                 .build()
     }

@@ -101,8 +101,9 @@ require("@Transaction\n    open suspend fun saveQuestionWithStimulusBundle" in d
 require("stimulusInChapter(sourceStimulusIdForClone, question.chapterId) != 1" in dao, "stimulus clone source is not Chapter-scoped")
 require("check(targetBoards == sourceBoards)" in dao and "cloned stimulus category read-back mismatch" in dao, "stimulus relation read-back checks missing")
 database = read("app/src/main/java/com/questionbank/app/data/local/QuestionBankDatabase.kt")
-require(re.search(r"version\s*=\s*5\b", database), "Room schema version changed unexpectedly; migration review required")
-print("PASS: transactional and Chapter-scoped checks remain present; Room schema is v5 (container concept tables, T1)")
+require(re.search(r"version\s*=\s*6\b", database), "Room schema version must be v6 after the separate MCQ migration")
+require("val MIGRATION_5_6" in database, "MCQ schema migration 5 -> 6 is missing")
+print("PASS: transactional and Chapter-scoped checks remain present; MCQ schema v6 is a separate migration")
 
 # Verify every path in the Chapter-related source inventory still exists and report scope.
 if PLAN_LIST.is_file():
@@ -186,7 +187,7 @@ m_zip = re.search(r'SOURCE_ZIP\s*=\s*"([^"]+)"', source_info)
 m_plan = re.search(r'PLAN_TEXT\s*=\s*"([^"]+)"', source_info)
 require(m_zip is not None and m_plan is not None, "AppSourceInfo SOURCE_ZIP/PLAN_TEXT not found")
 require(ver_tag + "_" in m_zip.group(1), f"AppSourceInfo.SOURCE_ZIP '{m_zip.group(1)}' does not contain {ver_tag} from versionName {m_name.group(1)}")
-require(re.fullmatch(r"(Chapter_CQ_Like_Type_CQ_Plan_v3_\d+|Concept_Feature_Plan_v\d+|Concept_Folder_Import_Plan_v\d+)\.txt", m_plan.group(1)) is not None, "AppSourceInfo.PLAN_TEXT has an unexpected name")
+require(re.fullmatch(r"(Chapter_CQ_Like_Type_CQ_Plan_v3_\d+|Concept_Feature_Plan_v\d+|Concept_Folder_Import_Plan_v\d+|MCQ_Module_Plan_v\d+)\.txt", m_plan.group(1)) is not None, "AppSourceInfo.PLAN_TEXT has an unexpected name")
 require((ROOT / m_plan.group(1)).is_file(), f"plan file {m_plan.group(1)} named in AppSourceInfo is missing from the repository root")
 print(f"PASS: versionCode {m_code.group(1)} / versionName {m_name.group(1)} match AppSourceInfo ({m_zip.group(1)}, {m_plan.group(1)}); plan file exists")
 print(f"RESULT: Chapter CQ data-integrity static gate passed ({len(kotlin_files)} Kotlin files; no compile/test claim)")

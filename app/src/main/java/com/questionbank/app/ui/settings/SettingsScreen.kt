@@ -420,7 +420,7 @@ private fun DiagnosticsTab() {
         Spacer(Modifier.height(6.dp))
         GroupLabel("অ্যাপ তথ্য")
         GroupCard {
-            InfoRow("অ্যাপ", "Question Bank (প্রশ্নব্যাংক)")
+            InfoRow("অ্যাপ", "Mcq & Qb")
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             InfoRow("সংস্করণ", versionName)
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

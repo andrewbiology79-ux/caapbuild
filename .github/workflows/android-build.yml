@@ -27,7 +27,8 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
         with:
-          packages: platform-tools
+          # Pin the SDK platform/build tools required by compileSdk 36; the action's default is platform-tools only.
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
 
       - name: Install Gradle 8.14.3
         uses: gradle/actions/setup-gradle@v6
@@ -71,6 +72,7 @@ jobs:
           python3 scripts/check_container_concept.py
           python3 scripts/check_filter_tab.py
           python3 scripts/check_card_menu.py
+          python3 scripts/check_mcq_module.py
 
       # Keep the complete Gradle output even when KAPT, tests, or APK assembly fails.
       - name: Run tests and build debug APK (capture full log)
@@ -86,6 +88,12 @@ jobs:
           echo "exit_code=${build_exit_code}" >> "$GITHUB_OUTPUT"
           printf '%s\n' "$build_exit_code" > build-report/gradle-exit-code.txt
           exit "$build_exit_code"
+
+      # Room KSP must export the current v6 schema; the source ZIP intentionally does not hand-author generated JSON.
+      - name: Verify Room v6 schema export
+        if: steps.build.outcome == 'success'
+        shell: bash
+        run: test -s app/schemas/com.questionbank.app.data.local.QuestionBankDatabase/6.json
 
       # v0.2.138: how many JVM tests ran (non-blocking), so a green run can be written into the plan with real numbers.
       - name: Summarize JVM test results (non-blocking)

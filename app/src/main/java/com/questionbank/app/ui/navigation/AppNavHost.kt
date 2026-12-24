@@ -63,6 +63,13 @@ import com.questionbank.app.QuestionBankApp
 import com.questionbank.app.ui.backup.BackupScreen
 import com.questionbank.app.ui.backup.BackupViewModel
 import com.questionbank.app.ui.backup.backupStatusLine
+import com.questionbank.app.ui.mcq.McqViewModel
+import com.questionbank.app.ui.mcq.McqHomeScreen
+import com.questionbank.app.ui.mcq.McqEditorScreen
+import com.questionbank.app.ui.mcq.McqPracticeSetupScreen
+import com.questionbank.app.ui.mcq.McqPracticeScreen
+import com.questionbank.app.ui.mcq.McqResultScreen
+import com.questionbank.app.ui.mcq.McqHistoryScreen
 import com.questionbank.app.ui.components.PlaceholderScreen
 import com.questionbank.app.ui.hierarchy.HierarchyLabels
 import com.questionbank.app.ui.hierarchy.HierarchyListScreen
@@ -126,9 +133,10 @@ import kotlinx.coroutines.launch
 
 /** Route names. Add one constant per destination; keep them stable (they appear in saved state). */
 object Routes {
-    // The five tabs. Each tab is its own navigation graph, so every tab keeps its own position when the owner switches tabs.
+    // Each primary tab is its own navigation graph, so it keeps its position when the owner switches tabs.
     const val TAB_CREATE = "tab/create"
     const val TAB_TYPE_CQ = "tab/type_cq"
+    const val TAB_MCQ = "tab/mcq"
     const val TAB_CHAPTER_CQ = "tab/chapter_cq"
     const val TAB_FILTER = "tab/filter"
     const val TAB_PROFILE = "tab/profile"
@@ -153,7 +161,14 @@ object Routes {
     const val CHAPTER_CQ_IMPORT = "chapter_cq/subjects/{subjectId}/chapters/{chapterId}/questions/import"
     const val CHAPTER_CQ_IMPORT_EDIT = "chapter_cq/subjects/{subjectId}/chapters/{chapterId}/questions/import/edit/{index}"
     const val FILTER_HOME = "filter/home"
-    /** The current working global search, reached from the ⋮ menu of the design-only Filter window. */
+    const val MCQ_HOME = "mcq/home"
+    const val MCQ_EDITOR = "mcq/editor/{questionId}"
+    const val MCQ_PRACTICE_SETUP = "mcq/practice_setup"
+    const val MCQ_PRACTICE = "mcq/practice"
+    const val MCQ_RESULT = "mcq/result"
+    const val MCQ_HISTORY = "mcq/history"
+    fun mcqEditor(questionId: String) = "mcq/editor/$questionId"
+    /** Global question filter workspace; now opened from Profile to keep five primary bottom destinations. */
     const val PROFILE_HOME = "profile/home"
     const val PROFILE_CATEGORIES = "profile/categories"
     /** The Profile concept window (step C5-খ): filter by side, subject, chapter, topic and category. */
@@ -233,12 +248,12 @@ private val TOPIC_LABELS = HierarchyLabels(
 /** One bottom-bar tab. The glyph is plain text for now (no icon library is added in this package). */
 private class Tab(val route: String, val label: String, val glyph: String)
 
-/** Order from the owner's design (plan 39.3): Create | Type CQ | Chapter CQ | Filter | Profile. */
+/** Five primary destinations: the frequently used Filter workspace remains available from Profile. */
 private val TABS = listOf(
     Tab(Routes.TAB_CREATE, "Create", "✚"),
+    Tab(Routes.TAB_MCQ, "MCQ", "✓"),
     Tab(Routes.TAB_TYPE_CQ, "Type CQ", "▤"),
     Tab(Routes.TAB_CHAPTER_CQ, "Chapter CQ", "▦"),
-    Tab(Routes.TAB_FILTER, "Filter", "☰"),
     Tab(Routes.TAB_PROFILE, "Profile", "☺"),
 )
 
@@ -272,7 +287,7 @@ fun AppNavHost() {
     val currentDestination = backStackEntry?.destination
     val currentRoute = currentDestination?.route
     // The editor is full screen: more room for typing, and no tab switch in the middle of a question.
-    val showBottomBar = currentRoute != Routes.QUESTION_EDITOR && currentRoute != Routes.QUESTION_EDIT && currentRoute != Routes.QUESTION_IMPORT && currentRoute != Routes.QUESTION_IMPORT_EDIT && currentRoute != Routes.CHAPTER_CQ_EDITOR && currentRoute != Routes.CHAPTER_CQ_EDIT && currentRoute != Routes.CHAPTER_CQ_DETAIL && currentRoute != Routes.CHAPTER_CQ_IMPORT && currentRoute != Routes.CHAPTER_CQ_IMPORT_EDIT && currentRoute != Routes.QUESTION_CONCEPT && currentRoute != Routes.CHAPTER_CQ_CONCEPT && currentRoute != Routes.QUESTION_CONCEPT_EDIT && currentRoute != Routes.CHAPTER_CQ_CONCEPT_EDIT && currentRoute != Routes.QUESTION_CONCEPTS && currentRoute != Routes.CHAPTER_CQ_CONCEPTS && currentRoute != Routes.TYPE_CONCEPT_CATEGORIES && currentRoute != Routes.CHAPTER_CONCEPT_CATEGORIES && currentRoute != Routes.PROFILE_CONCEPTS
+    val showBottomBar = currentRoute != Routes.QUESTION_EDITOR && currentRoute != Routes.QUESTION_EDIT && currentRoute != Routes.QUESTION_IMPORT && currentRoute != Routes.QUESTION_IMPORT_EDIT && currentRoute != Routes.CHAPTER_CQ_EDITOR && currentRoute != Routes.CHAPTER_CQ_EDIT && currentRoute != Routes.CHAPTER_CQ_DETAIL && currentRoute != Routes.CHAPTER_CQ_IMPORT && currentRoute != Routes.CHAPTER_CQ_IMPORT_EDIT && currentRoute != Routes.QUESTION_CONCEPT && currentRoute != Routes.CHAPTER_CQ_CONCEPT && currentRoute != Routes.QUESTION_CONCEPT_EDIT && currentRoute != Routes.CHAPTER_CQ_CONCEPT_EDIT && currentRoute != Routes.QUESTION_CONCEPTS && currentRoute != Routes.CHAPTER_CQ_CONCEPTS && currentRoute != Routes.TYPE_CONCEPT_CATEGORIES && currentRoute != Routes.CHAPTER_CONCEPT_CATEGORIES && currentRoute != Routes.PROFILE_CONCEPTS && currentRoute != Routes.MCQ_EDITOR && currentRoute != Routes.MCQ_PRACTICE_SETUP && currentRoute != Routes.MCQ_PRACTICE && currentRoute != Routes.MCQ_RESULT && currentRoute != Routes.MCQ_HISTORY
 
     // Back at the very first screen asks before leaving (design 39.3).
     var showExitDialog by rememberSaveable { mutableStateOf(false) }
@@ -1440,6 +1455,65 @@ com.questionbank.app.ui.question.ImportCategoryScope(container.chapterCqQuestion
                 }
             }
 
+            navigation(startDestination = Routes.MCQ_HOME, route = Routes.TAB_MCQ) {
+                composable(Routes.MCQ_HOME) { entry ->
+                    val owner = remember(navController) { navController.getBackStackEntry(Routes.TAB_MCQ) }
+                    val vm: McqViewModel = viewModel(viewModelStoreOwner = owner, factory = McqViewModel.factory(container.mcqRepository))
+                    McqHomeScreen(
+                        viewModel = vm,
+                        onAddQuestion = { navController.navigate(Routes.mcqEditor("new")) },
+                        onEditQuestion = { id -> navController.navigate(Routes.mcqEditor(id)) },
+                        onPractice = { navController.navigate(Routes.MCQ_PRACTICE_SETUP) },
+                        onHistory = { navController.navigate(Routes.MCQ_HISTORY) },
+                    )
+                }
+                composable(
+                    route = Routes.MCQ_EDITOR,
+                    arguments = listOf(navArgument("questionId") { type = NavType.StringType }),
+                ) { entry ->
+                    val owner = remember(navController) { navController.getBackStackEntry(Routes.TAB_MCQ) }
+                    val vm: McqViewModel = viewModel(viewModelStoreOwner = owner, factory = McqViewModel.factory(container.mcqRepository))
+                    McqEditorScreen(
+                        viewModel = vm,
+                        questionId = entry.arguments?.getString("questionId").orEmpty(),
+                        onBack = { navController.popBackStack() },
+                        onSaved = { navController.popBackStack() },
+                    )
+                }
+                composable(Routes.MCQ_PRACTICE_SETUP) {
+                    val owner = remember(navController) { navController.getBackStackEntry(Routes.TAB_MCQ) }
+                    val vm: McqViewModel = viewModel(viewModelStoreOwner = owner, factory = McqViewModel.factory(container.mcqRepository))
+                    McqPracticeSetupScreen(
+                        viewModel = vm,
+                        onBack = { navController.popBackStack() },
+                        onStarted = { navController.navigate(Routes.MCQ_PRACTICE) },
+                    )
+                }
+                composable(Routes.MCQ_PRACTICE) {
+                    val owner = remember(navController) { navController.getBackStackEntry(Routes.TAB_MCQ) }
+                    val vm: McqViewModel = viewModel(viewModelStoreOwner = owner, factory = McqViewModel.factory(container.mcqRepository))
+                    McqPracticeScreen(
+                        viewModel = vm,
+                        onExit = { vm.leavePractice(); navController.popBackStack(Routes.MCQ_HOME, false) },
+                        onFinished = { navController.navigate(Routes.MCQ_RESULT) { popUpTo(Routes.MCQ_PRACTICE) { inclusive = true } } },
+                    )
+                }
+                composable(Routes.MCQ_RESULT) {
+                    val owner = remember(navController) { navController.getBackStackEntry(Routes.TAB_MCQ) }
+                    val vm: McqViewModel = viewModel(viewModelStoreOwner = owner, factory = McqViewModel.factory(container.mcqRepository))
+                    McqResultScreen(
+                        viewModel = vm,
+                        onHome = { navController.popBackStack(Routes.MCQ_HOME, false) },
+                        onPracticeAgain = { navController.popBackStack(Routes.MCQ_PRACTICE_SETUP, false) },
+                    )
+                }
+                composable(Routes.MCQ_HISTORY) {
+                    val owner = remember(navController) { navController.getBackStackEntry(Routes.TAB_MCQ) }
+                    val vm: McqViewModel = viewModel(viewModelStoreOwner = owner, factory = McqViewModel.factory(container.mcqRepository))
+                    McqHistoryScreen(viewModel = vm, onBack = { navController.popBackStack() })
+                }
+            }
+
             navigation(startDestination = Routes.FILTER_HOME, route = Routes.TAB_FILTER) {
                 composable(Routes.FILTER_HOME) {
                     val vm: com.questionbank.app.ui.question.CardFilterViewModel = viewModel(
@@ -1604,6 +1678,7 @@ com.questionbank.app.ui.question.ImportCategoryScope(container.chapterCqQuestion
                         onOpenCategories = { navController.navigate(Routes.PROFILE_CATEGORIES) },
                         onOpenReferences = { navController.navigate(Routes.REFERENCE_HOME) },
                         onOpenConcepts = { navController.navigate(Routes.PROFILE_CONCEPTS) },
+                        onOpenFilter = { navController.navigate(Routes.TAB_FILTER) },
                         onOpenBackup = { navController.navigate(Routes.BACKUP) },
                         onOpenMedia = { navController.navigate(Routes.MEDIA_LIBRARY) },
                         onOpenSettings = { navController.navigate(Routes.SETTINGS) },
@@ -1648,7 +1723,8 @@ private fun AppBottomBar(navController: NavHostController, currentDestination: N
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TABS.forEach { tab ->
-                val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
+                val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true ||
+                    (tab.route == Routes.TAB_PROFILE && currentDestination?.hierarchy?.any { it.route == Routes.TAB_FILTER } == true)
                 Column(
                     modifier = Modifier.weight(1f).fillMaxHeight()
                         .clip(RoundedCornerShape(10.dp))

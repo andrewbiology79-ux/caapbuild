@@ -73,13 +73,13 @@ class RoomMigration3To4Test {
         Room.databaseBuilder(context, QuestionBankDatabase::class.java, dbName)
             .setDriver(BundledSQLiteDriver())
             .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
-            .addMigrations(QuestionBankDatabase.MIGRATION_3_4, QuestionBankDatabase.MIGRATION_4_5)
+            .addMigrations(QuestionBankDatabase.MIGRATION_3_4, QuestionBankDatabase.MIGRATION_4_5, QuestionBankDatabase.MIGRATION_5_6)
             .addCallback(QuestionBankDatabase.CANONICAL_OBJECTS_CALLBACK)
             .build()
             .also { room = it }
 
     @Test
-    fun v3DatabaseWithDataMigratesToV4KeepsEveryOldRowAndPassesRoomValidation() = runBlocking {
+    fun v3DatabaseWithDataMigratesToV6KeepsEveryOldRowAndPassesRoomValidation() = runBlocking {
         createVersion3Database(
             listOf(
                 "INSERT INTO type_cq_subjects(subject_id, name, sort_order, created_at, updated_at) VALUES('s1', 'বিষয়', 0, 1, 1)",
@@ -102,10 +102,10 @@ class RoomMigration3To4Test {
             ),
         )
 
-        // Opening runs the real 3 -> 4 migration; Room validates the final schema and throws on any difference.
+        // Opening runs the real 3 -> 4 -> 5 -> 6 migration chain; Room validates the final schema and throws on any difference.
         val db = openWithMigration()
         db.useReaderConnection { c ->
-            assertEquals(5L, c.scalarLong("PRAGMA user_version"))
+            assertEquals(6L, c.scalarLong("PRAGMA user_version"))
             // old rows untouched
             assertEquals(1L, c.scalarLong("SELECT COUNT(*) FROM type_cq_stimuli WHERE stimulus_id='st1' AND stimulus_text='উদ্দীপক'"))
             assertEquals(1L, c.scalarLong("SELECT COUNT(*) FROM type_cq_question_categories WHERE category_id='cat1'"))
@@ -113,7 +113,7 @@ class RoomMigration3To4Test {
             assertEquals(1L, c.scalarLong("SELECT COUNT(*) FROM chapter_cq_questions WHERE question_id='cq1' AND question_text='Chapter প্রশ্ন'"))
             assertEquals(1L, c.scalarLong("SELECT COUNT(*) FROM chapter_cq_stimulus_category_links WHERE stimulus_id='cstim1' AND category_id='ccat1' AND assigned_at=9"))
             assertEquals(1L, c.scalarLong("SELECT COUNT(*) FROM chapter_cq_stimulus_images WHERE stimulus_id='cstim1' AND image_id='cimg1'"))
-            // v4 adds 6 concept tables, v5 adds 4 more (topic/chapter concepts); all empty
+            // v4 and v5 add concept tables, v6 adds MCQ storage (topic/chapter concepts); all empty
             assertEquals(10L, c.scalarLong("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE '%\\_concept%' ESCAPE '\\'"))
             assertEquals(0L, c.scalarLong("SELECT (SELECT COUNT(*) FROM type_cq_concept_categories) + (SELECT COUNT(*) FROM chapter_cq_concept_categories) + (SELECT COUNT(*) FROM type_cq_concepts) + (SELECT COUNT(*) FROM chapter_cq_concepts)"))
             // the callback installed the CHECK-emulation triggers of the new tables

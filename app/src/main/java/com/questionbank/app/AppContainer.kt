@@ -17,6 +17,8 @@ import com.questionbank.app.data.repository.PaperRepositoryImpl
 import com.questionbank.app.data.repository.CategoryRepositoryImpl
 import com.questionbank.app.data.repository.MediaRepositoryImpl
 import com.questionbank.app.data.repository.TypeCqRepositoryImpl
+import com.questionbank.app.data.repository.McqRepositoryImpl
+import com.questionbank.app.domain.mcq.McqRepository
 import com.questionbank.app.data.repository.EditorDraftRepositoryImpl
 import com.questionbank.app.data.repository.cq.TypeCqQuestionStoreAdapter
 import com.questionbank.app.data.repository.cq.ChapterCqQuestionStoreImpl
@@ -68,6 +70,11 @@ class AppContainer(private val appContext: Context) {
 
     /** Theme and text size (preferences, not the database: they are needed at the first frame). */
     val appSettings: AppSettings by lazy { AppSettings(appContext) }
+
+    /** MCQ has its own repository and tables; it never rewrites Type CQ or Chapter CQ question rows. */
+    val mcqRepository: McqRepository by lazy {
+        McqRepositoryImpl(database.mcqDao()) { database.forceFullSync() }
+    }
 
     val backup: BackupService by lazy {
         BackupService(

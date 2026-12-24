@@ -1,3 +1,43 @@
+## v0.2.231 (versionCode 236) — অ্যাপের নাম "Mcq & Qb", নতুন প্যাকেজ ও MCQ UI সংশোধন
+
+- অ্যাপের নাম `Mcq & Qb`, `applicationId = com.mcqqb.app`। এটি আলাদা অ্যাপ হিসেবে install হয়; পুরোনো অ্যাপের ডেটা backup → restore করে আনতে হবে।
+- MCQ: navigation bar ও কিবোর্ডের জায়গা, প্রস্তুতি screen scroll, lazy প্রশ্নতালিকা, সবুজ/লাল উত্তর, স্পষ্ট অপশন অক্ষর, না-সংরক্ষণে সতর্কতা, `$...$` সূত্র, delete বাক্য সংশোধন।
+- instrumented workflow-তে card menu ও MCQ gate যোগ।
+- Plan: `MCQ_Module_Plan_v4.txt`। ডাটাবেস স্কিমা বদলায়নি। Android build, JUnit, emulator ও ফোনে পরীক্ষা চালানো হয়নি।
+
+## v0.2.230 (versionCode 235) — MCQ final audit, database tests and gate hardening
+
+- “সব প্রশ্ন” অনুশীলনের জন্য `McqDao.allRandomQuestions()` আলাদা unbounded random query যোগ; `-1` sentinel ViewModel ও repository-তে অপরিবর্তিত থাকে, আর সীমিত ৫/১০/২০ প্রশ্নের query আলাদা থাকে।
+- নতুন MCQ-তে কোনো সঠিক অপশন আগে থেকে নির্বাচিত থাকে না (`correctOption = -1`); চারটি অপশনের মধ্যে একটি স্পষ্টভাবে নির্বাচন না করলে save হয় না।
+- Save double-tap ঠেকাতে editor-এর in-flight UI state ও ViewModel-এর `Mutex` lock; data layer-এ question validation এবং attempt-এর count/percentage সামঞ্জস্য, finite percentage, সময় ও timestamp validation। Score calculation-এ question/response/checked list-এর দৈর্ঘ্য অসমান হলে নীরবে partial score না দেখিয়ে fail-fast validation যোগ।
+- process death-এর পরে অসমাপ্ত quiz/result route অনির্দিষ্ট loading-এ না থেকে স্পষ্ট recovery message ও MCQ Home navigation দেখায়। অসমাপ্ত quiz এখনো ইচ্ছাকৃতভাবে persist করা হয় না।
+- BackupInspector schema v6 backup-এ `mcq_questions` এবং `mcq_attempts`—দুই টেবিল থাকা বাধ্যতামূলক করেছে; v1–v5 legacy backup-এ MCQ table না থাকাকে স্বাভাবিক হিসেবে গণ্য করে।
+- Migration instrumentation test-এ দুইটি MCQ ও দুইটি distinct subject insert-এর পরে expected question/subject count `2` করা হয়েছে; missing `mcq_attempts` এবং missing `mcq_questions`—দুই ধরনের v6 backup rejection test যোগ।
+- `scripts/check_mcq_module.py` gate-এ count regression, both-table backup rejection, unlimited-query semantics, answer-percentage ও malformed score-state unit regression, import/DI/navigation, Room KSP schema-export config, Kotlin/SQL migration statement parity, GitHub workflow steps এবং schema-v5 থেকে v6 বাস্তব SQLite migration/data-preservation/integrity/foreign-key assertions যোগ/শক্তিশালী করা হয়েছে।
+- Repository-এর attempt percentage mismatch এবং score input-list length mismatch-এর জন্য স্থায়ী JVM regression test যোগ।
+- GitHub Actions-এ compileSdk 36-এর `platforms;android-36` ও `build-tools;36.0.0` স্পষ্টভাবে install করা হয়; setup action-এর default `platform-tools`-এর ওপর auto-download নির্ভরতা রাখা হয়নি।
+- Active plan: `MCQ_Module_Plan_v3.txt`; all-changes audit: `MCQ_Recheck_All_Changes_v3.md`।
+- Official AndroidX docs-এ Room 2.8.5, SQLite 2.7.1, Lifecycle 2.10.0, Compose UI 1.11.4, Material3 1.4.0-এর API signature এবং Kotlin Compose plugin 2.4.21 মিলিয়ে দেখা হয়েছে; Material3 1.5.0 নতুন stable হওয়ায় অপ্রয়োজনীয় dependency bump করা হয়নি।
+- `AppSourceInfo.kt`, Gradle version identity এবং plan filename একই release-এ sync করা হয়েছে। সব ৯টি project static gate script (MCQ gate-সহ) এই final source-এ পুনরায় চালানো হয়েছে। MCQ domain/DAO/entity/repository/ViewModel core targeted Kotlin compile এবং domain/repository smoke checks পাস করেছে—percentage mismatch rejection-সহ। MCQ JVM test source-গুলিও local JUnit/Room compatibility stubs দিয়ে compile ও assertion method invocation-এ পাস করেছে; এটিকে Gradle-এর প্রকৃত JUnit suite run হিসেবে গণ্য করা হয়নি।
+- CI workflow-তে MCQ gate, JVM tests, Android test-source compile, release assembly, API 36 SDK/build-tools package install এবং সফল build-এর পরে generated Room `6.json` থাকা বাধ্যতামূলক করা হয়েছে।
+- এই workspace-এ KSP চালানো হয়নি; তাই Room-generated `6.json` এখনো তৈরি হয়নি। KSP schema export path configured আছে এবং CI-তে তৈরি/পরীক্ষা করতে হবে। পূর্ণ Android Gradle build, সম্পূর্ণ JUnit suite, Android instrumented execution/emulator, APK assembly ও physical-device UI test এখানে চালানো হয়নি। GitHub CI ও বাস্তব ডিভাইস যাচাই বাধ্যতামূলক।
+
+## v0.2.229 (versionCode 234) — MCQ recheck fixes
+
+- Recheck-এ পাওয়া দুটি compile-risk ঠিক: ViewModel-এ Flow `collect` import যোগ এবং Room migration test-এ সরাসরি `SQLiteConnection` query helper যোগ।
+- শেষ প্রশ্নের ফলাফল সংরক্ষণের সময় double-tap lock যোগ; একই quiz completion থেকে duplicate attempt তৈরি হবে না। সংরক্ষণ ব্যর্থ হলে ফলাফল screen-এ সতর্কবার্তা দেখাবে।
+- v5 Room-export schema থেকে v6 migration SQL আবার চালিয়ে দেখা হয়েছে; পুরোনো subject row অক্ষত, নতুন MCQ table-এ insert/read, `integrity_check=ok`, `foreign_key_check` খালি।
+- সব ৯টি static project gate এবং MCQ domain source-এর Kotlin compile পুনরায় যাচাই করা হয়েছে। পূর্ণ Android Gradle build/JVM suite/emulator test এখানে চালানো হয়নি; CI/device verification এখনও বাকি।
+
+## v0.2.228 (versionCode 233) — MCQ module
+
+- নতুন MCQ tab: আলাদা প্রশ্ন যোগ, সম্পাদনা, সার্চ ও মুছে ফেলা; বিষয়/অধ্যায়ের নাম এবং চারটি অপশন, একটিমাত্র সঠিক উত্তর ও ব্যাখ্যা সংরক্ষণ।
+- অনুশীলন: সর্বোচ্চ ৫/১০/২০ বা সব প্রশ্ন থেকে র‍্যান্ডম quiz; progress, উত্তর যাচাই, সঠিক উত্তর/ব্যাখ্যা, skip, score ও সর্বশেষ ৫০টি attempt history।
+- Room schema 5 → 6: `mcq_questions` ও `mcq_attempts`; পুরোনো CQ টেবিল অপরিবর্তিত। পুরোনো v1–v5 backup v6-এ migrate হবে; restore summary-তে MCQ count যোগ।
+- Bottom navigation-এ MCQ tab যোগ; Filter-এর আগের feature Profile থেকে খোলা যাবে।
+- MCQ rules/scoring unit tests ও v5→v6 Room migration test যোগ।
+- Android SDK/Gradle build, JVM test, emulator test ও real-device UI check এই পরিবেশে চালানো হয়নি; GitHub CI এবং ফোনে যাচাই বাকি।
+
 ## v0.2.227 (232) — কার্ড ও Filter মেনু
 - কার্ডের "সম্পূর্ণ গ্রুপ কপি" এখন ক্লিপবোর্ডে রাখে; সাথে সাথে কপি বানানোর কাজ "ডুপ্লিকেট" নামে।
 - কাট করা কার্ড হালকা ও "কাট করা" লেখা দেখায়; ওই কার্ডের মেনুতে "কাট বাতিল"।

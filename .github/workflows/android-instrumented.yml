@@ -45,6 +45,8 @@ jobs:
           python3 scripts/check_import_scope_folders.py
           python3 scripts/check_container_concept.py
           python3 scripts/check_filter_tab.py
+          python3 scripts/check_card_menu.py
+          python3 scripts/check_mcq_module.py
 
       - name: Enable KVM
         run: |

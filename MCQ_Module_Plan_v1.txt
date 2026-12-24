@@ -1,0 +1,45 @@
+QuestionBank — MCQ Module Update Plan v1
+Build identity: QuestionBank_v0_2_228_MCQ.zip
+App version: 0.2.228-mcq (versionCode 233)
+Room database: schema 5 -> 6
+
+1. Product decisions
+- MCQ is a standalone primary section because this project had no MCQ route, screen, entity, or table before this update.
+- Preserve the existing Type CQ and Chapter CQ modules and their question rows; MCQ must not be coerced into CQ's four-part question model.
+- Store MCQ question content and attempt history in the same offline Room database so they participate in existing database backup/restore.
+- A question has subject, optional chapter, stem, four options, exactly one correct option, and optional explanation. This first version is single-answer MCQ, not multi-select or image-based question authoring.
+- Do not add sample questions or alter the owner's current educational data.
+
+2. Navigation and screen design
+- Add an MCQ primary bottom-navigation destination while keeping five primary destinations: Create, MCQ, Type CQ, Chapter CQ, Profile.
+- Move the existing Filter destination into Profile; its actual filter functionality remains intact.
+- MCQ home presents local question count, subject count, completed attempt count, a primary practice action, create-question action, search, and saved questions.
+- MCQ editor supports create and update, four distinct non-empty options, one selected answer, optional explanation, and validation before save.
+- Practice setup allows up to 5, 10, 20, or all saved questions. If fewer than the selected maximum exist, all available questions are used; the DAO randomizes the order.
+- Practice shows question progress, selectable answers, answer verification, correct answer, optional explanation, skip, and a completion summary.
+- Attempt history stores up to the most recent 50 rows in the UI.
+- Practice/editor/history destinations hide the primary bottom bar to preserve focus and vertical space.
+
+3. Data and migration
+- New Room entities: mcq_questions and mcq_attempts.
+- New repository boundary: McqRepository / McqRepositoryImpl. UI does not read or write DAOs directly.
+- Migration 5 -> 6 creates only two MCQ tables and three indices; existing CQ and paper tables are not rebuilt or rewritten.
+- New canonical SQL reference: database/QuestionBank_SQLite_Schema_v1_5.sql. The standalone migration DDL is also recorded at database/migrations/5_to_6_mcq.sql.
+- Backup inspection remains compatible with older versions that have no mcq_questions table; such files report zero MCQs until the normal migration chain creates the new tables.
+- Backup restore accepts current schema 6, migrates valid schema 1..5 copies to 6, and rejects newer versions. The original selected backup is still copied before migration.
+- Backup summaries include the number of active MCQ questions.
+
+4. Validation added
+- JVM tests cover required fields, exactly four distinct options, correct-option bounds, and score math including wrong/skipped questions.
+- Instrumented migration test creates a real schema-v5 database, runs MIGRATION_5_6, checks old CQ rows remain, then writes/reads MCQ questions and attempt summaries.
+- Existing migration-chain tests were advanced to the new current schema 6.
+- RoomSchemaParityTest now expects Room schema 6 / 49 entities and compares it with canonical SQL v1_5. KSP should generate app/schemas/.../6.json during Gradle builds; it is deliberately not hand-authored.
+
+5. Deliberate first-release limits
+- No MCQ JSON/PDF bulk import, image attachments, multi-select answers, timer per question, negative marking, leaderboard, cloud sync, or cross-device account sync.
+- Subject and chapter are independent text labels in MCQ. This avoids coupling MCQ to either CQ hierarchy and prevents changing existing CQ data.
+- Only completed sessions are saved. Exiting an incomplete session does not create an attempt record.
+
+6. Verification status
+- Static source, migration SQL, Room entity/DAO, navigation wiring, repository mappings, and backup version dispatch should be reviewed before release.
+- This environment does not have a confirmed local Gradle/Android SDK build. Gradle compilation, JVM test execution, emulator migration tests, APK assembly, and real-device visual/tap testing remain pending GitHub CI and device verification.

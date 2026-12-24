@@ -22,7 +22,7 @@ import org.junit.runner.RunWith
 /**
  * T7-1 (plan v3.45, step P5b): the REAL Room 2 -> 3 migration on its own (RoomMigration1To3Test runs the 1 -> 2 -> 3 chain).
  * The version-2 database is built from the exported Room schema 2.json (tables, indices, room_master_table with the v2 identity
- * hash, user_version 2), filled with Type CQ and Chapter CQ rows, then opened by Room with MIGRATION_2_3 followed by MIGRATION_3_4 (schema 4 is the current version). Room validates the
+ * hash, user_version 2), filled with Type CQ and Chapter CQ rows, then opened by Room with MIGRATION_2_3 followed by MIGRATION_3_4, MIGRATION_4_5 and MIGRATION_5_6 (schema 6 is the current version). Room validates the
  * final tables / foreign keys / index names against the generated 4.json and throws on any difference.
  */
 @RunWith(AndroidJUnit4::class)
@@ -72,7 +72,7 @@ class RoomMigration2To3Test {
         Room.databaseBuilder(context, QuestionBankDatabase::class.java, dbName)
             .setDriver(BundledSQLiteDriver())
             .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
-            .addMigrations(QuestionBankDatabase.MIGRATION_2_3, QuestionBankDatabase.MIGRATION_3_4, QuestionBankDatabase.MIGRATION_4_5)
+            .addMigrations(QuestionBankDatabase.MIGRATION_2_3, QuestionBankDatabase.MIGRATION_3_4, QuestionBankDatabase.MIGRATION_4_5, QuestionBankDatabase.MIGRATION_5_6)
             .build()
             .also { room = it }
 
@@ -104,7 +104,7 @@ class RoomMigration2To3Test {
         // Opening runs the real 2 -> 3 migration; Room validates the final schema and throws on any difference.
         val db = openWithMigration()
         db.useReaderConnection { c ->
-            assertEquals(5L, c.scalarLong("PRAGMA user_version"))
+            assertEquals(6L, c.scalarLong("PRAGMA user_version"))
             // old rows untouched
             assertEquals(1L, c.scalarLong("SELECT COUNT(*) FROM type_cq_stimulus_category_links WHERE stimulus_id='st1' AND category_id='cat1' AND assigned_at=7"))
             assertEquals(1L, c.scalarLong("SELECT COUNT(*) FROM chapter_cq_subjects WHERE subject_id='cs1'"))
