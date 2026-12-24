@@ -26,7 +26,6 @@ app/src/main/java/com/questionbank/app/data/backup/RestoreSwap.kt
 app/src/main/java/com/questionbank/app/data/local/CanonicalDatabaseObjects.kt
 app/src/main/java/com/questionbank/app/data/local/ChapterCqFtsSearch.kt
 app/src/main/java/com/questionbank/app/data/local/CheckEmulationTriggers.kt
-app/src/main/java/com/questionbank/app/data/local/GlobalQuestionSearch.kt
 app/src/main/java/com/questionbank/app/data/local/QuestionBankDatabase.kt
 app/src/main/java/com/questionbank/app/data/local/RoomSmokeDao.kt
 app/src/main/java/com/questionbank/app/data/local/dao/CategoryDataDao.kt
@@ -70,7 +69,6 @@ app/src/main/java/com/questionbank/app/domain/hierarchy/TypeCqHierarchyRepositor
 app/src/main/java/com/questionbank/app/domain/paper/SelectedQuestionRules.kt
 app/src/main/java/com/questionbank/app/domain/repository/ChapterCqRepository.kt
 app/src/main/java/com/questionbank/app/domain/repository/MediaRepository.kt
-app/src/main/java/com/questionbank/app/domain/search/GlobalQuestionSearchModels.kt
 app/src/main/java/com/questionbank/app/domain/usecase/EditorUseCases.kt
 app/src/main/java/com/questionbank/app/media/ImagePipeline.kt
 app/src/main/java/com/questionbank/app/media/recovery/ImageReferenceResolver.kt
@@ -83,7 +81,6 @@ app/src/main/java/com/questionbank/app/ui/paper/CreateViewModel.kt
 app/src/main/java/com/questionbank/app/ui/profile/PaperCategoryManagementScreen.kt
 app/src/main/java/com/questionbank/app/ui/question/EditorDesign.kt
 app/src/main/java/com/questionbank/app/ui/question/FilterDesignScreen.kt
-app/src/main/java/com/questionbank/app/ui/question/GlobalSearchScreen.kt
 app/src/main/java/com/questionbank/app/ui/question/QuestionCard.kt
 app/src/main/java/com/questionbank/app/ui/question/QuestionEditorViewModel.kt
 app/src/main/java/com/questionbank/app/ui/question/QuestionListLogic.kt

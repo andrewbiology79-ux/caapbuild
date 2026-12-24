@@ -7,7 +7,6 @@ import com.questionbank.app.ui.paper.CREATE_GREY_NOTICE
 import com.questionbank.app.ui.paper.createDesignActionBarLabels
 import com.questionbank.app.ui.paper.createFormFields
 import com.questionbank.app.ui.paper.createDesignMenuLabels
-import com.questionbank.app.ui.question.FILTER_OPEN_CURRENT_LABEL
 import com.questionbank.app.ui.question.filterDesignBoardLabels
 import com.questionbank.app.ui.question.filterDesignDropdownLabels
 import com.questionbank.app.ui.question.filterDesignMarks
@@ -22,7 +21,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Create window texts and the design-only Filter window (no function): the option texts follow the legacy caapbuild app. Pure JVM. */
+/** Create window texts and the Filter tab: the option texts follow the legacy caapbuild app. Pure JVM. */
 class DesignOnlyScreensTest {
     @Test
     fun createMenuKeepsOnlyTheSyncOptionGreyAndTheWorkingEntriesAreSeparate() {
@@ -57,11 +56,10 @@ class DesignOnlyScreensTest {
     }
 
     @Test
-    fun filterMenuHasTwelveGreyOptionsAndTheWorkingEntryIsSeparate() {
-        assertEquals(12, filterDesignMenuLabels.size)
+    fun filterMenuHasEightWorkingEntries() {
+        assertEquals(8, filterDesignMenuLabels.size)
         assertEquals("প্রশ্ন সার্চ", filterDesignMenuLabels.first())
         assertEquals("ডিলিট করুন", filterDesignMenuLabels.last())
-        assertFalse(FILTER_OPEN_CURRENT_LABEL in filterDesignMenuLabels)
     }
 
     @Test

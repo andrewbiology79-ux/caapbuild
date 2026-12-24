@@ -56,6 +56,8 @@ for name in ("TypeCqQuestionStoreAdapter.kt", "ChapterCqQuestionStoreImpl.kt"):
 nav = (MAIN / "ui/navigation/AppNavHost.kt").read_text(encoding="utf-8")
 if "saveRating =" not in nav or "deleteCards =" not in nav:
     failed.append("the Filter tab rating / delete actions are not connected")
+if "clipboard = container.cardClipboard,\n" not in nav.split("FilterDesignScreen(", 1)[-1][:600]:
+    failed.append("the Filter tab copy / cut is not connected to the card clipboard")
 
 # toBengali() is an extension in ui.format: a file that calls it needs the import, or the build fails.
 for path in sorted((MAIN / "ui/question").glob("CardFilter*.kt")):

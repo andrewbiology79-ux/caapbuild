@@ -366,18 +366,6 @@ private fun PreferencesTab(settings: AppSettings) {
         }
 
         Spacer(Modifier.height(6.dp))
-        GroupLabel("সার্চ")
-        GroupCard {
-            SwitchRow(
-                title = "Search term highlight",
-                subtitle = "ফলাফলে খোঁজার শব্দ আলাদা করে দেখাবে।",
-                checked = settings.highlightSearchTerms,
-                onCheckedChange = settings::updateHighlightSearchTerms,
-                switchDescription = "সার্চের শব্দ highlight চালু বা বন্ধ",
-            )
-        }
-
-        Spacer(Modifier.height(6.dp))
         GroupLabel("ছবির সংরক্ষণ নীতি")
         GroupCard {
             Text(

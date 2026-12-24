@@ -1,7 +1,9 @@
 package com.questionbank.app.ui.question
 
 import androidx.compose.material3.AlertDialog
+import com.questionbank.app.data.repository.CardClipboard
 import com.questionbank.app.data.repository.SelectedQuestionStore
+import com.questionbank.app.domain.search.FilterScope
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.clickable
@@ -23,7 +25,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.collectAsState
@@ -53,43 +54,28 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.questionbank.app.data.local.SeedData
 import com.questionbank.app.ui.components.AppHeader
-import com.questionbank.app.ui.components.DesignOnlyButton
-import com.questionbank.app.ui.components.DesignOnlyChipSection
-import com.questionbank.app.ui.components.DesignOnlyNotice
-import com.questionbank.app.ui.components.DesignOnlySegmented
-import com.questionbank.app.ui.components.DesignOnlySectionTitle
 import com.questionbank.app.ui.components.FilterHeaderButton
-import com.questionbank.app.ui.components.NotYetMenuItem
-import com.questionbank.app.ui.components.noFunctionColor
 import com.questionbank.app.ui.format.toBengali
 
 /**
- * The Filter tab (design from the legacy caapbuild app). Working: search, result count, "ফিল্টার মুছুন", result cards (plan F2),
- * the ten dropdowns (F3), the filter sheet (F4), selection, rating and delete (F5). Still grey: saved filters (F6), PDF, copy
- * and cut (F5).
+ * The Filter tab: search, result count, "ফিল্টার মুছুন", result cards, the ten dropdowns, the filter sheet, selection,
+ * rating, delete, copy and cut. Saved filters and PDF were dropped from the plan.
  */
 
 /** The dropdown buttons of the control bar, in the legacy order ("উৎস" is the small one). */
 val filterDesignDropdownLabels: List<String> = listOf("উৎস", "বিষয়", "অধ্যায়", "টাইপ", "বোর্ড", "সাল", "রেটিং", "ক্যাটাগরি", "ধরন (ক–ঘ)", "সাজান")
 
-/** Options of the Filter header ⋮ menu (legacy order). Saved filters, PDF, copy and cut are still grey. */
+/** Options of the Filter header ⋮ menu. */
 val filterDesignMenuLabels: List<String> = listOf(
     "প্রশ্ন সার্চ",
-    "এই ফিল্টার সংরক্ষণ করুন",
-    "সংরক্ষিত ফিল্টার",
-    "সংরক্ষিত ফিল্টার মুছুন",
     "সব সিলেক্ট করুন",
     "উল্টো সিলেক্ট",
     "সিলেকশন মুছুন",
-    "PDF বানান",
     "রেটিং বদলান",
     "কপি করুন",
     "কাট করুন",
     "ডিলিট করুন",
 )
-
-/** The extra ⋮ item that opens the old global search page (until F7). */
-const val FILTER_OPEN_CURRENT_LABEL = "বর্তমান সার্চ খুলুন (কাজ করে)"
 
 val filterDesignSortLabels: List<String> = listOf("স্বাভাবিক ক্রম", "রেটিং: বেশি → কম", "রেটিং: কম → বেশি", "নম্বর: বেশি → কম", "টাইপ (ক → ঘ)")
 val filterDesignQuestionTypes: List<String> = listOf("ক", "খ", "গ", "ঘ")
@@ -117,7 +103,7 @@ fun FilterDesignScreen(
     imagePipeline: ImagePipeline,
     onDetail: (FilterResultItem) -> Unit,
     onEdit: (FilterResultItem) -> Unit,
-    onOpenCurrent: () -> Unit,
+    clipboard: CardClipboard? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
@@ -131,6 +117,13 @@ fun FilterDesignScreen(
     val scope = rememberCoroutineScope()
     var action by remember { mutableStateOf<FilterAction?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
+    var clip by remember { mutableStateOf<FilterClip?>(null) }
+    fun putOnClipboard(request: FilterClip, chosen: FilterScope) {
+        val entries = clipboardEntries(request.cards, chosen)
+        clipboard?.put(entries, cut = request.cut)
+        val place = if (chosen == FilterScope.TYPE_CQ) "টপিকে" else "অধ্যায়ে"
+        message = "${entries.size.toBengali()}টি কার্ড ${if (request.cut) "কাট" else "কপি"} হয়েছে। অন্য $place গিয়ে পেস্ট করুন।"
+    }
     val failedText = "কাজটি সম্পূর্ণ করা যায়নি। আবার চেষ্টা করুন।"
     val finished: (Boolean) -> Unit = { done ->
         if (!done) message = failedText
@@ -191,50 +184,50 @@ fun FilterDesignScreen(
                                 openSearch()
                             },
                         )
-                        filterDesignMenuLabels.drop(1).forEachIndexed { i, label ->
-                            // 4..6 of the menu: select all, invert, clear.
-                            val index = i + 1
-                            // 8 and 11: change the rating and delete.
-                            if ((index == 8 || index == 11) && selectionStore != null) DropdownMenuItem(
+                        filterDesignMenuLabels.drop(1).forEach { label ->
+                            val selectAll = label == "সব সিলেক্ট করুন"
+                            val invert = label == "উল্টো সিলেক্ট"
+                            val clear = label == "সিলেকশন মুছুন"
+                            val copy = label == "কপি করুন"
+                            val cutCards = label == "কাট করুন"
+                            val delete = label == "ডিলিট করুন"
+                            DropdownMenuItem(
                                 text = { Text(label) },
-                                enabled = ready && selected.isNotEmpty(),
+                                enabled = selectionStore != null && (!(copy || cutCards) || clipboard != null) && when {
+                                    clear -> selected.isNotEmpty()
+                                    selectAll || invert -> ready
+                                    else -> ready && selected.isNotEmpty()
+                                },
                                 onClick = {
                                     menuOpen = false
-                                    scope.launch {
+                                    val store = selectionStore ?: return@DropdownMenuItem
+                                    if (clear) store.clear()
+                                    else scope.launch {
+                                        if (selectAll || invert) {
+                                            val matching = viewModel.matchingRefs() ?: return@launch
+                                            if (selectAll) store.setAll(matching, true)
+                                            else {
+                                                val (on, off) = matching.partition { it in store.items.value }
+                                                store.setAll(on, false)
+                                                store.setAll(off, true)
+                                            }
+                                            return@launch
+                                        }
                                         val cards = viewModel.selectedMatching(selected)
+                                        val hidden = (selected.size - (cards?.size ?: 0)).coerceAtLeast(0)
                                         if (cards == null) message = failedText
                                         else if (cards.isEmpty()) message = "নির্বাচিত কোনো কার্ড এই ফিল্টারে নেই।"
-                                        else action = FilterAction(index == 11, cards, (selected.size - cards.size).coerceAtLeast(0))
-                                    }
-                                },
-                            )
-                            else if (index !in 4..6 || selectionStore == null) NotYetMenuItem(label)
-                            else DropdownMenuItem(
-                                text = { Text(label) },
-                                enabled = if (index == 6) selected.isNotEmpty() else ready,
-                                onClick = {
-                                    menuOpen = false
-                                    if (index == 6) selectionStore.clear()
-                                    else scope.launch {
-                                        val matching = viewModel.matchingRefs() ?: return@launch
-                                        if (index == 4) selectionStore.setAll(matching, true)
-                                        else {
-                                            val (on, off) = matching.partition { it in selectionStore.items.value }
-                                            selectionStore.setAll(on, false)
-                                            selectionStore.setAll(off, true)
-                                        }
+                                        else if (copy || cutCards) {
+                                            val request = FilterClip(cutCards, cards, hidden)
+                                            val scopes = cards.map { it.scope }.distinct()
+                                            // A plain copy needs no question; a cut, two scopes or hidden cards do.
+                                            if (copy && hidden == 0 && scopes.size == 1) putOnClipboard(request, scopes.single())
+                                            else clip = request
+                                        } else action = FilterAction(delete, cards, hidden)
                                     }
                                 },
                             )
                         }
-                        HorizontalDivider()
-                        DropdownMenuItem(
-                            text = { Text(FILTER_OPEN_CURRENT_LABEL) },
-                            onClick = {
-                                menuOpen = false
-                                onOpenCurrent()
-                            },
-                        )
                     }
                 }
             },
@@ -276,6 +269,13 @@ fun FilterDesignScreen(
             onRate = { rating -> action = null; viewModel.rate(current.cards, rating, finished) },
             onDelete = { action = null; viewModel.delete(current.cards, finished) },
             onDismiss = { action = null },
+        )
+    }
+    clip?.let { request ->
+        FilterClipDialog(
+            request,
+            onChoose = { chosen -> clip = null; putOnClipboard(request, chosen) },
+            onDismiss = { clip = null },
         )
     }
     message?.let { text ->

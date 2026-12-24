@@ -17,7 +17,6 @@ import com.questionbank.app.data.repository.PaperRepositoryImpl
 import com.questionbank.app.data.repository.CategoryRepositoryImpl
 import com.questionbank.app.data.repository.MediaRepositoryImpl
 import com.questionbank.app.data.repository.TypeCqRepositoryImpl
-import com.questionbank.app.data.repository.GlobalQuestionSearchRepositoryImpl
 import com.questionbank.app.data.repository.EditorDraftRepositoryImpl
 import com.questionbank.app.data.repository.cq.TypeCqQuestionStoreAdapter
 import com.questionbank.app.data.repository.cq.ChapterCqQuestionStoreImpl
@@ -32,7 +31,6 @@ import com.questionbank.app.domain.hierarchy.TypeCqHierarchyRepository
 import com.questionbank.app.data.repository.ConceptRepositoryImpl
 import com.questionbank.app.domain.repository.ConceptRepository
 import com.questionbank.app.domain.question.TypeCqQuestionRepository
-import com.questionbank.app.domain.search.GlobalQuestionSearchUseCase
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -104,9 +102,6 @@ class AppContainer(private val appContext: Context) {
      * Before every question save the writer connection is set to `synchronous=FULL`: each commit is flushed to storage
      * before "saved" is shown, so a power cut or crash right after saving cannot lose the question.
      */
-    val globalQuestionSearch: GlobalQuestionSearchUseCase by lazy {
-        GlobalQuestionSearchUseCase(GlobalQuestionSearchRepositoryImpl(database))
-    }
 
     /** Filter tab (plan F1): cards of both scopes that match a [com.questionbank.app.domain.search.CardFilter]. */
     val cardFilter: com.questionbank.app.domain.search.CardFilterRepository by lazy {

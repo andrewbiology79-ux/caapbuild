@@ -119,7 +119,6 @@ import com.questionbank.app.ui.question.QuestionEditorViewModel
 import com.questionbank.app.ui.question.QuestionListScreen
 import com.questionbank.app.ui.question.QuestionListViewModel
 import com.questionbank.app.ui.question.QuestionDetailScreen
-import com.questionbank.app.ui.question.GlobalSearchScreen
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -155,7 +154,6 @@ object Routes {
     const val CHAPTER_CQ_IMPORT_EDIT = "chapter_cq/subjects/{subjectId}/chapters/{chapterId}/questions/import/edit/{index}"
     const val FILTER_HOME = "filter/home"
     /** The current working global search, reached from the ⋮ menu of the design-only Filter window. */
-    const val FILTER_CURRENT = "filter/current"
     const val PROFILE_HOME = "profile/home"
     const val PROFILE_CATEGORIES = "profile/categories"
     /** The Profile concept window (step C5-খ): filter by side, subject, chapter, topic and category. */
@@ -1492,6 +1490,7 @@ com.questionbank.app.ui.question.ImportCategoryScope(container.chapterCqQuestion
                     )
                     FilterDesignScreen(
                         viewModel = vm,
+                        clipboard = container.cardClipboard,
                         selectionStore = container.selectedQuestions,
                         boardsFlow = remember { container.typeCqQuestionStore.observeBoards() },
                         typeCategoriesFlow = remember { container.typeCqQuestionStore.observeCategories() },
@@ -1516,33 +1515,6 @@ com.questionbank.app.ui.question.ImportCategoryScope(container.chapterCqQuestion
                                     Routes.chapterCqEdit(card.subjectId, card.containerId, card.groupKey)
                                 }
                             )
-                        },
-                        onOpenCurrent = { navController.navigate(Routes.FILTER_CURRENT) },
-                    )
-                }
-                composable(Routes.FILTER_CURRENT) {
-                    GlobalSearchScreen(
-                        searchUseCase = container.globalQuestionSearch,
-                        boardsFlow = container.typeCqQuestions.observeBoards(),
-                        typeCategoriesFlow = container.typeCqData.observeCategories(),
-                        chapterCategoriesFlow = container.chapterCq.observeCategories(),
-                        questionTypesFlow = container.typeCqData.observeQuestionTypes(),
-                        chapterRepository = container.chapterCq,
-                        typeHierarchy = container.typeCqHierarchy,
-                        highlightSearchTerms = container.appSettings.highlightSearchTerms,
-                        imagePipeline = container.imagePipeline,
-                        onOpenTypeCq = { hit ->
-                            val groupKey = hit.stimulusId?.let { "s-$it" } ?: "q-${hit.questionId}"
-                            navController.navigate(Routes.questionDetail(hit.containerId, groupKey))
-                        },
-                        onOpenChapterCq = { hit ->
-                            navScope.launch {
-                                val subjectId = container.chapterCq.subjectIdForChapter(hit.containerId)
-                                val groupKey = hit.stimulusId?.let { "s-$it" } ?: "q-${hit.questionId}"
-                                if (!subjectId.isNullOrBlank()) {
-                                    navController.navigate(Routes.chapterCqDetail(subjectId, hit.containerId, groupKey))
-                                }
-                            }
                         },
                     )
                 }
