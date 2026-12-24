@@ -139,6 +139,51 @@ object MenuIcons {
             "M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z",
         )
     }
+    val Search: ImageVector by lazy {
+        outline(
+            "Search",
+            "M3 11a8 8 0 1 0 16 0a8 8 0 1 0-16 0",
+            "M21 21l-4.3-4.3",
+        )
+    }
+    val Invert: ImageVector by lazy {
+        outline(
+            "Invert",
+            "M8 3L4 7l4 4",
+            "M4 7h16",
+            "M16 21l4-4l-4-4",
+            "M20 17H4",
+        )
+    }
+    val Star: ImageVector by lazy {
+        outline(
+            "Star",
+            "M12 2l3.09 6.26L22 9.27l-5 4.87l1.18 6.88L12 17.77l-6.18 3.25L7 14.14L2 9.27l6.91-1.01z",
+        )
+    }
+    val Duplicate: ImageVector by lazy {
+        outline(
+            "Duplicate",
+            "M10 8h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2z",
+            "M16 4a2 2 0 0 0-2-1H5a2 2 0 0 0-2 2v9a2 2 0 0 0 1 2",
+            "M14.5 11.5v6",
+            "M11.5 14.5h6",
+        )
+    }
+    val CancelCut: ImageVector by lazy {
+        outline(
+            "CancelCut",
+            "M3 7v6h6",
+            "M21 17a9 9 0 0 0-15-6.7L3 13",
+        )
+    }
+    val Lock: ImageVector by lazy {
+        outline(
+            "Lock",
+            "M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z",
+            "M7 11V7a5 5 0 0 1 10 0v4",
+        )
+    }
 
     private fun outline(name: String, vararg paths: String): ImageVector {
         val builder = ImageVector.Builder(name, defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)

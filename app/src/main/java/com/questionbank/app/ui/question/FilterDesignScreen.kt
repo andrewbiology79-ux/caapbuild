@@ -1,5 +1,13 @@
 package com.questionbank.app.ui.question
 
+import com.questionbank.app.domain.search.FilterCard
+import com.questionbank.app.ui.components.NotYetMenuItem
+import com.questionbank.app.ui.components.MenuIcons
+import com.questionbank.app.ui.components.IconMenuItem
+import com.questionbank.app.domain.question.TypeCqQuestionRepository
+import com.questionbank.app.domain.question.SaveResult
+import com.questionbank.app.domain.question.PasteAnchor
+import com.questionbank.app.domain.cq.CqScopeSpec
 import androidx.compose.material3.AlertDialog
 import com.questionbank.app.data.repository.CardClipboard
 import com.questionbank.app.data.repository.SelectedQuestionStore
@@ -23,7 +31,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -104,6 +111,8 @@ fun FilterDesignScreen(
     onDetail: (FilterResultItem) -> Unit,
     onEdit: (FilterResultItem) -> Unit,
     clipboard: CardClipboard? = null,
+    /** The question store of one result card: needed for "ডুপ্লিকেট" and "আগে / পরে পেস্ট" on a result card. */
+    cardRepository: ((FilterCard) -> TypeCqQuestionRepository)? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
@@ -118,6 +127,34 @@ fun FilterDesignScreen(
     var action by remember { mutableStateOf<FilterAction?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var clip by remember { mutableStateOf<FilterClip?>(null) }
+    val clipContent = clipboard?.content?.collectAsState()?.value
+    fun pasteBeside(content: CardClipboard.Content, item: FilterResultItem, after: Boolean) {
+        val repository = cardRepository?.invoke(item.card) ?: return
+        val type = item.card.scope == FilterScope.TYPE_CQ
+        viewModel.launchWrite {
+            val report = pasteCardsInto(
+                repository = repository,
+                content = content,
+                scopeId = if (type) CqScopeSpec.TYPE_CQ else CqScopeSpec.CHAPTER_CQ,
+                containerId = item.card.containerId,
+                anchor = PasteAnchor(item.card.groupKey, after),
+                liveKeys = content.entries.map { it.groupKey }.toSet(),
+                containerLocative = if (type) "টপিকে" else "অধ্যায়ে",
+                cutSourceKept = "; সেগুলো আগের জায়গায়ও আছে।",
+                sortedNote = "",
+            )
+            message = report.message
+            if (report.clearClipboard) clipboard?.clear()
+            selectionStore?.requestPrune()
+        }
+    }
+    fun duplicate(item: FilterResultItem) {
+        val repository = cardRepository?.invoke(item.card) ?: return
+        viewModel.launchWrite {
+            val saved = repository.duplicateGroup(item.card.containerId, item.card.groupKey) is SaveResult.Saved
+            message = if (saved) "প্রশ্ন কার্ডের সম্পূর্ণ কপি তৈরি হয়েছে।" else "কপি তৈরি করা যায়নি। আবার চেষ্টা করুন।"
+        }
+    }
     fun putOnClipboard(request: FilterClip, chosen: FilterScope) {
         val entries = clipboardEntries(request.cards, chosen)
         clipboard?.put(entries, cut = request.cut)
@@ -177,13 +214,10 @@ fun FilterDesignScreen(
                         Text("⋮", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        DropdownMenuItem(
-                            text = { Text(filterDesignMenuLabels.first()) },
-                            onClick = {
-                                menuOpen = false
-                                openSearch()
-                            },
-                        )
+                        IconMenuItem(filterDesignMenuLabels.first(), MenuIcons.Search) {
+                            menuOpen = false
+                            openSearch()
+                        }
                         filterDesignMenuLabels.drop(1).forEach { label ->
                             val selectAll = label == "সব সিলেক্ট করুন"
                             val invert = label == "উল্টো সিলেক্ট"
@@ -191,16 +225,33 @@ fun FilterDesignScreen(
                             val copy = label == "কপি করুন"
                             val cutCards = label == "কাট করুন"
                             val delete = label == "ডিলিট করুন"
-                            DropdownMenuItem(
-                                text = { Text(label) },
-                                enabled = selectionStore != null && (!(copy || cutCards) || clipboard != null) && when {
+                            val icon = when {
+                                selectAll -> MenuIcons.SelectAll
+                                invert -> MenuIcons.Invert
+                                clear -> MenuIcons.Deselect
+                                copy -> MenuIcons.Copy
+                                cutCards -> MenuIcons.Cut
+                                delete -> MenuIcons.Delete
+                                else -> MenuIcons.Star
+                            }
+                            val enabled = selectionStore != null && (!(copy || cutCards) || clipboard != null) && when {
                                     clear -> selected.isNotEmpty()
                                     selectAll || invert -> ready
                                     else -> ready && selected.isNotEmpty()
-                                },
-                                onClick = {
+                                }
+                            val tint = if (delete) MaterialTheme.colorScheme.error else Color.Unspecified
+                            if (!enabled) {
+                                NotYetMenuItem(
+                                    label, icon,
+                                    when {
+                                        !ready -> "আগে উৎস ও বিষয় নির্বাচন করুন"
+                                        selected.isEmpty() -> "আগে কার্ড নির্বাচন করুন"
+                                        else -> "এখানে ব্যবহার করা যায় না"
+                                    },
+                                )
+                            } else IconMenuItem(label, icon, tint) {
                                     menuOpen = false
-                                    val store = selectionStore ?: return@DropdownMenuItem
+                                    val store = selectionStore ?: return@IconMenuItem
                                     if (clear) store.clear()
                                     else scope.launch {
                                         if (selectAll || invert) {
@@ -225,8 +276,7 @@ fun FilterDesignScreen(
                                             else clip = request
                                         } else action = FilterAction(delete, cards, hidden)
                                     }
-                                },
-                            )
+                            }
                         }
                     }
                 }
@@ -258,6 +308,22 @@ fun FilterDesignScreen(
                 selected = selected,
                 onToggleSelected = selectionStore?.let { store -> store::toggle },
                 onSetRating = { card, rating -> viewModel.rate(listOf(card), rating, finished) },
+                onDuplicate = if (cardRepository == null) null else ::duplicate,
+                onDelete = { item -> viewModel.delete(listOf(item.card), finished) },
+                clipMenu = if (clipboard == null) null else {
+                    { item ->
+                        cardClipMenu(
+                            clipboard = clipboard,
+                            content = clipContent,
+                            entry = clipboardEntries(listOf(item.card), item.card.scope).single(),
+                            canCopy = true,
+                            canCut = true,
+                            canPaste = cardRepository != null,
+                            onMessage = { message = it },
+                            onPaste = { content, after -> pasteBeside(content, item, after) },
+                        )
+                    }
+                },
             )
         } else {
             Text("প্রথমে উৎস ও বিষয় নির্বাচন করুন।", Modifier.fillMaxWidth().padding(24.dp), textAlign = TextAlign.Center)

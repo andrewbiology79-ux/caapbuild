@@ -13,8 +13,8 @@ android {
         applicationId = "com.questionbank.app"
         minSdk = 26
         targetSdk = 36
-versionCode = 231
-        versionName = "0.2.226-card-cut"
+versionCode = 232
+        versionName = "0.2.227-menu-clipboard"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

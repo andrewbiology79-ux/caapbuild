@@ -1,5 +1,6 @@
 package com.questionbank.app.ui.question
 
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -80,11 +81,20 @@ val LocalAddCardCategory = androidx.compose.runtime.staticCompositionLocalOf<((S
 /** Provided by the saved-card list; absent in import previews, so their badge stays read only. */
 val LocalSetCardRating = androidx.compose.runtime.staticCompositionLocalOf<((SavedGroup, Int) -> Unit)?> { null }
 
-/** "এর আগে / পরে পেস্ট" (true = after). Null (empty clipboard, or a page without paste) = both options are grey. */
-val LocalPasteAtCard = androidx.compose.runtime.staticCompositionLocalOf<((SavedGroup, Boolean) -> Unit)?> { null }
+/** The clipboard part of one card's menu. A null action = that option is grey here. */
+data class CardClipMenu(
+    val isCut: Boolean,
+    val copy: (() -> Unit)?,
+    val cut: (() -> Unit)?,
+    val cancelCut: () -> Unit,
+    /** true = paste after this card. */
+    val paste: ((Boolean) -> Unit)?,
+    /** Shown under the grey paste options. */
+    val pasteBlocked: String,
+)
 
-/** The card menu's "কাট": puts this one card on the clipboard to be moved. Null (a page without cut) = grey. */
-val LocalCutCard = androidx.compose.runtime.staticCompositionLocalOf<((SavedGroup) -> Unit)?> { null }
+/** Given by the pages that have the clipboard (question lists, Filter tab). */
+val LocalCardClipMenu = androidx.compose.runtime.staticCompositionLocalOf<((SavedGroup) -> CardClipMenu)?> { null }
 
 /** One visual card represents a complete stimulus/question group. */
 @Composable
@@ -117,8 +127,7 @@ fun QuestionCard(
     }
     val listSetRating = LocalSetCardRating.current
     val setRating: ((Int) -> Unit)? = onSetRating ?: listSetRating?.let { save -> { value: Int -> save(group, value) } }
-    val pasteAt = LocalPasteAtCard.current
-    val cutCard = LocalCutCard.current
+    val clipMenu = LocalCardClipMenu.current?.invoke(group)
     var menuOpen by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var showReference by remember(group.referenceText) { mutableStateOf(false) }
@@ -165,7 +174,7 @@ fun QuestionCard(
     }
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().alpha(if (clipMenu?.isCut == true) 0.55f else 1f),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
@@ -282,23 +291,34 @@ fun QuestionCard(
                             if (group.stimulusId != null) {
                                 IconMenuItem("রেফারেন্স দেখুন", MenuIcons.Reference) { menuOpen = false; showReference = true }
                             } else {
-                                NotYetMenuItem("রেফারেন্স দেখুন", MenuIcons.Reference)
+                                NotYetMenuItem("রেফারেন্স দেখুন", MenuIcons.Reference, "এই প্রশ্নে উদ্দীপক নেই")
+                            }
+                            val unavailable = "এই পাতায় ব্যবহার করা যায় না"
+                            val copy = clipMenu?.copy
+                            if (copy != null) {
+                                IconMenuItem("সম্পূর্ণ গ্রুপ কপি", MenuIcons.Copy) { menuOpen = false; copy() }
+                            } else {
+                                NotYetMenuItem("সম্পূর্ণ গ্রুপ কপি", MenuIcons.Copy, unavailable)
                             }
                             if (onCopy != null) {
-                                IconMenuItem("সম্পূর্ণ গ্রুপ কপি", MenuIcons.Copy) { menuOpen = false; onCopy() }
+                                IconMenuItem("ডুপ্লিকেট", MenuIcons.Duplicate) { menuOpen = false; onCopy() }
                             }
-                            if (cutCard != null) {
-                                IconMenuItem("কাট", MenuIcons.Cut) { menuOpen = false; cutCard(group) }
+                            val cut = clipMenu?.cut
+                            if (clipMenu?.isCut == true) {
+                                IconMenuItem("কাট বাতিল", MenuIcons.CancelCut) { menuOpen = false; clipMenu.cancelCut() }
+                            } else if (cut != null) {
+                                IconMenuItem("কাট", MenuIcons.Cut) { menuOpen = false; cut() }
                             } else {
-                                NotYetMenuItem("কাট", MenuIcons.Cut)
+                                NotYetMenuItem("কাট", MenuIcons.Cut, unavailable)
                             }
                             listOf(true, false).forEach { after ->
                                 val label = if (after) "এর পরে পেস্ট" else "এর আগে পেস্ট"
                                 val icon = if (after) MenuIcons.PasteAfter else MenuIcons.PasteBefore
-                                if (pasteAt != null) {
-                                    IconMenuItem(label, icon) { menuOpen = false; pasteAt(group, after) }
+                                val paste = clipMenu?.paste
+                                if (paste != null) {
+                                    IconMenuItem(label, icon) { menuOpen = false; paste(after) }
                                 } else {
-                                    NotYetMenuItem(label, icon)
+                                    NotYetMenuItem(label, icon, clipMenu?.pasteBlocked ?: unavailable)
                                 }
                             }
                             if (onDelete != null) {
@@ -309,6 +329,16 @@ fun QuestionCard(
                         }
                     }
                 }
+            }
+
+            if (clipMenu?.isCut == true) {
+                Text(
+                    "কাট করা · পেস্ট করলে সরে যাবে",
+                    modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer)
+                        .padding(horizontal = 10.dp, vertical = 3.dp),
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    fontSize = 11.sp,
+                )
             }
 
             val topTags = cardTopTags(group)

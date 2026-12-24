@@ -126,7 +126,15 @@ fun TypeCqHeaderMenu(
                         action()
                     }
                 } else {
-                    NotYetMenuItem(label, icons[index])
+                    val reason = when (index) {
+                        SELECT_ALL_MENU_INDEX -> "এখানে কোনো কার্ড নেই"
+                        DELETE_SELECTED_MENU_INDEX, COPY_MENU_INDEX, CUT_MENU_INDEX -> "আগে এই তালিকার কার্ড নির্বাচন করুন"
+                        EXPORT_SELECTED_MENU_INDEX -> "আগে কার্ড নির্বাচন করুন, বা চলতি ZIP শেষ হতে দিন"
+                        PASTE_MENU_INDEX -> "আগে কার্ড কপি বা কাট করুন"
+                        CREATE_FROM_FOLDER_MENU_INDEX, ALL_CONCEPTS_MENU_INDEX -> "এখানে ব্যবহার করা যায় না"
+                        else -> null // no function yet
+                    }
+                    NotYetMenuItem(label, icons[index], reason)
                 }
             }
         }

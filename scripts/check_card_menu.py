@@ -32,17 +32,20 @@ for name in (
         failed.append(f"{name} must override placeCards")
 
 card = read("ui/question/QuestionCard.kt")
-if "pasteAt(group, after)" not in card or "LocalPasteAtCard provides" not in read("ui/question/QuestionListScreen.kt"):
-    failed.append("paste before / after is not connected")
+for name in ("ui/question/QuestionListScreen.kt", "ui/question/CardFilterResults.kt"):
+    if "LocalCardClipMenu provides" not in read(name):
+        failed.append(f"{name}: the card menu has no clipboard options")
+for call in ("copy()", "cut()", "clipMenu.cancelCut()", "paste(after)"):
+    if call not in card:
+        failed.append(f"card menu: {call} is not connected")
+if "cardRepository = {" not in read("ui/navigation/AppNavHost.kt"):
+    failed.append("the Filter tab has no store for duplicate / paste")
 if "DropdownMenuItem(text = { Text(\"প্রশ্ন সম্পাদনা\")" in card:
     failed.append("a card menu option has no icon")
 
-if "cutCard(group)" not in card or "LocalCutCard provides" not in read("ui/question/QuestionListScreen.kt"):
-    failed.append("the card menu cut is not connected")
-
 icons = set(re.findall(r"val (\w+): ImageVector", read("ui/components/MenuIcons.kt")))
 header = read("ui/question/TypeCqHeaderMenu.kt")
-for source in (card, header):
+for source in (card, header, read("ui/question/FilterDesignScreen.kt"), read("ui/components/NotYetMenuItem.kt")):
     unknown = set(re.findall(r"MenuIcons\.(\w+)", source)) - icons
     if unknown:
         failed.append(f"unknown menu icons: {sorted(unknown)}")

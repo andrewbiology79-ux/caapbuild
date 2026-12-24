@@ -170,6 +170,11 @@ class CardFilterViewModel(
         }
     }
 
+    /** A card menu write; it runs here so leaving the tab does not stop a paste half way. */
+    fun launchWrite(block: suspend () -> Unit) {
+        viewModelScope.launch { block() }
+    }
+
     fun setQuery(query: String) = update(filter.copy(query = query))
 
     fun clearFilters() = update(CardFilterRules.cleared(filter))

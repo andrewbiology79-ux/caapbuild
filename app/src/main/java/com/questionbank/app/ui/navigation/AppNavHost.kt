@@ -1491,6 +1491,19 @@ com.questionbank.app.ui.question.ImportCategoryScope(container.chapterCqQuestion
                     FilterDesignScreen(
                         viewModel = vm,
                         clipboard = container.cardClipboard,
+                        cardRepository = { card ->
+                            if (card.scope == com.questionbank.app.domain.search.FilterScope.TYPE_CQ) {
+                                container.typeCqQuestions
+                            } else {
+                                ChapterCqQuestionRepositoryAdapter(
+                                    store = container.chapterCqQuestionStore,
+                                    searchStore = container.chapterCqQuestionStore,
+                                    clipboardStore = container.chapterCqQuestionStore,
+                                    categoryStore = container.chapterCqQuestionStore,
+                                    hierarchy = ChapterCqHierarchySource(container.chapterCq, card.subjectId, card.containerId),
+                                )
+                            }
+                        },
                         selectionStore = container.selectedQuestions,
                         boardsFlow = remember { container.typeCqQuestionStore.observeBoards() },
                         typeCategoriesFlow = remember { container.typeCqQuestionStore.observeCategories() },

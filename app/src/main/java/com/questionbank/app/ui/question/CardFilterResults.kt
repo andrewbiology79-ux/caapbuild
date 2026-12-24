@@ -1,5 +1,6 @@
 package com.questionbank.app.ui.question
 
+import com.questionbank.app.domain.question.SavedGroup
 import com.questionbank.app.domain.search.FilterCard
 import com.questionbank.app.domain.paper.SelectedQuestionRef
 import androidx.compose.foundation.layout.Arrangement
@@ -47,6 +48,9 @@ internal fun CardFilterResults(
     selected: Set<SelectedQuestionRef> = emptySet(),
     onToggleSelected: ((SelectedQuestionRef) -> Unit)? = null,
     onSetRating: ((FilterCard, Int) -> Unit)? = null,
+    onDuplicate: ((FilterResultItem) -> Unit)? = null,
+    onDelete: ((FilterResultItem) -> Unit)? = null,
+    clipMenu: ((FilterResultItem) -> CardClipMenu)? = null,
 ) {
     val state = viewModel.state
     val listState = rememberLazyListState()
@@ -93,20 +97,26 @@ internal fun CardFilterResults(
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        QuestionCard(
-                            number = index + 1,
-                            onSetRating = onSetRating?.let { set -> { rating: Int -> set(item.card, rating) } },
-                            selected = item.card.selectionRef() in selected,
-                            onToggleSelected = onToggleSelected?.let { toggle -> { _: Boolean -> toggle(item.card.selectionRef()) } },
-                            group = item.group,
-                            boards = boards,
-                            categories = if (type) typeCategories else chapterCategories,
-                            imagePipeline = imagePipeline,
-                            imageScope = if (type) ImageScope.TYPE_CQ else ImageScope.CHAPTER_CQ,
-                            onSetStimulusCategories = { ids, result -> viewModel.setCategories(item, ids, result) },
-                            onDetail = { onDetail(item) },
-                            onEdit = { onEdit(item) },
-                        )
+                        androidx.compose.runtime.CompositionLocalProvider(
+                            LocalCardClipMenu provides clipMenu?.let { build -> { _: SavedGroup -> build(item) } },
+                        ) {
+                            QuestionCard(
+                                number = index + 1,
+                                onSetRating = onSetRating?.let { set -> { rating: Int -> set(item.card, rating) } },
+                                selected = item.card.selectionRef() in selected,
+                                onToggleSelected = onToggleSelected?.let { toggle -> { _: Boolean -> toggle(item.card.selectionRef()) } },
+                                group = item.group,
+                                boards = boards,
+                                categories = if (type) typeCategories else chapterCategories,
+                                imagePipeline = imagePipeline,
+                                imageScope = if (type) ImageScope.TYPE_CQ else ImageScope.CHAPTER_CQ,
+                                onSetStimulusCategories = { ids, result -> viewModel.setCategories(item, ids, result) },
+                                onDetail = { onDetail(item) },
+                                onEdit = { onEdit(item) },
+                                onCopy = onDuplicate?.let { action -> { action(item) } },
+                                onDelete = onDelete?.let { action -> { action(item) } },
+                            )
+                        }
                     }
                 }
                 if (state.hasMore) item(key = "load-more", contentType = "load-more") {
