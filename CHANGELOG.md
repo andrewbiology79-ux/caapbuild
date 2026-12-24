@@ -1,3 +1,9 @@
+## v0.2.232 (versionCode 237) — instrumented test সংশোধন
+
+- `McqMigration5To6Test`-এর test method `Unit` ফেরত দিত না, তাই JUnit class চালু করতে পারেনি (৫৪২টির মধ্যে ১টি ব্যর্থ)। `runBlocking<Unit>` করা হয়েছে; gate-এ যাচাই যোগ।
+- CI-তে KSP-এর তৈরি Room schema `6.json` যোগ।
+- অ্যাপের কোড বদলায়নি। Plan: `MCQ_Module_Plan_v4.txt`। সংশোধিত test এখনো emulator-এ চালানো হয়নি।
+
 ## v0.2.231 (versionCode 236) — অ্যাপের নাম "Mcq & Qb", নতুন প্যাকেজ ও MCQ UI সংশোধন
 
 - অ্যাপের নাম `Mcq & Qb`, `applicationId = com.mcqqb.app`। এটি আলাদা অ্যাপ হিসেবে install হয়; পুরোনো অ্যাপের ডেটা backup → restore করে আনতে হবে।

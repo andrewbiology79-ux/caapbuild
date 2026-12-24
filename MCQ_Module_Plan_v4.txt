@@ -1,7 +1,7 @@
 # QuestionBank / "Mcq & Qb" — MCQ Module Plan v4
 
-Delivery: McqQb_v0_2_231_Fixes.zip
-App version: 0.2.231-mcq-qb (versionCode 236)
+Delivery: McqQb_v0_2_232_TestFix.zip
+App version: 0.2.232-mcq-qb (versionCode 237)
 Base: MCQ_Module_Plan_v3.txt (all decisions there still apply unless changed below). Room schema stays 6.
 
 ## Changes

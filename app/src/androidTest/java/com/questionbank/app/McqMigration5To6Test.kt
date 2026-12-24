@@ -67,7 +67,7 @@ class McqMigration5To6Test {
         return file
     }
 
-    @Test fun version5DataMigratesAndMcqTablesCanStoreQuestionsAndAttempts() = runBlocking {
+    @Test fun version5DataMigratesAndMcqTablesCanStoreQuestionsAndAttempts() = runBlocking<Unit> {
         val version5File = createVersion5Database()
         // Backup inspection must safely count legacy files before the new table exists.
         val legacyInspection = BackupInspector.inspect(version5File)

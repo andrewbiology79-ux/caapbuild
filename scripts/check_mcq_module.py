@@ -299,6 +299,8 @@ require('implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0")
         "lifecycle-viewmodel-compose dependency missing for ViewModel factory/Compose integration")
 
 # 9. The CI workflow must actually run this gate and the required compile/build steps.
+require("= runBlocking<Unit> {" in migration_test, "MCQ migration @Test must return Unit, or JUnit cannot start the class")
+
 workflow = read(".github/workflows/android-build.yml")
 for token in (
     "python3 scripts/check_mcq_module.py",
