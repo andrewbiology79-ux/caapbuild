@@ -94,7 +94,7 @@ repository_test = read("app/src/test/java/com/questionbank/app/McqRepositoryVali
 
 gradle = read("app/build.gradle.kts")
 workflow = read(".github/workflows/android-build.yml")
-plan_name = "Question_Browse_Saved_Plan_v3.md"
+plan_name = "Question_Browse_Saved_Plan_v4.md"
 report_name = "Question_Browse_Saved_Changes_v2.md"
 audit_name = "Question_Browse_Saved_Audit_v2.md"
 read(plan_name)
@@ -295,10 +295,10 @@ finally:
     conn.close()
 
 # 8. Source identity, changelog, plans, tests and GitHub Actions.
-require('SOURCE_ZIP = "McqQb_v0_2_235_Saved_Bookmark_Fix.zip"' in app_info,
+require('SOURCE_ZIP = "McqQb_v0_2_236_Compile_Fix.zip"' in app_info,
         "AppSourceInfo ZIP name is not synchronized")
 require(f'PLAN_TEXT = "{plan_name}"' in app_info, "AppSourceInfo plan filename is not synchronized")
-require("## v0.2.235" in changelog and "Room schema v8" in changelog,
+require("## v0.2.236" in changelog and "Room schema v8" in changelog,
         "CHANGELOG must start with v0.2.234 / Room v8 update")
 require("নতুনভাবে যোগ" in changelog and "MIGRATION_6_7" in db,
         "CHANGELOG must describe the newly added CQ Saved flow and MCQ Type migration accurately")

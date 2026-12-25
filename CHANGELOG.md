@@ -1,3 +1,8 @@
+## v0.2.236 (versionCode 241) — compile fix
+
+- `QuestionListScreen.kt`: Saved ক/খ state was used inside `CqCardList` without being passed to it, so Kotlin compilation failed (present since the Saved feature was added). The values are now passed through `ListBody` / `SearchBody` / `CqCardList`.
+- Room schema v8 unchanged. Build and tests still to be confirmed by GitHub Actions.
+
 ## v0.2.235 (versionCode 240) — Saved bookmark fix
 
 - কার্ড Cut করে অন্য টপিক/অধ্যায়ে Paste করলে Saved ক/খ এখন নতুন কপির সঙ্গে যায়।
