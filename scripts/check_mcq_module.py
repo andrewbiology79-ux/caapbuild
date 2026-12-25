@@ -94,7 +94,7 @@ repository_test = read("app/src/test/java/com/questionbank/app/McqRepositoryVali
 
 gradle = read("app/build.gradle.kts")
 workflow = read(".github/workflows/android-build.yml")
-plan_name = "Question_Browse_Saved_Plan_v4.md"
+plan_name = "Question_Browse_Saved_Plan_v6.md"
 report_name = "Question_Browse_Saved_Changes_v2.md"
 audit_name = "Question_Browse_Saved_Audit_v2.md"
 read(plan_name)
@@ -151,16 +151,17 @@ for token in ("fun checkAnswer()", "fun skipQuestion()", "fun nextQuestion()", "
 require("LaunchedEffect(state.latestResult, quiz)" in editor and "onFinished()" in editor,
         "quiz completion must navigate after saved result")
 
-# 3. Navigation: exactly the original five tabs remain in order, Saved is appended,
+# 3. Navigation: tabs keep their order (Filter before Profile), Saved is on the right,
 # and the bar scrolls horizontally rather than compressing tabs into five equal slots.
 expected_tabs = [
     'Tab(Routes.TAB_CREATE, "Create"', 'Tab(Routes.TAB_MCQ, "MCQ"',
     'Tab(Routes.TAB_TYPE_CQ, "Type CQ"', 'Tab(Routes.TAB_CHAPTER_CQ, "Chapter CQ"',
+    'Tab(Routes.TAB_FILTER, "Filter"',
     'Tab(Routes.TAB_PROFILE, "Profile"', 'Tab(Routes.TAB_SAVED, "Saved"',
 ]
 positions = [nav.find(token) for token in expected_tabs]
 require(all(pos >= 0 for pos in positions) and positions == sorted(positions),
-        "original five bottom tabs/order must be preserved and Saved appended on the right")
+        "bottom tabs must keep their order, with Filter before Profile and Saved on the right")
 require('horizontalScroll(scrollState)' in nav and 'val scrollState = rememberScrollState()' in nav and 'Modifier.width(72.dp)' in nav,
         "bottom bar must horizontally scroll with a stable tab width and reusable state")
 require("import androidx.compose.foundation.horizontalScroll" in nav, "horizontalScroll import missing")
@@ -295,10 +296,10 @@ finally:
     conn.close()
 
 # 8. Source identity, changelog, plans, tests and GitHub Actions.
-require('SOURCE_ZIP = "McqQb_v0_2_236_Compile_Fix.zip"' in app_info,
+require('SOURCE_ZIP = "McqQb_v0_2_238_Filter_Tab.zip"' in app_info,
         "AppSourceInfo ZIP name is not synchronized")
 require(f'PLAN_TEXT = "{plan_name}"' in app_info, "AppSourceInfo plan filename is not synchronized")
-require("## v0.2.236" in changelog and "Room schema v8" in changelog,
+require("## v0.2.238" in changelog and "Room schema v8" in changelog,
         "CHANGELOG must start with v0.2.234 / Room v8 update")
 require("নতুনভাবে যোগ" in changelog and "MIGRATION_6_7" in db,
         "CHANGELOG must describe the newly added CQ Saved flow and MCQ Type migration accurately")

@@ -1,3 +1,15 @@
+## v0.2.238 (versionCode 243) — Filter bottom tab
+
+- Filter আবার Bottom Navigation-এ: Create, MCQ, Type CQ, Chapter CQ, Filter, Profile, Saved।
+- Profile-এর "প্রশ্ন ফিল্টার" সারি রাখা হয়েছে; এটি এখন Filter tab-এ নিয়ে যায়।
+- Room schema v8 অপরিবর্তিত। CI-তে এখনো চালানো হয়নি।
+
+## v0.2.237 (versionCode 242) — instrumented test fix
+
+- `BackupLegacyMigrationTest` এবং `BackupLegacyMigrationChapterDataTest` এখনো Room version 6 আশা করছিল; 8 করা হয়েছে।
+- অ্যাপের আচরণ বদলায়নি। Room schema v8 অপরিবর্তিত।
+- v0.2.236 CI: JVM 1033/1033 পাস; instrumented 540/542 পাস (উপরের দুটি ব্যর্থ)। এই সংস্করণ CI-তে এখনো চালানো হয়নি।
+
 ## v0.2.236 (versionCode 241) — compile fix
 
 - `QuestionListScreen.kt`: Saved ক/খ state was used inside `CqCardList` without being passed to it, so Kotlin compilation failed (present since the Saved feature was added). The values are now passed through `ListBody` / `SearchBody` / `CqCardList`.

@@ -180,7 +180,6 @@ object Routes {
     const val MCQ_RESULT = "mcq/result"
     const val MCQ_HISTORY = "mcq/history"
     fun mcqEditor(questionId: String) = "mcq/editor/$questionId"
-    /** Global question filter workspace; now opened from Profile to keep five primary bottom destinations. */
     const val PROFILE_HOME = "profile/home"
     const val PROFILE_CATEGORIES = "profile/categories"
     /** The Profile concept window (step C5-খ): filter by side, subject, chapter, topic and category. */
@@ -260,12 +259,13 @@ private val TOPIC_LABELS = HierarchyLabels(
 /** One bottom-bar tab. The glyph is plain text for now (no icon library is added in this package). */
 private class Tab(val route: String, val label: String, val glyph: String)
 
-/** Original five tabs stay in their previous order; additional destinations are appended and horizontally scroll. */
+/** Create, MCQ, Type CQ, Chapter CQ, Filter, Profile, Saved; the bar scrolls horizontally instead of squeezing them. */
 private val TABS = listOf(
     Tab(Routes.TAB_CREATE, "Create", "✚"),
     Tab(Routes.TAB_MCQ, "MCQ", "✓"),
     Tab(Routes.TAB_TYPE_CQ, "Type CQ", "▤"),
     Tab(Routes.TAB_CHAPTER_CQ, "Chapter CQ", "▦"),
+    Tab(Routes.TAB_FILTER, "Filter", "⧩"),
     Tab(Routes.TAB_PROFILE, "Profile", "☺"),
     Tab(Routes.TAB_SAVED, "Saved", "☆"),
 )
@@ -1798,7 +1798,14 @@ com.questionbank.app.ui.question.ImportCategoryScope(container.chapterCqQuestion
                         onOpenCategories = { navController.navigate(Routes.PROFILE_CATEGORIES) },
                         onOpenReferences = { navController.navigate(Routes.REFERENCE_HOME) },
                         onOpenConcepts = { navController.navigate(Routes.PROFILE_CONCEPTS) },
-                        onOpenFilter = { navController.navigate(Routes.TAB_FILTER) },
+                        onOpenFilter = {
+                            // Same tab switch as the bottom bar, so Filter keeps its own back stack.
+                            navController.navigate(Routes.TAB_FILTER) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
                         onOpenBackup = { navController.navigate(Routes.BACKUP) },
                         onOpenMedia = { navController.navigate(Routes.MEDIA_LIBRARY) },
                         onOpenSettings = { navController.navigate(Routes.SETTINGS) },
@@ -1838,8 +1845,7 @@ private fun AppBottomBar(navController: NavHostController, currentDestination: N
     val scrollState = rememberScrollState()
     val density = LocalDensity.current
     val selectedTabIndex = TABS.indexOfFirst { tab ->
-        currentDestination?.hierarchy?.any { it.route == tab.route } == true ||
-            (tab.route == Routes.TAB_PROFILE && currentDestination?.hierarchy?.any { it.route == Routes.TAB_FILTER } == true)
+        currentDestination?.hierarchy?.any { it.route == tab.route } == true
     }
     LaunchedEffect(selectedTabIndex, scrollState.maxValue) {
         if (selectedTabIndex >= 0 && scrollState.viewportSize > 0) {
@@ -1865,8 +1871,7 @@ private fun AppBottomBar(navController: NavHostController, currentDestination: N
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TABS.forEach { tab ->
-                val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true ||
-                    (tab.route == Routes.TAB_PROFILE && currentDestination?.hierarchy?.any { it.route == Routes.TAB_FILTER } == true)
+                val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
                 Column(
                     modifier = Modifier.width(72.dp).fillMaxHeight()
                         .clip(RoundedCornerShape(10.dp))

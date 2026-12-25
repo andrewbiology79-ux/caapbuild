@@ -99,7 +99,7 @@ class BackupLegacyMigrationTest {
             assertEquals("The selected v$version backup file must be byte-for-byte untouched", originalHash, sha256(source))
             val migrated = BackupInspector.inspect(candidate, expectedHash = currentHash)
             assertTrue("v$version migration failed: ${migrated.problem}", migrated.ok)
-            assertEquals(6, migrated.databaseVersion)
+            assertEquals(8, migrated.databaseVersion)
             assertEquals(1L, migrated.counts?.subjects)
             assertFalse("The migrated TRUNCATE-mode copy must not leave a WAL sidecar", File(candidate.absolutePath + "-wal").exists())
             assertFalse("The migrated TRUNCATE-mode copy must not leave a SHM sidecar", File(candidate.absolutePath + "-shm").exists())

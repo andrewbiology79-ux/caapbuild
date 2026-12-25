@@ -13,8 +13,8 @@ android {
         applicationId = "com.mcqqb.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 241
-        versionName = "0.2.236-compile-fix"
+        versionCode = 243
+        versionName = "0.2.238-filter-tab"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
