@@ -13,6 +13,8 @@ data class McqQuestion(
     val explanation: String,
     val createdAt: Long,
     val updatedAt: Long,
+    /** Optional MCQ type/topic label; persisted in `question_type` (introduced by the v6 -> v7 migration). */
+    val questionType: String = "",
 )
 
 data class McqAttempt(

@@ -86,10 +86,15 @@ class McqViewModel(private val repository: McqRepository) : ViewModel() {
         mutableState.value = mutableState.value.copy(errorMessage = null)
     }
 
+    fun reportError(message: String) {
+        mutableState.value = mutableState.value.copy(errorMessage = message)
+    }
+
     fun saveQuestion(
         id: String?,
         subject: String,
         chapter: String,
+        questionType: String = "",
         questionText: String,
         options: List<String>,
         correctOption: Int,
@@ -114,6 +119,7 @@ class McqViewModel(private val repository: McqRepository) : ViewModel() {
                         id = old?.id ?: id ?: UUID.randomUUID().toString(),
                         subject = subject.trim(),
                         chapter = chapter.trim(),
+                        questionType = questionType.trim(),
                         text = questionText.trim(),
                         options = options.map(String::trim),
                         correctOption = correctOption,

@@ -21,6 +21,8 @@ import com.questionbank.app.data.local.entity.ChapterCqChapterConceptPartsEntity
 import com.questionbank.app.data.local.entity.AppMetadataEntity
 import com.questionbank.app.data.local.entity.McqAttemptEntity
 import com.questionbank.app.data.local.entity.McqQuestionEntity
+import com.questionbank.app.data.local.entity.SavedQuestionEntity
+import com.questionbank.app.data.local.dao.SavedQuestionDao
 import com.questionbank.app.data.local.entity.BoardCatalogEntity
 import com.questionbank.app.data.local.entity.ChapterCqChaptersEntity
 import com.questionbank.app.data.local.entity.ChapterCqConceptCategoriesEntity
@@ -114,9 +116,10 @@ import com.questionbank.app.data.local.entity.TypeCqTopicsEntity
         TypeCqSubjectsEntity::class,
         TypeCqTopicsEntity::class,
         McqQuestionEntity::class,
-        McqAttemptEntity::class
+        McqAttemptEntity::class,
+        SavedQuestionEntity::class
     ],
-    version = 6,
+    version = 8,
     exportSchema = true
 )
 abstract class QuestionBankDatabase : RoomDatabase() {
@@ -133,6 +136,7 @@ abstract class QuestionBankDatabase : RoomDatabase() {
     abstract fun typeCqConceptDao(): TypeCqConceptDao
     abstract fun chapterCqConceptDao(): ChapterCqConceptDao
     abstract fun mcqDao(): com.questionbank.app.data.local.dao.McqDao
+    abstract fun savedQuestionDao(): SavedQuestionDao
 
     companion object {
         /** Adds the separate stimulus-to-category relation without changing the existing question-category links. */
@@ -239,8 +243,49 @@ abstract class QuestionBankDatabase : RoomDatabase() {
             }
         }
 
+        /** Adds the optional MCQ type/topic label; this is the already-released schema v7 migration. */
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(connection: SQLiteConnection) {
+                connection.execSQL("ALTER TABLE mcq_questions ADD COLUMN question_type TEXT NOT NULL DEFAULT ''")
+                connection.execSQL("CREATE INDEX IF NOT EXISTS index_mcq_questions_subject_type ON mcq_questions(subject, question_type)")
+            }
+        }
+
+        /** Adds persistent whole-MCQ bookmarks. Existing CQ ক/খ bookmarks remain in their original metadata store. */
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(connection: SQLiteConnection) {
+                connection.execSQL(
+                    """CREATE TABLE IF NOT EXISTS saved_questions (
+                        bookmark_id TEXT NOT NULL,
+                        source_scope TEXT NOT NULL,
+                        source_question_id TEXT NOT NULL,
+                        source_container_id TEXT NOT NULL DEFAULT '',
+                        source_subject_id TEXT NOT NULL DEFAULT '',
+                        group_key TEXT NOT NULL DEFAULT '',
+                        part_label TEXT NOT NULL DEFAULT '',
+                        question_text TEXT NOT NULL,
+                        stimulus_text TEXT NOT NULL DEFAULT '',
+                        subject_name TEXT NOT NULL DEFAULT '',
+                        chapter_name TEXT NOT NULL DEFAULT '',
+                        type_name TEXT NOT NULL DEFAULT '',
+                        option_a TEXT NOT NULL DEFAULT '',
+                        option_b TEXT NOT NULL DEFAULT '',
+                        option_c TEXT NOT NULL DEFAULT '',
+                        option_d TEXT NOT NULL DEFAULT '',
+                        correct_option INTEGER NOT NULL DEFAULT -1,
+                        explanation TEXT NOT NULL DEFAULT '',
+                        saved_at INTEGER NOT NULL,
+                        PRIMARY KEY(bookmark_id)
+                    )""".trimIndent()
+                )
+                connection.execSQL("CREATE INDEX IF NOT EXISTS index_saved_questions_source_scope_type_name ON saved_questions(source_scope, type_name)")
+                connection.execSQL("CREATE INDEX IF NOT EXISTS index_saved_questions_scope_subject_chapter ON saved_questions(source_scope, subject_name, chapter_name)")
+                connection.execSQL("CREATE INDEX IF NOT EXISTS index_saved_questions_saved_at ON saved_questions(saved_at)")
+            }
+        }
+
         /**
-         * Room owns the 49 ordinary application tables. FTS virtual tables and
+         * Room owns the 50 ordinary application tables. FTS virtual tables and
          * canonical triggers are installed separately because FTS shadow tables
          * are SQLite-managed objects and must not be Room @Entity declarations.
          */
@@ -259,7 +304,7 @@ abstract class QuestionBankDatabase : RoomDatabase() {
             Room.databaseBuilder(context, QuestionBankDatabase::class.java, "QuestionBank.db")
                 .setDriver(BundledSQLiteDriver())
                 .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                 .addCallback(CANONICAL_OBJECTS_CALLBACK)
                 .build()
     }

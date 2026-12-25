@@ -71,6 +71,8 @@ import com.questionbank.app.data.repository.CardClipboard
 import com.questionbank.app.domain.question.BoardItem
 import com.questionbank.app.domain.question.CardSortRules
 import com.questionbank.app.domain.question.SavedGroup
+import com.questionbank.app.domain.question.SavedSubQuestion
+import com.questionbank.app.domain.question.SavedCqPart
 import com.questionbank.app.domain.question.QuestionGroupKey
 import com.questionbank.app.domain.concept.ConceptBadge
 import com.questionbank.app.domain.cq.CqCategory
@@ -131,6 +133,13 @@ fun QuestionListScreen(
     onFocusHandled: () -> Unit = {},
     /** Opens the concept of this topic / chapter itself. Null = no button in the count row. */
     onContainerConcept: (() -> Unit)? = null,
+    /** Saved CQ sub-question ids shared by Type CQ and Chapter CQ. */
+    savedPartQuestionIds: Set<String> = emptySet(),
+    /** Persist one independent ক/খ bookmark. */
+    onToggleSavedPart: ((SavedCqPart) -> Unit)? = null,
+    savedScopeName: String = SavedCqPart.TYPE_CQ,
+    savedSubjectId: String = "",
+    savedContainerId: String = "",
 ) {
     val actions = scopeSpec.enabledMenuActions
     val profile = viewModel.profile
@@ -568,6 +577,36 @@ internal fun CqCardList(
                 onDetail = onDetail?.let { action -> { action(group) } },
                 conceptBadge = conceptBadges[key],
                 onConcept = onConcept?.let { action -> { action(group) } },
+                savedPartQuestionIds = savedPartQuestionIds,
+                onToggleSavedPart = onToggleSavedPart?.let { toggle ->
+                    { subQuestion: SavedSubQuestion ->
+                        val label = subQuestion.label?.letter.orEmpty()
+                        val questionType = neutralQuestionTypes.firstOrNull { it.id == subQuestion.questionTypeId }?.label
+                            ?: subQuestion.label?.typeLabel.orEmpty()
+                        val pathCrumbs = crumbs.orEmpty()
+                        val containerCrumb = pathCrumbs.lastOrNull()?.label.orEmpty()
+                        val subjectCrumb = pathCrumbs.firstOrNull()?.label.orEmpty()
+                        // Both Type CQ (subject > chapter > topic) and Chapter CQ (subject > chapter)
+                        // expose their chapter at breadcrumb index 1. Keep legacy-safe fallback in Saved.
+                        val chapterCrumb = pathCrumbs.getOrNull(1)?.label.orEmpty()
+                        val ref = SavedCqPart(
+                            scope = savedScopeName,
+                            subjectId = savedSubjectId,
+                            containerId = savedContainerId,
+                            groupKey = QuestionGroupKey.of(group) ?: "q-${subQuestion.id}",
+                            questionId = subQuestion.id,
+                            label = label,
+                            questionText = subQuestion.text,
+                            stimulusText = group.stimulusText,
+                            subjectName = subjectCrumb,
+                            containerName = containerCrumb,
+                            typeName = questionType,
+                            savedAt = System.currentTimeMillis(),
+                            chapterName = chapterCrumb,
+                        )
+                        toggle(ref)
+                    }
+                },
             )
         }
         if (shown < groups.size) item(key = "load-more", contentType = "load-more") {

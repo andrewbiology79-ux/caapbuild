@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static gate: type/chapter concept tables and their v5 migration remain intact after DB v6. Reads source only."""
+"""Static gate: type/chapter concept tables and their v5 migration remain intact after DB v8. Reads source only."""
 import re, sys
 from pathlib import Path
 
@@ -19,7 +19,7 @@ media = read(LOCAL + "dao/MediaDataDao.kt")
 canonical = read("database/QuestionBank_SQLite_Schema_v1_4.sql")
 migration = read("database/migrations/4_to_5_container_concepts.sql")
 
-require(re.search(r"version\s*=\s*6\b", db), "database version is not 6")
+require(re.search(r"version\s*=\s*8\b", db), "database version is not 8")
 require(re.search(r"\.addMigrations\([^)]*MIGRATION_4_5", db), "MIGRATION_4_5 is not registered")
 require("ConceptSchema.containerStatements" in db, "MIGRATION_4_5 does not run containerStatements")
 for base, entity in (("type_cq_topic", "TypeCqTopicConcept"), ("chapter_cq_chapter", "ChapterCqChapterConcept")):
@@ -33,11 +33,13 @@ for base, entity in (("type_cq_topic", "TypeCqTopicConcept"), ("chapter_cq_chapt
     require(f"FROM {base}_concept_parts WHERE image_id" in media, f"{base} parts not counted as image references")
 
 backup = read("app/src/main/java/com/questionbank/app/data/backup/BackupService.kt")
-require("sourceVersion == 6 -> Unit" in backup and "sourceVersion in 1..5" in backup, "restore does not treat v6 as current and migrate v1..v5")
+require("sourceVersion == 8 -> Unit" in backup and "sourceVersion in 1..7" in backup, "restore does not treat v8 as current and migrate v1..v7")
 require("QuestionBankDatabase.MIGRATION_4_5" in backup, "restore migration lacks MIGRATION_4_5")
 require("QuestionBankDatabase.MIGRATION_5_6" in backup, "restore migration lacks MIGRATION_5_6")
+require("QuestionBankDatabase.MIGRATION_6_7" in backup, "restore migration lacks MIGRATION_6_7")
+require("QuestionBankDatabase.MIGRATION_7_8" in backup, "restore migration lacks MIGRATION_7_8")
 
 if failed:
     print("\n".join("FAIL: " + m for m in failed))
     sys.exit(1)
-print("PASS: container concept tables/migration 4->5 remain wired through database v6 backup migration chain")
+print("PASS: container concept tables/migration 4->5 remain wired through database v8 backup migration chain")

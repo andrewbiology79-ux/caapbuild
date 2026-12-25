@@ -6,6 +6,9 @@ import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,6 +17,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -45,6 +49,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -70,6 +75,9 @@ import com.questionbank.app.ui.mcq.McqPracticeSetupScreen
 import com.questionbank.app.ui.mcq.McqPracticeScreen
 import com.questionbank.app.ui.mcq.McqResultScreen
 import com.questionbank.app.ui.mcq.McqHistoryScreen
+import com.questionbank.app.ui.saved.SavedQuestionsScreen
+import com.questionbank.app.domain.saved.SavedQuestion
+import com.questionbank.app.domain.saved.SavedQuestionScope
 import com.questionbank.app.ui.components.PlaceholderScreen
 import com.questionbank.app.ui.hierarchy.HierarchyLabels
 import com.questionbank.app.ui.hierarchy.HierarchyListScreen
@@ -89,6 +97,7 @@ import com.questionbank.app.ui.paper.PaperPdfSaver
 import com.questionbank.app.ui.paper.PaperPreviewScreen
 import com.questionbank.app.ui.paper.PaperPreviewViewModel
 import com.questionbank.app.ui.media.ImageLibraryScreen
+import com.questionbank.app.domain.question.SavedCqPart
 import com.questionbank.app.domain.paper.SelectedQuestionRef
 import com.questionbank.app.domain.paper.SelectedQuestions
 import com.questionbank.app.domain.question.QuestionGroupKey
@@ -126,6 +135,7 @@ import com.questionbank.app.ui.question.QuestionEditorViewModel
 import com.questionbank.app.ui.question.QuestionListScreen
 import com.questionbank.app.ui.question.QuestionListViewModel
 import com.questionbank.app.ui.question.QuestionDetailScreen
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -140,6 +150,7 @@ object Routes {
     const val TAB_CHAPTER_CQ = "tab/chapter_cq"
     const val TAB_FILTER = "tab/filter"
     const val TAB_PROFILE = "tab/profile"
+    const val TAB_SAVED = "tab/saved"
 
     const val CREATE_HOME = "create/home"
     /** A paper opened from the Create list: the A4 preview (step G). */
@@ -162,6 +173,7 @@ object Routes {
     const val CHAPTER_CQ_IMPORT_EDIT = "chapter_cq/subjects/{subjectId}/chapters/{chapterId}/questions/import/edit/{index}"
     const val FILTER_HOME = "filter/home"
     const val MCQ_HOME = "mcq/home"
+    const val SAVED_HOME = "saved/home"
     const val MCQ_EDITOR = "mcq/editor/{questionId}"
     const val MCQ_PRACTICE_SETUP = "mcq/practice_setup"
     const val MCQ_PRACTICE = "mcq/practice"
@@ -248,13 +260,14 @@ private val TOPIC_LABELS = HierarchyLabels(
 /** One bottom-bar tab. The glyph is plain text for now (no icon library is added in this package). */
 private class Tab(val route: String, val label: String, val glyph: String)
 
-/** Five primary destinations: the frequently used Filter workspace remains available from Profile. */
+/** Original five tabs stay in their previous order; additional destinations are appended and horizontally scroll. */
 private val TABS = listOf(
     Tab(Routes.TAB_CREATE, "Create", "✚"),
     Tab(Routes.TAB_MCQ, "MCQ", "✓"),
     Tab(Routes.TAB_TYPE_CQ, "Type CQ", "▤"),
     Tab(Routes.TAB_CHAPTER_CQ, "Chapter CQ", "▦"),
     Tab(Routes.TAB_PROFILE, "Profile", "☺"),
+    Tab(Routes.TAB_SAVED, "Saved", "☆"),
 )
 
 @Composable
@@ -575,6 +588,8 @@ fun AppNavHost() {
                                 questionTypesFlow = container.typeCqData.observeQuestionTypes(),
                                 concepts = container.typeCqConcepts,
                                 addCategoryAction = { name, color -> container.typeCqData.addCategory(name, color) },
+                                // Type lists paste too, so they need the bookmarks as well.
+                                savedCqParts = container.savedCqParts,
                             )
                         }
                     )
@@ -582,6 +597,8 @@ fun AppNavHost() {
                     val edited by entry.savedStateHandle.getStateFlow(Routes.EDITED_KEY, false).collectAsState()
                     val pickedQuestions by container.selectedQuestions.items.collectAsState()
                     val pickedKeys = remember(pickedQuestions) { SelectedQuestions.keysOf(pickedQuestions, SelectedQuestions.SCOPE_TYPE_CQ) }
+                    val savedParts by container.savedCqParts.items.collectAsState()
+                    val savedPartIds = remember(savedParts) { savedParts.filter { it.scope == SavedCqPart.TYPE_CQ }.map { it.questionId }.toSet() }
                     QuestionListScreen(
                         viewModel = vm,
                         savedCount = savedCount,
@@ -609,8 +626,15 @@ fun AppNavHost() {
                         onSelectionChange = { keys, on ->
                             container.selectedQuestions.setAll(keys.map { SelectedQuestionRef(SelectedQuestions.SCOPE_TYPE_CQ, it) }, on)
                         },
-                        onGroupsChanged = { container.selectedQuestions.requestPrune() },
+                        onGroupsChanged = {
+                            container.selectedQuestions.requestPrune()
+                            container.savedCqParts.requestPrune()
+                        },
                         clipboard = container.cardClipboard,
+                        savedPartQuestionIds = savedPartIds,
+                        onToggleSavedPart = container.savedCqParts::toggle,
+                        savedScopeName = SavedCqPart.TYPE_CQ,
+                        savedContainerId = topicId,
                         onConcept = { group ->
                             QuestionGroupKey.of(group)?.let { navController.navigate(Routes.questionConcept(topicId, it)) }
                         },
@@ -1033,6 +1057,7 @@ com.questionbank.app.ui.question.ImportCategoryScope(container.typeCqData.observ
                                 clipboard = container.cardClipboard,
                                 concepts = container.chapterCqConcepts,
                                 addCategoryAction = { name, color -> container.categories.addChapterCategory(name, color) },
+                                savedCqParts = container.savedCqParts,
                             )
                         },
                     )
@@ -1042,6 +1067,8 @@ com.questionbank.app.ui.question.ImportCategoryScope(container.typeCqData.observ
                     val pickedChapterKeys = remember(pickedQuestions) {
                         SelectedQuestions.keysOf(pickedQuestions, SelectedQuestions.SCOPE_CHAPTER_CQ)
                     }
+                    val savedParts by container.savedCqParts.items.collectAsState()
+                    val savedPartIds = remember(savedParts) { savedParts.filter { it.scope == SavedCqPart.CHAPTER_CQ }.map { it.questionId }.toSet() }
                     QuestionListScreen(
                         viewModel = vm,
                         savedCount = savedCount,
@@ -1066,8 +1093,16 @@ com.questionbank.app.ui.question.ImportCategoryScope(container.typeCqData.observ
                         onSelectionChange = { keys, on ->
                             container.selectedQuestions.setAll(keys.map { SelectedQuestionRef(SelectedQuestions.SCOPE_CHAPTER_CQ, it) }, on)
                         },
-                        onGroupsChanged = { container.selectedQuestions.requestPrune() },
+                        onGroupsChanged = {
+                            container.selectedQuestions.requestPrune()
+                            container.savedCqParts.requestPrune()
+                        },
                         clipboard = container.cardClipboard,
+                        savedPartQuestionIds = savedPartIds,
+                        onToggleSavedPart = container.savedCqParts::toggle,
+                        savedScopeName = SavedCqPart.CHAPTER_CQ,
+                        savedSubjectId = subjectId,
+                        savedContainerId = chapterId,
                         scopeSpec = CqScopeSpec.CHAPTER,
                         onConcept = { group ->
                             QuestionGroupKey.of(group)?.let { navController.navigate(Routes.chapterCqConcept(subjectId, chapterId, it)) }
@@ -1455,16 +1490,100 @@ com.questionbank.app.ui.question.ImportCategoryScope(container.chapterCqQuestion
                 }
             }
 
+            navigation(startDestination = Routes.SAVED_HOME, route = Routes.TAB_SAVED) {
+                composable(Routes.SAVED_HOME) {
+                    val savedCqParts by container.savedCqParts.items.collectAsState()
+                    val savedMcqRows by container.savedQuestionRepository.observeAll().collectAsState(initial = emptyList())
+                    SavedQuestionsScreen(
+                        cqParts = savedCqParts,
+                        mcqQuestions = savedMcqRows,
+                        onRemoveCq = container.savedCqParts::remove,
+                        onRemoveMcq = { bookmarkId ->
+                            navScope.launch {
+                                try {
+                                    container.savedQuestionRepository.remove(bookmarkId)
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (_: Exception) {
+                                    android.widget.Toast.makeText(context, "Saved MCQ সরানো যায়নি। আবার চেষ্টা করুন।", android.widget.Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        },
+                        onClearCq = container.savedCqParts::clear,
+                        onClearMcq = {
+                            navScope.launch {
+                                try {
+                                    container.savedQuestionRepository.clearAll()
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (_: Exception) {
+                                    android.widget.Toast.makeText(context, "Saved MCQ সরানো যায়নি। আবার চেষ্টা করুন।", android.widget.Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        },
+                        onOpenCq = { saved ->
+                            val targetTab = if (saved.scope == SavedCqPart.TYPE_CQ) Routes.TAB_TYPE_CQ else Routes.TAB_CHAPTER_CQ
+                            navController.navigate(targetTab) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                            val detailRoute = if (saved.scope == SavedCqPart.TYPE_CQ) {
+                                Routes.questionDetail(saved.containerId, saved.groupKey)
+                            } else {
+                                Routes.chapterCqDetail(saved.subjectId, saved.containerId, saved.groupKey)
+                            }
+                            navController.navigate(detailRoute)
+                        },
+                    )
+                }
+            }
+
             navigation(startDestination = Routes.MCQ_HOME, route = Routes.TAB_MCQ) {
                 composable(Routes.MCQ_HOME) { entry ->
                     val owner = remember(navController) { navController.getBackStackEntry(Routes.TAB_MCQ) }
                     val vm: McqViewModel = viewModel(viewModelStoreOwner = owner, factory = McqViewModel.factory(container.mcqRepository))
+                    val savedRows by container.savedQuestionRepository.observeAll().collectAsState(initial = emptyList())
+                    val savedMcqIds = remember(savedRows) { savedRows.filter { it.sourceScope == SavedQuestionScope.MCQ }.mapTo(mutableSetOf()) { it.bookmarkId } }
                     McqHomeScreen(
                         viewModel = vm,
                         onAddQuestion = { navController.navigate(Routes.mcqEditor("new")) },
                         onEditQuestion = { id -> navController.navigate(Routes.mcqEditor(id)) },
                         onPractice = { navController.navigate(Routes.MCQ_PRACTICE_SETUP) },
                         onHistory = { navController.navigate(Routes.MCQ_HISTORY) },
+                        savedQuestionIds = savedMcqIds,
+                        onToggleSaved = { question ->
+                            val bookmark = SavedQuestion(
+                                bookmarkId = "mcq:${question.id}:MCQ",
+                                sourceScope = SavedQuestionScope.MCQ,
+                                sourceQuestionId = question.id,
+                                sourceContainerId = question.chapter,
+                                sourceSubjectId = question.subject,
+                                groupKey = question.id,
+                                partLabel = "",
+                                questionText = question.text,
+                                stimulusText = "",
+                                subjectName = question.subject,
+                                chapterName = question.chapter,
+                                typeName = question.questionType,
+                                optionA = question.options.getOrElse(0) { "" },
+                                optionB = question.options.getOrElse(1) { "" },
+                                optionC = question.options.getOrElse(2) { "" },
+                                optionD = question.options.getOrElse(3) { "" },
+                                correctOption = question.correctOption,
+                                explanation = question.explanation,
+                                savedAt = System.currentTimeMillis(),
+                            )
+                            navScope.launch {
+                                try {
+                                    container.savedQuestionRepository.toggle(bookmark)
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (_: Exception) {
+                                    vm.reportError("প্রশ্নটি Saved-এ রাখা যায়নি। আবার চেষ্টা করুন।")
+                                }
+                            }
+                        },
                     )
                 }
                 composable(
@@ -1579,6 +1698,7 @@ com.questionbank.app.ui.question.ImportCategoryScope(container.chapterCqQuestion
                             }
                         },
                         selectionStore = container.selectedQuestions,
+                        savedCqParts = container.savedCqParts,
                         boardsFlow = remember { container.typeCqQuestionStore.observeBoards() },
                         typeCategoriesFlow = remember { container.typeCqQuestionStore.observeCategories() },
                         chapterCategoriesFlow = remember { container.chapterCqQuestionStore.observeCategories() },
@@ -1715,10 +1835,32 @@ com.questionbank.app.ui.question.ImportCategoryScope(container.chapterCqQuestion
 
 @Composable
 private fun AppBottomBar(navController: NavHostController, currentDestination: NavDestination?) {
+    val scrollState = rememberScrollState()
+    val density = LocalDensity.current
+    val selectedTabIndex = TABS.indexOfFirst { tab ->
+        currentDestination?.hierarchy?.any { it.route == tab.route } == true ||
+            (tab.route == Routes.TAB_PROFILE && currentDestination?.hierarchy?.any { it.route == Routes.TAB_FILTER } == true)
+    }
+    LaunchedEffect(selectedTabIndex, scrollState.maxValue) {
+        if (selectedTabIndex >= 0 && scrollState.viewportSize > 0) {
+            val tabWidthPx = with(density) { 72.dp.roundToPx() }
+            val itemStart = selectedTabIndex * tabWidthPx
+            val itemEnd = itemStart + tabWidthPx
+            val visibleStart = scrollState.value
+            val visibleEnd = visibleStart + scrollState.viewportSize
+            val target = when {
+                itemStart < visibleStart -> itemStart
+                itemEnd > visibleEnd -> itemEnd - scrollState.viewportSize
+                else -> visibleStart
+            }.coerceIn(0, scrollState.maxValue)
+            if (target != scrollState.value) scrollState.animateScrollTo(target)
+        }
+    }
     Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.navigationBars)
+                .horizontalScroll(scrollState)
                 .height(56.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1726,7 +1868,7 @@ private fun AppBottomBar(navController: NavHostController, currentDestination: N
                 val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true ||
                     (tab.route == Routes.TAB_PROFILE && currentDestination?.hierarchy?.any { it.route == Routes.TAB_FILTER } == true)
                 Column(
-                    modifier = Modifier.weight(1f).fillMaxHeight()
+                    modifier = Modifier.width(72.dp).fillMaxHeight()
                         .clip(RoundedCornerShape(10.dp))
                         .clickable {
                             navController.navigate(tab.route) {

@@ -73,7 +73,7 @@ class RoomMigration3To4Test {
         Room.databaseBuilder(context, QuestionBankDatabase::class.java, dbName)
             .setDriver(BundledSQLiteDriver())
             .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
-            .addMigrations(QuestionBankDatabase.MIGRATION_3_4, QuestionBankDatabase.MIGRATION_4_5, QuestionBankDatabase.MIGRATION_5_6)
+            .addMigrations(QuestionBankDatabase.MIGRATION_3_4, QuestionBankDatabase.MIGRATION_4_5, QuestionBankDatabase.MIGRATION_5_6, QuestionBankDatabase.MIGRATION_6_7, QuestionBankDatabase.MIGRATION_7_8)
             .addCallback(QuestionBankDatabase.CANONICAL_OBJECTS_CALLBACK)
             .build()
             .also { room = it }
@@ -105,7 +105,7 @@ class RoomMigration3To4Test {
         // Opening runs the real 3 -> 4 -> 5 -> 6 migration chain; Room validates the final schema and throws on any difference.
         val db = openWithMigration()
         db.useReaderConnection { c ->
-            assertEquals(6L, c.scalarLong("PRAGMA user_version"))
+            assertEquals(8L, c.scalarLong("PRAGMA user_version"))
             // old rows untouched
             assertEquals(1L, c.scalarLong("SELECT COUNT(*) FROM type_cq_stimuli WHERE stimulus_id='st1' AND stimulus_text='উদ্দীপক'"))
             assertEquals(1L, c.scalarLong("SELECT COUNT(*) FROM type_cq_question_categories WHERE category_id='cat1'"))

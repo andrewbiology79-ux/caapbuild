@@ -53,8 +53,30 @@ data class PaperCardRowDb(
 
 
 /** Shared catalog, metadata, journal and paper persistence. No question-scope tables are exposed here. */
+/** Where a CQ card now lives; used to move a saved ক/খ bookmark along with a cut-and-pasted card. */
+data class SavedCqLocationRow(
+    val subjectId: String,
+    val subjectName: String,
+    val chapterName: String,
+    val containerName: String,
+)
+
 @Dao
 abstract class SharedDataDao {
+    @Query(
+        "SELECT s.subject_id AS subjectId, s.name AS subjectName, c.name AS chapterName, t.name AS containerName " +
+            "FROM type_cq_topics t JOIN type_cq_chapters c ON c.chapter_id = t.chapter_id " +
+            "JOIN type_cq_subjects s ON s.subject_id = c.subject_id WHERE t.topic_id = :topicId"
+    )
+    abstract suspend fun typeCqSavedLocation(topicId: String): SavedCqLocationRow?
+
+    @Query(
+        "SELECT s.subject_id AS subjectId, s.name AS subjectName, c.name AS chapterName, c.name AS containerName " +
+            "FROM chapter_cq_chapters c JOIN chapter_cq_subjects s ON s.subject_id = c.subject_id " +
+            "WHERE c.chapter_id = :chapterId"
+    )
+    abstract suspend fun chapterCqSavedLocation(chapterId: String): SavedCqLocationRow?
+
     @Query("SELECT * FROM board_catalog ORDER BY is_archived, sort_order, display_name, board_id")
     abstract fun observeBoards(): Flow<List<BoardCatalogEntity>>
 

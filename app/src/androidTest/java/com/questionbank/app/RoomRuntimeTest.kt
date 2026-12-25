@@ -85,8 +85,8 @@ class RoomRuntimeTest {
                     "AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '%_fts_%' AND name <> 'room_master_table'"
             )
         }
-        // Schema v6 adds two standalone MCQ tables to the 47 ordinary tables from schema v5.
-        assertEquals(49L, ordinary)
+        // Schema v8 contains two MCQ tables plus Saved Questions on top of the 47 ordinary schema-v5 tables; the Type column was added in v7.
+        assertEquals(50L, ordinary)
     }
 
     @Test

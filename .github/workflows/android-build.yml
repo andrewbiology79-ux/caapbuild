@@ -89,11 +89,11 @@ jobs:
           printf '%s\n' "$build_exit_code" > build-report/gradle-exit-code.txt
           exit "$build_exit_code"
 
-      # Room KSP must export the current v6 schema; the source ZIP intentionally does not hand-author generated JSON.
-      - name: Verify Room v6 schema export
+      # Room KSP must export the current v8 schema; the source ZIP intentionally does not hand-author generated JSON.
+      - name: Verify Room v8 schema export
         if: steps.build.outcome == 'success'
         shell: bash
-        run: test -s app/schemas/com.questionbank.app.data.local.QuestionBankDatabase/6.json
+        run: test -s app/schemas/com.questionbank.app.data.local.QuestionBankDatabase/8.json
 
       # v0.2.138: how many JVM tests ran (non-blocking), so a green run can be written into the plan with real numbers.
       - name: Summarize JVM test results (non-blocking)

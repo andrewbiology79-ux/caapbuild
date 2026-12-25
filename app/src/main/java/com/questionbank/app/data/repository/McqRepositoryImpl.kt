@@ -70,6 +70,7 @@ private fun McqQuestionEntity.toDomain() = McqQuestion(
     explanation = explanation,
     createdAt = createdAt,
     updatedAt = updatedAt,
+    questionType = questionType,
 )
 
 private fun McqQuestion.toEntity() = McqQuestionEntity(
@@ -85,6 +86,7 @@ private fun McqQuestion.toEntity() = McqQuestionEntity(
     explanation = explanation.trim(),
     createdAt = createdAt,
     updatedAt = updatedAt,
+    questionType = questionType.trim(),
 )
 
 private fun McqAttemptEntity.toDomain() = McqAttempt(

@@ -1,0 +1,58 @@
+Question Browse + Saved Library — Gate Results v3
+Release: 0.2.234-browse-saved-hardening / versionCode 239
+Source ZIP: McqQb_v0_2_234_Browse_Saved_Hardening.zip
+Date: 2026-12-25
+
+===== scripts/check_chapter_cq_data_integrity.py =====
+PASS: duplicate/detach paths clone stimulus image, board and category relations
+PASS: archived category links are preserved only through trusted copy/pre-existing links; public editor spoof is rejected
+PASS: 6 new Chapter CQ regression test sources are present
+PASS: transactional and Chapter-scoped checks remain present; MCQ Type v7 and Saved MCQ v8 remain separate additive migrations
+PASS: all 98 Chapter-related inventory paths exist (24372 lines across those paths)
+PASS: Kotlin brace scan across 550 source/test files
+PASS: versionCode 239 / versionName 0.2.234-browse-saved-hardening match AppSourceInfo (McqQb_v0_2_234_Browse_Saved_Hardening.zip, Question_Browse_Saved_Plan_v2.md); plan file exists
+RESULT: Chapter CQ data-integrity static gate passed (550 Kotlin files; no compile/test claim)
+
+===== scripts/check_chapter_cq_draft_owner_guard.py =====
+PASS: AppContainer guard import resolves to a source file
+PASS: AppContainer ownerExists has valid scope-helper wiring
+PASS: scope helper preserves Type CQ behavior and validates Chapter CQ owners
+PASS: every DAO method used by the Chapter owner guard is declared
+PASS: source-wide Kotlin scan found no misplaced `else ->` (550 files)
+PASS: new class imports in changed wiring/test files resolve to source
+PASS: all three scope-routing regression tests are present
+PASS: versionCode/versionName and AppSourceInfo delivery identity match
+RESULT: Chapter CQ pre-CI static source gate passed (not a Kotlin build/test)
+
+===== scripts/check_chapter_cq_part3a.py =====
+PASS: Part 3A static gate
+
+===== scripts/check_concept_editor_wiring.py =====
+PASS: concept editor routes (both scopes), bottom bar, window refresh, editor screen safety, concept draft picture safety, editor picture wiring, all-concepts page queries, all-concepts page routes and menu, Profile concept filter rules, Profile concept window wiring, JSON paste wiring
+RESULT: concept editor wiring static gate passed (no compile/test claim)
+
+===== scripts/check_import_scope_folders.py =====
+OK: check_import_scope_folders
+
+===== scripts/check_container_concept.py =====
+PASS: container concept tables/migration 4->5 remain wired through database v8 backup migration chain
+
+===== scripts/check_filter_tab.py =====
+PASS: filter tab card query compiles on the canonical schema and is wired
+
+===== scripts/check_card_menu.py =====
+PASS: card paste before/after is wired and both menus have icons
+
+===== scripts/check_mcq_module.py =====
+PASS: Room v5→v8 SQLite migration, metadata preservation, Type/Chapter browsing, CQ/MCQ Saved, serialized toggles, prune-race guard, clear confirmation, auto-revealing horizontal tabs, backup gates and source imports
+
+PASS: all scripts compile
+
+===== Targeted Kotlin Saved source + regression harness =====
+PASS: 3 targeted Saved MCQ/CQ regression test methods executed
+PASS: corresponding Saved MCQ/CQ models, entities, DAO, repositories and test source files were compiled with minimal Room/JUnit stubs plus the local coroutines jar.
+LIMIT: this does not execute the official Gradle/JUnit runner.
+
+===== Android build boundary =====
+NOT RUN: Gradle/Compose/KSP, official JUnit, Android instrumentation, emulator or physical-device UI tests.
+Required next verification: GitHub Actions build/test and device smoke test.

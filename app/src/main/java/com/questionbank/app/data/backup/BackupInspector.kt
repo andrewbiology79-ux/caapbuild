@@ -6,7 +6,7 @@ import java.io.File
 
 /**
  * Looks inside a database FILE without Room: header, PRAGMA integrity_check, PRAGMA foreign_key_check, Room identity hash,
- * and the row counts (MCQ-aware from schema v6; absent MCQ tables in v1–v5 count as zero). A backup is trusted only after this passes. Always run on a COPY (opening a file can create -wal/-shm
+ * and the row counts (MCQ-aware from schema v6 and Saved-MCQ-aware from schema v8; absent saved table in legacy backups counts as zero). A backup is trusted only after this passes. Always run on a COPY (opening a file can create -wal/-shm
  * files next to it; they are removed again).
  */
 object BackupInspector {
@@ -48,6 +48,9 @@ object BackupInspector {
             // would pass integrity_check but fail Room's schema validation when the app opens it.
             if (databaseVersion >= 6 && (!connection.hasTable("mcq_questions") || !connection.hasTable("mcq_attempts"))) {
                 return InspectResult.bad("ডাটাবেসে MCQ প্রশ্ন বা Attempt History টেবিল নেই; এই ব্যাকআপ রিস্টোর করা যাবে না।")
+            }
+            if (databaseVersion >= 8 && !connection.hasTable("saved_questions")) {
+                return InspectResult.bad("ডাটাবেসে Saved Questions টেবিল নেই; এই ব্যাকআপ রিস্টোর করা যাবে না।")
             }
             val counts = DbCounts(
                 subjects = connection.firstLong("SELECT COUNT(*) FROM type_cq_subjects"),

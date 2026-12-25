@@ -11,6 +11,7 @@ import androidx.room.PrimaryKey
     indices = [
         Index(value = ["subject", "chapter"], name = "index_mcq_questions_subject_chapter"),
         Index(value = ["updated_at"], name = "index_mcq_questions_updated_at"),
+        Index(value = ["subject", "question_type"], name = "index_mcq_questions_subject_type"),
     ],
 )
 data class McqQuestionEntity(
@@ -41,4 +42,6 @@ data class McqQuestionEntity(
     val createdAt: Long,
     @ColumnInfo(name = "updated_at")
     val updatedAt: Long,
+    @ColumnInfo(name = "question_type", defaultValue = "''")
+    val questionType: String = "",
 )

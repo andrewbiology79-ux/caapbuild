@@ -1,3 +1,37 @@
+## v0.2.235 (versionCode 240) — Saved bookmark fix
+
+- কার্ড Cut করে অন্য টপিক/অধ্যায়ে Paste করলে Saved ক/খ এখন নতুন কপির সঙ্গে যায়।
+- Saved MCQ একটি করে সরাতে ব্যর্থ হলে ক্র্যাশের বদলে Toast দেখায়।
+- বিষয়/অধ্যায় মুছলে Saved CQ সঙ্গে সঙ্গে prune হয়।
+- Room schema v8 অপরিবর্তিত। একটি relocation unit test যোগ। Android build/JUnit/device test চালানো হয়নি।
+
+## v0.2.234 (versionCode 239) — Saved concurrency and navigation hardening
+
+- Saved MCQ repository-তে Mutex যোগ: save/remove/toggle/clear-all এখন serialized; rapid concurrent Bookmark tap-এ exists→insert/delete race রোধ। `SavedQuestionDao.deleteAll()` দিয়ে একটি SQL statement-এ MCQ Saved clear হয়।
+- CQ Saved prune race ঠিক: DAO existence lookup চলাকালে নতুন Saved item যোগ হলে পুরোনো snapshot-এর ফল দিয়ে সেটি আর মুছে যাবে না। নতুন regression unit test যোগ।
+- Saved Library-র `সব সরান` এখন confirmation dialog দেখায়; নিশ্চিত না করলে CQ ক/খ বা MCQ bookmark মুছবে না।
+- MCQ Saved write failure আর নীরবে বাদ যায় না; cancellation rethrow হয় এবং সাধারণ database error MCQ screen-এ দেখানো হয়।
+- Bottom Navigation-এ programmatic navigation-এর পর selected tab viewport-এর বাইরে থাকলে horizontal bar সেটিকে স্বয়ংক্রিয়ভাবে দৃশ্যমান করে।
+- Gate-এ concurrency, clear-all, confirmation, CQ prune race, error feedback ও selected-tab auto-scroll assertions যোগ; concurrent toggle ও prune-policy unit test যোগ।
+- Residual limitation: CQ metadata ও MCQ Saved table আলাদা persistence path-এ clear হয়; confirmation আছে, কিন্তু একক cross-store transaction নয়—একটি write ব্যর্থ হলে আংশিক clear হতে পারে. MCQ clear failure Toast দেখায়.
+- Version `0.2.234-browse-saved-hardening` / versionCode 239; `AppSourceInfo`, README, Plan v2 এবং detailed report sync করা হয়েছে। Room schema v8 অপরিবর্তিত। Final gate output: `Question_Browse_Saved_Gate_Results_v3.txt`.
+- এই পরিবেশে Android Gradle/Compose/KSP/JUnit/androidTest/device run হয়নি। Final gate result ও audit report ZIP-এ আছে; GitHub CI verification আবশ্যক।
+
+পরিকল্পনা: `Question_Browse_Saved_Plan_v2.md`। বিস্তারিত: `Question_Browse_Saved_Changes_v2.md`। Audit: `Question_Browse_Saved_Audit_v2.md`।
+
+## v0.2.233 (versionCode 238) — Question Browse + Saved Library (rechecked)
+
+- Bottom Navigation-এর supplied v0.2.232-এর পাঁচটি tab (Create, MCQ, Type CQ, Chapter CQ, Profile) একই নাম ও ক্রমে রাখা হয়েছে। এই release-এ `Saved` নতুন ষষ্ঠ tab হিসেবে ডানদিকে যোগ হয়েছে; fixed-width item-সহ Bottom Bar horizontal-scroll করে এবং tab state/back stack সংরক্ষণ করে।
+- MCQ-তে `টাইপ অনুযায়ী` ও `অধ্যায় অনুযায়ী` দুই browse mode যোগ হয়েছে। MCQ editor-এ optional Type/Topic field আছে; Type-wise group `question_type` দিয়ে এবং Chapter-wise group Subject + Chapter দিয়ে তৈরি হয়। supplied baseline Room v6-এ Type column ছিল না; নতুন `MIGRATION_6_7` এটি empty default ও index-সহ যোগ করে। পুরোনো MCQ auto-classify হয় না।
+- এই release-এ CQ ক/খ sub-question-এর পৃথক Save/Unsave ও `saved_cq_parts:v1` app-metadata persistence নতুনভাবে যোগ হয়েছে। সম্পূর্ণ MCQ snapshot আলাদা Room `saved_questions` table-এ থাকে। Create/Paper-এর `SelectedQuestionStore` আলাদা রাখা হয়েছে।
+- Saved library-তে Type-wise / Chapter-wise grouping, ক / খ / MCQ filter, search, item remove/clear, MCQ options/answer/explanation snapshot এবং CQ item থেকে মূল প্রশ্নে যাওয়ার action আছে। Decoder ১২-field legacy payload-ও গ্রহণ করে; supplied baseline-এ আগে CQ Saved store ছিল এমন দাবি করা হচ্ছে না। CQ Saved item source sub-question মুছে গেলে বর্তমানে prune হয়; MCQ snapshot-এর source foreign key নেই।
+- Room schema v8: নতুন `MIGRATION_6_7` MCQ `question_type` যোগ করে; additive `MIGRATION_7_8` `saved_questions` table ও index যোগ করে। Backup/restore v8 current ধরে এবং supported v1–v7 backup upgrade করে।
+- Gate script Room v5→v8 SQLite migration, Kotlin/SQL statement parity, Type persistence, Saved MCQ snapshot, unrelated app-metadata sentinel ও CQ data preservation, SQLite integrity/foreign-key check, Saved/navigation wiring এবং source import references যাচাই করে। Migration instrumentation test-এর নাম `McqMigration5To8Test` করা হয়েছে যাতে প্রকৃত chain প্রতিফলিত হয়।
+- Supplied reference screenshots থেকে subject/chapter card hierarchy ও segmented selector-এর visual direction নেওয়া হয়েছে; brand artwork কপি করা হয়নি। বর্তমানে MCQ Practice setup-এ question-count selection আছে; screenshot-এ দেখানো subject/time/difficulty-সহ পূর্ণ custom-test builder এই release-এর অংশ নয়।
+- **Recheck:** সব ৯টি project static gate ও Python syntax check পুনরায় চালানো হয়েছে। Pure Kotlin domain files targeted `kotlinc` check-এ পাস করেছে। Room schema `8.json` এখানে তৈরি হয়নি, কারণ KSP/Gradle চালানো হয়নি; `7.json` supplied v6 baseline থেকে আলাদা historic schema হিসেবে বাধ্যতামূলক নয়। Full Android Gradle build, KSP, JVM suite, Android instrumentation, emulator/device UI testing এখানে চালানো হয়নি। GitHub CI/device verification এখনও প্রয়োজন।
+
+পরিকল্পনা: `Question_Browse_Saved_Plan_v1.md`। বিস্তারিত: `Question_Browse_Saved_Changes_v1.md`। Recheck: `Question_Browse_Saved_Audit_v1.md`।
+
 ## v0.2.232 (versionCode 237) — instrumented test সংশোধন
 
 - `McqMigration5To6Test`-এর test method `Unit` ফেরত দিত না, তাই JUnit class চালু করতে পারেনি (৫৪২টির মধ্যে ১টি ব্যর্থ)। `runBlocking<Unit>` করা হয়েছে; gate-এ যাচাই যোগ।

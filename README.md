@@ -1,3 +1,30 @@
+# Latest source delivery - 0.2.235 (Saved bookmark fix; not built yet)
+
+ZIP: `McqQb_v0_2_235_Saved_Bookmark_Fix.zip`  
+Plan: `Question_Browse_Saved_Plan_v3.md`  
+Changes: see `CHANGELOG.md`
+
+---
+
+# Latest source delivery - 0.2.234 (Question Browse + Saved Library hardening)
+
+- Keeps the original five Bottom Navigation destinations (Create, MCQ, Type CQ, Chapter CQ, Profile) in order and appends Saved as the sixth/rightmost destination. The bar remains horizontally scrollable and now reveals the selected tab after programmatic navigation.
+- MCQ supports Type-wise and Chapter-wise browse modes. MCQ Type/Topic remains optional free text; older questions remain unclassified until a type is assigned.
+- CQ ক/খ parts and whole MCQ questions are stored in the unified Saved Library, independently from Create/Paper selection. Saved items can be grouped Type-wise or Chapter-wise and searched/filtered.
+- Room v8 uses the additive v6 -> v7 MCQ `question_type` and v7 -> v8 `saved_questions` migrations. This hardening release does not change the Room schema.
+- Saved MCQ save/remove/toggle/clear operations are serialized with a Mutex; CQ pruning preserves items added after its existence snapshot; clear-all requires confirmation; MCQ save failures are surfaced.
+- Clear-all uses separate CQ metadata and MCQ table persistence paths; it is confirmed but not one atomic cross-store transaction, so partial completion is possible if one path fails.
+- Added regression tests for Saved MCQ concurrent toggles and CQ prune snapshot handling. Gate scripts check the new code paths and Room v5 -> v8 SQLite migration parity.
+- Static gates, Python syntax, and SQLite migration checks are run in this workspace. Gradle/Compose/KSP/JUnit/androidTest and device UI tests are not run here; successful GitHub CI and device testing are still required.
+
+ZIP: `McqQb_v0_2_234_Browse_Saved_Hardening.zip`  
+Plan: `Question_Browse_Saved_Plan_v2.md`  
+Detailed changes: `Question_Browse_Saved_Changes_v2.md`  
+Audit: `Question_Browse_Saved_Audit_v2.md`  
+Gate results: `Question_Browse_Saved_Gate_Results_v3.txt`
+
+---
+
 ## Latest source delivery - 0.2.181 (test compile fix for 0.2.180; not run yet)
 
 Plan: `Concept_Feature_Plan_v36.txt`.

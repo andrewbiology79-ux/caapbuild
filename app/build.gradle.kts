@@ -13,8 +13,8 @@ android {
         applicationId = "com.mcqqb.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 237
-        versionName = "0.2.232-mcq-qb"
+        versionCode = 240
+        versionName = "0.2.235-saved-bookmark-fix"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

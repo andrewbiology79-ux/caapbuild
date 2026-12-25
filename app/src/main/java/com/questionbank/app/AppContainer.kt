@@ -19,6 +19,8 @@ import com.questionbank.app.data.repository.MediaRepositoryImpl
 import com.questionbank.app.data.repository.TypeCqRepositoryImpl
 import com.questionbank.app.data.repository.McqRepositoryImpl
 import com.questionbank.app.domain.mcq.McqRepository
+import com.questionbank.app.domain.saved.SavedQuestionRepository
+import com.questionbank.app.data.repository.SavedQuestionRepositoryImpl
 import com.questionbank.app.data.repository.EditorDraftRepositoryImpl
 import com.questionbank.app.data.repository.cq.TypeCqQuestionStoreAdapter
 import com.questionbank.app.data.repository.cq.ChapterCqQuestionStoreImpl
@@ -76,6 +78,16 @@ class AppContainer(private val appContext: Context) {
         McqRepositoryImpl(database.mcqDao()) { database.forceFullSync() }
     }
 
+    /** Independent bookmark library; separate from SelectedQuestionStore used by Create/Paper. */
+    val savedQuestionRepository: SavedQuestionRepository by lazy {
+        SavedQuestionRepositoryImpl(database.savedQuestionDao()) { database.forceFullSync() }
+    }
+
+    /** Existing persistent CQ-part bookmarks (ক/খ); kept compatible with previously saved metadata. */
+    val savedCqParts: com.questionbank.app.data.repository.SavedCqPartStore by lazy {
+        com.questionbank.app.data.repository.SavedCqPartStore(database.sharedDataDao(), appScope)
+    }
+
     val backup: BackupService by lazy {
         BackupService(
             context = appContext,
@@ -101,7 +113,13 @@ class AppContainer(private val appContext: Context) {
                 }
                 removed
             },
-            afterContentsDeleted = { selectedQuestions.pruneMissing() },
+            afterContentsDeleted = {
+                try {
+                    selectedQuestions.pruneMissing()
+                } finally {
+                    savedCqParts.pruneMissing()
+                }
+            },
         )
     }
 
@@ -162,6 +180,7 @@ class AppContainer(private val appContext: Context) {
                     // Clipboard cleanup is synchronous and must still run if selection pruning fails/cancels.
                     cardClipboard.removeContainers(com.questionbank.app.domain.cq.CqScopeSpec.CHAPTER_CQ, deletedChapterIds.toSet())
                 }
+                savedCqParts.pruneMissing()
             },
         )
     }

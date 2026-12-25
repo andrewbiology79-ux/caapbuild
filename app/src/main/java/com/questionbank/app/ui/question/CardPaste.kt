@@ -1,5 +1,9 @@
 package com.questionbank.app.ui.question
 
+import com.questionbank.app.data.repository.SavedCqMove
+import com.questionbank.app.data.repository.SavedCqPartStore
+import com.questionbank.app.domain.question.SavedCqPart
+import kotlin.coroutines.cancellation.CancellationException
 import com.questionbank.app.data.repository.CardClipboard
 import com.questionbank.app.domain.cq.CqScopeSpec
 import com.questionbank.app.domain.question.PasteAnchor
@@ -25,6 +29,7 @@ internal suspend fun pasteCardsInto(
     containerLocative: String,
     cutSourceKept: String,
     sortedNote: String,
+    bookmarks: SavedCqPartStore? = null,
 ): PasteReport {
     var message = ""
     if (!content.isExclusiveTo(scopeId)) {
@@ -54,6 +59,8 @@ internal suspend fun pasteCardsInto(
     var copied = 0
     val done = ArrayList<CardClipboard.Entry>()
     val newKeys = HashMap<CardClipboard.Entry, String>()
+    val bookmarkMoves = HashMap<CardClipboard.Entry, List<SavedCqMove>>()
+    val savedScope = if (scopeId == CqScopeSpec.TYPE_CQ) SavedCqPart.TYPE_CQ else SavedCqPart.CHAPTER_CQ
     for (entry in entries) {
         val result = repository.copyGroupToTopic(entry.containerId, entry.groupKey, containerId)
         if (result is SaveResult.Saved) {
@@ -61,6 +68,9 @@ internal suspend fun pasteCardsInto(
             done += entry
             val key = result.stimulusId?.let { "s-$it" } ?: result.questionIds.firstOrNull()?.let { "q-$it" }
             if (key != null) newKeys[entry] = key
+            if (content.cut && bookmarks != null && key != null) {
+                bookmarkMoves[entry] = bookmarkMovesFor(repository, bookmarks, savedScope, entry, containerId, key)
+            }
         }
     }
     val failed = if (anchor == null) entries.size - copied else content.entries.size - copied - movedHere.size
@@ -75,7 +85,12 @@ internal suspend fun pasteCardsInto(
     }
     var removed = true
     for ((sourceTopic, list) in done.groupBy { it.containerId }) {
-        if (!repository.deleteGroups(sourceTopic, list.map { it.groupKey })) removed = false
+        if (repository.deleteGroups(sourceTopic, list.map { it.groupKey })) {
+            // Only after the originals are gone; if they remain, their bookmarks stay on them.
+            bookmarks?.relocate(list.flatMap { bookmarkMoves[it].orEmpty() }, containerId)
+        } else {
+            removed = false
+        }
     }
     if (anchor != null) {
         val missing = if (failed > 0) " ${failed.toBengali()} টি কার্ড পেস্ট করা যায়নি।" else ""
@@ -94,4 +109,31 @@ internal suspend fun pasteCardsInto(
         else -> "${copied.toBengali()} টি কার্ড সরানো হয়েছে, ${failed.toBengali()} টি পাওয়া যায়নি।"
     }
     return PasteReport(message, removed && failed == 0)
+}
+
+/** Matches saved sub-questions of a cut card to the pasted copy by label (ক/খ), which is unique within a card. */
+private suspend fun bookmarkMovesFor(
+    repository: TypeCqQuestionRepository,
+    bookmarks: SavedCqPartStore,
+    savedScope: String,
+    source: CardClipboard.Entry,
+    containerId: String,
+    newKey: String,
+): List<SavedCqMove> = try {
+    val originals = repository.loadGroup(source.containerId, source.groupKey)?.subQuestions.orEmpty()
+    val saved = bookmarks.partsFor(savedScope, originals.map { it.id }.toSet())
+    if (saved.isEmpty()) {
+        emptyList()
+    } else {
+        val copies = repository.loadGroup(containerId, newKey)?.subQuestions.orEmpty()
+        saved.mapNotNull { part ->
+            val copy = copies.firstOrNull { it.label?.letter == part.label } ?: return@mapNotNull null
+            SavedCqMove(part, copy.id, newKey)
+        }
+    }
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (_: Exception) {
+    // A bookmark lookup must never stop the paste itself.
+    emptyList()
 }

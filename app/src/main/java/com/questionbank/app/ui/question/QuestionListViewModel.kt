@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import com.questionbank.app.data.repository.SavedCqPartStore
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
@@ -79,6 +80,8 @@ class QuestionListViewModel(
     /** Concepts of this scope (step C2): only the button colours of the cards are read here. Null = no concept button. */
     private val concepts: ConceptRepository? = null,
     private val addCategoryAction: suspend (String, String) -> Boolean = { _, _ -> false },
+    /** Saved ক/খ bookmarks: a cut-and-paste moves them with the card. */
+    private val savedCqParts: SavedCqPartStore? = null,
 ) : ViewModel() {
 
     val groups: StateFlow<List<SavedGroup>?> = repository.observeGroups(topicId)
@@ -305,6 +308,7 @@ class QuestionListViewModel(
                 repository = repository, content = content, scopeId = scopeSpec.scopeId, containerId = topicId, anchor = anchor,
                 liveKeys = groups.value.orEmpty().mapNotNull { QuestionGroupKey.of(it) }.toSet(),
                 containerLocative = profile.containerLocative, cutSourceKept = profile.cutSourceKept,
+                bookmarks = savedCqParts,
                 sortedNote = if (sort != CardSort.DEFAULT) " আসল অবস্থান দেখতে সাজানো বন্ধ করুন।" else "",
             )
             deleteMessage = report.message

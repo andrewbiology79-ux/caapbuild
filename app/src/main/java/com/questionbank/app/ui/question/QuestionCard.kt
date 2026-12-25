@@ -65,6 +65,8 @@ import com.questionbank.app.domain.cq.CqCategory
 import com.questionbank.app.domain.question.BoardItem
 import com.questionbank.app.domain.question.QuestionCardRules
 import com.questionbank.app.domain.question.SavedGroup
+import com.questionbank.app.domain.question.SavedSubQuestion
+import com.questionbank.app.domain.question.CqLabel
 import com.questionbank.app.media.ImagePipeline
 import com.questionbank.app.media.ImageScope
 import com.questionbank.app.ui.components.IconMenuItem
@@ -118,6 +120,10 @@ fun QuestionCard(
     onConcept: (() -> Unit)? = null,
     /** Saves a rating picked from the badge. Null = the badge is read only (import previews). */
     onSetRating: ((Int) -> Unit)? = null,
+    /** Independently bookmarked ক/খ sub-question ids. */
+    savedPartQuestionIds: Set<String> = emptySet(),
+    /** Toggles one ক/খ bookmark; absent in read-only/import previews. */
+    onToggleSavedPart: ((SavedSubQuestion) -> Unit)? = null,
 ) {
     val dark = LocalDarkTheme.current
     val shownCategories = categories.ifEmpty { LocalImportCategories.current }
@@ -425,6 +431,10 @@ fun QuestionCard(
                                 imagePipeline = imagePipeline,
                                 imageScope = imageScope,
                                 showQuestionBoards = group.stimulusId != null,
+                                isSaved = question.id in savedPartQuestionIds,
+                                onToggleSaved = if (question.label == CqLabel.KA || question.label == CqLabel.KHA) {
+                                    onToggleSavedPart?.let { action -> { action(question) } }
+                                } else null,
                             )
                         }
                     }
@@ -766,6 +776,8 @@ private fun QuestionCardSubQuestion(
     imagePipeline: ImagePipeline?,
     imageScope: ImageScope,
     showQuestionBoards: Boolean,
+    isSaved: Boolean,
+    onToggleSaved: (() -> Unit)?,
 ) {
     val dark = LocalDarkTheme.current
     var showSolution by remember(question.id) { mutableStateOf(false) }
@@ -790,6 +802,25 @@ private fun QuestionCardSubQuestion(
                 Modifier.weight(1f),
                 color = if (dark) QuestionCardPalette.DarkBoardText else QuestionCardPalette.LightBoardText,
             )
+            if (onToggleSaved != null) {
+                Box(
+                    modifier = Modifier.size(30.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onToggleSaved)
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = if (isSaved) "${question.label?.letter} দাগের প্রশ্ন সেভ করা আছে; সরাতে চাপুন"
+                                else "${question.label?.letter} দাগের প্রশ্ন সেভ করুন"
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        if (isSaved) "★" else "☆",
+                        color = if (isSaved) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 21.sp,
+                    )
+                }
+            }
         }
         // The board chips start beside the button; more lines go under it, across the full width, each right-aligned.
         PaperAndBoardRow(

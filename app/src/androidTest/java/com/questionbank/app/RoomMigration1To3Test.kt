@@ -23,7 +23,7 @@ import org.junit.runner.RunWith
  * Review fix (Finding 7): the REAL Room 1 -> 3 migration, without room-testing (its serialization library clashed with the
  * app's at runtime). The version-1 database is built from the exported Room schema 1.json (tables, indices, room_master_table
  * with the v1 identity hash, user_version 1), filled with Type CQ and Chapter CQ rows, then opened by Room with the full
- * MIGRATION_1_2 through MIGRATION_5_6 chain. Room validates the final tables / foreign keys / index names against generated 6.json.
+ * MIGRATION_1_2 through MIGRATION_5_6 chain. Room validates the final tables / foreign keys / index names against generated 8.json.
  */
 @RunWith(AndroidJUnit4::class)
 class RoomMigration1To3Test {
@@ -72,7 +72,7 @@ class RoomMigration1To3Test {
         Room.databaseBuilder(context, QuestionBankDatabase::class.java, dbName)
             .setDriver(BundledSQLiteDriver())
             .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
-            .addMigrations(QuestionBankDatabase.MIGRATION_1_2, QuestionBankDatabase.MIGRATION_2_3, QuestionBankDatabase.MIGRATION_3_4, QuestionBankDatabase.MIGRATION_4_5, QuestionBankDatabase.MIGRATION_5_6)
+            .addMigrations(QuestionBankDatabase.MIGRATION_1_2, QuestionBankDatabase.MIGRATION_2_3, QuestionBankDatabase.MIGRATION_3_4, QuestionBankDatabase.MIGRATION_4_5, QuestionBankDatabase.MIGRATION_5_6, QuestionBankDatabase.MIGRATION_6_7, QuestionBankDatabase.MIGRATION_7_8)
             .build()
             .also { room = it }
 
@@ -103,7 +103,7 @@ class RoomMigration1To3Test {
             assertEquals(1L, c.scalarLong("SELECT COUNT(*) FROM type_cq_question_category_links WHERE question_id = 'q1' AND category_id = 'cat1' AND assigned_at = 5"))
             assertEquals(0L, c.scalarLong("SELECT COUNT(*) FROM type_cq_stimulus_category_links"))
             assertEquals(1L, c.scalarLong("SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'index_type_cq_stimulus_category_links_category_id_stimulus_id'"))
-            assertEquals(6L, c.scalarLong("PRAGMA user_version"))
+            assertEquals(8L, c.scalarLong("PRAGMA user_version"))
             assertEquals(1L, c.scalarLong("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='chapter_cq_stimulus_category_links'"))
             assertEquals(1L, c.scalarLong("SELECT COUNT(*) FROM chapter_cq_stimuli WHERE stimulus_id='cstim1'"))
             assertEquals("ok", c.scalarText("PRAGMA integrity_check").lowercase())

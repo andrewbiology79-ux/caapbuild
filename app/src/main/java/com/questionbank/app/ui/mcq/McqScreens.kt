@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.questionbank.app.domain.mcq.McqAttempt
 import com.questionbank.app.domain.mcq.McqQuestion
+import com.questionbank.app.domain.saved.SavedQuestion
 import com.questionbank.app.ui.components.AppHeader
 import com.questionbank.app.ui.format.toBengali
 import com.questionbank.app.ui.question.RichLatexText
@@ -95,6 +96,8 @@ fun McqHomeScreen(
     onEditQuestion: (String) -> Unit,
     onPractice: () -> Unit,
     onHistory: () -> Unit,
+    savedQuestionIds: Set<String> = emptySet(),
+    onToggleSaved: (McqQuestion) -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var deleteTarget by remember { mutableStateOf<McqQuestion?>(null) }
@@ -104,7 +107,16 @@ fun McqHomeScreen(
             it.text.contains(query, ignoreCase = true) ||
                 it.subject.contains(query, ignoreCase = true) ||
                 it.chapter.contains(query, ignoreCase = true) ||
+                it.questionType.contains(query, ignoreCase = true) ||
                 it.options.any { option -> option.contains(query, ignoreCase = true) }
+        }
+    }
+    var browseMode by rememberSaveable { mutableStateOf("chapter") }
+    val grouped = remember(filtered, browseMode) {
+        if (browseMode == "type") {
+            filtered.groupBy { it.questionType.trim().ifBlank { "ধরন নির্ধারণ করা হয়নি" } }.toSortedMap()
+        } else {
+            filtered.groupBy { "${it.subject} • ${it.chapter.ifBlank { "অধ্যায় দেওয়া হয়নি" }}" }.toSortedMap()
         }
     }
 
@@ -156,8 +168,28 @@ fun McqHomeScreen(
             }
 
             item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    listOf("type" to "টাইপ অনুযায়ী", "chapter" to "অধ্যায় অনুযায়ী").forEach { (key, label) ->
+                        val selected = browseMode == key
+                        Surface(
+                            modifier = Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable { browseMode = key },
+                            color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                            shape = RoundedCornerShape(10.dp),
+                        ) {
+                            Text(label, modifier = Modifier.padding(vertical = 11.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
+                        }
+                    }
+                }
+            }
+
+            item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("আপনার প্রশ্ন", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(if (browseMode == "type") "টাইপ অনুযায়ী প্রশ্ন" else "অধ্যায় অনুযায়ী প্রশ্ন", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 Text("${state.questionCount.toBengali()}টি", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             }
@@ -191,12 +223,25 @@ fun McqHomeScreen(
                     )
                 }
             } else {
-                items(filtered, key = { it.id }) { question ->
-                    McqQuestionListCard(
-                        question = question,
-                        onEdit = { onEditQuestion(question.id) },
-                        onDelete = { deleteTarget = question },
-                    )
+                grouped.forEach { (section, sectionQuestions) ->
+                    item(key = "section-$section") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 1.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(section, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Text("${sectionQuestions.size.toBengali()}টি", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    items(sectionQuestions, key = { it.id }) { question ->
+                        McqQuestionListCard(
+                            question = question,
+                            isSaved = "mcq:${question.id}:MCQ" in savedQuestionIds,
+                            onToggleSaved = { onToggleSaved(question) },
+                            onEdit = { onEditQuestion(question.id) },
+                            onDelete = { deleteTarget = question },
+                        )
+                    }
                 }
             }
         }
@@ -246,7 +291,13 @@ private fun McqStat(label: String, value: String) {
 }
 
 @Composable
-private fun McqQuestionListCard(question: McqQuestion, onEdit: () -> Unit, onDelete: () -> Unit) {
+private fun McqQuestionListCard(
+    question: McqQuestion,
+    isSaved: Boolean,
+    onToggleSaved: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -257,6 +308,9 @@ private fun McqQuestionListCard(question: McqQuestion, onEdit: () -> Unit, onDel
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 McqTag(question.subject)
                 if (question.chapter.isNotBlank()) McqTag(question.chapter)
+                if (question.questionType.isNotBlank()) McqTag(question.questionType)
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = onToggleSaved) { Text(if (isSaved) "★ সেভড" else "☆ সেভ", color = if (isSaved) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             McqText(question.text, fontWeight = FontWeight.SemiBold)
             Text(
@@ -323,6 +377,7 @@ fun McqEditorScreen(
     var initialized by rememberSaveable(questionId) { mutableStateOf(!editing) }
     var subject by rememberSaveable(questionId) { mutableStateOf("") }
     var chapter by rememberSaveable(questionId) { mutableStateOf("") }
+    var questionType by rememberSaveable(questionId) { mutableStateOf("") }
     var text by rememberSaveable(questionId) { mutableStateOf("") }
     var optionA by rememberSaveable(questionId) { mutableStateOf("") }
     var optionB by rememberSaveable(questionId) { mutableStateOf("") }
@@ -338,6 +393,7 @@ fun McqEditorScreen(
         if (editing && !initialized && question != null) {
             subject = question.subject
             chapter = question.chapter
+            questionType = question.questionType
             text = question.text
             optionA = question.options.getOrElse(0) { "" }
             optionB = question.options.getOrElse(1) { "" }
@@ -349,12 +405,12 @@ fun McqEditorScreen(
         }
     }
 
-    val typed = listOf(subject, chapter, text, optionA, optionB, optionC, optionD, explanation)
+    val typed = listOf(subject, chapter, questionType, text, optionA, optionB, optionC, optionD, explanation)
     val dirty = if (!editing) {
         typed.any { it.isNotBlank() } || correctOption != -1
     } else {
         initialized && question != null && (
-            typed != listOf(question.subject, question.chapter, question.text) + question.options + question.explanation ||
+            typed != listOf(question.subject, question.chapter, question.questionType, question.text) + question.options + question.explanation ||
                 correctOption != question.correctOption
             )
     }
@@ -391,6 +447,7 @@ fun McqEditorScreen(
             } else {
                 OutlinedTextField(subject, { subject = it }, Modifier.fillMaxWidth(), label = { Text("বিষয় *") }, singleLine = true)
                 OutlinedTextField(chapter, { chapter = it }, Modifier.fillMaxWidth(), label = { Text("অধ্যায় (ঐচ্ছিক)") }, singleLine = true)
+                OutlinedTextField(questionType, { questionType = it }, Modifier.fillMaxWidth(), label = { Text("প্রশ্নের টাইপ / টপিক (ঐচ্ছিক)") }, singleLine = true)
                 OutlinedTextField(
                     text,
                     { text = it },
@@ -443,6 +500,7 @@ fun McqEditorScreen(
                         id = questionId.takeUnless { it == "new" },
                         subject = subject,
                         chapter = chapter,
+                        questionType = questionType,
                         questionText = text,
                         options = listOf(optionA, optionB, optionC, optionD),
                         correctOption = correctOption,
