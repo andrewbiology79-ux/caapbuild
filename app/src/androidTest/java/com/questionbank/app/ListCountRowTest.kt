@@ -12,12 +12,16 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.questionbank.app.domain.concept.ConceptBadge
 import com.questionbank.app.ui.question.ListCountRow
+import com.questionbank.app.ui.question.ListKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -37,25 +41,35 @@ class ListCountRowTest {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, 1.6f)) {
                 Box(Modifier.width(320.dp)) {
-                    ListCountRow("নির্বাচিত: ১২৩", "পাওয়া গেছে: ১২৩টি / মোট: ৪৫৬টি প্রশ্ন", badge) { clicks++ }
+                    ListCountRow(ListKind.CQ, {}, "১২৩/৪৫৬", "নির্বাচিত: ১২৩ · মোট: ৪৫৬", badge) { clicks++ }
                 }
             }
         }
         composeRule.onNodeWithContentDescription("কনসেপ্ট (এখনো নেই)").assertIsDisplayed()
         composeRule.onNodeWithTag("container_concept").performClick()
         val button = composeRule.onNodeWithTag("container_concept").fetchSemanticsNode().boundsInRoot
-        val left = composeRule.onNodeWithTag("list_selected_text").fetchSemanticsNode().boundsInRoot
-        val right = composeRule.onNodeWithTag("list_total_text").fetchSemanticsNode().boundsInRoot
-        assertTrue(left.right <= button.left)
-        assertTrue(button.right <= right.left)
+        val tab = composeRule.onNodeWithTag("list_kind_CQ").fetchSemanticsNode().boundsInRoot
+        val count = composeRule.onNodeWithTag("list_count_text").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertTrue(button.right <= tab.left)
+        assertTrue(tab.left < count.left)
         composeRule.runOnIdle { badge = ConceptBadge("k", "cat", "#C62828") }
         composeRule.onNodeWithContentDescription("কনসেপ্ট (আছে)").assertIsDisplayed()
         assertEquals(1, clicks)
     }
 
     @Test
+    fun tapChoosesAndLongPressExplains() {
+        var chosen = ListKind.CQ
+        composeRule.setContent { ListCountRow(chosen, { chosen = it }, "০/১১", "নির্বাচিত: ০ · মোট: ১১", null, null) }
+        composeRule.onNodeWithTag("list_kind_KHA").performClick()
+        assertEquals(ListKind.KHA, chosen)
+        composeRule.onNodeWithTag("list_count_text").performTouchInput { longClick() }
+        composeRule.onNodeWithText("নির্বাচিত: ০ · মোট: ১১").assertIsDisplayed()
+    }
+
+    @Test
     fun noButtonWithoutAnAction() {
-        composeRule.setContent { ListCountRow("নির্বাচিত: ০", "মোট: ০", null, null) }
+        composeRule.setContent { ListCountRow(ListKind.CQ, {}, "০/০", "নির্বাচিত: ০ · মোট: ০", null, null) }
         composeRule.onNodeWithTag("container_concept").assertDoesNotExist()
     }
 }

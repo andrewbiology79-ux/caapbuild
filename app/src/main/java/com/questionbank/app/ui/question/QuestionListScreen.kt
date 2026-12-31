@@ -57,6 +57,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -179,6 +180,14 @@ fun QuestionListScreen(
     val sort = viewModel.sort
     var filterSheetOpen by rememberSaveable { mutableStateOf(false) }
 
+    // P3: the chosen button. MCQ, ক and খ have no cards yet, so the CQ actions (filter, search, menu, +QA) are hidden there.
+    var kind by rememberSaveable { mutableStateOf(ListKind.CQ) }
+    val cqShown = kind == ListKind.CQ
+    // Each button keeps its own scroll position and loaded page.
+    val kindStates = rememberSaveableStateHolder()
+    // A concept page asked for a CQ card.
+    LaunchedEffect(focusKey) { if (focusKey != null) kind = ListKind.CQ }
+
     // Back closes the search first (the innermost handler wins over the navigation Back).
     BackHandler(enabled = searchOpen) { viewModel.closeSearch() }
     // The selection is global (it also holds cards of other topics), so it is not cut down to this list; a deleted card is dropped by the store.
@@ -300,7 +309,8 @@ fun QuestionListScreen(
                 AppHeader(
                     title = "প্রশ্ন",
                     onBack = onBack,
-                    actions = {
+                    actions = actions@{
+                        if (!cqShown) return@actions
                         FilterHeaderButton(activeCount = filter.activeCount, onClick = { filterSheetOpen = true })
                         IconButton(
                             onClick = viewModel::openSearch,
@@ -343,7 +353,7 @@ fun QuestionListScreen(
         },
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
-            if (!searchOpen) {
+            if (!searchOpen && cqShown) {
                 SmallFloatingActionButton(
                     onClick = onAdd,
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -372,13 +382,22 @@ fun QuestionListScreen(
                         itemVerticalPadding = 0.dp,
                     )
                 }
-                val totalText = groups?.let(::totalLine) ?: "মোট: —"
+                val total = if (cqShown) groups?.let(::cardCount) else 0
+                val selectedInKind = if (cqShown) selectedHereKeys.size else 0
                 ListCountRow(
-                    selectedText = "নির্বাচিত: ${selectedTotal.toBengali()}",
-                    totalText = if (showSearch) "${foundLine(visibleGroups)} / $totalText" else totalText,
+                    kind = kind,
+                    onKind = {
+                        if (it != ListKind.CQ) viewModel.closeSearch()
+                        kind = it
+                    },
+                    countText = countLabel(selectedInKind, total),
+                    countMeaning = countMeaning(selectedInKind, total, selectedTotal),
                     badge = containerBadge,
                     onConcept = onContainerConcept,
                 )
+                if (showSearch && cqShown) {
+                    Text(foundLine(visibleGroups), fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp))
+                }
                 val toggleSelection: (String) -> Unit = onToggleSelected
                 val copyAction: ((SavedGroup) -> Unit)? = if ("duplicate" in actions) onCopy else null
                 val saveCategories: (SavedGroup, List<String>, (Boolean) -> Unit) -> Unit = { group, ids, result ->
@@ -405,7 +424,9 @@ fun QuestionListScreen(
                     },
                     LocalAddCardCategory provides viewModel::addCategory,
                 ) {
-                if (showSearch) SearchBody(
+                kindStates.SaveableStateProvider(kind.name) {
+                if (!cqShown) Message("${kind.label} প্রশ্ন যোগ করার ব্যবস্থা এখনো চালু হয়নি।")
+                else if (showSearch) SearchBody(
                     searchState, boardCatalog, neutralCategories, onEdit, onDelete, copyAction,
                     selectedKeys, toggleSelection, visibleGroups, imagePipeline, saveCategories, imageScope,
                     conceptBadges = conceptBadges, onConcept = onConcept,
@@ -416,6 +437,7 @@ fun QuestionListScreen(
                     conceptBadges = conceptBadges, onConcept = onConcept,
                     focusKey = focusKey, onFocusHandled = onFocusHandled,
                 )
+                }
                 }
             }
         }
