@@ -42,6 +42,15 @@ class AppSettings(context: Context) {
     var highContrast by mutableStateOf(prefs.getBoolean(KEY_HIGH_CONTRAST, false))
         private set
 
+    /** P2: the header and the bottom bar of the question lists are hidden. */
+    var barsHidden by mutableStateOf(prefs.getBoolean(KEY_BARS_HIDDEN, false))
+        private set
+
+    fun updateBarsHidden(hidden: Boolean) {
+        barsHidden = hidden
+        prefs.edit().putBoolean(KEY_BARS_HIDDEN, hidden).apply()
+    }
+
     /** Line height of ordinary text as a percent of the font size (see [SpacingPolicy]). */
     var lineSpacingPercent by mutableIntStateOf(SpacingPolicy.clampLine(prefs.getInt(KEY_LINE_SPACING, SpacingPolicy.LINE_DEFAULT)))
         private set
@@ -168,6 +177,7 @@ class AppSettings(context: Context) {
         const val DEFAULT_PAPER_TITLE = "পদার্থবিজ্ঞান ১ম পত্র - মডেল টেস্ট"
         const val MAX_PAPER_TITLE = 200
         const val MAX_PAPER_NOTE = 500
+        private const val KEY_BARS_HIDDEN = "bars_hidden"
         private const val KEY_DARK = "dark_theme"
         private const val KEY_TEXT_SIZE = "text_size"
         private const val KEY_EDITOR_MODE = "default_editor_mode"

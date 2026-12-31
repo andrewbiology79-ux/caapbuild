@@ -295,7 +295,7 @@ fun AppNavHost() {
     Scaffold(
         // Every screen has its own header and handles the status bar itself; the bottom bar handles the navigation bar.
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        bottomBar = { if (showBottomBar) AppBottomBar(navController, currentDestination) },
+        bottomBar = { if (showBottomBar && !hidesBottomBar(currentRoute, container.appSettings.barsHidden)) AppBottomBar(navController, currentDestination) },
     ) { innerPadding ->
         NavHost(
             navController = navController,
@@ -569,6 +569,8 @@ fun AppNavHost() {
                     val pickedKeys = remember(pickedQuestions) { SelectedQuestions.keysOf(pickedQuestions, SelectedQuestions.SCOPE_TYPE_CQ) }
                     QuestionListScreen(
                         viewModel = vm,
+                        barsHidden = container.appSettings.barsHidden,
+                        onToggleBars = { container.appSettings.updateBarsHidden(!container.appSettings.barsHidden) },
                         savedCount = savedCount,
                         onSavedShown = { entry.savedStateHandle[Routes.SAVED_COUNT_KEY] = 0 },
                         edited = edited,
@@ -1029,6 +1031,8 @@ com.questionbank.app.ui.question.ImportCategoryScope(container.typeCqData.observ
                     }
                     QuestionListScreen(
                         viewModel = vm,
+                        barsHidden = container.appSettings.barsHidden,
+                        onToggleBars = { container.appSettings.updateBarsHidden(!container.appSettings.barsHidden) },
                         savedCount = savedCount,
                         onSavedShown = { entry.savedStateHandle[Routes.SAVED_COUNT_KEY] = 0 },
                         edited = edited,

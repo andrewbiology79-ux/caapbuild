@@ -13,8 +13,8 @@ android {
         applicationId = "com.questionbank.app"
         minSdk = 26
         targetSdk = 36
-versionCode = 233
-        versionName = "0.2.228-type-chapter-wise"
+versionCode = 234
+        versionName = "0.2.229-hide-bars"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

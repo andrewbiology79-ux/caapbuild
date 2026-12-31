@@ -1,5 +1,7 @@
 package com.questionbank.app.ui.question
 
+import androidx.compose.ui.zIndex
+import androidx.compose.foundation.background
 import com.questionbank.app.domain.question.PasteAnchor
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.compose.BackHandler
@@ -126,6 +128,10 @@ fun QuestionListScreen(
     onConcept: ((SavedGroup) -> Unit)? = null,
     /** Step C4-খ: opens the all-concepts page of this topic / chapter (the menu option stays grey while null). */
     onAllConcepts: (() -> Unit)? = null,
+    /** P2: hides this screen's header (the host hides the bottom bar). */
+    barsHidden: Boolean = false,
+    /** P2: null = no hide/show icon. */
+    onToggleBars: (() -> Unit)? = null,
     /** The card to scroll to when the list opens (from a concept page); [onFocusHandled] is called once it was scrolled to, or is not in the list. */
     focusKey: String? = null,
     onFocusHandled: () -> Unit = {},
@@ -283,6 +289,13 @@ fun QuestionListScreen(
                     filterCount = filter.activeCount,
                     onFilter = { filterSheetOpen = true },
                 )
+            } else if (barsHidden) {
+                // The status bar keeps the header colour, so its icons stay readable and no card sits under it.
+                Box(
+                    Modifier.fillMaxWidth()
+                        .background(if (LocalDarkTheme.current) HeaderDark else HeaderLight)
+                        .windowInsetsPadding(WindowInsets.statusBars),
+                )
             } else {
                 AppHeader(
                     title = "প্রশ্ন",
@@ -340,6 +353,16 @@ fun QuestionListScreen(
         },
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+            if (onToggleBars != null && !searchOpen) {
+                // Bottom-left, so it never meets +QA; zIndex keeps it above the list that follows.
+                SmallFloatingActionButton(
+                    onClick = onToggleBars,
+                    modifier = Modifier.align(Alignment.BottomStart).padding(16.dp).zIndex(1f)
+                        .semantics { contentDescription = if (barsHidden) "বার দেখাও" else "বার লুকাও" },
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.primary,
+                ) { Text(if (barsHidden) "⤡" else "⤢", fontSize = 20.sp) }
+            }
             Column(Modifier.fillMaxSize()) {
                 crumbs?.takeIf { it.isNotEmpty() }?.let { path ->
                     Breadcrumb(
