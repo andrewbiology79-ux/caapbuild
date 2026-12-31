@@ -189,7 +189,7 @@ class ChapterCqRepositoryImpl(
             beforeWrite()
             val plan = dao.importSubjects(chapterOnly, System.currentTimeMillis())
             val warnings = if (omittedTopics == 0) emptyList() else listOf(
-                "টপিক Chapter CQ-তে নেই; JSON থেকে ${omittedTopics}টি টপিক বাদ দিয়ে শুধু বিষয় ও অধ্যায় যোগ করা হয়েছে।",
+                "টপিক Chapter Wise-তে নেই; JSON থেকে ${omittedTopics}টি টপিক বাদ দিয়ে শুধু বিষয় ও অধ্যায় যোগ করা হয়েছে।",
             )
             HierarchyImportResult.Done(plan, warnings)
         } catch (cancelled: CancellationException) {

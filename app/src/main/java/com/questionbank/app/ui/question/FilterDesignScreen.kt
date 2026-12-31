@@ -1,6 +1,5 @@
 package com.questionbank.app.ui.question
 
-import com.questionbank.app.data.repository.SavedCqPartStore
 import com.questionbank.app.domain.search.FilterCard
 import com.questionbank.app.ui.components.NotYetMenuItem
 import com.questionbank.app.ui.components.MenuIcons
@@ -96,7 +95,7 @@ fun filterDesignBoardLabels(): List<String> = SeedData.builtinBoards.map { it.na
 
 /** Titles of the filter sheet sections, top to bottom (legacy order). */
 val filterDesignSheetSectionTitles: List<String> = listOf(
-    "উৎস", "সাজান", "বিষয়", "অধ্যায়", "টাইপ / টপিক (Type CQ)", "প্রশ্নের ধরন", "রেটিং", "নম্বর", "বোর্ড", "সাল",
+    "উৎস", "সাজান", "বিষয়", "অধ্যায়", "টাইপ / টপিক (Type Wise)", "প্রশ্নের ধরন", "রেটিং", "নম্বর", "বোর্ড", "সাল",
     "যে ক্যাটাগরিতে ব্যবহৃত হয়েছে", "বোর্ডে এসেছে কিনা", "উদ্দীপক", "সমাধান",
 )
 
@@ -114,7 +113,6 @@ fun FilterDesignScreen(
     clipboard: CardClipboard? = null,
     /** The question store of one result card: needed for "ডুপ্লিকেট" and "আগে / পরে পেস্ট" on a result card. */
     cardRepository: ((FilterCard) -> TypeCqQuestionRepository)? = null,
-    savedCqParts: SavedCqPartStore? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
@@ -137,7 +135,6 @@ fun FilterDesignScreen(
             val report = pasteCardsInto(
                 repository = repository,
                 content = content,
-                bookmarks = savedCqParts,
                 scopeId = if (type) CqScopeSpec.TYPE_CQ else CqScopeSpec.CHAPTER_CQ,
                 containerId = item.card.containerId,
                 anchor = PasteAnchor(item.card.groupKey, after),

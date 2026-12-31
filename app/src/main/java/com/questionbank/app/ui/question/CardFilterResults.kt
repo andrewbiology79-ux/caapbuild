@@ -89,7 +89,7 @@ internal fun CardFilterResults(
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             listOfNotNull(
-                                if (type) "Type CQ" else "Chapter CQ",
+                                if (type) "Type Wise" else "Chapter Wise",
                                 item.card.subjectName,
                                 item.card.chapterName,
                                 item.card.containerName.takeIf { type },

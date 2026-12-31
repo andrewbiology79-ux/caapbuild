@@ -90,8 +90,8 @@ class TwoScopeConceptImportTest {
             db.chapterCqDataDao().insertChapter(ChapterCqChaptersEntity(chapterId, "cs1", "অধ্যায় ২", 0, 1, 1))
         }
         val root = File(context.cacheDir, "two_scope_concept_pictures").apply { deleteRecursively(); mkdirs() }
-        typeFolder = File(root, "Type CQ").apply { mkdirs() }
-        chapterFolder = File(root, "Chapter CQ").apply { mkdirs() }
+        typeFolder = File(root, "Type Wise").apply { mkdirs() }
+        chapterFolder = File(root, "Chapter Wise").apply { mkdirs() }
     }
 
     @After
@@ -313,7 +313,7 @@ class TwoScopeConceptImportTest {
         assertTrue(chapterFile.exists())
         assertNotNull(chapterReader().load("s-${chapterDoor.saved.single().stimulusId}"))
         // CqScopeSpec names the two folders apart (the static gate checks the same in the source).
-        assertEquals("Type CQ", CqScopeSpec.TYPE.importFolderName)
-        assertEquals("Chapter CQ", CqScopeSpec.CHAPTER.importFolderName)
+        assertEquals("Type Wise", CqScopeSpec.TYPE.importFolderName)
+        assertEquals("Chapter Wise", CqScopeSpec.CHAPTER.importFolderName)
     }
 }

@@ -42,8 +42,8 @@ fun ReferenceHomeScreen(onQuestionTypes: () -> Unit, onBoards: () -> Unit, onCat
         Column(Modifier.fillMaxSize().padding(pad).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(onClick = onQuestionTypes, modifier = Modifier.fillMaxWidth()) { Text("Question Type ব্যবস্থাপনা") }
             Button(onClick = onBoards, modifier = Modifier.fillMaxWidth()) { Text("Board ও Year ব্যবস্থাপনা") }
-            Button(onClick = onCategories, modifier = Modifier.fillMaxWidth()) { Text("Type_CQ Category ব্যবস্থাপনা") }
-            Button(onClick = onChapterCategories, modifier = Modifier.fillMaxWidth()) { Text("Chapter_CQ Category ব্যবস্থাপনা") }
+            Button(onClick = onCategories, modifier = Modifier.fillMaxWidth()) { Text("Type Wise Category ব্যবস্থাপনা") }
+            Button(onClick = onChapterCategories, modifier = Modifier.fillMaxWidth()) { Text("Chapter Wise Category ব্যবস্থাপনা") }
             Text("বোর্ড আর্কাইভ করলে পুরোনো প্রশ্নের ট্যাগ মুছে যায় না; নতুন প্রশ্নে আর্কাইভ করা বোর্ড নির্বাচন করা যাবে না।", style = MaterialTheme.typography.bodySmall)
         }
     }

@@ -353,7 +353,7 @@ fun PaperCategoryManagementScreen(
     deleteCategoryIds?.let { ids -> AlertDialog(
         onDismissRequest = { if (!working) deleteCategoryIds = null },
         title = { Text("ক্যাটাগরি মুছে ফেলবেন?") },
-        text = { Text("নির্বাচিত ${ids.size.toBengali()}টি ক্যাটাগরি এবং প্রতিটির ভেতরের সব প্রশ্নপত্র, সেকশন, snapshot প্রশ্ন ও paper-এর ছবি স্থায়ীভাবে মুছে যাবে। মূল Type CQ / Chapter CQ প্রশ্ন মুছবে না। অশ্রেণিবদ্ধ ক্যাটাগরি এতে অন্তর্ভুক্ত নয়।") },
+        text = { Text("নির্বাচিত ${ids.size.toBengali()}টি ক্যাটাগরি এবং প্রতিটির ভেতরের সব প্রশ্নপত্র, সেকশন, snapshot প্রশ্ন ও paper-এর ছবি স্থায়ীভাবে মুছে যাবে। মূল Type Wise / Chapter Wise প্রশ্ন মুছবে না। অশ্রেণিবদ্ধ ক্যাটাগরি এতে অন্তর্ভুক্ত নয়।") },
         confirmButton = { TextButton(enabled = !working, onClick = ::deleteCategoriesNow) { Text("মুছে ফেলুন") } },
         dismissButton = { TextButton(onClick = { deleteCategoryIds = null }) { Text("বাতিল") } },
     ) }
@@ -361,7 +361,7 @@ fun PaperCategoryManagementScreen(
     deletePaperIds?.let { ids -> AlertDialog(
         onDismissRequest = { if (!working) deletePaperIds = null },
         title = { Text("প্রশ্নপত্র মুছে ফেলবেন?") },
-        text = { Text("নির্বাচিত ${ids.size.toBengali()}টি প্রশ্নপত্র ও তাদের snapshot item স্থায়ীভাবে মুছে যাবে। মূল Type CQ / Chapter CQ প্রশ্ন অক্ষত থাকবে।") },
+        text = { Text("নির্বাচিত ${ids.size.toBengali()}টি প্রশ্নপত্র ও তাদের snapshot item স্থায়ীভাবে মুছে যাবে। মূল Type Wise / Chapter Wise প্রশ্ন অক্ষত থাকবে।") },
         confirmButton = { TextButton(enabled = !working, onClick = ::deletePapersNow) { Text("মুছে ফেলুন") } },
         dismissButton = { TextButton(onClick = { deletePaperIds = null }) { Text("বাতিল") } },
     ) }

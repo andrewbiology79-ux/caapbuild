@@ -55,8 +55,8 @@ data class CqScopeSpec(
         const val TYPE_CQ = "type_cq"
         const val CHAPTER_CQ = "chapter_cq"
 
-        const val TYPE_IMPORT_FOLDER = "Type CQ"
-        const val CHAPTER_IMPORT_FOLDER = "Chapter CQ"
+        const val TYPE_IMPORT_FOLDER = "Type Wise"
+        const val CHAPTER_IMPORT_FOLDER = "Chapter Wise"
 
         val TYPE = CqScopeSpec(
             scopeId = TYPE_CQ,

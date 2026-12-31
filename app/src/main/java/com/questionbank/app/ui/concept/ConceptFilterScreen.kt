@@ -77,8 +77,8 @@ fun ConceptFilterScreen(
                         allOpen = viewModel.open.allOpen(cards),
                         onToggleAll = if (cards.isNotEmpty()) viewModel::toggleAll else null,
                         extraItems = listOf(
-                            PageMenuItem("ক্যাটাগরি পরিচালনা — Chapter CQ", "concept_menu_categories_chapter", onManageChapterCategories),
-                            PageMenuItem("ক্যাটাগরি পরিচালনা — Type CQ", "concept_menu_categories_type", onManageTypeCategories),
+                            PageMenuItem("ক্যাটাগরি পরিচালনা — Chapter Wise", "concept_menu_categories_chapter", onManageChapterCategories),
+                            PageMenuItem("ক্যাটাগরি পরিচালনা — Type Wise", "concept_menu_categories_type", onManageTypeCategories),
                         ),
                     )
                 },
@@ -133,10 +133,10 @@ private fun FilterPanel(viewModel: ConceptFilterViewModel, filter: ConceptFilter
         FilterDropdown(
             tag = "concept_filter_scope",
             label = "পর্দা",
-            valueText = if (type) "Type CQ" else "Chapter CQ",
+            valueText = if (type) "Type Wise" else "Chapter Wise",
             items = listOf(
-                FilterItem("chapter", "Chapter CQ") { viewModel.chooseScope(ConceptFilterScope.CHAPTER_CQ) },
-                FilterItem("type", "Type CQ") { viewModel.chooseScope(ConceptFilterScope.TYPE_CQ) },
+                FilterItem("chapter", "Chapter Wise") { viewModel.chooseScope(ConceptFilterScope.CHAPTER_CQ) },
+                FilterItem("type", "Type Wise") { viewModel.chooseScope(ConceptFilterScope.TYPE_CQ) },
             ),
         )
         FilterDropdown(

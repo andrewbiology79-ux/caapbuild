@@ -50,7 +50,7 @@ class ConceptCategoryManageTest {
         val (first, second) = runBlocking { repository.allCategories().map { it.id } }
         composeRule.setContent {
             QuestionBankTheme(darkTheme = false, textSize = 16) {
-                ConceptCategoryManageScreen(ConceptCategoryManageViewModel(repository), "Type CQ", onBack = {})
+                ConceptCategoryManageScreen(ConceptCategoryManageViewModel(repository), "Type Wise", onBack = {})
             }
         }
         fun stored() = runBlocking { repository.allCategories() }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Plan ফ১ static gate: "Type CQ" and "Chapter CQ" import folders stay separate.
+"""Plan ফ১ static gate: "Type Wise" and "Chapter Wise" import folders stay separate.
 
 Fast, no Gradle. It only guards what the compiler cannot: that nobody brings back a folder default that points both screens to the
 same folder, that the folder names live in CqScopeSpec only, and that each import screen is wired to its own scope's folder.
@@ -31,12 +31,12 @@ req(not re.search(r'private val folder:\s*File\s*=', vm), 'CqImportViewModel: fo
 req(not re.search(r'private val base:\s*File\s*=', mvm), 'CqMultiImportViewModel: base must have no default')
 
 # 2) folder names live in CqScopeSpec only
-req('"Type CQ"' in spec and '"Chapter CQ"' in spec, 'CqScopeSpec must hold the two folder names')
+req('"Type Wise"' in spec and '"Chapter Wise"' in spec, 'CqScopeSpec must hold the two folder names')
 # (the same words are also UI labels elsewhere; only the import code must not spell a folder name itself)
 import_code = list((src / 'domain/cqimport').rglob('*.kt')) + [src / 'ui/question/CqImportViewModel.kt', src / 'ui/question/CqMultiImportViewModel.kt']
 for p in import_code:
     t = p.read_text(encoding='utf-8')
-    req('"Type CQ"' not in t and '"Chapter CQ"' not in t, f'{p.relative_to(root)}: folder names belong to CqScopeSpec only')
+    req('"Type Wise"' not in t and '"Chapter Wise"' not in t, f'{p.relative_to(root)}: folder names belong to CqScopeSpec only')
 req('fun folderFor(scope: CqScopeSpec' in folder, 'CqImportFolder.folderFor(scope) missing')
 req('scope.importFolderName' in folder, 'folderFor must use scope.importFolderName')
 
@@ -64,7 +64,7 @@ for name, t in (('CqImportFolder.kt', folder), ('CqMultiImportFolder.kt', multi)
 legacy = read('domain/cqimport/LegacyImportNotice.kt')
 for bad in ('.delete(', '.deleteRecursively(', '.renameTo(', '.copyTo(', '.moveTo(', '.writeText(', '.writeBytes(', '.mkdir'):
     req(bad not in legacy, f'LegacyImportNotice.kt: must only look, found {bad}')
-req('"Type CQ"' not in legacy and '"Chapter CQ"' not in legacy, 'LegacyImportNotice.kt: folder names belong to CqScopeSpec only')
+req('"Type Wise"' not in legacy and '"Chapter Wise"' not in legacy, 'LegacyImportNotice.kt: folder names belong to CqScopeSpec only')
 req('importFolderName' in legacy and 'ROOT_FOLDER_NAME' in legacy, 'LegacyImportNotice must take the folder names from CqScopeSpec and MultiImportNames')
 req('LegacyImportNotice.messageFor' in vm and 'val legacyNotice' in vm, 'CqImportViewModel must expose legacyNotice from LegacyImportNotice')
 req('LegacyImportNotice.messageFor' in mvm and 'val legacyNotice' in mvm, 'CqMultiImportViewModel must expose legacyNotice from LegacyImportNotice')

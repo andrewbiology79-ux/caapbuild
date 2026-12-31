@@ -60,10 +60,10 @@ internal fun FilterClipDialog(clip: FilterClip, onChoose: (FilterScope) -> Unit,
         text = {
             Column {
                 if (clip.hidden > 0) Text("নির্বাচিত ${clip.hidden.toBengali()}টি কার্ড এই ফিল্টারে নেই; সেগুলো নেওয়া হবে না।")
-                if (scopes.size > 1) Text("Type CQ ও Chapter CQ একসাথে পেস্ট করা যায় না। কোনটি $verb করবেন?")
+                if (scopes.size > 1) Text("Type Wise ও Chapter Wise একসাথে পেস্ট করা যায় না। কোনটি $verb করবেন?")
                 if (clip.cut) Text("পেস্ট করলে কার্ডগুলো আগের জায়গা থেকে সরে যাবে।")
                 scopes.forEach { scope ->
-                    val name = if (scope == FilterScope.TYPE_CQ) "Type CQ" else "Chapter CQ"
+                    val name = if (scope == FilterScope.TYPE_CQ) "Type Wise" else "Chapter Wise"
                     val count = clip.cards.count { it.scope == scope }.toBengali()
                     TextButton(onClick = { onChoose(scope) }) { Text("$name: ${count}টি কার্ড $verb করুন") }
                 }

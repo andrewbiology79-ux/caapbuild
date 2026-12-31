@@ -33,8 +33,8 @@ class LegacyImportNoticeTest {
 
     @Test fun theTwoScopeFoldersAreNeverCounted() {
         val r = root()
-        File(r, "Type CQ").mkdirs(); File(r, "Chapter CQ").mkdirs()
-        file(File(r, "Type CQ"), "q.json"); file(File(r, "Chapter CQ"), "q.png")
+        File(r, "Type Wise").mkdirs(); File(r, "Chapter Wise").mkdirs()
+        file(File(r, "Type Wise"), "q.json"); file(File(r, "Chapter Wise"), "q.png")
         assertTrue(LegacyImportNotice.scan(r).isEmpty)
         assertNull(LegacyImportNotice.messageFor(r))
     }
@@ -73,7 +73,7 @@ class LegacyImportNoticeTest {
         val m = LegacyImportNotice.message(LegacyImportFiles(jsonCount = 2, pictureCount = 12, hasOldMultiCreate = true))
         assertNotNull(m)
         m!!
-        assertTrue(m.startsWith("আগের ফাইল/ফোল্ডার নতুন ফোল্ডারে (Type CQ বা Chapter CQ) সরান।"))
+        assertTrue(m.startsWith("আগের ফাইল/ফোল্ডার নতুন ফোল্ডারে (Type Wise বা Chapter Wise) সরান।"))
         assertTrue(m.contains("২টি JSON ফাইল"))
         assertTrue(m.contains("১২টি ছবি"))
         assertTrue(m.contains("পুরোনো \"Multi Create\" ফোল্ডার"))
@@ -107,8 +107,8 @@ class LegacyImportNoticeTest {
         val r = root()
         val old = file(r, "a.json")
         assertNotNull(LegacyImportNotice.messageFor(r))
-        File(r, "Type CQ").mkdirs()
-        assertTrue(old.renameTo(File(File(r, "Type CQ"), "a.json")))
+        File(r, "Type Wise").mkdirs()
+        assertTrue(old.renameTo(File(File(r, "Type Wise"), "a.json")))
         assertNull(LegacyImportNotice.messageFor(r))
     }
 }

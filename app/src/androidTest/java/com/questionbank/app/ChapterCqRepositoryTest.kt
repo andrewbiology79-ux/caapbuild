@@ -129,7 +129,7 @@ class ChapterCqRepositoryTest {
         assertTrue(result is HierarchyImportResult.Done)
         val done = result as HierarchyImportResult.Done
         assertEquals(0, done.plan.topicCount)
-        assertTrue(done.warnings.single().contains("টপিক Chapter CQ-তে নেই"))
+        assertTrue(done.warnings.single().contains("টপিক Chapter Wise-তে নেই"))
         assertEquals(1L, db.useReaderConnection {
             it.scalarLong("SELECT COUNT(*) FROM chapter_cq_chapters WHERE name='Unit One'")
         })

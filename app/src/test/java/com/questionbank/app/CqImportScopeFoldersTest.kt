@@ -31,18 +31,18 @@ class CqImportScopeFoldersTest {
     private fun chapterDir() = CqImportFolder.folderFor(CqScopeSpec.CHAPTER, root())
 
     @Test fun theScopeFolderNamesLiveInTheScopeSpecOnly() {
-        assertEquals("Type CQ", CqScopeSpec.TYPE.importFolderName)
-        assertEquals("Chapter CQ", CqScopeSpec.CHAPTER.importFolderName)
+        assertEquals("Type Wise", CqScopeSpec.TYPE.importFolderName)
+        assertEquals("Chapter Wise", CqScopeSpec.CHAPTER.importFolderName)
         assertNotEquals(CqScopeSpec.TYPE.importFolderName, CqScopeSpec.CHAPTER.importFolderName)
     }
 
     @Test fun eachScopeFolderIsInsideTheRoot() {
-        assertEquals(File(root(), "Type CQ"), typeDir())
-        assertEquals(File(root(), "Chapter CQ"), chapterDir())
+        assertEquals(File(root(), "Type Wise"), typeDir())
+        assertEquals(File(root(), "Chapter Wise"), chapterDir())
         assertEquals(root(), typeDir().parentFile)
         assertEquals(root(), chapterDir().parentFile)
-        assertEquals(File(CqImportFolder.DEFAULT_PATH, "Type CQ"), CqImportFolder.folderFor(CqScopeSpec.TYPE))
-        assertEquals(File(CqImportFolder.DEFAULT_PATH, "Chapter CQ"), CqImportFolder.folderFor(CqScopeSpec.CHAPTER))
+        assertEquals(File(CqImportFolder.DEFAULT_PATH, "Type Wise"), CqImportFolder.folderFor(CqScopeSpec.TYPE))
+        assertEquals(File(CqImportFolder.DEFAULT_PATH, "Chapter Wise"), CqImportFolder.folderFor(CqScopeSpec.CHAPTER))
     }
 
     @Test fun aFileInOneScopeFolderIsInvisibleToTheOther() {
@@ -64,7 +64,7 @@ class CqImportScopeFoldersTest {
         val t = CqImportFolder.load(typeDir()) as FolderLoadResult.Loaded
         val c = CqImportFolder.load(chapterDir()) as FolderLoadResult.Loaded
         assertEquals(0, t.document.errorCount)
-        assertTrue("Chapter must not borrow a picture from Type CQ", c.document.errorCount > 0)
+        assertTrue("Chapter must not borrow a picture from Type Wise", c.document.errorCount > 0)
         assertTrue(t.images.values.all { it.parentFile == typeDir() })
         assertTrue(c.images.isEmpty())
     }

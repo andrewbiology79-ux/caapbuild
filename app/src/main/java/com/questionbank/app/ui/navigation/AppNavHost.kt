@@ -6,9 +6,6 @@ import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,7 +14,6 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -49,7 +45,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -68,16 +63,6 @@ import com.questionbank.app.QuestionBankApp
 import com.questionbank.app.ui.backup.BackupScreen
 import com.questionbank.app.ui.backup.BackupViewModel
 import com.questionbank.app.ui.backup.backupStatusLine
-import com.questionbank.app.ui.mcq.McqViewModel
-import com.questionbank.app.ui.mcq.McqHomeScreen
-import com.questionbank.app.ui.mcq.McqEditorScreen
-import com.questionbank.app.ui.mcq.McqPracticeSetupScreen
-import com.questionbank.app.ui.mcq.McqPracticeScreen
-import com.questionbank.app.ui.mcq.McqResultScreen
-import com.questionbank.app.ui.mcq.McqHistoryScreen
-import com.questionbank.app.ui.saved.SavedQuestionsScreen
-import com.questionbank.app.domain.saved.SavedQuestion
-import com.questionbank.app.domain.saved.SavedQuestionScope
 import com.questionbank.app.ui.components.PlaceholderScreen
 import com.questionbank.app.ui.hierarchy.HierarchyLabels
 import com.questionbank.app.ui.hierarchy.HierarchyListScreen
@@ -97,7 +82,6 @@ import com.questionbank.app.ui.paper.PaperPdfSaver
 import com.questionbank.app.ui.paper.PaperPreviewScreen
 import com.questionbank.app.ui.paper.PaperPreviewViewModel
 import com.questionbank.app.ui.media.ImageLibraryScreen
-import com.questionbank.app.domain.question.SavedCqPart
 import com.questionbank.app.domain.paper.SelectedQuestionRef
 import com.questionbank.app.domain.paper.SelectedQuestions
 import com.questionbank.app.domain.question.QuestionGroupKey
@@ -135,7 +119,6 @@ import com.questionbank.app.ui.question.QuestionEditorViewModel
 import com.questionbank.app.ui.question.QuestionListScreen
 import com.questionbank.app.ui.question.QuestionListViewModel
 import com.questionbank.app.ui.question.QuestionDetailScreen
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -143,14 +126,12 @@ import kotlinx.coroutines.launch
 
 /** Route names. Add one constant per destination; keep them stable (they appear in saved state). */
 object Routes {
-    // Each primary tab is its own navigation graph, so it keeps its position when the owner switches tabs.
+    // The five tabs. Each tab is its own navigation graph, so every tab keeps its own position when the owner switches tabs.
     const val TAB_CREATE = "tab/create"
     const val TAB_TYPE_CQ = "tab/type_cq"
-    const val TAB_MCQ = "tab/mcq"
     const val TAB_CHAPTER_CQ = "tab/chapter_cq"
     const val TAB_FILTER = "tab/filter"
     const val TAB_PROFILE = "tab/profile"
-    const val TAB_SAVED = "tab/saved"
 
     const val CREATE_HOME = "create/home"
     /** A paper opened from the Create list: the A4 preview (step G). */
@@ -172,14 +153,7 @@ object Routes {
     const val CHAPTER_CQ_IMPORT = "chapter_cq/subjects/{subjectId}/chapters/{chapterId}/questions/import"
     const val CHAPTER_CQ_IMPORT_EDIT = "chapter_cq/subjects/{subjectId}/chapters/{chapterId}/questions/import/edit/{index}"
     const val FILTER_HOME = "filter/home"
-    const val MCQ_HOME = "mcq/home"
-    const val SAVED_HOME = "saved/home"
-    const val MCQ_EDITOR = "mcq/editor/{questionId}"
-    const val MCQ_PRACTICE_SETUP = "mcq/practice_setup"
-    const val MCQ_PRACTICE = "mcq/practice"
-    const val MCQ_RESULT = "mcq/result"
-    const val MCQ_HISTORY = "mcq/history"
-    fun mcqEditor(questionId: String) = "mcq/editor/$questionId"
+    /** The current working global search, reached from the ⋮ menu of the design-only Filter window. */
     const val PROFILE_HOME = "profile/home"
     const val PROFILE_CATEGORIES = "profile/categories"
     /** The Profile concept window (step C5-খ): filter by side, subject, chapter, topic and category. */
@@ -259,15 +233,13 @@ private val TOPIC_LABELS = HierarchyLabels(
 /** One bottom-bar tab. The glyph is plain text for now (no icon library is added in this package). */
 private class Tab(val route: String, val label: String, val glyph: String)
 
-/** Create, MCQ, Type CQ, Chapter CQ, Filter, Profile, Saved; the bar scrolls horizontally instead of squeezing them. */
+/** Order from the owner's design (plan 39.3): Create | Type CQ | Chapter CQ | Filter | Profile. */
 private val TABS = listOf(
     Tab(Routes.TAB_CREATE, "Create", "✚"),
-    Tab(Routes.TAB_MCQ, "MCQ", "✓"),
-    Tab(Routes.TAB_TYPE_CQ, "Type CQ", "▤"),
-    Tab(Routes.TAB_CHAPTER_CQ, "Chapter CQ", "▦"),
-    Tab(Routes.TAB_FILTER, "Filter", "⧩"),
+    Tab(Routes.TAB_TYPE_CQ, "Type Wise", "▤"),
+    Tab(Routes.TAB_CHAPTER_CQ, "Chapter Wise", "▦"),
+    Tab(Routes.TAB_FILTER, "Filter", "☰"),
     Tab(Routes.TAB_PROFILE, "Profile", "☺"),
-    Tab(Routes.TAB_SAVED, "Saved", "☆"),
 )
 
 @Composable
@@ -300,7 +272,7 @@ fun AppNavHost() {
     val currentDestination = backStackEntry?.destination
     val currentRoute = currentDestination?.route
     // The editor is full screen: more room for typing, and no tab switch in the middle of a question.
-    val showBottomBar = currentRoute != Routes.QUESTION_EDITOR && currentRoute != Routes.QUESTION_EDIT && currentRoute != Routes.QUESTION_IMPORT && currentRoute != Routes.QUESTION_IMPORT_EDIT && currentRoute != Routes.CHAPTER_CQ_EDITOR && currentRoute != Routes.CHAPTER_CQ_EDIT && currentRoute != Routes.CHAPTER_CQ_DETAIL && currentRoute != Routes.CHAPTER_CQ_IMPORT && currentRoute != Routes.CHAPTER_CQ_IMPORT_EDIT && currentRoute != Routes.QUESTION_CONCEPT && currentRoute != Routes.CHAPTER_CQ_CONCEPT && currentRoute != Routes.QUESTION_CONCEPT_EDIT && currentRoute != Routes.CHAPTER_CQ_CONCEPT_EDIT && currentRoute != Routes.QUESTION_CONCEPTS && currentRoute != Routes.CHAPTER_CQ_CONCEPTS && currentRoute != Routes.TYPE_CONCEPT_CATEGORIES && currentRoute != Routes.CHAPTER_CONCEPT_CATEGORIES && currentRoute != Routes.PROFILE_CONCEPTS && currentRoute != Routes.MCQ_EDITOR && currentRoute != Routes.MCQ_PRACTICE_SETUP && currentRoute != Routes.MCQ_PRACTICE && currentRoute != Routes.MCQ_RESULT && currentRoute != Routes.MCQ_HISTORY
+    val showBottomBar = currentRoute != Routes.QUESTION_EDITOR && currentRoute != Routes.QUESTION_EDIT && currentRoute != Routes.QUESTION_IMPORT && currentRoute != Routes.QUESTION_IMPORT_EDIT && currentRoute != Routes.CHAPTER_CQ_EDITOR && currentRoute != Routes.CHAPTER_CQ_EDIT && currentRoute != Routes.CHAPTER_CQ_DETAIL && currentRoute != Routes.CHAPTER_CQ_IMPORT && currentRoute != Routes.CHAPTER_CQ_IMPORT_EDIT && currentRoute != Routes.QUESTION_CONCEPT && currentRoute != Routes.CHAPTER_CQ_CONCEPT && currentRoute != Routes.QUESTION_CONCEPT_EDIT && currentRoute != Routes.CHAPTER_CQ_CONCEPT_EDIT && currentRoute != Routes.QUESTION_CONCEPTS && currentRoute != Routes.CHAPTER_CQ_CONCEPTS && currentRoute != Routes.TYPE_CONCEPT_CATEGORIES && currentRoute != Routes.CHAPTER_CONCEPT_CATEGORIES && currentRoute != Routes.PROFILE_CONCEPTS
 
     // Back at the very first screen asks before leaving (design 39.3).
     var showExitDialog by rememberSaveable { mutableStateOf(false) }
@@ -486,7 +458,7 @@ fun AppNavHost() {
 
                 composable(Routes.TYPE_CATEGORIES) {
                     val flow = remember { container.typeCqData.observeCategories().map { list -> list.map { ReferenceRow(it.categoryId, it.name, archived = it.isArchived != 0L, color = it.color) } } }
-                    ReferenceCatalogScreen("Type_CQ Category", flow, false,
+                    ReferenceCatalogScreen("Type Wise Category", flow, false,
                         onAdd = { _, label -> container.typeCqData.addCategory(label) },
                         onAddColored = { label, color -> container.typeCqData.addCategory(label, color) },
                         onSetColor = { id, color -> container.categories.setTypeCategoryColor(id, color, System.currentTimeMillis()) },
@@ -498,7 +470,7 @@ fun AppNavHost() {
 
                 composable(Routes.CHAPTER_CATEGORIES) {
                     val flow = remember { container.chapterCq.observeCategories().map { list -> list.map { ReferenceRow(it.categoryId, it.name, archived = it.isArchived != 0L, color = it.color) } } }
-                    ReferenceCatalogScreen("Chapter_CQ Category", flow, false,
+                    ReferenceCatalogScreen("Chapter Wise Category", flow, false,
                         onAdd = { _, label -> container.categories.addChapterCategory(label) },
                         onAddColored = { label, color -> container.categories.addChapterCategory(label, color) },
                         onSetColor = { id, color -> container.categories.setChapterCategoryColor(id, color, System.currentTimeMillis()) },
@@ -588,8 +560,6 @@ fun AppNavHost() {
                                 questionTypesFlow = container.typeCqData.observeQuestionTypes(),
                                 concepts = container.typeCqConcepts,
                                 addCategoryAction = { name, color -> container.typeCqData.addCategory(name, color) },
-                                // Type lists paste too, so they need the bookmarks as well.
-                                savedCqParts = container.savedCqParts,
                             )
                         }
                     )
@@ -597,8 +567,6 @@ fun AppNavHost() {
                     val edited by entry.savedStateHandle.getStateFlow(Routes.EDITED_KEY, false).collectAsState()
                     val pickedQuestions by container.selectedQuestions.items.collectAsState()
                     val pickedKeys = remember(pickedQuestions) { SelectedQuestions.keysOf(pickedQuestions, SelectedQuestions.SCOPE_TYPE_CQ) }
-                    val savedParts by container.savedCqParts.items.collectAsState()
-                    val savedPartIds = remember(savedParts) { savedParts.filter { it.scope == SavedCqPart.TYPE_CQ }.map { it.questionId }.toSet() }
                     QuestionListScreen(
                         viewModel = vm,
                         savedCount = savedCount,
@@ -626,15 +594,8 @@ fun AppNavHost() {
                         onSelectionChange = { keys, on ->
                             container.selectedQuestions.setAll(keys.map { SelectedQuestionRef(SelectedQuestions.SCOPE_TYPE_CQ, it) }, on)
                         },
-                        onGroupsChanged = {
-                            container.selectedQuestions.requestPrune()
-                            container.savedCqParts.requestPrune()
-                        },
+                        onGroupsChanged = { container.selectedQuestions.requestPrune() },
                         clipboard = container.cardClipboard,
-                        savedPartQuestionIds = savedPartIds,
-                        onToggleSavedPart = container.savedCqParts::toggle,
-                        savedScopeName = SavedCqPart.TYPE_CQ,
-                        savedContainerId = topicId,
                         onConcept = { group ->
                             QuestionGroupKey.of(group)?.let { navController.navigate(Routes.questionConcept(topicId, it)) }
                         },
@@ -980,7 +941,7 @@ com.questionbank.app.ui.question.ImportCategoryScope(container.typeCqData.observ
                                 reorderItems = chapterRepo::reorderSubjectItems,
                                 importItems = chapterRepo::importSubjectsFromJson,
                                 previewImportWarnings = { subjects ->
-                                    listOfNotNull(com.questionbank.app.domain.hierarchy.HierarchyJsonImport.topicsDiscardedWarning(subjects, "Chapter CQ"))
+                                    listOfNotNull(com.questionbank.app.domain.hierarchy.HierarchyJsonImport.topicsDiscardedWarning(subjects, "Chapter Wise"))
                                 },
                                 countContents = chapterRepo::countSubjectContents,
                                 deleteContents = chapterRepo::deleteSubjectsWithContents,
@@ -1057,7 +1018,6 @@ com.questionbank.app.ui.question.ImportCategoryScope(container.typeCqData.observ
                                 clipboard = container.cardClipboard,
                                 concepts = container.chapterCqConcepts,
                                 addCategoryAction = { name, color -> container.categories.addChapterCategory(name, color) },
-                                savedCqParts = container.savedCqParts,
                             )
                         },
                     )
@@ -1067,8 +1027,6 @@ com.questionbank.app.ui.question.ImportCategoryScope(container.typeCqData.observ
                     val pickedChapterKeys = remember(pickedQuestions) {
                         SelectedQuestions.keysOf(pickedQuestions, SelectedQuestions.SCOPE_CHAPTER_CQ)
                     }
-                    val savedParts by container.savedCqParts.items.collectAsState()
-                    val savedPartIds = remember(savedParts) { savedParts.filter { it.scope == SavedCqPart.CHAPTER_CQ }.map { it.questionId }.toSet() }
                     QuestionListScreen(
                         viewModel = vm,
                         savedCount = savedCount,
@@ -1093,16 +1051,8 @@ com.questionbank.app.ui.question.ImportCategoryScope(container.typeCqData.observ
                         onSelectionChange = { keys, on ->
                             container.selectedQuestions.setAll(keys.map { SelectedQuestionRef(SelectedQuestions.SCOPE_CHAPTER_CQ, it) }, on)
                         },
-                        onGroupsChanged = {
-                            container.selectedQuestions.requestPrune()
-                            container.savedCqParts.requestPrune()
-                        },
+                        onGroupsChanged = { container.selectedQuestions.requestPrune() },
                         clipboard = container.cardClipboard,
-                        savedPartQuestionIds = savedPartIds,
-                        onToggleSavedPart = container.savedCqParts::toggle,
-                        savedScopeName = SavedCqPart.CHAPTER_CQ,
-                        savedSubjectId = subjectId,
-                        savedContainerId = chapterId,
                         scopeSpec = CqScopeSpec.CHAPTER,
                         onConcept = { group ->
                             QuestionGroupKey.of(group)?.let { navController.navigate(Routes.chapterCqConcept(subjectId, chapterId, it)) }
@@ -1490,149 +1440,6 @@ com.questionbank.app.ui.question.ImportCategoryScope(container.chapterCqQuestion
                 }
             }
 
-            navigation(startDestination = Routes.SAVED_HOME, route = Routes.TAB_SAVED) {
-                composable(Routes.SAVED_HOME) {
-                    val savedCqParts by container.savedCqParts.items.collectAsState()
-                    val savedMcqRows by container.savedQuestionRepository.observeAll().collectAsState(initial = emptyList())
-                    SavedQuestionsScreen(
-                        cqParts = savedCqParts,
-                        mcqQuestions = savedMcqRows,
-                        onRemoveCq = container.savedCqParts::remove,
-                        onRemoveMcq = { bookmarkId ->
-                            navScope.launch {
-                                try {
-                                    container.savedQuestionRepository.remove(bookmarkId)
-                                } catch (cancelled: CancellationException) {
-                                    throw cancelled
-                                } catch (_: Exception) {
-                                    android.widget.Toast.makeText(context, "Saved MCQ সরানো যায়নি। আবার চেষ্টা করুন।", android.widget.Toast.LENGTH_LONG).show()
-                                }
-                            }
-                        },
-                        onClearCq = container.savedCqParts::clear,
-                        onClearMcq = {
-                            navScope.launch {
-                                try {
-                                    container.savedQuestionRepository.clearAll()
-                                } catch (cancelled: CancellationException) {
-                                    throw cancelled
-                                } catch (_: Exception) {
-                                    android.widget.Toast.makeText(context, "Saved MCQ সরানো যায়নি। আবার চেষ্টা করুন।", android.widget.Toast.LENGTH_LONG).show()
-                                }
-                            }
-                        },
-                        onOpenCq = { saved ->
-                            val targetTab = if (saved.scope == SavedCqPart.TYPE_CQ) Routes.TAB_TYPE_CQ else Routes.TAB_CHAPTER_CQ
-                            navController.navigate(targetTab) {
-                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                            val detailRoute = if (saved.scope == SavedCqPart.TYPE_CQ) {
-                                Routes.questionDetail(saved.containerId, saved.groupKey)
-                            } else {
-                                Routes.chapterCqDetail(saved.subjectId, saved.containerId, saved.groupKey)
-                            }
-                            navController.navigate(detailRoute)
-                        },
-                    )
-                }
-            }
-
-            navigation(startDestination = Routes.MCQ_HOME, route = Routes.TAB_MCQ) {
-                composable(Routes.MCQ_HOME) { entry ->
-                    val owner = remember(navController) { navController.getBackStackEntry(Routes.TAB_MCQ) }
-                    val vm: McqViewModel = viewModel(viewModelStoreOwner = owner, factory = McqViewModel.factory(container.mcqRepository))
-                    val savedRows by container.savedQuestionRepository.observeAll().collectAsState(initial = emptyList())
-                    val savedMcqIds = remember(savedRows) { savedRows.filter { it.sourceScope == SavedQuestionScope.MCQ }.mapTo(mutableSetOf()) { it.bookmarkId } }
-                    McqHomeScreen(
-                        viewModel = vm,
-                        onAddQuestion = { navController.navigate(Routes.mcqEditor("new")) },
-                        onEditQuestion = { id -> navController.navigate(Routes.mcqEditor(id)) },
-                        onPractice = { navController.navigate(Routes.MCQ_PRACTICE_SETUP) },
-                        onHistory = { navController.navigate(Routes.MCQ_HISTORY) },
-                        savedQuestionIds = savedMcqIds,
-                        onToggleSaved = { question ->
-                            val bookmark = SavedQuestion(
-                                bookmarkId = "mcq:${question.id}:MCQ",
-                                sourceScope = SavedQuestionScope.MCQ,
-                                sourceQuestionId = question.id,
-                                sourceContainerId = question.chapter,
-                                sourceSubjectId = question.subject,
-                                groupKey = question.id,
-                                partLabel = "",
-                                questionText = question.text,
-                                stimulusText = "",
-                                subjectName = question.subject,
-                                chapterName = question.chapter,
-                                typeName = question.questionType,
-                                optionA = question.options.getOrElse(0) { "" },
-                                optionB = question.options.getOrElse(1) { "" },
-                                optionC = question.options.getOrElse(2) { "" },
-                                optionD = question.options.getOrElse(3) { "" },
-                                correctOption = question.correctOption,
-                                explanation = question.explanation,
-                                savedAt = System.currentTimeMillis(),
-                            )
-                            navScope.launch {
-                                try {
-                                    container.savedQuestionRepository.toggle(bookmark)
-                                } catch (cancelled: CancellationException) {
-                                    throw cancelled
-                                } catch (_: Exception) {
-                                    vm.reportError("প্রশ্নটি Saved-এ রাখা যায়নি। আবার চেষ্টা করুন।")
-                                }
-                            }
-                        },
-                    )
-                }
-                composable(
-                    route = Routes.MCQ_EDITOR,
-                    arguments = listOf(navArgument("questionId") { type = NavType.StringType }),
-                ) { entry ->
-                    val owner = remember(navController) { navController.getBackStackEntry(Routes.TAB_MCQ) }
-                    val vm: McqViewModel = viewModel(viewModelStoreOwner = owner, factory = McqViewModel.factory(container.mcqRepository))
-                    McqEditorScreen(
-                        viewModel = vm,
-                        questionId = entry.arguments?.getString("questionId").orEmpty(),
-                        onBack = { navController.popBackStack() },
-                        onSaved = { navController.popBackStack() },
-                    )
-                }
-                composable(Routes.MCQ_PRACTICE_SETUP) {
-                    val owner = remember(navController) { navController.getBackStackEntry(Routes.TAB_MCQ) }
-                    val vm: McqViewModel = viewModel(viewModelStoreOwner = owner, factory = McqViewModel.factory(container.mcqRepository))
-                    McqPracticeSetupScreen(
-                        viewModel = vm,
-                        onBack = { navController.popBackStack() },
-                        onStarted = { navController.navigate(Routes.MCQ_PRACTICE) },
-                    )
-                }
-                composable(Routes.MCQ_PRACTICE) {
-                    val owner = remember(navController) { navController.getBackStackEntry(Routes.TAB_MCQ) }
-                    val vm: McqViewModel = viewModel(viewModelStoreOwner = owner, factory = McqViewModel.factory(container.mcqRepository))
-                    McqPracticeScreen(
-                        viewModel = vm,
-                        onExit = { vm.leavePractice(); navController.popBackStack(Routes.MCQ_HOME, false) },
-                        onFinished = { navController.navigate(Routes.MCQ_RESULT) { popUpTo(Routes.MCQ_PRACTICE) { inclusive = true } } },
-                    )
-                }
-                composable(Routes.MCQ_RESULT) {
-                    val owner = remember(navController) { navController.getBackStackEntry(Routes.TAB_MCQ) }
-                    val vm: McqViewModel = viewModel(viewModelStoreOwner = owner, factory = McqViewModel.factory(container.mcqRepository))
-                    McqResultScreen(
-                        viewModel = vm,
-                        onHome = { navController.popBackStack(Routes.MCQ_HOME, false) },
-                        onPracticeAgain = { navController.popBackStack(Routes.MCQ_PRACTICE_SETUP, false) },
-                    )
-                }
-                composable(Routes.MCQ_HISTORY) {
-                    val owner = remember(navController) { navController.getBackStackEntry(Routes.TAB_MCQ) }
-                    val vm: McqViewModel = viewModel(viewModelStoreOwner = owner, factory = McqViewModel.factory(container.mcqRepository))
-                    McqHistoryScreen(viewModel = vm, onBack = { navController.popBackStack() })
-                }
-            }
-
             navigation(startDestination = Routes.FILTER_HOME, route = Routes.TAB_FILTER) {
                 composable(Routes.FILTER_HOME) {
                     val vm: com.questionbank.app.ui.question.CardFilterViewModel = viewModel(
@@ -1698,7 +1505,6 @@ com.questionbank.app.ui.question.ImportCategoryScope(container.chapterCqQuestion
                             }
                         },
                         selectionStore = container.selectedQuestions,
-                        savedCqParts = container.savedCqParts,
                         boardsFlow = remember { container.typeCqQuestionStore.observeBoards() },
                         typeCategoriesFlow = remember { container.typeCqQuestionStore.observeCategories() },
                         chapterCategoriesFlow = remember { container.chapterCqQuestionStore.observeCategories() },
@@ -1780,14 +1586,14 @@ com.questionbank.app.ui.question.ImportCategoryScope(container.chapterCqQuestion
                     val vm: ConceptCategoryManageViewModel = viewModel(
                         factory = ConceptCategoryManageViewModel.factory { ConceptCategoryManageViewModel(container.typeCqConcepts) },
                     )
-                    ConceptCategoryManageScreen(vm, "Type CQ", onBack = { navController.popBackStack() })
+                    ConceptCategoryManageScreen(vm, "Type Wise", onBack = { navController.popBackStack() })
                 }
 
                 composable(Routes.CHAPTER_CONCEPT_CATEGORIES) {
                     val vm: ConceptCategoryManageViewModel = viewModel(
                         factory = ConceptCategoryManageViewModel.factory { ConceptCategoryManageViewModel(container.chapterCqConcepts) },
                     )
-                    ConceptCategoryManageScreen(vm, "Chapter CQ", onBack = { navController.popBackStack() })
+                    ConceptCategoryManageScreen(vm, "Chapter Wise", onBack = { navController.popBackStack() })
                 }
 
             navigation(startDestination = Routes.PROFILE_HOME, route = Routes.TAB_PROFILE) {
@@ -1798,14 +1604,6 @@ com.questionbank.app.ui.question.ImportCategoryScope(container.chapterCqQuestion
                         onOpenCategories = { navController.navigate(Routes.PROFILE_CATEGORIES) },
                         onOpenReferences = { navController.navigate(Routes.REFERENCE_HOME) },
                         onOpenConcepts = { navController.navigate(Routes.PROFILE_CONCEPTS) },
-                        onOpenFilter = {
-                            // Same tab switch as the bottom bar, so Filter keeps its own back stack.
-                            navController.navigate(Routes.TAB_FILTER) {
-                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
                         onOpenBackup = { navController.navigate(Routes.BACKUP) },
                         onOpenMedia = { navController.navigate(Routes.MEDIA_LIBRARY) },
                         onOpenSettings = { navController.navigate(Routes.SETTINGS) },
@@ -1842,38 +1640,17 @@ com.questionbank.app.ui.question.ImportCategoryScope(container.chapterCqQuestion
 
 @Composable
 private fun AppBottomBar(navController: NavHostController, currentDestination: NavDestination?) {
-    val scrollState = rememberScrollState()
-    val density = LocalDensity.current
-    val selectedTabIndex = TABS.indexOfFirst { tab ->
-        currentDestination?.hierarchy?.any { it.route == tab.route } == true
-    }
-    LaunchedEffect(selectedTabIndex, scrollState.maxValue) {
-        if (selectedTabIndex >= 0 && scrollState.viewportSize > 0) {
-            val tabWidthPx = with(density) { 72.dp.roundToPx() }
-            val itemStart = selectedTabIndex * tabWidthPx
-            val itemEnd = itemStart + tabWidthPx
-            val visibleStart = scrollState.value
-            val visibleEnd = visibleStart + scrollState.viewportSize
-            val target = when {
-                itemStart < visibleStart -> itemStart
-                itemEnd > visibleEnd -> itemEnd - scrollState.viewportSize
-                else -> visibleStart
-            }.coerceIn(0, scrollState.maxValue)
-            if (target != scrollState.value) scrollState.animateScrollTo(target)
-        }
-    }
     Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.navigationBars)
-                .horizontalScroll(scrollState)
                 .height(56.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TABS.forEach { tab ->
                 val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
                 Column(
-                    modifier = Modifier.width(72.dp).fillMaxHeight()
+                    modifier = Modifier.weight(1f).fillMaxHeight()
                         .clip(RoundedCornerShape(10.dp))
                         .clickable {
                             navController.navigate(tab.route) {

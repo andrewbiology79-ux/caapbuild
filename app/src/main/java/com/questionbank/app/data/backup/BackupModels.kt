@@ -1,6 +1,6 @@
 package com.questionbank.app.data.backup
 
-/** Row counts for Type CQ, Chapter CQ and standalone MCQ. Used to show what a backup contains and compare copies. */
+/** Row counts of the Type_CQ tables the owner cares about. Used to show what a backup contains and to compare copies. */
 data class DbCounts(
     /** Type_CQ counts. Kept under their legacy field names for source compatibility. */
     val subjects: Long,
@@ -13,10 +13,8 @@ data class DbCounts(
     val chapterChapters: Long = 0,
     val chapterStimuli: Long = 0,
     val chapterQuestions: Long = 0,
-    /** Standalone multiple-choice questions. */
-    val mcqQuestions: Long = 0,
 ) {
-    val totalQuestions: Long get() = questions + chapterQuestions + mcqQuestions
+    val totalQuestions: Long get() = questions + chapterQuestions
 }
 
 /** Result of looking inside a database file. [ok] is true only when every check passed; otherwise [problem] says why (Bengali, shown to the owner). */

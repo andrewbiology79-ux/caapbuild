@@ -25,8 +25,8 @@ class CqImportFolderTest {
 
     @Test fun theRootFolderPathIsKeptInOnePlaceAndTheScopeFoldersSitInsideIt() {
         assertEquals("/storage/emulated/0/Download/00. QB Collection SQL/00. Create QA", CqImportFolder.DEFAULT_PATH)
-        assertEquals(CqImportFolder.DEFAULT_PATH + "/Type CQ", CqImportFolder.folderFor(CqScopeSpec.TYPE).path)
-        assertEquals(CqImportFolder.DEFAULT_PATH + "/Chapter CQ", CqImportFolder.folderFor(CqScopeSpec.CHAPTER).path)
+        assertEquals(CqImportFolder.DEFAULT_PATH + "/Type Wise", CqImportFolder.folderFor(CqScopeSpec.TYPE).path)
+        assertEquals(CqImportFolder.DEFAULT_PATH + "/Chapter Wise", CqImportFolder.folderFor(CqScopeSpec.CHAPTER).path)
     }
 
     @Test fun aMissingFolderIsReportedWithThePathSearched() {

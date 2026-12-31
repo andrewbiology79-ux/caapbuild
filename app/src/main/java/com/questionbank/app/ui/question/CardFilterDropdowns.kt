@@ -88,7 +88,7 @@ internal fun filterSections(
     val ready = filter.source != null && filter.subjects.isNotEmpty()
     fun shown(scope: FilterScope) = filter.source == null || filter.source == scope
 
-    val source = listOf("Type CQ" to FilterScope.TYPE_CQ, "Chapter CQ" to FilterScope.CHAPTER_CQ)
+    val source = listOf("Type Wise" to FilterScope.TYPE_CQ, "Chapter Wise" to FilterScope.CHAPTER_CQ)
         .map { (label, scope) -> Choice(label, filter.source == scope, CardFilterRules.withSource(filter, scope)) }
     // Several subjects may be chosen; chapters and topics go when the last one is unchecked.
     val subjects = options.chapters.filter { it.ref.scope == filter.source }.distinctBy { it.subject }

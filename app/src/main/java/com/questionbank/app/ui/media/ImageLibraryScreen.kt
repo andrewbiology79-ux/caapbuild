@@ -142,8 +142,8 @@ fun ImageLibraryScreen(
         Column(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("ছবিগুলো অ্যাপের private storage-এ থাকবে; মূল গ্যালারির ফাইল পরিবর্তন করা হবে না।", style = MaterialTheme.typography.bodySmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = imageScope == ImageScope.TYPE_CQ, onClick = { selectedScope = ImageScope.TYPE_CQ.name }, label = { Text("Type_CQ") })
-                FilterChip(selected = imageScope == ImageScope.CHAPTER_CQ, onClick = { selectedScope = ImageScope.CHAPTER_CQ.name }, label = { Text("Chapter_CQ") })
+                FilterChip(selected = imageScope == ImageScope.TYPE_CQ, onClick = { selectedScope = ImageScope.TYPE_CQ.name }, label = { Text("Type Wise") })
+                FilterChip(selected = imageScope == ImageScope.CHAPTER_CQ, onClick = { selectedScope = ImageScope.CHAPTER_CQ.name }, label = { Text("Chapter Wise") })
             }
             Button(
                 enabled = recoveryReady,

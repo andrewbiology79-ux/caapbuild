@@ -49,15 +49,15 @@ class HierarchyJsonImportTest {
     @Test
     fun chapterTopicLossCanBeWarnedBeforeImportConfirmation() {
         val p = HierarchyJsonImport.preview(sample, emptySet()) as HierarchyJsonPreview.Ready
-        assertEquals("Chapter CQ-তে টপিক স্তর নেই; ২ টি টপিক আমদানি হবে না।",
-            HierarchyJsonImport.topicsDiscardedWarning(p.subjects, "Chapter CQ"))
+        assertEquals("Chapter Wise-তে টপিক স্তর নেই; ২ টি টপিক আমদানি হবে না।",
+            HierarchyJsonImport.topicsDiscardedWarning(p.subjects, "Chapter Wise"))
         val noTopics = HierarchyJsonImport.preview("""{ "subject": "A", "chapters": [{ "name": "B" }] }""", emptySet()) as HierarchyJsonPreview.Ready
-        assertEquals(null, HierarchyJsonImport.topicsDiscardedWarning(noTopics.subjects, "Chapter CQ"))
+        assertEquals(null, HierarchyJsonImport.topicsDiscardedWarning(noTopics.subjects, "Chapter Wise"))
     }
 
     @Test
     fun destinationTopicLossWarningIsNotHiddenByManyParserWarnings() {
-        val important = "Chapter CQ-তে টপিক স্তর নেই; ২ টি টপিক আমদানি হবে না।"
+        val important = "Chapter Wise-তে টপিক স্তর নেই; ২ টি টপিক আমদানি হবে না।"
         val parserWarnings = (1..HierarchyJsonImport.MAX_LISTED).map { "parser-$it" }
         val shown = HierarchyJsonImport.prioritizedPreviewWarnings(listOf(important), parserWarnings)
         assertEquals(important, shown.first())

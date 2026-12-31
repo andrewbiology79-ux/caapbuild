@@ -71,8 +71,6 @@ import com.questionbank.app.data.repository.CardClipboard
 import com.questionbank.app.domain.question.BoardItem
 import com.questionbank.app.domain.question.CardSortRules
 import com.questionbank.app.domain.question.SavedGroup
-import com.questionbank.app.domain.question.SavedSubQuestion
-import com.questionbank.app.domain.question.SavedCqPart
 import com.questionbank.app.domain.question.QuestionGroupKey
 import com.questionbank.app.domain.concept.ConceptBadge
 import com.questionbank.app.domain.cq.CqCategory
@@ -133,13 +131,6 @@ fun QuestionListScreen(
     onFocusHandled: () -> Unit = {},
     /** Opens the concept of this topic / chapter itself. Null = no button in the count row. */
     onContainerConcept: (() -> Unit)? = null,
-    /** Saved CQ sub-question ids shared by Type CQ and Chapter CQ. */
-    savedPartQuestionIds: Set<String> = emptySet(),
-    /** Persist one independent ক/খ bookmark. */
-    onToggleSavedPart: ((SavedCqPart) -> Unit)? = null,
-    savedScopeName: String = SavedCqPart.TYPE_CQ,
-    savedSubjectId: String = "",
-    savedContainerId: String = "",
 ) {
     val actions = scopeSpec.enabledMenuActions
     val profile = viewModel.profile
@@ -370,31 +361,6 @@ fun QuestionListScreen(
                 val saveCategories: (SavedGroup, List<String>, (Boolean) -> Unit) -> Unit = { group, ids, result ->
                     viewModel.setStimulusCategories(group, ids, result)
                 }
-                val toggleSavedPart: ((SavedGroup, SavedSubQuestion) -> Unit)? = onToggleSavedPart?.let { toggle ->
-                    { group: SavedGroup, subQuestion: SavedSubQuestion ->
-                        val pathCrumbs = crumbs.orEmpty()
-                        // Type CQ and Chapter CQ both have the chapter at breadcrumb index 1.
-                        val chapterCrumb = pathCrumbs.getOrNull(1)?.label.orEmpty()
-                        toggle(
-                            SavedCqPart(
-                                scope = savedScopeName,
-                                subjectId = savedSubjectId,
-                                containerId = savedContainerId,
-                                groupKey = QuestionGroupKey.of(group) ?: "q-${subQuestion.id}",
-                                questionId = subQuestion.id,
-                                label = subQuestion.label?.letter.orEmpty(),
-                                questionText = subQuestion.text,
-                                stimulusText = group.stimulusText,
-                                subjectName = pathCrumbs.firstOrNull()?.label.orEmpty(),
-                                containerName = pathCrumbs.lastOrNull()?.label.orEmpty(),
-                                typeName = neutralQuestionTypes.firstOrNull { it.id == subQuestion.questionTypeId }?.label
-                                    ?: subQuestion.label?.typeLabel.orEmpty(),
-                                savedAt = System.currentTimeMillis(),
-                                chapterName = chapterCrumb,
-                            )
-                        )
-                    }
-                }
                 androidx.compose.runtime.CompositionLocalProvider(
                     LocalSetCardRating provides viewModel::setRating,
                     LocalCardClipMenu provides if (clipboard == null || topicIdHere == null) null else {
@@ -420,14 +386,12 @@ fun QuestionListScreen(
                     searchState, boardCatalog, neutralCategories, onEdit, onDelete, copyAction,
                     selectedKeys, toggleSelection, visibleGroups, imagePipeline, saveCategories, imageScope,
                     conceptBadges = conceptBadges, onConcept = onConcept,
-                    savedPartQuestionIds = savedPartQuestionIds, onToggleSavedPart = toggleSavedPart,
                 ) else ListBody(
                     sortedGroups, boardCatalog, neutralCategories, onEdit, onDelete, copyAction,
                     selectedKeys, toggleSelection, imagePipeline, saveCategories, imageScope,
                     emptyText = "এই ${profile.containerLocative} এখনো কোনো প্রশ্ন নেই।",
                     conceptBadges = conceptBadges, onConcept = onConcept,
                     focusKey = focusKey, onFocusHandled = onFocusHandled,
-                    savedPartQuestionIds = savedPartQuestionIds, onToggleSavedPart = toggleSavedPart,
                 )
                 }
             }
@@ -480,8 +444,6 @@ private fun ListBody(
     onConcept: ((SavedGroup) -> Unit)?,
     focusKey: String? = null,
     onFocusHandled: () -> Unit = {},
-    savedPartQuestionIds: Set<String> = emptySet(),
-    onToggleSavedPart: ((SavedGroup, SavedSubQuestion) -> Unit)? = null,
 ) {
     when {
         current == null -> Box(Modifier.fillMaxSize()) { CircularProgressIndicator(modifier = Modifier.align(Alignment.Center)) }
@@ -491,7 +453,6 @@ private fun ListBody(
         else -> CqCardList(
             current, boards, categories, onEdit, onDelete, onCopy, selectedKeys, onToggle, imagePipeline, onSetCategories, imageScope,
             conceptBadges = conceptBadges, onConcept = onConcept, focusKey = focusKey, onFocusHandled = onFocusHandled,
-            savedPartQuestionIds = savedPartQuestionIds, onToggleSavedPart = onToggleSavedPart,
         )
     }
 }
@@ -506,16 +467,13 @@ private fun SearchBody(
     imageScope: ImageScope,
     conceptBadges: Map<String, ConceptBadge>,
     onConcept: ((SavedGroup) -> Unit)?,
-    savedPartQuestionIds: Set<String> = emptySet(),
-    onToggleSavedPart: ((SavedGroup, SavedSubQuestion) -> Unit)? = null,
 ) {
     when (state) {
         SearchUiState.Idle -> Unit
         SearchUiState.NoTerms -> Message("খোঁজার জন্য অক্ষর বা সংখ্যা লিখুন।")
         is SearchUiState.Failed -> Message("খোঁজা যায়নি। আবার চেষ্টা করুন।", isError = true)
         is SearchUiState.Results -> if (visibleResults.isEmpty()) Message("কোনো প্রশ্ন পাওয়া যায়নি.") else
-            CqCardList(visibleResults, boards, categories, onEdit, onDelete, onCopy, selectedKeys, onToggle, imagePipeline, onSetCategories, imageScope, conceptBadges = conceptBadges, onConcept = onConcept,
-                savedPartQuestionIds = savedPartQuestionIds, onToggleSavedPart = onToggleSavedPart)
+            CqCardList(visibleResults, boards, categories, onEdit, onDelete, onCopy, selectedKeys, onToggle, imagePipeline, onSetCategories, imageScope, conceptBadges = conceptBadges, onConcept = onConcept)
     }
 }
 
@@ -538,8 +496,6 @@ internal fun CqCardList(
     onConcept: ((SavedGroup) -> Unit)? = null,
     focusKey: String? = null,
     onFocusHandled: () -> Unit = {},
-    savedPartQuestionIds: Set<String> = emptySet(),
-    onToggleSavedPart: ((SavedGroup, SavedSubQuestion) -> Unit)? = null,
 ) {
     val pageSize = 40
     var shown by rememberSaveable { mutableStateOf(pageSize) }
@@ -612,8 +568,6 @@ internal fun CqCardList(
                 onDetail = onDetail?.let { action -> { action(group) } },
                 conceptBadge = conceptBadges[key],
                 onConcept = onConcept?.let { action -> { action(group) } },
-                savedPartQuestionIds = savedPartQuestionIds,
-                onToggleSavedPart = onToggleSavedPart?.let { action -> { subQuestion: SavedSubQuestion -> action(group, subQuestion) } },
             )
         }
         if (shown < groups.size) item(key = "load-more", contentType = "load-more") {
