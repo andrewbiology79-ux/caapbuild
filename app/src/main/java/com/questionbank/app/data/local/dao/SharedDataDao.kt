@@ -93,6 +93,12 @@ abstract class SharedDataDao {
     @Query("DELETE FROM chapter_cq_stimulus_boards WHERE board_code = :code")
     abstract suspend fun deleteChapterCqStimulusBoardTags(code: String): Int
 
+    @Query("DELETE FROM type_cq_short_question_boards WHERE board_code = :code")
+    abstract suspend fun deleteTypeCqShortBoardTags(code: String): Int
+
+    @Query("DELETE FROM chapter_cq_short_question_boards WHERE board_code = :code")
+    abstract suspend fun deleteChapterCqShortBoardTags(code: String): Int
+
     @Query("DELETE FROM board_catalog WHERE board_id = :id AND board_kind = 'CUSTOM'")
     abstract suspend fun deleteCustomBoardRow(id: String): Int
 
@@ -105,6 +111,8 @@ abstract class SharedDataDao {
         deleteTypeCqStimulusBoardTags(board.code)
         deleteChapterCqQuestionBoardTags(board.code)
         deleteChapterCqStimulusBoardTags(board.code)
+        deleteTypeCqShortBoardTags(board.code)
+        deleteChapterCqShortBoardTags(board.code)
         return deleteCustomBoardRow(id) == 1
     }
 

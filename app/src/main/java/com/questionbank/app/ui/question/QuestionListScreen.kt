@@ -386,10 +386,13 @@ fun QuestionListScreen(
                     )
                 }
                 // ক and খ cards of this topic / chapter. Their selection is local to the screen until P4-গ.
-                val shortList by remember(topicIdHere, kind) {
-                    val here = topicIdHere
-                    if (here != null && (kind == ListKind.KA || kind == ListKind.KHA)) shortCards?.cards(here, kind) ?: flowOf(emptyList()) else flowOf(emptyList())
-                }.collectAsState(emptyList())
+                // key(): a new topic or kind starts from an empty list, never from the previous kind's cards.
+                val shortList = androidx.compose.runtime.key(topicIdHere, kind) {
+                    remember {
+                        val here = topicIdHere
+                        if (here != null && (kind == ListKind.KA || kind == ListKind.KHA)) shortCards?.cards(here, kind) ?: flowOf(emptyList()) else flowOf(emptyList())
+                    }.collectAsState(emptyList()).value
+                }
                 var shortSelected by rememberSaveable { mutableStateOf(emptyList<String>()) }
                 val total = if (cqShown) groups?.let(::cardCount) else shortList.size
                 val selectedInKind = if (cqShown) selectedHereKeys.size else shortList.count { it.id in shortSelected }
@@ -435,6 +438,7 @@ fun QuestionListScreen(
                 ) {
                 kindStates.SaveableStateProvider(kind.name) {
                 if (kind == ListKind.KA || kind == ListKind.KHA) ShortCardList(
+                    boards = boardCatalog,
                     shortList, kind, shortSelected.toSet(),
                     { id -> shortSelected = if (id in shortSelected) shortSelected - id else shortSelected + id },
                     imagePipeline, imageScope, shortCards, topicIdHere,

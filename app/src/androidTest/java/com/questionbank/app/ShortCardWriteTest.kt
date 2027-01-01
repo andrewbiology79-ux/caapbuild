@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -43,8 +44,28 @@ class ShortCardWriteTest {
         assertEquals(listOf("নতুন"), dao.typeQuestions("t1", "KA").first().map { it.text })
         assertEquals(listOf<String?>("নতুন উত্তর"), dao.typeAnswers("t1", "KA").first().map { it.text })
         assertEquals(1, db.typeCqTopicDao().countShortCards("t1"))
+        // a rating change touches only the rating
+        dao.updateTypeCard(card.cardId, 4L, 3L)
+        assertEquals(4L, dao.typeCards("t1", "KA").first().single().rating)
+        assertEquals(listOf<String?>("নতুন উত্তর"), dao.typeAnswers("t1", "KA").first().map { it.text })
         dao.deleteTypeCard(card.cardId)
         assertEquals(0L, count("SELECT COUNT(*) FROM type_cq_short_questions"))
         assertEquals(0L, count("SELECT COUNT(*) FROM type_cq_short_answer_parts"))
+    }
+
+    @Test
+    fun deletingACustomBoardAlsoRemovesItsShortQuestionTags() = runBlocking {
+        db.useWriterConnection {
+            it.exec("INSERT INTO chapter_cq_subjects(subject_id, name, sort_order, created_at, updated_at) VALUES('s1', 'বিষয়', 0, 1, 1)")
+            it.exec("INSERT INTO chapter_cq_chapters(chapter_id, subject_id, name, sort_order, created_at, updated_at) VALUES('c1', 's1', 'অধ্যায়', 0, 1, 1)")
+            it.exec("INSERT INTO board_catalog(board_id, code, display_name, board_kind, is_archived, sort_order, created_at, updated_at) VALUES('b1', 'XYZ', 'কলেজ', 'CUSTOM', 0, 99, 1, 1)")
+        }
+        db.shortCardDao().saveCard(true, "c1", "KHA", null, null, listOf(Triple("", "প্রশ্ন", "")), 1L)
+        val question = db.shortCardDao().chapterQuestions("c1", "KHA").first().single()
+        db.useWriterConnection {
+            it.exec("INSERT INTO chapter_cq_short_question_boards(id, question_id, board_code, year, sort_order) VALUES('x1', '${question.questionId}', 'XYZ', 2025, 0)")
+        }
+        assertTrue(db.sharedDataDao().deleteCustomBoardWithTags("b1"))
+        assertEquals(0L, count("SELECT COUNT(*) FROM chapter_cq_short_question_boards"))
     }
 }

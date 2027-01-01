@@ -197,30 +197,7 @@ fun QuestionCard(
                 )
                 if (onToggleSelected != null) {
                     Spacer(Modifier.width(3.dp))
-                    Box(
-                        modifier = Modifier.size(width = 44.dp, height = 36.dp)
-                            .clickable { onToggleSelected(!selected) }
-                            .semantics {
-                                role = Role.Checkbox
-                                toggleableState = if (selected) ToggleableState.On else ToggleableState.Off
-                                contentDescription = "প্রশ্ন নির্বাচন"
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Box(
-                            Modifier.size(20.dp)
-                                .background(
-                                    color = if (selected) Color.White else Color.Transparent,
-                                    shape = RoundedCornerShape(4.dp),
-                                )
-                                .border(2.dp, Color.White, RoundedCornerShape(4.dp)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (selected) {
-                                Text("✓", color = QuestionCardPalette.Ribbon, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            }
-                        }
-                    }
+                    CardSelectBox(selected) { onToggleSelected(!selected) }
                 }
                 StimulusCategoryDropdown(
                     categories = shownCategories,
@@ -247,40 +224,11 @@ fun QuestionCard(
                     },
                 )
                 Spacer(Modifier.width(4.dp))
-                Box {
-                    var ratingOpen by remember { mutableStateOf(false) }
-                    Box(Modifier.clickable(enabled = setRating != null) { ratingOpen = true }) {
-                        TypeCqRatingBadge(QuestionCardRules.rating(group))
-                    }
-                    DropdownMenu(expanded = ratingOpen, onDismissRequest = { ratingOpen = false }) {
-                        val current = QuestionCardRules.rating(group)
-                        (1..5).forEach { value ->
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        "${value.toBengali()}★ · ${com.questionbank.app.domain.question.RatingRules.name(value)}",
-                                        fontWeight = if (value == current) FontWeight.Bold else FontWeight.Normal,
-                                    )
-                                },
-                                onClick = { ratingOpen = false; setRating?.invoke(value) },
-                            )
-                        }
-                    }
-                }
+                CardRatingMenu(QuestionCardRules.rating(group), setRating)
                 if (onEdit != null || onDelete != null || onCopy != null || onDetail != null || group.stimulusId != null) {
                     Spacer(Modifier.width(5.dp))
                     Box {
-                        Box(
-                            modifier = Modifier.size(width = 44.dp, height = 36.dp)
-                                .clickable { menuOpen = true }
-                                .semantics {
-                                    role = Role.Button
-                                    contentDescription = "আরও বিকল্প"
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text("⋮", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
-                        }
+                        CardMenuButton { menuOpen = true }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             if (onDetail != null) {
                                 IconMenuItem("বিস্তারিত খুলুন", MenuIcons.Open) { menuOpen = false; onDetail() }
@@ -682,6 +630,135 @@ private fun PaperAndBoardRow(
     }
 }
 
+/** Ribbon parts below are used by both the CQ card and the ক / খ card, so the two always look the same. */
+@Composable
+internal fun CardSelectBox(selected: Boolean, onToggle: () -> Unit) {
+                    Box(
+                        modifier = Modifier.size(width = 44.dp, height = 36.dp)
+                            .clickable { onToggle() }
+                            .semantics {
+                                role = Role.Checkbox
+                                toggleableState = if (selected) ToggleableState.On else ToggleableState.Off
+                                contentDescription = "প্রশ্ন নির্বাচন"
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            Modifier.size(20.dp)
+                                .background(
+                                    color = if (selected) Color.White else Color.Transparent,
+                                    shape = RoundedCornerShape(4.dp),
+                                )
+                                .border(2.dp, Color.White, RoundedCornerShape(4.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (selected) {
+                                Text("✓", color = QuestionCardPalette.Ribbon, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            }
+                        }
+                    }
+}
+
+@Composable
+internal fun CardRatingMenu(rating: Int, onSet: ((Int) -> Unit)?) {
+                Box {
+                    var ratingOpen by remember { mutableStateOf(false) }
+                    Box(Modifier.clickable(enabled = onSet != null) { ratingOpen = true }) {
+                        TypeCqRatingBadge(rating)
+                    }
+                    DropdownMenu(expanded = ratingOpen, onDismissRequest = { ratingOpen = false }) {
+                        val current = rating
+                        (1..5).forEach { value ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        "${value.toBengali()}★ · ${com.questionbank.app.domain.question.RatingRules.name(value)}",
+                                        fontWeight = if (value == current) FontWeight.Bold else FontWeight.Normal,
+                                    )
+                                },
+                                onClick = { ratingOpen = false; onSet?.invoke(value) },
+                            )
+                        }
+                    }
+                }
+}
+
+@Composable
+internal fun CardMenuButton(onClick: () -> Unit) {
+                        Box(
+                            modifier = Modifier.size(width = 44.dp, height = 36.dp)
+                                .clickable(onClick = onClick)
+                                .semantics {
+                                    role = Role.Button
+                                    contentDescription = "আরও বিকল্প"
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text("⋮", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                        }
+}
+
+@Composable
+internal fun CardAnswerButton(open: Boolean, enabled: Boolean, showText: String, hideText: String, onClick: () -> Unit) {
+    val dark = LocalDarkTheme.current
+                val buttonShape = RoundedCornerShape(8.dp)
+                Box(
+                    modifier = Modifier.height(28.dp)
+                        .background(
+                            color = when {
+                                !enabled -> if (dark) QuestionCardPalette.DarkDisabledSolution else QuestionCardPalette.LightDisabledSolution
+                                dark -> QuestionCardPalette.DarkSolutionButton
+                                else -> QuestionCardPalette.LightSolutionButton
+                            },
+                            shape = buttonShape,
+                        )
+                        .border(
+                            1.dp,
+                            if (dark) QuestionCardPalette.DarkSolutionBorder else QuestionCardPalette.LightSolutionBorder,
+                            buttonShape,
+                        )
+                        .clickable(enabled = enabled, onClick = onClick)
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = if (open) hideText else showText
+                        }
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val solutionTextColor = when {
+                        !enabled -> if (dark) QuestionCardPalette.DarkMuted else QuestionCardPalette.LightMuted
+                        dark -> QuestionCardPalette.DarkSolutionText
+                        else -> QuestionCardPalette.LightSolutionText
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        EyeMark(solutionTextColor)
+                        Text(
+                            if (open) hideText else showText,
+                            color = solutionTextColor,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                        )
+                    }
+                }
+}
+
+internal fun Modifier.cardAnswerPanel(dark: Boolean): Modifier =
+    fillMaxWidth()
+                    .background(
+                        if (dark) QuestionCardPalette.DarkSolutionPanel else QuestionCardPalette.LightSolutionPanel,
+                        RoundedCornerShape(9.dp),
+                    )
+                    .border(
+                        1.dp,
+                        if (dark) QuestionCardPalette.DarkSolutionPanelBorder else QuestionCardPalette.LightSolutionPanelBorder,
+                        RoundedCornerShape(9.dp),
+                    )
+                    .padding(10.dp)
+
 @Composable
 private fun EyeMark(color: Color) {
     Canvas(Modifier.size(width = 12.dp, height = 9.dp)) {
@@ -794,49 +871,7 @@ private fun QuestionCardSubQuestion(
         // The board chips start beside the button; more lines go under it, across the full width, each right-aligned.
         PaperAndBoardRow(
             paper = {
-                val buttonShape = RoundedCornerShape(8.dp)
-                Box(
-                    modifier = Modifier.height(28.dp)
-                        .background(
-                            color = when {
-                                !hasSolution -> if (dark) QuestionCardPalette.DarkDisabledSolution else QuestionCardPalette.LightDisabledSolution
-                                dark -> QuestionCardPalette.DarkSolutionButton
-                                else -> QuestionCardPalette.LightSolutionButton
-                            },
-                            shape = buttonShape,
-                        )
-                        .border(
-                            1.dp,
-                            if (dark) QuestionCardPalette.DarkSolutionBorder else QuestionCardPalette.LightSolutionBorder,
-                            buttonShape,
-                        )
-                        .clickable(enabled = hasSolution) { showSolution = !showSolution }
-                        .semantics {
-                            role = Role.Button
-                            contentDescription = if (showSolution) "সমাধান লুকাও" else "সমাধান দেখো"
-                        }
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    val solutionTextColor = when {
-                        !hasSolution -> if (dark) QuestionCardPalette.DarkMuted else QuestionCardPalette.LightMuted
-                        dark -> QuestionCardPalette.DarkSolutionText
-                        else -> QuestionCardPalette.LightSolutionText
-                    }
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        EyeMark(solutionTextColor)
-                        Text(
-                            if (showSolution) "সমাধান লুকাও" else "সমাধান দেখো",
-                            color = solutionTextColor,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                        )
-                    }
-                }
+                CardAnswerButton(showSolution, hasSolution, "সমাধান দেখো", "সমাধান লুকাও") { showSolution = !showSolution }
             },
             boardTags = if (showQuestionBoards) sortedCardBoardTags(question.boards, boards) else emptyList(),
             modifier = Modifier.fillMaxWidth(),
@@ -845,17 +880,7 @@ private fun QuestionCardSubQuestion(
         )
         if (showSolution && hasSolution) {
             Column(
-                Modifier.fillMaxWidth()
-                    .background(
-                        if (dark) QuestionCardPalette.DarkSolutionPanel else QuestionCardPalette.LightSolutionPanel,
-                        RoundedCornerShape(9.dp),
-                    )
-                    .border(
-                        1.dp,
-                        if (dark) QuestionCardPalette.DarkSolutionPanelBorder else QuestionCardPalette.LightSolutionPanelBorder,
-                        RoundedCornerShape(9.dp),
-                    )
-                    .padding(10.dp),
+                Modifier.cardAnswerPanel(dark),
                 verticalArrangement = Arrangement.spacedBy(7.dp),
             ) {
                 val ordered = question.orderedSolutionParts.sortedBy { it.position }

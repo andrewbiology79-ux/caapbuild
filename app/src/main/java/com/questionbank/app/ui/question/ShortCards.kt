@@ -24,8 +24,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -38,7 +36,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.CardDefaults
+import com.questionbank.app.domain.question.BoardItem
+import com.questionbank.app.domain.question.BoardTag
+import com.questionbank.app.domain.question.QuestionCardRules
+import com.questionbank.app.ui.components.IconMenuItem
+import com.questionbank.app.ui.components.MenuIcons
+import com.questionbank.app.ui.components.NotYetMenuItem
 import com.questionbank.app.data.local.dao.ShortCardDao
 import com.questionbank.app.media.ImagePipeline
 import com.questionbank.app.media.ImageScope
@@ -49,13 +60,19 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 
 data class ShortAnswer(val text: String?, val imageId: String?)
-data class ShortQuestion(val id: String, val text: String, val boards: List<String>, val answers: List<ShortAnswer>)
+data class ShortQuestion(val id: String, val text: String, val boards: List<BoardTag>, val answers: List<ShortAnswer>)
 /** questions[0] is the question; the rest are its "অথবা" questions. */
 data class ShortCard(val id: String, val rating: Long?, val questions: List<ShortQuestion>)
 
 class ShortCardSource(private val dao: () -> ShortCardDao, private val chapterScope: Boolean) {
     suspend fun save(parentId: String, kind: ListKind, cardId: String?, rating: Long?, questions: List<Triple<String, String, String>>) =
         dao().saveCard(chapterScope, parentId, kind.name, cardId, rating, questions, System.currentTimeMillis())
+
+    /** Changes only the rating; questions, answers and board tags are not rewritten. */
+    suspend fun setRating(cardId: String, rating: Int) {
+        val now = System.currentTimeMillis()
+        if (chapterScope) dao().updateChapterCard(cardId, rating.toLong(), now) else dao().updateTypeCard(cardId, rating.toLong(), now)
+    }
 
     suspend fun delete(cardId: String) {
         if (chapterScope) dao().deleteChapterCard(cardId) else dao().deleteTypeCard(cardId)
@@ -78,7 +95,7 @@ class ShortCardSource(private val dao: () -> ShortCardDao, private val chapterSc
                     ShortQuestion(
                         q.questionId,
                         q.text,
-                        boardsOf[q.questionId].orEmpty().map { "${it.board} ${it.year.toInt().toBengali()}" },
+                        boardsOf[q.questionId].orEmpty().map { BoardTag(it.boardCode, it.year.toInt()) },
                         answersOf[q.questionId].orEmpty().map { ShortAnswer(it.text, it.imageId) },
                     )
                 })
@@ -90,6 +107,7 @@ class ShortCardSource(private val dao: () -> ShortCardDao, private val chapterSc
 @Composable
 fun ShortCardList(
     cards: List<ShortCard>,
+    boards: List<BoardItem>,
     kind: ListKind,
     selected: Set<String>,
     onToggle: (String) -> Unit,
@@ -125,12 +143,14 @@ fun ShortCardList(
         item {
             Column(Modifier.fillMaxWidth().padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (cards.isEmpty()) Text("এখানে এখনো ${kind.label} প্রশ্ন নেই।")
+                if (failed && editing == null && deleting == null) Text("সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।", color = MaterialTheme.colorScheme.error)
                 if (source != null && parentId != null) OutlinedButton(onClick = { failed = false; editing = "" }) { Text("+ ${kind.label} প্রশ্ন") }
             }
         }
         itemsIndexed(cards, key = { _, c -> c.id }) { i, card ->
             ShortQuestionCard(
-                i + 1, kind.label, card, card.id in selected, { onToggle(card.id) }, imagePipeline, imageScope,
+                i + 1, kind.label, card, boards, card.id in selected, { onToggle(card.id) }, imagePipeline, imageScope,
+                onRating = source?.let { s -> { value: Int -> write({ s.setRating(card.id, value) }) {} } },
                 onEdit = { failed = false; editing = card.id }, onDelete = { failed = false; deleting = card.id },
             )
         }
@@ -185,7 +205,7 @@ private fun ShortCardDialog(
                     OutlinedTextField(orAnswer, { orAnswer = it }, Modifier.fillMaxWidth(), label = { Text("অথবার উত্তর") })
                 }
                 TextButton(onClick = { rating = (rating + 1) % 6 }) {
-                    Text(if (rating == 0) "Rating: নেই" else "Rating: ${rating.toBengali()}★")
+                    Text(if (rating == 0) "Rating: ${QuestionCardRules.DEFAULT_RATING.toBengali()}★ (ডিফল্ট)" else "Rating: ${rating.toBengali()}★")
                 }
                 if (failed) Text("সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।", color = MaterialTheme.colorScheme.error)
             }
@@ -211,10 +231,12 @@ private fun ShortQuestionCard(
     number: Int,
     mark: String,
     card: ShortCard,
+    boards: List<BoardItem>,
     checked: Boolean,
     onToggle: () -> Unit,
     imagePipeline: ImagePipeline,
     imageScope: ImageScope,
+    onRating: ((Int) -> Unit)?,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -222,43 +244,64 @@ private fun ShortQuestionCard(
     val dark = LocalDarkTheme.current
     val textColor = if (dark) QuestionCardPalette.DarkBoardText else QuestionCardPalette.LightBoardText
     val muted = if (dark) QuestionCardPalette.DarkMuted else QuestionCardPalette.LightMuted
-    val panel = if (dark) QuestionCardPalette.DarkMetaRow else QuestionCardPalette.LightMetaRow
     Card(
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         border = BorderStroke(1.5.dp, if (dark) QuestionCardPalette.DarkCardBorder else QuestionCardPalette.LightCardBorder),
     ) {
         Row(
-            Modifier.fillMaxWidth().background(QuestionCardPalette.Ribbon).padding(start = 12.dp),
+            Modifier.fillMaxWidth().height(36.dp).background(QuestionCardPalette.Ribbon).padding(start = 8.dp, end = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("প্রশ্ন ${number.toBengali()}", Modifier.weight(1f), color = Color.White)
-            card.rating?.let { Text("${it.toInt().toBengali()}★", color = Color.White) }
-            Checkbox(checked, { onToggle() }, colors = CheckboxDefaults.colors(uncheckedColor = Color.White))
+            Text("প্রশ্ন ${number.toBengali()}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
+            Spacer(Modifier.width(3.dp))
+            CardSelectBox(checked, onToggle)
+            Spacer(Modifier.weight(1f))
+            CardRatingMenu(card.rating?.toInt() ?: QuestionCardRules.DEFAULT_RATING, onRating)
+            Spacer(Modifier.width(5.dp))
             Box {
-                TextButton(onClick = { menu = true }) { Text("⋮", color = Color.White) }
+                CardMenuButton { menu = true }
                 DropdownMenu(menu, { menu = false }) {
-                    DropdownMenuItem(text = { Text("সম্পাদনা") }, onClick = { menu = false; onEdit() })
-                    DropdownMenuItem(text = { Text("মুছুন") }, onClick = { menu = false; onDelete() })
+                    IconMenuItem("প্রশ্ন সম্পাদনা", MenuIcons.Edit) { menu = false; onEdit() }
+                    NotYetMenuItem("কপি", MenuIcons.Copy)
+                    NotYetMenuItem("কাট", MenuIcons.Cut)
+                    NotYetMenuItem("এর পরে পেস্ট", MenuIcons.PasteAfter)
+                    NotYetMenuItem("এর আগে পেস্ট", MenuIcons.PasteBefore)
+                    IconMenuItem("মুছুন", MenuIcons.Delete, MaterialTheme.colorScheme.error) { menu = false; onDelete() }
                 }
             }
         }
-        card.questions.forEachIndexed { index, question ->
-            var open by rememberSaveable(card.id, index) { mutableStateOf(false) }
-            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (index > 0) {
-                    HorizontalDivider()
-                    Text("অথবা", color = muted)
-                }
-                if (question.boards.isNotEmpty()) {
-                    Text(question.boards.joinToString(" · "), color = muted, style = MaterialTheme.typography.labelSmall)
-                }
-                Row {
-                    Text("$mark. ", color = textColor)
-                    RichLatexText(question.text, Modifier.weight(1f), color = textColor)
-                }
-                if (question.answers.isNotEmpty()) {
-                    OutlinedButton(onClick = { open = !open }) { Text(if (open) "উত্তর লুকাও" else "উত্তর দেখো") }
-                    if (open) Column(Modifier.fillMaxWidth().background(panel, RoundedCornerShape(10.dp)).padding(10.dp)) {
+        // As on a CQ card: the first question's board tags sit in the light row under the ribbon.
+        val topTags = card.questions.firstOrNull()?.boards.orEmpty()
+        if (topTags.isNotEmpty()) {
+            TagChipRow(
+                topTags, boards,
+                Modifier.fillMaxWidth()
+                    .background(if (dark) QuestionCardPalette.DarkPaperRow else QuestionCardPalette.LightPaperRow)
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            )
+        }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            card.questions.forEachIndexed { index, question ->
+                var open by rememberSaveable(card.id, index) { mutableStateOf(false) }
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    if (index > 0) {
+                        HorizontalDivider(color = if (dark) QuestionCardPalette.DarkQuestionDivider else QuestionCardPalette.LightQuestionDivider)
+                        Row(Modifier.fillMaxWidth()) {
+                            Text("অথবা", color = muted)
+                            Spacer(Modifier.width(8.dp))
+                            TagChipRow(question.boards, boards, Modifier.weight(1f))
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("$mark.", Modifier.widthIn(min = 14.dp), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = textColor)
+                        RichLatexText(question.text, Modifier.weight(1f), color = textColor)
+                    }
+                    val hasAnswer = question.answers.isNotEmpty()
+                    CardAnswerButton(open, hasAnswer, "উত্তর দেখো", "উত্তর লুকাও") { open = !open }
+                    if (open && hasAnswer) Column(Modifier.cardAnswerPanel(dark), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         question.answers.forEach { part ->
                             part.imageId?.let { MediaThumbnail(imagePipeline, it, imageScope) }
                             part.text?.let { RichLatexText(it, Modifier.fillMaxWidth(), color = textColor) }
