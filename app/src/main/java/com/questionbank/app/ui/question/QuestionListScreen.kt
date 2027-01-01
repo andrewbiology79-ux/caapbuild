@@ -440,7 +440,7 @@ fun QuestionListScreen(
                 if (kind == ListKind.KA || kind == ListKind.KHA) ShortCardList(
                     shortList, boardCatalog, kind, shortSelected.toSet(),
                     { id -> shortSelected = if (id in shortSelected) shortSelected - id else shortSelected + id },
-                    imagePipeline, imageScope, shortCards, topicIdHere, viewModel::addBoard,
+                    imagePipeline, imageScope, shortCards, topicIdHere, viewModel::addBoard, neutralCategories,
                 )
                 else if (!cqShown) Message("${kind.label} প্রশ্ন যোগ করার ব্যবস্থা এখনো চালু হয়নি।")
                 else if (showSearch) SearchBody(

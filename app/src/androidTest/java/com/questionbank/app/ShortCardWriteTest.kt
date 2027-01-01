@@ -8,6 +8,7 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.questionbank.app.data.local.QuestionBankDatabase
+import com.questionbank.app.data.repository.CategoryRepositoryImpl
 import com.questionbank.app.domain.question.BoardTag
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -52,6 +53,35 @@ class ShortCardWriteTest {
         dao.deleteTypeCard(card.cardId)
         assertEquals(0L, count("SELECT COUNT(*) FROM type_cq_short_questions"))
         assertEquals(0L, count("SELECT COUNT(*) FROM type_cq_short_answer_parts"))
+    }
+
+    @Test
+    fun categoryLinkCountsAsUseAndMovesOnMerge() = runBlocking {
+        db.useWriterConnection {
+            it.exec("INSERT INTO type_cq_subjects(subject_id, name, sort_order, created_at, updated_at) VALUES('s1', 'বিষয়', 0, 1, 1)")
+            it.exec("INSERT INTO type_cq_chapters(chapter_id, subject_id, name, sort_order, created_at, updated_at) VALUES('c1', 's1', 'অধ্যায়', 0, 1, 1)")
+            it.exec("INSERT INTO type_cq_topics(topic_id, chapter_id, name, sort_order, created_at, updated_at) VALUES('t1', 'c1', 'টপিক', 0, 1, 1)")
+        }
+        val categories = CategoryRepositoryImpl(db.categoryDataDao())
+        assertTrue(categories.addTypeCategory("এক", ""))
+        assertTrue(categories.addTypeCategory("দুই", ""))
+        val dao = db.shortCardDao()
+        dao.saveCard(false, "t1", "KA", null, null, listOf(Triple("", "প্রশ্ন", "")), 1L, emptyList())
+        val card = dao.typeCards("t1", "KA").first().single().cardId
+        fun idOf(name: String) = runBlocking {
+            db.useReaderConnection { c ->
+                c.usePrepared("SELECT category_id FROM type_cq_question_categories WHERE name = '$name'") { s -> s.step(); s.getText(0) }
+            }
+        }
+        val first = idOf("এক")
+        val second = idOf("দুই")
+        dao.addTypeCategory(card, first, 2L)
+        assertEquals(1, db.categoryDataDao().typeCategoryLinkCount(first))
+        assertTrue(!categories.setTypeCategoryArchived(first, true, 3L))
+        assertTrue(categories.reassignAndArchiveTypeCategory(first, second, 4L))
+        assertEquals(listOf(second), dao.typeCategories("t1", "KA").first().map { it.categoryId })
+        dao.removeTypeCategory(card, second)
+        assertTrue(dao.typeCategories("t1", "KA").first().isEmpty())
     }
 
     @Test

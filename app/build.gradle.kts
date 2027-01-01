@@ -13,8 +13,8 @@ android {
         applicationId = "com.questionbank.app"
         minSdk = 26
         targetSdk = 36
-versionCode = 244
-        versionName = "0.2.239-short-board-tags"
+versionCode = 245
+        versionName = "0.2.240-short-category"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

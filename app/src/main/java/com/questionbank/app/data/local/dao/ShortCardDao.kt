@@ -11,6 +11,7 @@ data class ShortCardRow(val cardId: String, val rating: Long?)
 data class ShortQuestionRow(val questionId: String, val cardId: String, val text: String)
 data class ShortBoardRow(val questionId: String, val boardCode: String, val year: Long)
 data class ShortAnswerRow(val questionId: String, val text: String?, val imageId: String?)
+data class ShortCategoryRow(val cardId: String, val categoryId: String)
 
 /** The ক and খ cards. The parent is a topic (Type Wise) or a chapter (Chapter Wise). */
 @Dao
@@ -98,6 +99,24 @@ interface ShortCardDao {
 
     @Query("INSERT INTO chapter_cq_short_question_boards(id, question_id, board_code, year, sort_order) VALUES(:id, :questionId, :code, :year, :order)")
     suspend fun insertChapterTag(id: String, questionId: String, code: String, year: Long, order: Long)
+
+    @Query("SELECT x.card_id AS cardId, x.category_id AS categoryId FROM type_cq_short_category_links x JOIN type_cq_short_cards c ON c.card_id = x.card_id WHERE c.topic_id = :parentId AND c.kind = :kind ORDER BY x.card_id, x.assigned_at, x.category_id")
+    fun typeCategories(parentId: String, kind: String): Flow<List<ShortCategoryRow>>
+
+    @Query("INSERT OR IGNORE INTO type_cq_short_category_links(card_id, category_id, assigned_at) VALUES(:cardId, :categoryId, :now)")
+    suspend fun addTypeCategory(cardId: String, categoryId: String, now: Long)
+
+    @Query("DELETE FROM type_cq_short_category_links WHERE card_id = :cardId AND category_id = :categoryId")
+    suspend fun removeTypeCategory(cardId: String, categoryId: String)
+
+    @Query("SELECT x.card_id AS cardId, x.category_id AS categoryId FROM chapter_cq_short_category_links x JOIN chapter_cq_short_cards c ON c.card_id = x.card_id WHERE c.chapter_id = :parentId AND c.kind = :kind ORDER BY x.card_id, x.assigned_at, x.category_id")
+    fun chapterCategories(parentId: String, kind: String): Flow<List<ShortCategoryRow>>
+
+    @Query("INSERT OR IGNORE INTO chapter_cq_short_category_links(card_id, category_id, assigned_at) VALUES(:cardId, :categoryId, :now)")
+    suspend fun addChapterCategory(cardId: String, categoryId: String, now: Long)
+
+    @Query("DELETE FROM chapter_cq_short_category_links WHERE card_id = :cardId AND category_id = :categoryId")
+    suspend fun removeChapterCategory(cardId: String, categoryId: String)
 
     /** One card in one transaction. [tags] holds the board tags by question position; a position without an entry keeps its tags. [questions] are (question id or "" for a new one, question text, answer text); "অথবা" ones follow the first. */
     @Transaction

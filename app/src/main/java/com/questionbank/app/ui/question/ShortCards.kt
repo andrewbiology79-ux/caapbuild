@@ -34,6 +34,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.questionbank.app.domain.question.AddBoardResult
+import com.questionbank.app.domain.cq.CqCategory
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,7 +65,7 @@ import kotlinx.coroutines.flow.combine
 data class ShortAnswer(val text: String?, val imageId: String?)
 data class ShortQuestion(val id: String, val text: String, val boards: List<BoardTag>, val answers: List<ShortAnswer>)
 /** questions[0] is the question; the rest are its "অথবা" questions. */
-data class ShortCard(val id: String, val rating: Long?, val questions: List<ShortQuestion>)
+data class ShortCard(val id: String, val rating: Long?, val questions: List<ShortQuestion>, val categoryIds: List<String> = emptyList())
 
 class ShortCardSource(private val dao: () -> ShortCardDao, private val chapterScope: Boolean) {
     suspend fun save(parentId: String, kind: ListKind, cardId: String?, rating: Long?, questions: List<Triple<String, String, String>>, tags: List<List<BoardTag>>) =
@@ -74,6 +75,16 @@ class ShortCardSource(private val dao: () -> ShortCardDao, private val chapterSc
     suspend fun setRating(cardId: String, rating: Int) {
         val now = System.currentTimeMillis()
         if (chapterScope) dao().updateChapterCard(cardId, rating.toLong(), now) else dao().updateTypeCard(cardId, rating.toLong(), now)
+    }
+
+    /** One link at a time, so quick taps in the dropdown do not overwrite each other. */
+    suspend fun setCategory(cardId: String, categoryId: String, on: Boolean) {
+        val now = System.currentTimeMillis()
+        if (chapterScope) {
+            if (on) dao().addChapterCategory(cardId, categoryId, now) else dao().removeChapterCategory(cardId, categoryId)
+        } else {
+            if (on) dao().addTypeCategory(cardId, categoryId, now) else dao().removeTypeCategory(cardId, categoryId)
+        }
     }
 
     suspend fun delete(cardId: String) {
@@ -88,7 +99,9 @@ class ShortCardSource(private val dao: () -> ShortCardDao, private val chapterSc
             if (chapterScope) d.chapterQuestions(parentId, k) else d.typeQuestions(parentId, k),
             if (chapterScope) d.chapterBoards(parentId, k) else d.typeBoards(parentId, k),
             if (chapterScope) d.chapterAnswers(parentId, k) else d.typeAnswers(parentId, k),
-        ) { cards, questions, boards, answers ->
+            if (chapterScope) d.chapterCategories(parentId, k) else d.typeCategories(parentId, k),
+        ) { cards, questions, boards, answers, categories ->
+            val categoriesOf = categories.groupBy({ it.cardId }, { it.categoryId })
             val byCard = questions.groupBy { it.cardId }
             val boardsOf = boards.groupBy { it.questionId }
             val answersOf = answers.groupBy { it.questionId }
@@ -100,7 +113,7 @@ class ShortCardSource(private val dao: () -> ShortCardDao, private val chapterSc
                         boardsOf[q.questionId].orEmpty().map { BoardTag(it.boardCode, it.year.toInt()) },
                         answersOf[q.questionId].orEmpty().map { ShortAnswer(it.text, it.imageId) },
                     )
-                })
+                }, categoriesOf[card.cardId].orEmpty())
             }
         }
     }
@@ -118,6 +131,7 @@ fun ShortCardList(
     source: ShortCardSource?,
     parentId: String?,
     onAddBoard: suspend (String, String) -> AddBoardResult,
+    categories: List<CqCategory>,
 ) {
     // null = closed, "" = new card, otherwise the id of the card being edited
     var editing by rememberSaveable(kind, parentId) { mutableStateOf<String?>(null) }
@@ -154,6 +168,20 @@ fun ShortCardList(
             ShortQuestionCard(
                 i + 1, kind.label, card, boards, card.id in selected, { onToggle(card.id) }, imagePipeline, imageScope,
                 onRating = source?.let { s -> { value: Int -> write({ s.setRating(card.id, value) }) {} } },
+                categories = categories,
+                onCategory = source?.let { s -> { categoryId: String ->
+                    // Not through write(): that drops a tap while another save is running.
+                    scope.launch {
+                        failed = false
+                        try {
+                            s.setCategory(card.id, categoryId, categoryId !in card.categoryIds)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            failed = true
+                        }
+                    }
+                } },
                 onEdit = { failed = false; editing = card.id }, onDelete = { failed = false; deleting = card.id },
             )
         }
@@ -252,6 +280,8 @@ private fun ShortQuestionCard(
     imagePipeline: ImagePipeline,
     imageScope: ImageScope,
     onRating: ((Int) -> Unit)?,
+    categories: List<CqCategory>,
+    onCategory: ((String) -> Unit)?,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -273,7 +303,16 @@ private fun ShortQuestionCard(
             Text("প্রশ্ন ${number.toBengali()}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
             Spacer(Modifier.width(3.dp))
             CardSelectBox(checked, onToggle)
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.width(5.dp))
+            CardCategoryDropdown(
+                categories = categories,
+                selectedIds = card.categoryIds,
+                enabled = onCategory != null,
+                placeholder = "ক্যাটাগরি",
+                modifier = Modifier.weight(1f),
+                onToggle = { onCategory?.invoke(it) },
+            )
+            Spacer(Modifier.width(5.dp))
             CardRatingMenu(card.rating?.toInt() ?: QuestionCardRules.DEFAULT_RATING, onRating)
             Spacer(Modifier.width(5.dp))
             Box {

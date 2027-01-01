@@ -199,7 +199,7 @@ fun QuestionCard(
                     Spacer(Modifier.width(3.dp))
                     CardSelectBox(selected) { onToggleSelected(!selected) }
                 }
-                StimulusCategoryDropdown(
+                CardCategoryDropdown(
                     categories = shownCategories,
                     selectedIds = selectedCategoryIds,
                     enabled = saveCategories != null,
@@ -392,7 +392,7 @@ fun QuestionCard(
 }
 
 @Composable
-private fun StimulusCategoryDropdown(
+internal fun CardCategoryDropdown(
     categories: List<CqCategory>,
     selectedIds: List<String>,
     enabled: Boolean,
