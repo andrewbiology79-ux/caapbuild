@@ -390,8 +390,8 @@ class BackupService(
                     }
                     BackupInspector.deleteSidecars(migrationFile)
                     val migrated = BackupInspector.inspect(migrationFile)
-                    require(migrated.ok && migrated.databaseVersion == 6) {
-                        migrated.problem ?: "Legacy backup migration did not produce schema v6"
+                    require(migrated.ok && migrated.databaseVersion == 7) {
+                        migrated.problem ?: "Legacy backup migration did not produce schema v7"
                     }
                     migrationFile.copyTo(candidateFile, overwrite = true)
                     BackupInspector.deleteSidecars(candidateFile)
