@@ -34,6 +34,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.questionbank.app.domain.question.AddBoardResult
+import com.questionbank.app.domain.cqimport.ShortCardPlan
 import com.questionbank.app.domain.cq.CqCategory
 import com.questionbank.app.domain.cq.CqScopeSpec
 import com.questionbank.app.domain.concept.ConceptBadge
@@ -95,6 +96,9 @@ class ShortCardSource(private val dao: () -> ShortCardDao, private val chapterSc
 
     suspend fun save(parentId: String, kind: ListKind, cardId: String?, rating: Long?, questions: List<Triple<String, String, String>>, tags: List<List<BoardTag>>) =
         dao().saveCard(chapterScope, parentId, kind.name, cardId, rating, questions, System.currentTimeMillis(), tags)
+
+    suspend fun import(parentId: String, cards: List<ShortCardPlan>) =
+        dao().importCards(chapterScope, parentId, cards, System.currentTimeMillis())
 
     /** Changes only the rating; questions, answers and board tags are not rewritten. */
     suspend fun setRating(cardId: String, rating: Int) {
@@ -180,6 +184,7 @@ fun ShortCardList(
     var deleting by rememberSaveable(kind, parentId) { mutableStateOf<String?>(null) }
     var failed by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    var importing by rememberSaveable(kind, parentId) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     fun write(block: suspend () -> Unit, done: () -> Unit) {
         if (busy) return
@@ -215,6 +220,7 @@ fun ShortCardList(
                 if (cards.isEmpty()) Text("এখানে এখনো ${kind.label} প্রশ্ন নেই।")
                 if (failed && editing == null && deleting == null) Text("সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।", color = MaterialTheme.colorScheme.error)
                 if (source != null && parentId != null) OutlinedButton(onClick = { failed = false; editing = "" }) { Text("+ ${kind.label} প্রশ্ন") }
+                if (source != null && parentId != null) TextButton(enabled = !busy, onClick = { failed = false; importing = true }) { Text("JSON থেকে যোগ") }
                 // Also the way into an empty list, which has no card menu to paste from.
                 if (source != null && parentId != null && clip != null && pasteBlocked == null) TextButton(enabled = !busy, onClick = { paste(null, true) }) { Text("শেষে পেস্ট করুন") }
             }
@@ -250,6 +256,16 @@ fun ShortCardList(
             )
         }
     }
+    if (importing && source != null && parentId != null) ShortImportDialog(
+        boards, onAddBoard, failed, busy,
+        onDismiss = { importing = false },
+        onImport = { plans ->
+            write({ source.import(parentId, plans) }) {
+                importing = false
+                onMessage("${plans.size.toBengali()}টি কার্ড যোগ হয়েছে।")
+            }
+        },
+    )
     val target = editing
     if (target != null && source != null && parentId != null) {
         val card = cards.firstOrNull { it.id == target }

@@ -127,7 +127,7 @@ class ImportGuideFilesTest {
 
     @Test fun theInstructionTeachesTheConceptStepWithItsFiveHeadingsAndPictureNames() {
         val text = asset(ImportGuide.AI_INSTRUCTION)
-        assertTrue(text.contains("TEXT EDITION 3.8"))
+        assertTrue(text.contains("TEXT EDITION 3.9"))
         val step9b = text.indexOf("STEP 9b - THE CONCEPT OF EACH QUESTION")
         assertTrue("the concept step is missing", step9b > 0)
         // The concept step stands between STEP 9 (pictures) and STEP 10 (the keys).

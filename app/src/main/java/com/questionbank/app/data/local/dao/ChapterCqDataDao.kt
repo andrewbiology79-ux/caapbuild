@@ -1184,7 +1184,7 @@ abstract class ChapterCqDataDao {
                 .forEach { insertStimulusBoard(it) }
             stimulusImages.sortedWith(compareBy<ChapterCqStimulusImagesEntity> { it.position }.thenBy { it.imageId })
                 .forEachIndexed { index, row -> insertStimulusImage(row.copy(position = index.toLong())) }
-            stimulusCategoryIds.sorted().forEach { insertStimulusCategory(ChapterCqStimulusCategoryLinksEntity(stimulusRow.stimulusId, it, stimulusRow.updatedAt)) }
+            stimulusCategoryIds.forEachIndexed { index, id -> insertStimulusCategory(ChapterCqStimulusCategoryLinksEntity(stimulusRow.stimulusId, id, stimulusRow.updatedAt + index)) }
         }
         val allocator = FtsIdAllocator(maxFtsId())
         val nextGroupSortOrder = nextQuestionSortOrder(chapterId)

@@ -1,6 +1,8 @@
 {
   "_ai_instructions": {
 
+    "probable_question_tag": "A printed tag [সম্ভাব্য প্রশ্ন] becomes one board object {\"board\": \"সম্ভাব্য\", \"years\": [2026]} (a printed year wins). Never add it to a question that has no such printed tag.",
+
     "purpose": "You are helping to prepare data for a Bengali question-bank Android app (Type CQ = Creative Question, 'সৃজনশীল প্রশ্ন'). The source is usually a SCANNED BOOK PAGE PDF (for example Udvash HSC প্রশ্নব্যাংক): the pages are pictures, so the text cannot be selected or copied. Read the pages and produce ONE JSON file in exactly the structure shown in this file's 'version' + 'questions' keys below. The app reads the JSON, matches the picture names with image files in a folder, and builds question cards. A wrong word, a wrong picture name, a missing board or a wrong formula spoils the question bank, so ACCURACY IS MORE IMPORTANT THAN SPEED. Work slowly and check yourself.",
 
     "golden_rules": [

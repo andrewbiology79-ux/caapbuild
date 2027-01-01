@@ -1,5 +1,6 @@
 package com.questionbank.app.data.local.dao
 
+import com.questionbank.app.domain.cqimport.ShortCardPlan
 import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Transaction
@@ -165,8 +166,8 @@ interface ShortCardDao {
     @Query("INSERT INTO type_cq_short_question_boards(id, question_id, board_code, year, sort_order) SELECT lower(hex(randomblob(16))), :newId, board_code, year, sort_order FROM type_cq_short_question_boards WHERE question_id = :sourceId")
     suspend fun copyTypeTags(sourceId: String, newId: String)
 
-    @Query("INSERT INTO type_cq_short_category_links(card_id, category_id, assigned_at) SELECT :newId, category_id, :now FROM type_cq_short_category_links WHERE card_id = :sourceId")
-    suspend fun copyTypeCategoryLinks(sourceId: String, newId: String, now: Long)
+    @Query("INSERT INTO type_cq_short_category_links(card_id, category_id, assigned_at) SELECT :newId, category_id, assigned_at FROM type_cq_short_category_links WHERE card_id = :sourceId")
+    suspend fun copyTypeCategoryLinks(sourceId: String, newId: String)
 
     @Query("SELECT concept_id FROM type_cq_short_concepts WHERE card_id = :cardId")
     suspend fun typeConceptId(cardId: String): String?
@@ -204,8 +205,8 @@ interface ShortCardDao {
     @Query("INSERT INTO chapter_cq_short_question_boards(id, question_id, board_code, year, sort_order) SELECT lower(hex(randomblob(16))), :newId, board_code, year, sort_order FROM chapter_cq_short_question_boards WHERE question_id = :sourceId")
     suspend fun copyChapterTags(sourceId: String, newId: String)
 
-    @Query("INSERT INTO chapter_cq_short_category_links(card_id, category_id, assigned_at) SELECT :newId, category_id, :now FROM chapter_cq_short_category_links WHERE card_id = :sourceId")
-    suspend fun copyChapterCategoryLinks(sourceId: String, newId: String, now: Long)
+    @Query("INSERT INTO chapter_cq_short_category_links(card_id, category_id, assigned_at) SELECT :newId, category_id, assigned_at FROM chapter_cq_short_category_links WHERE card_id = :sourceId")
+    suspend fun copyChapterCategoryLinks(sourceId: String, newId: String)
 
     @Query("SELECT concept_id FROM chapter_cq_short_concepts WHERE card_id = :cardId")
     suspend fun chapterConceptId(cardId: String): String?
@@ -237,7 +238,7 @@ interface ShortCardDao {
                 copyChapterAnswers(old, question, now)
                 copyChapterTags(old, question)
             }
-            copyChapterCategoryLinks(sourceId, id, now)
+            copyChapterCategoryLinks(sourceId, id)
             chapterConceptId(sourceId)?.let { old ->
                 val concept = UUID.randomUUID().toString()
                 copyChapterConceptRow(old, concept, id, now)
@@ -251,7 +252,7 @@ interface ShortCardDao {
                 copyTypeAnswers(old, question, now)
                 copyTypeTags(old, question)
             }
-            copyTypeCategoryLinks(sourceId, id, now)
+            copyTypeCategoryLinks(sourceId, id)
             typeConceptId(sourceId)?.let { old ->
                 val concept = UUID.randomUUID().toString()
                 copyTypeConceptRow(old, concept, id, now)
@@ -323,5 +324,11 @@ interface ShortCardDao {
                 if (chapter) insertChapterAnswer(part, id, answer, now) else insertTypeAnswer(part, id, answer, now)
             }
         }
+    }
+
+    /** All the cards of one JSON file, or none of them. */
+    @Transaction
+    suspend fun importCards(chapter: Boolean, parentId: String, cards: List<ShortCardPlan>, now: Long) {
+        cards.forEach { saveCard(chapter, parentId, it.kind, null, null, it.questions, now, it.tags) }
     }
 }

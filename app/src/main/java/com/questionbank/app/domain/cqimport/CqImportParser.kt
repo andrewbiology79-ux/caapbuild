@@ -249,7 +249,7 @@ object CqImportParser {
         return ImportSub(label, text, answer, marks, boards, solution)
     }
 
-    private fun parseSolution(raw: Any?, where: String, issues: MutableList<ImportIssue>): List<ImportSolutionPart> {
+    internal fun parseSolution(raw: Any?, where: String, issues: MutableList<ImportIssue>): List<ImportSolutionPart> {
         if (raw == null) return emptyList()
         if (raw !is List<*>) {
             issues += err("$where: solution তালিকা ([ ]) হতে হবে।")
@@ -287,7 +287,7 @@ object CqImportParser {
 
     // ---------------------------------------------------------------- boards
 
-    private fun parseBoards(raw: Any?, where: String, issues: MutableList<ImportIssue>): List<ImportBoardRef> {
+    internal fun parseBoards(raw: Any?, where: String, issues: MutableList<ImportIssue>): List<ImportBoardRef> {
         if (raw == null) return emptyList()
         if (raw !is List<*>) {
             issues += err("$where তালিকা ([ ]) হতে হবে।")

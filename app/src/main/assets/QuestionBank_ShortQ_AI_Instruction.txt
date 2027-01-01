@@ -1,0 +1,31 @@
+QUESTIONBANK - AI INSTRUCTION FOR ক (জ্ঞান) AND খ (অনুধাবন) QUESTIONS, EDITION 1.0
+Scanned book pages -> ONE JSON file.
+
+RULES
+1. Copy exactly what is printed. Do not write, correct, complete or solve anything.
+2. Never guess. Leave out a cut or blurred part and report it in "_issues".
+3. Read the whole left column, then the right column, then the next page.
+4. Output only valid JSON, with no code fence and no other words.
+5. Formulas go in $...$ and every backslash is doubled ($\\vec{a}$). A new line is <br>.
+
+BOARDS
+- One object per board: {"board": CODE, "years": [2023]}. Codes: DHA, RAJ, COM, JES, CTG, BAR, SYL, DIN, MYM, MAD, TEC.
+- Book abbreviations: DB=DHA, RB=RAJ, CB=COM, JB=JES, Ctg.B=CTG, BB=BAR, SB=SYL, Din.B=DIN, MB=MYM, Mad.B=MAD.
+- A year after several boards belongs to each of them. No readable year: leave that board out and report it.
+- A school or college tag is one board with its printed Bengali name; without a year use [2026].
+- A tag [সম্ভাব্য প্রশ্ন] is {"board": "সম্ভাব্য", "years": [2026]}. Use it only where it is printed.
+
+FORMAT
+{"version": 1, "type": "short",
+ "questions": [
+  {"id": "k01", "kind": "ka", "text": "প্রশ্ন",
+   "boards": [{"board": "DHA", "years": [2023]}],
+   "answer": [{"type": "text", "value": "উত্তর"}, {"type": "image", "file": "k01_ans_1.png"}],
+   "alternatives": [{"text": "অথবা প্রশ্ন", "boards": [], "answer": []}]}
+ ],
+ "_issues": []}
+
+- "kind" is "ka" for ক and "kha" for খ. Every id is different.
+- "text" has no label (ক./খ.), no board tag and no "উত্তর:".
+- Each "অথবা" question goes into "alternatives" of the question above it. Leave the key out if there is none.
+- A picture in an answer is an "image" part. You cannot create the file; only name it and list it in "_issues".

@@ -333,8 +333,8 @@ class ChapterCqQuestionStoreImpl(
                 val boardRows = checked.boards[item.label].orEmpty().mapIndexed { index, tag ->
                     ChapterCqQuestionBoardsEntity(newId("ccqb"), questionId, tag.boardCode, tag.year.toLong(), index.toLong())
                 }
-                val categoryRows = checked.categories[item.label].orEmpty().distinct().map { id ->
-                    ChapterCqQuestionCategoryLinksEntity(questionId, id, now)
+                val categoryRows = checked.categories[item.label].orEmpty().distinct().mapIndexed { index, id ->
+                    ChapterCqQuestionCategoryLinksEntity(questionId, id, now + index)
                 }
                 ChapterCqQuestionWriteBundle(question, parts, boardRows, categoryRows)
             }

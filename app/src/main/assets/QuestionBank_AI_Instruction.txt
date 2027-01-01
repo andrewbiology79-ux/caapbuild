@@ -1,5 +1,5 @@
 ==============================================================================
-QUESTIONBANK - AI INSTRUCTION (TEXT EDITION 3.8, STEP BY STEP)
+QUESTIONBANK - AI INSTRUCTION (TEXT EDITION 3.9, STEP BY STEP)
 Scanned book pages (PDF)  ->  ONE JSON file for the QuestionBank Android app
 ==============================================================================
 
@@ -33,8 +33,8 @@ THE 12 MUST-RULES (every step below explains them)
     three AI-written headings of the concept (STEP 9b.5) may hold your own writing.
  2. NEVER GUESS. Blurred, cut off or unsure: leave that small part out and report it
     ("_issues", and "_unreadable_pages" for reading problems). The ONLY book-content value you
-    may write that is not printed is the year 2026 for a school/college tag without a
-    year (STEP 5). (Settings values, ids, "reference.source", picture file names and the
+    may write that is not printed is the year 2026 for a school/college tag (STEP 5.5)
+    or a সম্ভাব্য প্রশ্ন tag (STEP 5.6) without a year. (Settings values, ids, "reference.source", picture file names and the
     notes of STEP 10 are not book content; they are written as the steps say.)
  3. NEVER ADD A SYMBOL. Never add a vector arrow, sign, index, exponent, bracket,
     degree or Greek letter that is not visible in the source (STEP 8).
@@ -426,7 +426,7 @@ STEP 5 - BOARD TAGS
   NO YEAR AT ALL: if an education-board tag has no readable or derivable year (after the
   rules above), do not invent a year (not 2026, not any other). Leave that board out of
   "boards", keep the complete printed tag in "_boards_raw" and report the board in
-  "_issues". The year 2026 is allowed ONLY for a school/college tag (5.5).
+  "_issues". The year 2026 is allowed ONLY for a school/college tag (5.5) or a সম্ভাব্য tag (5.6).
 
 5.5 SCHOOL / COLLEGE TAGS (test-exam tags)
   A tag with the name of a school or college, e.g. [কুমিল্লা ক্যাডেট কলেজ] or [সরকারি
@@ -437,6 +437,12 @@ STEP 5 - BOARD TAGS
   board. The same college is written letter for letter the same every time.
   An unclear or ambiguous tag: keep the certain boards and report the unclear part in
   "_issues"; never fill it by guessing.
+
+
+5.6 PROBABLE-QUESTION TAG. A printed tag [সম্ভাব্য প্রশ্ন] is handled like a school/college
+  tag: ONE board object {"board": "সম্ভাব্য", "years": [2026]}, and the printed tag is kept
+  in "_boards_raw". A printed year is written as printed. Use it ONLY where the page prints
+  it; a question with no tag gets no board.
 
 
 ------------------------------------------------------------------------------

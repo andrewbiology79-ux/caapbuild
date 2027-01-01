@@ -870,7 +870,7 @@ abstract class TypeCqQuestionDao {
                 )
             )
             writeQuestionTags(item.id, item.tags)
-            item.categoryIds.forEach { categoryId -> insertCategoryLink(TypeCqQuestionCategoryLinksEntity(item.id, categoryId, now)) }
+            item.categoryIds.forEachIndexed { index, categoryId -> insertCategoryLink(TypeCqQuestionCategoryLinksEntity(item.id, categoryId, now + index)) }
             if (item.orderedSolutionParts.isNotEmpty()) {
                 item.orderedSolutionParts.sortedWith(compareBy<NewSolutionPartRow> { it.position }.thenBy { it.partId }).forEach { part ->
                     insertSolutionPart(TypeCqSolutionPartsEntity(safePartId(part.partId), item.id, part.position, part.partType, part.textContent, part.imageId, now))
