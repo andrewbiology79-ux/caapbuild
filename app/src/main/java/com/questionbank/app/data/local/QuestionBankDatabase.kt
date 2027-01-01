@@ -18,6 +18,20 @@ import com.questionbank.app.data.local.entity.TypeCqTopicConceptsEntity
 import com.questionbank.app.data.local.entity.TypeCqTopicConceptPartsEntity
 import com.questionbank.app.data.local.entity.ChapterCqChapterConceptsEntity
 import com.questionbank.app.data.local.entity.ChapterCqChapterConceptPartsEntity
+import com.questionbank.app.data.local.entity.TypeCqShortCardsEntity
+import com.questionbank.app.data.local.entity.TypeCqShortQuestionsEntity
+import com.questionbank.app.data.local.entity.TypeCqShortAnswerPartsEntity
+import com.questionbank.app.data.local.entity.TypeCqShortQuestionBoardsEntity
+import com.questionbank.app.data.local.entity.TypeCqShortCategoryLinksEntity
+import com.questionbank.app.data.local.entity.TypeCqShortConceptsEntity
+import com.questionbank.app.data.local.entity.TypeCqShortConceptPartsEntity
+import com.questionbank.app.data.local.entity.ChapterCqShortCardsEntity
+import com.questionbank.app.data.local.entity.ChapterCqShortQuestionsEntity
+import com.questionbank.app.data.local.entity.ChapterCqShortAnswerPartsEntity
+import com.questionbank.app.data.local.entity.ChapterCqShortQuestionBoardsEntity
+import com.questionbank.app.data.local.entity.ChapterCqShortCategoryLinksEntity
+import com.questionbank.app.data.local.entity.ChapterCqShortConceptsEntity
+import com.questionbank.app.data.local.entity.ChapterCqShortConceptPartsEntity
 import com.questionbank.app.data.local.entity.AppMetadataEntity
 import com.questionbank.app.data.local.entity.BoardCatalogEntity
 import com.questionbank.app.data.local.entity.ChapterCqChaptersEntity
@@ -110,9 +124,23 @@ import com.questionbank.app.data.local.entity.TypeCqTopicsEntity
         TypeCqStimulusCategoryLinksEntity::class,
         TypeCqStimulusImagesEntity::class,
         TypeCqSubjectsEntity::class,
-        TypeCqTopicsEntity::class
+        TypeCqTopicsEntity::class,
+        TypeCqShortCardsEntity::class,
+        TypeCqShortQuestionsEntity::class,
+        TypeCqShortAnswerPartsEntity::class,
+        TypeCqShortQuestionBoardsEntity::class,
+        TypeCqShortCategoryLinksEntity::class,
+        TypeCqShortConceptsEntity::class,
+        TypeCqShortConceptPartsEntity::class,
+        ChapterCqShortCardsEntity::class,
+        ChapterCqShortQuestionsEntity::class,
+        ChapterCqShortAnswerPartsEntity::class,
+        ChapterCqShortQuestionBoardsEntity::class,
+        ChapterCqShortCategoryLinksEntity::class,
+        ChapterCqShortConceptsEntity::class,
+        ChapterCqShortConceptPartsEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = true
 )
 abstract class QuestionBankDatabase : RoomDatabase() {
@@ -188,8 +216,15 @@ abstract class QuestionBankDatabase : RoomDatabase() {
             }
         }
 
+        /** Adds the ক and খ tables for both scopes. Only CREATE TABLE / INDEX. */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(connection: SQLiteConnection) {
+                ShortQuestionSchema.migrationStatements.forEach { connection.execSQL(it) }
+            }
+        }
+
         /**
-         * Room owns the 47 ordinary application tables. FTS virtual tables and
+         * Room owns the 61 ordinary application tables. FTS virtual tables and
          * canonical triggers are installed separately because FTS shadow tables
          * are SQLite-managed objects and must not be Room @Entity declarations.
          */
@@ -208,7 +243,7 @@ abstract class QuestionBankDatabase : RoomDatabase() {
             Room.databaseBuilder(context, QuestionBankDatabase::class.java, "QuestionBank.db")
                 .setDriver(BundledSQLiteDriver())
                 .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .addCallback(CANONICAL_OBJECTS_CALLBACK)
                 .build()
     }

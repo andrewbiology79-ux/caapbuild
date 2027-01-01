@@ -1,3 +1,11 @@
+## v0.2.231 (236) — ক ও খ-র ডাটাবেস (P4-ক)
+- ডাটাবেস version 5 → 6: Type Wise ও Chapter Wise-এ ৭টি করে নতুন টেবিল (কার্ড, প্রশ্ন ও "অথবা", উত্তর, বোর্ড tag, ক্যাটাগরি, কনসেপ্ট ও তার অংশ)। পুরোনো টেবিল ও সারি বদলায়নি।
+- version 1–5-এর ব্যাকআপ restore-এর সময় version 6-এ ওঠে।
+- নতুন ছবি-সম্পর্ক ছবি ব্যবহারের গণনায় ধরা হয়। পর্দায় কোনো বদল নেই।
+- নতুন canonical SQL v1_5, `5_to_6_short_questions.sql`, `RoomMigration5To6Test`; পুরোনো test ও gate হালনাগাদ।
+- `scripts/check_*.py` পাস; SQLite-এ গঠন মিলিয়ে দেখা হয়েছে। কম্পাইল, JVM ও instrumented টেস্ট চালানো হয়নি।
+- `app/schemas/.../6.json` build-এ তৈরি হবে; CI report থেকে নিয়ে commit করতে হবে।
+
 ## v0.2.230 (235) — CQ, MCQ, ক, খ বাটন (P3)
 - Type Wise ও Chapter Wise-এ এক সারি: কনসেপ্ট | CQ, MCQ, ক, খ | নির্বাচিত/মোট। সংখ্যায় long press করলে পুরো অর্থ।
 - সংখ্যা এই তালিকার; সব তালিকার মোট নির্বাচন long press-এ ও ⋮ মেনুতে।

@@ -246,13 +246,13 @@ class BackupService(
                 ?: error("বর্তমান ডাটাবেসের Room পরিচয় যাচাই করা যায়নি।")
             val sourceVersion = sourceCheck.databaseVersion ?: 0
             when {
-                sourceVersion == 5 -> Unit // Current schema: the identity hash must match below.
-                sourceVersion in 1..4 -> migrateLegacyDatabaseCopy(context, file)
+                sourceVersion == 6 -> Unit // Current schema: the identity hash must match below.
+                sourceVersion in 1..5 -> migrateLegacyDatabaseCopy(context, file)
                 else -> error("এই ব্যাকআপের ডাটাবেস সংস্করণ $sourceVersion সমর্থিত নয়।")
             }
             val check = BackupInspector.inspect(file, expectedHash = liveHash)
             val counts = check.counts
-            if (!check.ok || counts == null || check.databaseVersion != 5) {
+            if (!check.ok || counts == null || check.databaseVersion != 6) {
                 discardCandidate()
                 return@withContext PrepareResult.Rejected(check.problem ?: "ব্যাকআপটি বর্তমান ডাটাবেস কাঠামোতে আপগ্রেড করা যায়নি।")
             }
@@ -351,8 +351,8 @@ class BackupService(
             withContext(Dispatchers.IO) {
                 require(candidateFile.isFile) { "Backup candidate is missing" }
                 val source = BackupInspector.inspect(candidateFile)
-                require(source.ok && source.databaseVersion != null && source.databaseVersion in 1..4) {
-                    "Only valid Question Bank schema v1/v2/v3/v4 backups can be migrated"
+                require(source.ok && source.databaseVersion != null && source.databaseVersion in 1..5) {
+                    "Only valid Question Bank schema v1/v2/v3/v4/v5 backups can be migrated"
                 }
                 val migrationFile = context.getDatabasePath(MIGRATION_COPY_DB_NAME)
                 context.deleteDatabase(MIGRATION_COPY_DB_NAME)
@@ -369,7 +369,7 @@ class BackupService(
                     )
                         .setDriver(BundledSQLiteDriver())
                         .setJournalMode(RoomDatabase.JournalMode.TRUNCATE)
-                        .addMigrations(QuestionBankDatabase.MIGRATION_1_2, QuestionBankDatabase.MIGRATION_2_3, QuestionBankDatabase.MIGRATION_3_4, QuestionBankDatabase.MIGRATION_4_5)
+                        .addMigrations(QuestionBankDatabase.MIGRATION_1_2, QuestionBankDatabase.MIGRATION_2_3, QuestionBankDatabase.MIGRATION_3_4, QuestionBankDatabase.MIGRATION_4_5, QuestionBankDatabase.MIGRATION_5_6)
                         .addCallback(QuestionBankDatabase.CANONICAL_OBJECTS_CALLBACK)
                         .build()
                     try {

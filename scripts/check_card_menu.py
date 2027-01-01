@@ -9,7 +9,7 @@ read = lambda name: (MAIN / name).read_text(encoding="utf-8")
 failed = []
 
 db = sqlite3.connect(":memory:")
-db.executescript((ROOT / "database/QuestionBank_SQLite_Schema_v1_4.sql").read_text(encoding="utf-8"))
+db.executescript((ROOT / "database/QuestionBank_SQLite_Schema_v1_5.sql").read_text(encoding="utf-8"))
 for name in ("data/local/dao/TypeCqQuestionDao.kt", "data/local/dao/ChapterCqDataDao.kt"):
     source = read(name)
     queries = re.findall(r'@Query\("([^"]*)"\)\s*abstract suspend fun (?:cardOrderRows|setQuestionSortOrder)\b', source)

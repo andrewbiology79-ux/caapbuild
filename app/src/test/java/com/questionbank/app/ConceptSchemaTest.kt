@@ -68,7 +68,7 @@ class ConceptSchemaTest {
         for (prefix in prefixes) {
             DriverManager.getConnection("jdbc:sqlite::memory:").use { c ->
                 c.run("PRAGMA foreign_keys = ON")
-                splitSql(resource("QuestionBank_SQLite_Schema_v1_4.sql")).forEach { c.run(it) }
+                splitSql(resource("QuestionBank_SQLite_Schema_v1_5.sql")).forEach { c.run(it) }
                 seed(c, prefix)
                 c.run("INSERT INTO ${prefix}_concept_categories(category_id,name,color,sort_order,is_archived,created_at,updated_at) VALUES('cc','কঠিন','#C62828',0,0,1,1)")
                 c.run("INSERT INTO ${prefix}_concepts(concept_id,stimulus_id,question_id,category_id,created_at,updated_at) VALUES('k1','st',NULL,'cc',1,1)")
@@ -115,7 +115,7 @@ class ConceptSchemaTest {
     fun checkEmulationTriggersEnforceConceptRulesWithoutInlineChecks() {
         // Room creates tables WITHOUT CHECK clauses: strip them and rely on the emulation triggers only.
         DriverManager.getConnection("jdbc:sqlite::memory:").use { c ->
-            splitSql(stripChecks(resource("QuestionBank_SQLite_Schema_v1_4.sql")))
+            splitSql(stripChecks(resource("QuestionBank_SQLite_Schema_v1_5.sql")))
                 .filterNot {
                     it.startsWith("CREATE VIRTUAL TABLE", ignoreCase = true) ||
                         it.startsWith("CREATE TRIGGER", ignoreCase = true) ||
@@ -154,8 +154,8 @@ class ConceptSchemaTest {
                 val update = c.failure("UPDATE ${prefix}_concept_parts SET part_type='AUDIO' WHERE part_id='t'").orEmpty()
                 assertTrue(update, update.contains("CHECK failed"))
             }
-            // 16 triggers: (categories, concepts, parts, container parts) x (insert, update) x (Type, Chapter)
-            assertEquals(16, c.count("SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name LIKE 'trg_chk_%concept%'"))
+            // 16 triggers: (categories, concepts, parts, container parts, ক/খ concept parts) x (insert, update) x (Type, Chapter)
+            assertEquals(20, c.count("SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name LIKE 'trg_chk_%concept%'"))
         }
     }
 
@@ -165,7 +165,7 @@ class ConceptSchemaTest {
     fun conceptCategoriesAreIndependentFromQuestionCategories() {
         DriverManager.getConnection("jdbc:sqlite::memory:").use { c ->
             c.run("PRAGMA foreign_keys = ON")
-            splitSql(resource("QuestionBank_SQLite_Schema_v1_4.sql")).forEach { c.run(it) }
+            splitSql(resource("QuestionBank_SQLite_Schema_v1_5.sql")).forEach { c.run(it) }
             for (prefix in prefixes) {
                 // the same name is allowed once per kind (they are different rows in different tables)
                 c.run("INSERT INTO ${prefix}_question_categories(category_id,name,created_at,updated_at) VALUES('qc','কঠিন',1,1)")
@@ -196,7 +196,7 @@ class ConceptSchemaTest {
     @Test
     fun noSeedCategoriesExistOnAFreshDatabase() {
         DriverManager.getConnection("jdbc:sqlite::memory:").use { c ->
-            splitSql(stripChecks(resource("QuestionBank_SQLite_Schema_v1_4.sql")))
+            splitSql(stripChecks(resource("QuestionBank_SQLite_Schema_v1_5.sql")))
                 .filterNot { it.startsWith("CREATE VIRTUAL TABLE", ignoreCase = true) || it.startsWith("CREATE TRIGGER", ignoreCase = true) || it.startsWith("INSERT OR IGNORE INTO paper_categories", ignoreCase = true) }
                 .forEach { c.run(it) }
             CanonicalDatabaseObjects.statements.forEach { c.run(it) }

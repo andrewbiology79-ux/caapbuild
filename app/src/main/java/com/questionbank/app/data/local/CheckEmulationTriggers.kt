@@ -2,7 +2,7 @@ package com.questionbank.app.data.local
 
 /**
  * Room's @Entity cannot declare SQL CHECK constraints, so the 56 CHECK clauses of the canonical
- * schema (database/QuestionBank_SQLite_Schema_v1_4.sql) would be missing from the real database.
+ * schema (database/QuestionBank_SQLite_Schema_v1_5.sql) would be missing from the real database.
  * These BEFORE INSERT / BEFORE UPDATE triggers (2 per table, 29 tables) re-create them.
  * Semantics match CHECK: a row is rejected only when an expression evaluates to false (0);
  * NULL results pass. Generated from the canonical SQL - regenerate if a CHECK changes.
@@ -256,6 +256,70 @@ BEGIN SELECT RAISE(ABORT, 'CHECK failed: chapter_cq_chapter_concept_parts'); END
         """CREATE TRIGGER IF NOT EXISTS trg_chk_chapter_cq_chapter_concept_parts_update
 BEFORE UPDATE ON chapter_cq_chapter_concept_parts
 WHEN (SELECT (part_type IN ('TEXT','IMAGE','HEADING')) IS 0 OR ((part_type IN ('TEXT','HEADING') AND text_content IS NOT NULL AND image_id IS NULL) OR (part_type = 'IMAGE' AND image_id IS NOT NULL AND text_content IS NULL)) IS 0 FROM (SELECT NEW.part_id AS part_id, NEW.concept_id AS concept_id, NEW.position AS position, NEW.part_type AS part_type, NEW.text_content AS text_content, NEW.image_id AS image_id, NEW.created_at AS created_at))
-BEGIN SELECT RAISE(ABORT, 'CHECK failed: chapter_cq_chapter_concept_parts'); END"""
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: chapter_cq_chapter_concept_parts'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_type_cq_short_cards_insert
+BEFORE INSERT ON type_cq_short_cards
+WHEN (SELECT (kind IN ('KA','KHA')) IS 0 OR (rating IS NULL OR rating BETWEEN 1 AND 5) IS 0 FROM (SELECT NEW.card_id AS card_id, NEW.topic_id AS topic_id, NEW.kind AS kind, NEW.rating AS rating, NEW.sort_order AS sort_order, NEW.created_at AS created_at, NEW.updated_at AS updated_at))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: type_cq_short_cards'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_type_cq_short_cards_update
+BEFORE UPDATE ON type_cq_short_cards
+WHEN (SELECT (kind IN ('KA','KHA')) IS 0 OR (rating IS NULL OR rating BETWEEN 1 AND 5) IS 0 FROM (SELECT NEW.card_id AS card_id, NEW.topic_id AS topic_id, NEW.kind AS kind, NEW.rating AS rating, NEW.sort_order AS sort_order, NEW.created_at AS created_at, NEW.updated_at AS updated_at))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: type_cq_short_cards'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_type_cq_short_answer_parts_insert
+BEFORE INSERT ON type_cq_short_answer_parts
+WHEN (SELECT (part_type IN ('TEXT','IMAGE')) IS 0 OR ((part_type = 'TEXT' AND text_content IS NOT NULL AND image_id IS NULL) OR (part_type = 'IMAGE' AND image_id IS NOT NULL AND text_content IS NULL)) IS 0 FROM (SELECT NEW.part_id AS part_id, NEW.question_id AS question_id, NEW.position AS position, NEW.part_type AS part_type, NEW.text_content AS text_content, NEW.image_id AS image_id, NEW.created_at AS created_at))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: type_cq_short_answer_parts'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_type_cq_short_answer_parts_update
+BEFORE UPDATE ON type_cq_short_answer_parts
+WHEN (SELECT (part_type IN ('TEXT','IMAGE')) IS 0 OR ((part_type = 'TEXT' AND text_content IS NOT NULL AND image_id IS NULL) OR (part_type = 'IMAGE' AND image_id IS NOT NULL AND text_content IS NULL)) IS 0 FROM (SELECT NEW.part_id AS part_id, NEW.question_id AS question_id, NEW.position AS position, NEW.part_type AS part_type, NEW.text_content AS text_content, NEW.image_id AS image_id, NEW.created_at AS created_at))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: type_cq_short_answer_parts'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_type_cq_short_question_boards_insert
+BEFORE INSERT ON type_cq_short_question_boards
+WHEN (SELECT (year BETWEEN 1900 AND 2200) IS 0 FROM (SELECT NEW.id AS id, NEW.question_id AS question_id, NEW.board_code AS board_code, NEW.year AS year, NEW.sort_order AS sort_order))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: type_cq_short_question_boards'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_type_cq_short_question_boards_update
+BEFORE UPDATE ON type_cq_short_question_boards
+WHEN (SELECT (year BETWEEN 1900 AND 2200) IS 0 FROM (SELECT NEW.id AS id, NEW.question_id AS question_id, NEW.board_code AS board_code, NEW.year AS year, NEW.sort_order AS sort_order))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: type_cq_short_question_boards'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_type_cq_short_concept_parts_insert
+BEFORE INSERT ON type_cq_short_concept_parts
+WHEN (SELECT (part_type IN ('TEXT','IMAGE','HEADING')) IS 0 OR ((part_type IN ('TEXT','HEADING') AND text_content IS NOT NULL AND image_id IS NULL) OR (part_type = 'IMAGE' AND image_id IS NOT NULL AND text_content IS NULL)) IS 0 FROM (SELECT NEW.part_id AS part_id, NEW.concept_id AS concept_id, NEW.position AS position, NEW.part_type AS part_type, NEW.text_content AS text_content, NEW.image_id AS image_id, NEW.created_at AS created_at))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: type_cq_short_concept_parts'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_type_cq_short_concept_parts_update
+BEFORE UPDATE ON type_cq_short_concept_parts
+WHEN (SELECT (part_type IN ('TEXT','IMAGE','HEADING')) IS 0 OR ((part_type IN ('TEXT','HEADING') AND text_content IS NOT NULL AND image_id IS NULL) OR (part_type = 'IMAGE' AND image_id IS NOT NULL AND text_content IS NULL)) IS 0 FROM (SELECT NEW.part_id AS part_id, NEW.concept_id AS concept_id, NEW.position AS position, NEW.part_type AS part_type, NEW.text_content AS text_content, NEW.image_id AS image_id, NEW.created_at AS created_at))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: type_cq_short_concept_parts'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_chapter_cq_short_cards_insert
+BEFORE INSERT ON chapter_cq_short_cards
+WHEN (SELECT (kind IN ('KA','KHA')) IS 0 OR (rating IS NULL OR rating BETWEEN 1 AND 5) IS 0 FROM (SELECT NEW.card_id AS card_id, NEW.chapter_id AS chapter_id, NEW.kind AS kind, NEW.rating AS rating, NEW.sort_order AS sort_order, NEW.created_at AS created_at, NEW.updated_at AS updated_at))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: chapter_cq_short_cards'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_chapter_cq_short_cards_update
+BEFORE UPDATE ON chapter_cq_short_cards
+WHEN (SELECT (kind IN ('KA','KHA')) IS 0 OR (rating IS NULL OR rating BETWEEN 1 AND 5) IS 0 FROM (SELECT NEW.card_id AS card_id, NEW.chapter_id AS chapter_id, NEW.kind AS kind, NEW.rating AS rating, NEW.sort_order AS sort_order, NEW.created_at AS created_at, NEW.updated_at AS updated_at))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: chapter_cq_short_cards'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_chapter_cq_short_answer_parts_insert
+BEFORE INSERT ON chapter_cq_short_answer_parts
+WHEN (SELECT (part_type IN ('TEXT','IMAGE')) IS 0 OR ((part_type = 'TEXT' AND text_content IS NOT NULL AND image_id IS NULL) OR (part_type = 'IMAGE' AND image_id IS NOT NULL AND text_content IS NULL)) IS 0 FROM (SELECT NEW.part_id AS part_id, NEW.question_id AS question_id, NEW.position AS position, NEW.part_type AS part_type, NEW.text_content AS text_content, NEW.image_id AS image_id, NEW.created_at AS created_at))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: chapter_cq_short_answer_parts'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_chapter_cq_short_answer_parts_update
+BEFORE UPDATE ON chapter_cq_short_answer_parts
+WHEN (SELECT (part_type IN ('TEXT','IMAGE')) IS 0 OR ((part_type = 'TEXT' AND text_content IS NOT NULL AND image_id IS NULL) OR (part_type = 'IMAGE' AND image_id IS NOT NULL AND text_content IS NULL)) IS 0 FROM (SELECT NEW.part_id AS part_id, NEW.question_id AS question_id, NEW.position AS position, NEW.part_type AS part_type, NEW.text_content AS text_content, NEW.image_id AS image_id, NEW.created_at AS created_at))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: chapter_cq_short_answer_parts'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_chapter_cq_short_question_boards_insert
+BEFORE INSERT ON chapter_cq_short_question_boards
+WHEN (SELECT (year BETWEEN 1900 AND 2200) IS 0 FROM (SELECT NEW.id AS id, NEW.question_id AS question_id, NEW.board_code AS board_code, NEW.year AS year, NEW.sort_order AS sort_order))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: chapter_cq_short_question_boards'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_chapter_cq_short_question_boards_update
+BEFORE UPDATE ON chapter_cq_short_question_boards
+WHEN (SELECT (year BETWEEN 1900 AND 2200) IS 0 FROM (SELECT NEW.id AS id, NEW.question_id AS question_id, NEW.board_code AS board_code, NEW.year AS year, NEW.sort_order AS sort_order))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: chapter_cq_short_question_boards'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_chapter_cq_short_concept_parts_insert
+BEFORE INSERT ON chapter_cq_short_concept_parts
+WHEN (SELECT (part_type IN ('TEXT','IMAGE','HEADING')) IS 0 OR ((part_type IN ('TEXT','HEADING') AND text_content IS NOT NULL AND image_id IS NULL) OR (part_type = 'IMAGE' AND image_id IS NOT NULL AND text_content IS NULL)) IS 0 FROM (SELECT NEW.part_id AS part_id, NEW.concept_id AS concept_id, NEW.position AS position, NEW.part_type AS part_type, NEW.text_content AS text_content, NEW.image_id AS image_id, NEW.created_at AS created_at))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: chapter_cq_short_concept_parts'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_chapter_cq_short_concept_parts_update
+BEFORE UPDATE ON chapter_cq_short_concept_parts
+WHEN (SELECT (part_type IN ('TEXT','IMAGE','HEADING')) IS 0 OR ((part_type IN ('TEXT','HEADING') AND text_content IS NOT NULL AND image_id IS NULL) OR (part_type = 'IMAGE' AND image_id IS NOT NULL AND text_content IS NULL)) IS 0 FROM (SELECT NEW.part_id AS part_id, NEW.concept_id AS concept_id, NEW.position AS position, NEW.part_type AS part_type, NEW.text_content AS text_content, NEW.image_id AS image_id, NEW.created_at AS created_at))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: chapter_cq_short_concept_parts'); END"""
     )
 }

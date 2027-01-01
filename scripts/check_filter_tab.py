@@ -12,7 +12,7 @@ for name, body in re.findall(r'private const val (SQL_\w+) =\s*((?:"[^"]*"\s*\+?
 
 failed = []
 db = sqlite3.connect(":memory:")
-db.executescript((ROOT / "database/QuestionBank_SQLite_Schema_v1_4.sql").read_text(encoding="utf-8"))
+db.executescript((ROOT / "database/QuestionBank_SQLite_Schema_v1_5.sql").read_text(encoding="utf-8"))
 
 try:
     for prefix, kind in (("type_cq", "TYPE"), ("chapter_cq", "CHAPTER")):

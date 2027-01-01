@@ -16,10 +16,10 @@ db = read(LOCAL + "QuestionBankDatabase.kt")
 schema = read(LOCAL + "ConceptSchema.kt")
 triggers = read(LOCAL + "CheckEmulationTriggers.kt")
 media = read(LOCAL + "dao/MediaDataDao.kt")
-canonical = read("database/QuestionBank_SQLite_Schema_v1_4.sql")
+canonical = read("database/QuestionBank_SQLite_Schema_v1_5.sql")
 migration = read("database/migrations/4_to_5_container_concepts.sql")
 
-require(re.search(r"version\s*=\s*5\b", db), "database version is not 5")
+require(re.search(r"version\s*=\s*6\b", db), "database version is not 6")
 require(re.search(r"\.addMigrations\([^)]*MIGRATION_4_5", db), "MIGRATION_4_5 is not registered")
 require("ConceptSchema.containerStatements" in db, "MIGRATION_4_5 does not run containerStatements")
 for base, entity in (("type_cq_topic", "TypeCqTopicConcept"), ("chapter_cq_chapter", "ChapterCqChapterConcept")):
@@ -33,7 +33,7 @@ for base, entity in (("type_cq_topic", "TypeCqTopicConcept"), ("chapter_cq_chapt
     require(f"FROM {base}_concept_parts WHERE image_id" in media, f"{base} parts not counted as image references")
 
 backup = read("app/src/main/java/com/questionbank/app/data/backup/BackupService.kt")
-require("sourceVersion == 5 -> Unit" in backup and "sourceVersion in 1..4" in backup, "restore does not treat v5 as current")
+require("sourceVersion == 6 -> Unit" in backup and "sourceVersion in 1..5" in backup, "restore does not treat v6 as current")
 require("QuestionBankDatabase.MIGRATION_4_5" in backup, "restore migration lacks MIGRATION_4_5")
 
 if failed:
