@@ -1,5 +1,7 @@
 package com.questionbank.app.ui.question
 
+import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -214,12 +216,13 @@ fun ShortCardList(
             onMessage(if (pasted) "কার্ড পেস্ট হয়েছে।" else "কার্ড পেস্ট করা যায়নি। আবার কপি বা কাট করে চেষ্টা করুন।")
         }
     }
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Box(Modifier.fillMaxSize()) {
+    // The bottom space keeps the last card clear of the floating add button.
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 8.dp), contentPadding = PaddingValues(bottom = 80.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Column(Modifier.fillMaxWidth().padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (cards.isEmpty()) Text("এখানে এখনো ${kind.label} প্রশ্ন নেই।")
                 if (failed && editing == null && deleting == null) Text("সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।", color = MaterialTheme.colorScheme.error)
-                if (source != null && parentId != null) OutlinedButton(onClick = { failed = false; editing = "" }) { Text("+ ${kind.label} প্রশ্ন") }
                 if (source != null && parentId != null) TextButton(enabled = !busy, onClick = { failed = false; importing = true }) { Text("JSON থেকে যোগ") }
                 // Also the way into an empty list, which has no card menu to paste from.
                 if (source != null && parentId != null && clip != null && pasteBlocked == null) TextButton(enabled = !busy, onClick = { paste(null, true) }) { Text("শেষে পেস্ট করুন") }
@@ -255,6 +258,13 @@ fun ShortCardList(
                 onEdit = { failed = false; editing = card.id }, onDelete = { failed = false; deleting = card.id },
             )
         }
+    }
+    if (source != null && parentId != null) SmallFloatingActionButton(
+        onClick = { failed = false; editing = "" },
+        modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+        containerColor = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+    ) { Text("+${kind.label}", fontSize = 14.sp) }
     }
     if (importing && source != null && parentId != null) ShortImportDialog(
         boards, onAddBoard, failed, busy,
@@ -319,7 +329,7 @@ private fun ShortCardDialog(
     fun change(index: Int, value: ShortEntry) {
         entries = entries.mapIndexed { i, old -> if (i == index) value else old }
     }
-    AlertDialog(
+    FullPageDialog(
         onDismissRequest = {},
         title = { Text(if (card == null) "নতুন $mark প্রশ্ন" else "$mark প্রশ্ন সম্পাদনা") },
         text = {

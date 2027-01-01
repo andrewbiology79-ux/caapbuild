@@ -74,7 +74,9 @@ internal suspend fun pasteCardsInto(
         return PasteReport(message, false)
     }
     var removed = true
-    for ((sourceTopic, list) in done.groupBy { it.containerId }) {
+    // Only a cut removes the originals. A copy pasted beside a card also reaches this point, and must keep its source.
+    val originals = if (content.cut) done.groupBy { it.containerId } else emptyMap()
+    for ((sourceTopic, list) in originals) {
         if (!repository.deleteGroups(sourceTopic, list.map { it.groupKey })) removed = false
     }
     if (anchor != null) {

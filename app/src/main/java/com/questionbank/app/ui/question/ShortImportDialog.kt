@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,7 +38,7 @@ fun ShortImportDialog(
     val scope = rememberCoroutineScope()
     val result = remember(text) { if (text.isBlank()) null else ShortImportParser.parse(text) }
     val plan = remember(result, boards) { (result as? ShortImportResult.Success)?.let { planShortImport(it.questions, boards) } }
-    AlertDialog(
+    FullPageDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         title = { Text("JSON থেকে ক-খ যোগ") },
         text = {

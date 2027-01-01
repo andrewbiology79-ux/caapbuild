@@ -86,6 +86,17 @@ class QuestionListViewModelScopeTest {
         assertEquals(1, repo.observeGroups(topicA).first().size)
     }
 
+    @Test fun copyPastedAfterItselfKeepsTheOriginal() = runBlocking {
+        val saved = repo.saveGroup(QuestionGroupInput(topicA, "উদ্দীপক", listOf(SubQuestionInput(CqLabel.KA, "প্রশ্ন", ""))))
+        val key = "s-" + (saved as SaveResult.Saved).stimulusId
+        val vm = newVm(topicA)
+        val done = CountDownLatch(1)
+        val content = CardClipboard.Content(listOf(CardClipboard.Entry("type_cq", topicA, key)), cut = false)
+        onMain { vm.pasteCards(content, com.questionbank.app.domain.question.PasteAnchor(key, true)) { done.countDown() } }
+        assertTrue(done.await(10, TimeUnit.SECONDS))
+        assertEquals(2, repo.observeGroups(topicA).first().size)
+    }
+
     @Test fun cutPasteMovesTheCardAndAskToClearClipboard() = runBlocking {
         val saved = repo.saveGroup(QuestionGroupInput(topicA, "উদ্দীপক", listOf(SubQuestionInput(CqLabel.KA, "প্রশ্ন", ""))))
         val key = "s-" + (saved as SaveResult.Saved).stimulusId
