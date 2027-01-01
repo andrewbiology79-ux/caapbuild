@@ -34,6 +34,7 @@ for base, entity in (("type_cq_topic", "TypeCqTopicConcept"), ("chapter_cq_chapt
 
 backup = read("app/src/main/java/com/questionbank/app/data/backup/BackupService.kt")
 require("sourceVersion == 6 -> Unit" in backup and "sourceVersion in 1..5" in backup, "restore does not treat v6 as current")
+require("migrated.databaseVersion == 6" in backup, "restore migration does not expect v6")
 require("QuestionBankDatabase.MIGRATION_4_5" in backup, "restore migration lacks MIGRATION_4_5")
 
 if failed:

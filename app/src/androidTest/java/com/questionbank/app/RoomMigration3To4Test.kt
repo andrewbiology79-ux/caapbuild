@@ -114,7 +114,7 @@ class RoomMigration3To4Test {
             assertEquals(1L, c.scalarLong("SELECT COUNT(*) FROM chapter_cq_stimulus_category_links WHERE stimulus_id='cstim1' AND category_id='ccat1' AND assigned_at=9"))
             assertEquals(1L, c.scalarLong("SELECT COUNT(*) FROM chapter_cq_stimulus_images WHERE stimulus_id='cstim1' AND image_id='cimg1'"))
             // v4 adds 6 concept tables, v5 adds 4 more (topic/chapter concepts); all empty
-            assertEquals(10L, c.scalarLong("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE '%\\_concept%' ESCAPE '\\'"))
+            assertEquals(14L, c.scalarLong("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE '%\\_concept%' ESCAPE '\\'"))
             assertEquals(0L, c.scalarLong("SELECT (SELECT COUNT(*) FROM type_cq_concept_categories) + (SELECT COUNT(*) FROM chapter_cq_concept_categories) + (SELECT COUNT(*) FROM type_cq_concepts) + (SELECT COUNT(*) FROM chapter_cq_concepts)"))
             // the callback installed the CHECK-emulation triggers of the new tables
             assertEquals(16L, c.scalarLong("SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name LIKE 'trg_chk_%concept%'"))

@@ -1,8 +1,8 @@
 name: Android Instrumented Tests and Scale Benchmark
 
 # Runs automatically on every push / pull request (together with android-build.yml) and can still be
-# started by hand from the Actions tab. An emulator run is slow (roughly 15-40 min), so a newer push to the
-# same branch cancels the older run that is still going.
+# started by hand from the Actions tab. An emulator run is slow (roughly 15-40 min). There is no concurrency
+# group on purpose: a newer push or a re-run never cancels an older run, so several runs go side by side.
 on:
   push:
     branches: ["**"]
@@ -17,10 +17,6 @@ on:
         description: "Emulator API level"
         required: false
         default: "34"
-
-concurrency:
-  group: instrumented-${{ github.ref }}
-  cancel-in-progress: true
 
 permissions:
   contents: read
