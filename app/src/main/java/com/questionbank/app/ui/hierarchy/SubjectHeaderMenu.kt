@@ -34,6 +34,7 @@ fun SubjectHeaderMenu(
     onSelectMode: (() -> Unit)? = null,
     selectedCount: Int = 0,
     onDeleteSelected: (() -> Unit)? = null,
+    onFolderSync: (() -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
@@ -41,6 +42,15 @@ fun SubjectHeaderMenu(
             Text("⋮", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (onFolderSync != null) {
+                DropdownMenuItem(
+                    text = { Text("ফোল্ডার থেকে সিঙ্ক করুন") },
+                    onClick = {
+                        open = false
+                        onFolderSync()
+                    },
+                )
+            }
             subjectHeaderMenuLabels().forEachIndexed { index, label ->
                 if (index == SUBJECT_MENU_JSON_INDEX && onPasteJson != null) {
                     DropdownMenuItem(

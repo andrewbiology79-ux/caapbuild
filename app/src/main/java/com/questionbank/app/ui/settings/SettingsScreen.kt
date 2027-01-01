@@ -341,6 +341,18 @@ private fun PreferencesTab(settings: AppSettings) {
         }
 
         Spacer(Modifier.height(6.dp))
+        GroupLabel("ফোল্ডার থেকে সিঙ্ক")
+        GroupCard {
+            SwitchRow(
+                title = "ফোল্ডার থেকে সিঙ্ক",
+                subtitle = "বিষয় তালিকার ⋮ মেনুতে অপশনটি দেখায়।",
+                checked = settings.folderSyncEnabled,
+                onCheckedChange = settings::updateFolderSyncEnabled,
+                switchDescription = "ফোল্ডার থেকে সিঙ্ক চালু বা বন্ধ",
+            )
+        }
+
+        Spacer(Modifier.height(6.dp))
         GroupLabel("প্রশ্ন সম্পাদনা (Editor)")
         GroupCard {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

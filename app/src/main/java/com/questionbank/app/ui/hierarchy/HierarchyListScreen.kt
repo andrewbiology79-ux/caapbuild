@@ -100,6 +100,7 @@ fun HierarchyListScreen(
     showHeaderMenu: Boolean = false,
     /** Topic list only: puts a ⋮ menu in the header with the multi-topic import ("Multi Create"). Null = no menu (every other list). */
     onMultiCreate: (() -> Unit)? = null,
+    onFolderSync: (() -> Unit)? = null,
 ) {
     val listState by viewModel.items.collectAsState()
     val ancestors by viewModel.ancestors.collectAsState()
@@ -174,6 +175,7 @@ fun HierarchyListScreen(
                             ) { Text(selectAllLabel(allSelected(picked, rows)), color = Color.White) }
                         }
                         SubjectHeaderMenu(
+                            onFolderSync = if (working == null && picked == null) onFolderSync else null,
                             canReorder = working == null && picked == null && rows.size > 1,
                             onReorder = { working = listState },
                             onPasteJson = if (viewModel.canImportJson && working == null && picked == null) {

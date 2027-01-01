@@ -74,6 +74,8 @@ import com.questionbank.app.domain.repository.BoardEditResult
 import com.questionbank.app.ui.profile.ProfileScreen
 import com.questionbank.app.ui.profile.PaperCategoryManagementScreen
 import com.questionbank.app.ui.settings.SettingsScreen
+import com.questionbank.app.ui.sync.FolderSyncScreen
+import com.questionbank.app.domain.cqsync.SyncNode
 import com.questionbank.app.ui.paper.CreateScreen
 import com.questionbank.app.ui.paper.CreateViewModel
 import com.questionbank.app.ui.paper.PaperEditorScreen
@@ -164,6 +166,7 @@ object Routes {
     const val BACKUP = "profile/backup"
     const val MEDIA_LIBRARY = "profile/media"
     const val SETTINGS = "profile/settings"
+    const val FOLDER_SYNC = "folder_sync"
 
     const val SUBJECTS = "type_cq/subjects"
     const val CHAPTERS = "type_cq/subjects/{subjectId}/chapters"
@@ -414,6 +417,9 @@ fun AppNavHost() {
                         // Plan v3 step 1: no "বিষয় তালিকা" crumb row here, and the ⋮ menu holds "ক্রম পরিবর্তন".
                         rootCrumb = null,
                         showHeaderMenu = true,
+                        onFolderSync = if (container.appSettings.folderSyncEnabled) {
+                            { navController.navigate(Routes.FOLDER_SYNC) }
+                        } else null,
                     )
                 }
 
@@ -962,6 +968,9 @@ com.questionbank.app.ui.question.ImportCategoryScope(container.typeCqData.observ
                         // Match the Type_CQ subject root: no redundant root crumb; reorder/import/delete actions live in the header menu.
                         rootCrumb = null,
                         showHeaderMenu = true,
+                        onFolderSync = if (container.appSettings.folderSyncEnabled) {
+                            { navController.navigate(Routes.FOLDER_SYNC) }
+                        } else null,
                     )
                 }
                 composable(
@@ -1623,6 +1632,23 @@ com.questionbank.app.ui.question.ImportCategoryScope(container.chapterCqQuestion
                     PaperCategoryManagementScreen(repository = container.papers, onBack = { navController.popBackStack() })
                 }
 
+                composable(Routes.FOLDER_SYNC) {
+                    FolderSyncScreen(
+                        loadTrees = {
+                            val type = repo.observeSubjects().first().map { s ->
+                                SyncNode(s.name, repo.observeChapters(s.id).first().map { c ->
+                                    SyncNode(c.name, repo.observeTopics(c.id).first().map { SyncNode(it.name) })
+                                })
+                            }
+                            val chapterRepo = container.chapterCq
+                            val chapter = chapterRepo.observeSubjectRows().first().map { s ->
+                                SyncNode(s.name, chapterRepo.observeChapterRows(s.id).first().map { SyncNode(it.name) })
+                            }
+                            type to chapter
+                        },
+                        onBack = { navController.popBackStack() },
+                    )
+                }
                 composable(Routes.SETTINGS) {
                     SettingsScreen(settings = container.appSettings, onBack = { navController.popBackStack() })
                 }

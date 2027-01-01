@@ -51,6 +51,15 @@ class AppSettings(context: Context) {
         prefs.edit().putBoolean(KEY_BARS_HIDDEN, hidden).apply()
     }
 
+    /** Shows "ফোল্ডার থেকে সিঙ্ক করুন" in the ⋮ menu of the subject lists. */
+    var folderSyncEnabled by mutableStateOf(prefs.getBoolean(KEY_FOLDER_SYNC, true))
+        private set
+
+    fun updateFolderSyncEnabled(enabled: Boolean) {
+        folderSyncEnabled = enabled
+        prefs.edit().putBoolean(KEY_FOLDER_SYNC, enabled).apply()
+    }
+
     /** Line height of ordinary text as a percent of the font size (see [SpacingPolicy]). */
     var lineSpacingPercent by mutableIntStateOf(SpacingPolicy.clampLine(prefs.getInt(KEY_LINE_SPACING, SpacingPolicy.LINE_DEFAULT)))
         private set
@@ -178,6 +187,7 @@ class AppSettings(context: Context) {
         const val MAX_PAPER_TITLE = 200
         const val MAX_PAPER_NOTE = 500
         private const val KEY_BARS_HIDDEN = "bars_hidden"
+        private const val KEY_FOLDER_SYNC = "folder_sync_enabled"
         private const val KEY_DARK = "dark_theme"
         private const val KEY_TEXT_SIZE = "text_size"
         private const val KEY_EDITOR_MODE = "default_editor_mode"
