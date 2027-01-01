@@ -31,7 +31,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+import com.questionbank.app.domain.question.AddBoardResult
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,8 +67,8 @@ data class ShortQuestion(val id: String, val text: String, val boards: List<Boar
 data class ShortCard(val id: String, val rating: Long?, val questions: List<ShortQuestion>)
 
 class ShortCardSource(private val dao: () -> ShortCardDao, private val chapterScope: Boolean) {
-    suspend fun save(parentId: String, kind: ListKind, cardId: String?, rating: Long?, questions: List<Triple<String, String, String>>) =
-        dao().saveCard(chapterScope, parentId, kind.name, cardId, rating, questions, System.currentTimeMillis())
+    suspend fun save(parentId: String, kind: ListKind, cardId: String?, rating: Long?, questions: List<Triple<String, String, String>>, tags: List<List<BoardTag>>) =
+        dao().saveCard(chapterScope, parentId, kind.name, cardId, rating, questions, System.currentTimeMillis(), tags)
 
     /** Changes only the rating; questions, answers and board tags are not rewritten. */
     suspend fun setRating(cardId: String, rating: Int) {
@@ -115,6 +117,7 @@ fun ShortCardList(
     imageScope: ImageScope,
     source: ShortCardSource?,
     parentId: String?,
+    onAddBoard: suspend (String, String) -> AddBoardResult,
 ) {
     // null = closed, "" = new card, otherwise the id of the card being edited
     var editing by rememberSaveable(kind, parentId) { mutableStateOf<String?>(null) }
@@ -160,9 +163,9 @@ fun ShortCardList(
         val card = cards.firstOrNull { it.id == target }
         // After a rotation the list may not have loaded yet: wait for the card, so its text is not replaced by empty fields.
         if (target.isEmpty() || card != null) ShortCardDialog(
-            kind.label, card, failed, busy,
+            kind.label, card, boards, onAddBoard, failed, busy,
             onDismiss = { editing = null },
-            onSave = { rating, questions -> write({ source.save(parentId, kind, card?.id, rating, questions) }) { editing = null } },
+            onSave = { rating, questions, tags -> write({ source.save(parentId, kind, card?.id, rating, questions, tags) }) { editing = null } },
         )
     }
     deleting?.let { id ->
@@ -176,14 +179,22 @@ fun ShortCardList(
     }
 }
 
+// Saved as "year|code", so the chosen tags survive a screen rotation while the dialog is open.
+private val boardTagsSaver = listSaver<List<BoardTag>, String>(
+    save = { list -> list.map { "${it.year}|${it.boardCode}" } },
+    restore = { saved -> saved.map { BoardTag(it.substringAfter('|'), it.substringBefore('|').toInt()) } },
+)
+
 @Composable
 private fun ShortCardDialog(
     mark: String,
     card: ShortCard?,
+    boards: List<BoardItem>,
+    onAddBoard: suspend (String, String) -> AddBoardResult,
     failed: Boolean,
     busy: Boolean,
     onDismiss: () -> Unit,
-    onSave: (Long?, List<Triple<String, String, String>>) -> Unit,
+    onSave: (Long?, List<Triple<String, String, String>>, List<List<BoardTag>>) -> Unit,
 ) {
     val first = card?.questions?.getOrNull(0)
     val second = card?.questions?.getOrNull(1)
@@ -193,15 +204,19 @@ private fun ShortCardDialog(
     var orQuestion by rememberSaveable { mutableStateOf(second?.text.orEmpty()) }
     var orAnswer by rememberSaveable { mutableStateOf(answerOf(second)) }
     var rating by rememberSaveable { mutableStateOf(card?.rating?.toInt() ?: 0) }
+    var tags by rememberSaveable(stateSaver = boardTagsSaver) { mutableStateOf(first?.boards.orEmpty()) }
+    var orTags by rememberSaveable(stateSaver = boardTagsSaver) { mutableStateOf(second?.boards.orEmpty()) }
     AlertDialog(
         onDismissRequest = {},
         title = { Text(if (card == null) "নতুন $mark প্রশ্ন" else "$mark প্রশ্ন সম্পাদনা") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(question, { question = it }, Modifier.fillMaxWidth(), label = { Text("প্রশ্ন") })
+                BoardTagsEditor("বোর্ড", tags, boards, !busy, { tags = it }, onAddBoard)
                 OutlinedTextField(answer, { answer = it }, Modifier.fillMaxWidth(), label = { Text("উত্তর") })
                 OutlinedTextField(orQuestion, { orQuestion = it }, Modifier.fillMaxWidth(), label = { Text("অথবা প্রশ্ন (ঐচ্ছিক)") })
                 if (orQuestion.isNotBlank()) {
+                    BoardTagsEditor("অথবার বোর্ড", orTags, boards, !busy, { orTags = it }, onAddBoard)
                     OutlinedTextField(orAnswer, { orAnswer = it }, Modifier.fillMaxWidth(), label = { Text("অথবার উত্তর") })
                 }
                 TextButton(onClick = { rating = (rating + 1) % 6 }) {
@@ -218,7 +233,7 @@ private fun ShortCardDialog(
                     if (orQuestion.isNotBlank()) rows += Triple(second?.id.orEmpty(), orQuestion.trim(), orAnswer.trim())
                     // further "অথবা" questions (none can be made here yet) are kept as they are
                     if (orQuestion.isNotBlank()) card?.questions.orEmpty().drop(2).forEach { rows += Triple(it.id, it.text, answerOf(it)) }
-                    onSave(rating.takeIf { it > 0 }?.toLong(), rows)
+                    onSave(rating.takeIf { it > 0 }?.toLong(), rows, if (orQuestion.isNotBlank()) listOf(tags, orTags) else listOf(tags))
                 },
             ) { Text("সংরক্ষণ") }
         },

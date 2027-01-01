@@ -438,10 +438,9 @@ fun QuestionListScreen(
                 ) {
                 kindStates.SaveableStateProvider(kind.name) {
                 if (kind == ListKind.KA || kind == ListKind.KHA) ShortCardList(
-                    boards = boardCatalog,
-                    shortList, kind, shortSelected.toSet(),
+                    shortList, boardCatalog, kind, shortSelected.toSet(),
                     { id -> shortSelected = if (id in shortSelected) shortSelected - id else shortSelected + id },
-                    imagePipeline, imageScope, shortCards, topicIdHere,
+                    imagePipeline, imageScope, shortCards, topicIdHere, viewModel::addBoard,
                 )
                 else if (!cqShown) Message("${kind.label} প্রশ্ন যোগ করার ব্যবস্থা এখনো চালু হয়নি।")
                 else if (showSearch) SearchBody(

@@ -104,6 +104,8 @@ class QuestionListViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** v0.2.30c-2: the board names for the chips on the cards. */
+    suspend fun addBoard(code: String, name: String): com.questionbank.app.domain.question.AddBoardResult = repository.addCustomBoard(code, name)
+
     val boardCatalog: StateFlow<List<BoardItem>> = repository.observeBoards()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val categoryCatalog: StateFlow<List<TypeCqQuestionCategoriesEntity>> = categoriesFlow

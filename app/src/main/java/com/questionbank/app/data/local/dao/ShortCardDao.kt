@@ -3,6 +3,7 @@ package com.questionbank.app.data.local.dao
 import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Transaction
+import com.questionbank.app.domain.question.BoardTag
 import kotlinx.coroutines.flow.Flow
 import java.util.UUID
 
@@ -86,9 +87,21 @@ interface ShortCardDao {
     @Query("INSERT INTO chapter_cq_short_answer_parts(part_id, question_id, position, part_type, text_content, image_id, created_at) VALUES(:id, :questionId, (SELECT COALESCE(MAX(position), -1) + 1 FROM chapter_cq_short_answer_parts WHERE question_id = :questionId), 'TEXT', :text, NULL, :now)")
     suspend fun insertChapterAnswer(id: String, questionId: String, text: String, now: Long)
 
-    /** One card in one transaction. [questions] are (question id or "" for a new one, question text, answer text); "অথবা" ones follow the first. */
+    @Query("DELETE FROM type_cq_short_question_boards WHERE question_id = :questionId")
+    suspend fun deleteTypeTags(questionId: String)
+
+    @Query("INSERT INTO type_cq_short_question_boards(id, question_id, board_code, year, sort_order) VALUES(:id, :questionId, :code, :year, :order)")
+    suspend fun insertTypeTag(id: String, questionId: String, code: String, year: Long, order: Long)
+
+    @Query("DELETE FROM chapter_cq_short_question_boards WHERE question_id = :questionId")
+    suspend fun deleteChapterTags(questionId: String)
+
+    @Query("INSERT INTO chapter_cq_short_question_boards(id, question_id, board_code, year, sort_order) VALUES(:id, :questionId, :code, :year, :order)")
+    suspend fun insertChapterTag(id: String, questionId: String, code: String, year: Long, order: Long)
+
+    /** One card in one transaction. [tags] holds the board tags by question position; a position without an entry keeps its tags. [questions] are (question id or "" for a new one, question text, answer text); "অথবা" ones follow the first. */
     @Transaction
-    suspend fun saveCard(chapter: Boolean, parentId: String, kind: String, cardId: String?, rating: Long?, questions: List<Triple<String, String, String>>, now: Long) {
+    suspend fun saveCard(chapter: Boolean, parentId: String, kind: String, cardId: String?, rating: Long?, questions: List<Triple<String, String, String>>, now: Long, tags: List<List<BoardTag>>) {
         val card = cardId ?: UUID.randomUUID().toString()
         if (cardId == null) {
             if (chapter) insertChapterCard(card, parentId, kind, rating, now) else insertTypeCard(card, parentId, kind, rating, now)
@@ -104,6 +117,14 @@ interface ShortCardDao {
             } else {
                 if (chapter) updateChapterQuestion(id, text, now) else updateTypeQuestion(id, text, now)
                 if (chapter) deleteChapterAnswer(id) else deleteTypeAnswer(id)
+            }
+            tags.getOrNull(position)?.let { chosen ->
+                if (chapter) deleteChapterTags(id) else deleteTypeTags(id)
+                chosen.distinct().forEachIndexed { order, tag ->
+                    val row = UUID.randomUUID().toString()
+                    if (chapter) insertChapterTag(row, id, tag.boardCode, tag.year.toLong(), order.toLong())
+                    else insertTypeTag(row, id, tag.boardCode, tag.year.toLong(), order.toLong())
+                }
             }
             if (answer.isNotBlank()) {
                 val part = UUID.randomUUID().toString()
