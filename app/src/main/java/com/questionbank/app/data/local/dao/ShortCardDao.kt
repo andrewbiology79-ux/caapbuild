@@ -56,9 +56,6 @@ interface ShortCardDao {
     @Query("UPDATE type_cq_short_questions SET question_text = :text, updated_at = :now WHERE question_id = :id")
     suspend fun updateTypeQuestion(id: String, text: String, now: Long)
 
-    @Query("DELETE FROM type_cq_short_questions WHERE card_id = :cardId AND position >= :from")
-    suspend fun deleteTypeQuestionsFrom(cardId: String, from: Long)
-
     @Query("DELETE FROM type_cq_short_answer_parts WHERE question_id = :questionId AND part_type = 'TEXT'")
     suspend fun deleteTypeAnswer(questionId: String)
 
@@ -79,9 +76,6 @@ interface ShortCardDao {
 
     @Query("UPDATE chapter_cq_short_questions SET question_text = :text, updated_at = :now WHERE question_id = :id")
     suspend fun updateChapterQuestion(id: String, text: String, now: Long)
-
-    @Query("DELETE FROM chapter_cq_short_questions WHERE card_id = :cardId AND position >= :from")
-    suspend fun deleteChapterQuestionsFrom(cardId: String, from: Long)
 
     @Query("DELETE FROM chapter_cq_short_answer_parts WHERE question_id = :questionId AND part_type = 'TEXT'")
     suspend fun deleteChapterAnswer(questionId: String)
@@ -144,6 +138,151 @@ interface ShortCardDao {
         deleteDraft(draftKey)
     }
 
+    @Query("SELECT card_id FROM type_cq_short_cards WHERE topic_id = :parentId AND kind = :kind ORDER BY sort_order, created_at, card_id")
+    suspend fun typeCardIds(parentId: String, kind: String): List<String>
+
+    @Query("SELECT COUNT(*) FROM type_cq_short_cards WHERE card_id = :cardId AND kind = :kind")
+    suspend fun typeCardOfKind(cardId: String, kind: String): Int
+
+    @Query("UPDATE type_cq_short_cards SET topic_id = :parentId, updated_at = :now WHERE card_id = :cardId")
+    suspend fun moveTypeCard(cardId: String, parentId: String, now: Long)
+
+    @Query("UPDATE type_cq_short_cards SET sort_order = :order WHERE card_id = :cardId")
+    suspend fun orderTypeCard(cardId: String, order: Long)
+
+    @Query("INSERT INTO type_cq_short_cards(card_id, topic_id, kind, rating, sort_order, created_at, updated_at) SELECT :newId, :parentId, kind, rating, sort_order, :now, :now FROM type_cq_short_cards WHERE card_id = :sourceId")
+    suspend fun copyTypeCardRow(sourceId: String, newId: String, parentId: String, now: Long)
+
+    @Query("SELECT question_id FROM type_cq_short_questions WHERE card_id = :cardId ORDER BY position")
+    suspend fun typeQuestionIds(cardId: String): List<String>
+
+    @Query("INSERT INTO type_cq_short_questions(question_id, card_id, position, question_text, created_at, updated_at) SELECT :newId, :cardId, position, question_text, :now, :now FROM type_cq_short_questions WHERE question_id = :sourceId")
+    suspend fun copyTypeQuestionRow(sourceId: String, newId: String, cardId: String, now: Long)
+
+    @Query("INSERT INTO type_cq_short_answer_parts(part_id, question_id, position, part_type, text_content, image_id, created_at) SELECT lower(hex(randomblob(16))), :newId, position, part_type, text_content, image_id, :now FROM type_cq_short_answer_parts WHERE question_id = :sourceId")
+    suspend fun copyTypeAnswers(sourceId: String, newId: String, now: Long)
+
+    @Query("INSERT INTO type_cq_short_question_boards(id, question_id, board_code, year, sort_order) SELECT lower(hex(randomblob(16))), :newId, board_code, year, sort_order FROM type_cq_short_question_boards WHERE question_id = :sourceId")
+    suspend fun copyTypeTags(sourceId: String, newId: String)
+
+    @Query("INSERT INTO type_cq_short_category_links(card_id, category_id, assigned_at) SELECT :newId, category_id, :now FROM type_cq_short_category_links WHERE card_id = :sourceId")
+    suspend fun copyTypeCategoryLinks(sourceId: String, newId: String, now: Long)
+
+    @Query("SELECT concept_id FROM type_cq_short_concepts WHERE card_id = :cardId")
+    suspend fun typeConceptId(cardId: String): String?
+
+    @Query("INSERT INTO type_cq_short_concepts(concept_id, card_id, category_id, created_at, updated_at) SELECT :newId, :cardId, category_id, :now, :now FROM type_cq_short_concepts WHERE concept_id = :sourceId")
+    suspend fun copyTypeConceptRow(sourceId: String, newId: String, cardId: String, now: Long)
+
+    @Query("INSERT INTO type_cq_short_concept_parts(part_id, concept_id, position, part_type, text_content, image_id, created_at) SELECT lower(hex(randomblob(16))), :newId, position, part_type, text_content, image_id, :now FROM type_cq_short_concept_parts WHERE concept_id = :sourceId")
+    suspend fun copyTypeConceptParts(sourceId: String, newId: String, now: Long)
+
+    @Query("SELECT card_id FROM chapter_cq_short_cards WHERE chapter_id = :parentId AND kind = :kind ORDER BY sort_order, created_at, card_id")
+    suspend fun chapterCardIds(parentId: String, kind: String): List<String>
+
+    @Query("SELECT COUNT(*) FROM chapter_cq_short_cards WHERE card_id = :cardId AND kind = :kind")
+    suspend fun chapterCardOfKind(cardId: String, kind: String): Int
+
+    @Query("UPDATE chapter_cq_short_cards SET chapter_id = :parentId, updated_at = :now WHERE card_id = :cardId")
+    suspend fun moveChapterCard(cardId: String, parentId: String, now: Long)
+
+    @Query("UPDATE chapter_cq_short_cards SET sort_order = :order WHERE card_id = :cardId")
+    suspend fun orderChapterCard(cardId: String, order: Long)
+
+    @Query("INSERT INTO chapter_cq_short_cards(card_id, chapter_id, kind, rating, sort_order, created_at, updated_at) SELECT :newId, :parentId, kind, rating, sort_order, :now, :now FROM chapter_cq_short_cards WHERE card_id = :sourceId")
+    suspend fun copyChapterCardRow(sourceId: String, newId: String, parentId: String, now: Long)
+
+    @Query("SELECT question_id FROM chapter_cq_short_questions WHERE card_id = :cardId ORDER BY position")
+    suspend fun chapterQuestionIds(cardId: String): List<String>
+
+    @Query("INSERT INTO chapter_cq_short_questions(question_id, card_id, position, question_text, created_at, updated_at) SELECT :newId, :cardId, position, question_text, :now, :now FROM chapter_cq_short_questions WHERE question_id = :sourceId")
+    suspend fun copyChapterQuestionRow(sourceId: String, newId: String, cardId: String, now: Long)
+
+    @Query("INSERT INTO chapter_cq_short_answer_parts(part_id, question_id, position, part_type, text_content, image_id, created_at) SELECT lower(hex(randomblob(16))), :newId, position, part_type, text_content, image_id, :now FROM chapter_cq_short_answer_parts WHERE question_id = :sourceId")
+    suspend fun copyChapterAnswers(sourceId: String, newId: String, now: Long)
+
+    @Query("INSERT INTO chapter_cq_short_question_boards(id, question_id, board_code, year, sort_order) SELECT lower(hex(randomblob(16))), :newId, board_code, year, sort_order FROM chapter_cq_short_question_boards WHERE question_id = :sourceId")
+    suspend fun copyChapterTags(sourceId: String, newId: String)
+
+    @Query("INSERT INTO chapter_cq_short_category_links(card_id, category_id, assigned_at) SELECT :newId, category_id, :now FROM chapter_cq_short_category_links WHERE card_id = :sourceId")
+    suspend fun copyChapterCategoryLinks(sourceId: String, newId: String, now: Long)
+
+    @Query("SELECT concept_id FROM chapter_cq_short_concepts WHERE card_id = :cardId")
+    suspend fun chapterConceptId(cardId: String): String?
+
+    @Query("INSERT INTO chapter_cq_short_concepts(concept_id, card_id, category_id, created_at, updated_at) SELECT :newId, :cardId, category_id, :now, :now FROM chapter_cq_short_concepts WHERE concept_id = :sourceId")
+    suspend fun copyChapterConceptRow(sourceId: String, newId: String, cardId: String, now: Long)
+
+    @Query("INSERT INTO chapter_cq_short_concept_parts(part_id, concept_id, position, part_type, text_content, image_id, created_at) SELECT lower(hex(randomblob(16))), :newId, position, part_type, text_content, image_id, :now FROM chapter_cq_short_concept_parts WHERE concept_id = :sourceId")
+    suspend fun copyChapterConceptParts(sourceId: String, newId: String, now: Long)
+
+    /**
+     * Pastes one card into [parentId], beside [anchorId] or at the end, in one transaction. A cut moves the card itself, so
+     * nothing of it is lost; a copy also copies answers, board tags, categories and the concept (pictures are shared).
+     * False, with nothing changed, when the card or the anchor is gone, or the card is of the other kind.
+     */
+    @Transaction
+    suspend fun pasteCard(chapter: Boolean, sourceId: String, cut: Boolean, parentId: String, kind: String, anchorId: String?, after: Boolean, now: Long): Boolean {
+        val found = if (chapter) chapterCardOfKind(sourceId, kind) else typeCardOfKind(sourceId, kind)
+        val order = (if (chapter) chapterCardIds(parentId, kind) else typeCardIds(parentId, kind)).toMutableList()
+        if (found == 0 || (anchorId != null && anchorId !in order) || (cut && anchorId == sourceId)) return false
+        val id = if (cut) sourceId else UUID.randomUUID().toString()
+        if (cut) {
+            if (chapter) moveChapterCard(id, parentId, now) else moveTypeCard(id, parentId, now)
+        } else if (chapter) {
+            copyChapterCardRow(sourceId, id, parentId, now)
+            chapterQuestionIds(sourceId).forEach { old ->
+                val question = UUID.randomUUID().toString()
+                copyChapterQuestionRow(old, question, id, now)
+                copyChapterAnswers(old, question, now)
+                copyChapterTags(old, question)
+            }
+            copyChapterCategoryLinks(sourceId, id, now)
+            chapterConceptId(sourceId)?.let { old ->
+                val concept = UUID.randomUUID().toString()
+                copyChapterConceptRow(old, concept, id, now)
+                copyChapterConceptParts(old, concept, now)
+            }
+        } else {
+            copyTypeCardRow(sourceId, id, parentId, now)
+            typeQuestionIds(sourceId).forEach { old ->
+                val question = UUID.randomUUID().toString()
+                copyTypeQuestionRow(old, question, id, now)
+                copyTypeAnswers(old, question, now)
+                copyTypeTags(old, question)
+            }
+            copyTypeCategoryLinks(sourceId, id, now)
+            typeConceptId(sourceId)?.let { old ->
+                val concept = UUID.randomUUID().toString()
+                copyTypeConceptRow(old, concept, id, now)
+                copyTypeConceptParts(old, concept, now)
+            }
+        }
+        order.remove(id)
+        val at = if (anchorId == null) order.size else order.indexOf(anchorId) + if (after) 1 else 0
+        order.add(at, id)
+        order.forEachIndexed { index, card -> if (chapter) orderChapterCard(card, index + 1L) else orderTypeCard(card, index + 1L) }
+        return true
+    }
+
+    @Query("DELETE FROM type_cq_short_questions WHERE question_id = :questionId")
+    suspend fun deleteTypeQuestion(questionId: String)
+
+    @Query("UPDATE type_cq_short_questions SET position = :position WHERE question_id = :questionId")
+    suspend fun positionTypeQuestion(questionId: String, position: Long)
+
+    @Query("SELECT text_content FROM type_cq_short_answer_parts WHERE question_id = :questionId AND part_type = 'TEXT' ORDER BY position")
+    suspend fun typeAnswerTexts(questionId: String): List<String?>
+
+    @Query("DELETE FROM chapter_cq_short_questions WHERE question_id = :questionId")
+    suspend fun deleteChapterQuestion(questionId: String)
+
+    @Query("UPDATE chapter_cq_short_questions SET position = :position WHERE question_id = :questionId")
+    suspend fun positionChapterQuestion(questionId: String, position: Long)
+
+    @Query("SELECT text_content FROM chapter_cq_short_answer_parts WHERE question_id = :questionId AND part_type = 'TEXT' ORDER BY position")
+    suspend fun chapterAnswerTexts(questionId: String): List<String?>
+
     /** One card in one transaction. [tags] holds the board tags by question position; a position without an entry keeps its tags. [questions] are (question id or "" for a new one, question text, answer text); "অথবা" ones follow the first. */
     @Transaction
     suspend fun saveCard(chapter: Boolean, parentId: String, kind: String, cardId: String?, rating: Long?, questions: List<Triple<String, String, String>>, now: Long, tags: List<List<BoardTag>>) {
@@ -152,16 +291,24 @@ interface ShortCardDao {
             if (chapter) insertChapterCard(card, parentId, kind, rating, now) else insertTypeCard(card, parentId, kind, rating, now)
         } else {
             if (chapter) updateChapterCard(card, rating, now) else updateTypeCard(card, rating, now)
-            val kept = questions.size.toLong()
-            if (chapter) deleteChapterQuestionsFrom(card, kept) else deleteTypeQuestionsFrom(card, kept)
+            // Removed questions go by id (one may be removed from the middle), then the rest close the gap. Kept ones stay
+            // in their old order, so moving them up one by one never meets an occupied position.
+            val keptIds = questions.map { it.first }.filter { it.isNotEmpty() }.toSet()
+            (if (chapter) chapterQuestionIds(card) else typeQuestionIds(card)).filter { it !in keptIds }.forEach {
+                if (chapter) deleteChapterQuestion(it) else deleteTypeQuestion(it)
+            }
         }
         questions.forEachIndexed { position, (oldId, text, answer) ->
             val id = oldId.ifEmpty { UUID.randomUUID().toString() }
+            // An unchanged answer is not rewritten, so several text parts stay as they are.
+            val sameAnswer = oldId.isNotEmpty() &&
+                (if (chapter) chapterAnswerTexts(id) else typeAnswerTexts(id)).filterNotNull().joinToString("\n").trim() == answer
             if (oldId.isEmpty()) {
                 if (chapter) insertChapterQuestion(id, card, position.toLong(), text, now) else insertTypeQuestion(id, card, position.toLong(), text, now)
             } else {
                 if (chapter) updateChapterQuestion(id, text, now) else updateTypeQuestion(id, text, now)
-                if (chapter) deleteChapterAnswer(id) else deleteTypeAnswer(id)
+                if (chapter) positionChapterQuestion(id, position.toLong()) else positionTypeQuestion(id, position.toLong())
+                if (!sameAnswer) { if (chapter) deleteChapterAnswer(id) else deleteTypeAnswer(id) }
             }
             tags.getOrNull(position)?.let { chosen ->
                 if (chapter) deleteChapterTags(id) else deleteTypeTags(id)
@@ -171,7 +318,7 @@ interface ShortCardDao {
                     else insertTypeTag(row, id, tag.boardCode, tag.year.toLong(), order.toLong())
                 }
             }
-            if (answer.isNotBlank()) {
+            if (answer.isNotBlank() && !sameAnswer) {
                 val part = UUID.randomUUID().toString()
                 if (chapter) insertChapterAnswer(part, id, answer, now) else insertTypeAnswer(part, id, answer, now)
             }

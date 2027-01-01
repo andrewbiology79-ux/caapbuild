@@ -43,6 +43,10 @@ object DatabaseSnapshot {
         chapterChapters = scalar("SELECT COUNT(*) FROM chapter_cq_chapters"),
         chapterStimuli = scalar("SELECT COUNT(*) FROM chapter_cq_stimuli"),
         chapterQuestions = scalar("SELECT COUNT(*) FROM chapter_cq_questions"),
+        typeKa = scalar("SELECT COUNT(*) FROM type_cq_short_cards WHERE kind = 'KA'"),
+        typeKha = scalar("SELECT COUNT(*) FROM type_cq_short_cards WHERE kind = 'KHA'"),
+        chapterKa = scalar("SELECT COUNT(*) FROM chapter_cq_short_cards WHERE kind = 'KA'"),
+        chapterKha = scalar("SELECT COUNT(*) FROM chapter_cq_short_cards WHERE kind = 'KHA'"),
     )
 
     private suspend fun PooledConnection.scalar(sql: String): Long =

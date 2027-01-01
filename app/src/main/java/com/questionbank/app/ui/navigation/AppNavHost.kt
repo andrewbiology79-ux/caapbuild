@@ -570,7 +570,7 @@ fun AppNavHost() {
                     val pickedKeys = remember(pickedQuestions) { SelectedQuestions.keysOf(pickedQuestions, SelectedQuestions.SCOPE_TYPE_CQ) }
                     QuestionListScreen(
                         viewModel = vm,
-                        shortCards = remember { ShortCardSource({ container.database.shortCardDao() }, chapterScope = false) },
+                        shortCards = remember { ShortCardSource({ container.database.shortCardDao() }, chapterScope = false, clipboard = container.shortCardClipboard) },
                         barsHidden = container.appSettings.barsHidden,
                         onToggleBars = { container.appSettings.updateBarsHidden(!container.appSettings.barsHidden) },
                         savedCount = savedCount,
@@ -1034,7 +1034,7 @@ com.questionbank.app.ui.question.ImportCategoryScope(container.typeCqData.observ
                     }
                     QuestionListScreen(
                         viewModel = vm,
-                        shortCards = remember { ShortCardSource({ container.database.shortCardDao() }, chapterScope = true) },
+                        shortCards = remember { ShortCardSource({ container.database.shortCardDao() }, chapterScope = true, clipboard = container.shortCardClipboard) },
                         barsHidden = container.appSettings.barsHidden,
                         onToggleBars = { container.appSettings.updateBarsHidden(!container.appSettings.barsHidden) },
                         savedCount = savedCount,

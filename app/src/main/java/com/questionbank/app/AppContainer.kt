@@ -171,6 +171,9 @@ class AppContainer(private val appContext: Context) {
         com.questionbank.app.data.repository.CardClipboard()
     }
 
+    /** The ক / খ card waiting for "পেস্ট"; lost when the app process ends. */
+    val shortCardClipboard = com.questionbank.app.data.repository.ShortCardClipboard()
+
     val papers: PaperRepository by lazy {
         PaperRepositoryImpl(
             dao = database.sharedDataDao(),

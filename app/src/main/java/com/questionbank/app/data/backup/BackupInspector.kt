@@ -44,6 +44,9 @@ object BackupInspector {
             }
             val databaseVersion = connection.firstLong("PRAGMA user_version").toInt()
             if (databaseVersion <= 0) return InspectResult.bad("ডাটাবেসের সংস্করণ নম্বর পাওয়া যায়নি।")
+            // The ক / খ tables came with version 6; an older backup is inspected before it is upgraded.
+            val hasShort = connection.firstLong("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'type_cq_short_cards'") > 0
+            fun shortCount(sql: String) = if (hasShort) connection!!.firstLong(sql) else 0L
             val counts = DbCounts(
                 subjects = connection.firstLong("SELECT COUNT(*) FROM type_cq_subjects"),
                 chapters = connection.firstLong("SELECT COUNT(*) FROM type_cq_chapters"),
@@ -54,6 +57,10 @@ object BackupInspector {
                 chapterChapters = connection.firstLong("SELECT COUNT(*) FROM chapter_cq_chapters"),
                 chapterStimuli = connection.firstLong("SELECT COUNT(*) FROM chapter_cq_stimuli"),
                 chapterQuestions = connection.firstLong("SELECT COUNT(*) FROM chapter_cq_questions"),
+                typeKa = shortCount("SELECT COUNT(*) FROM type_cq_short_cards WHERE kind = 'KA'"),
+                typeKha = shortCount("SELECT COUNT(*) FROM type_cq_short_cards WHERE kind = 'KHA'"),
+                chapterKa = shortCount("SELECT COUNT(*) FROM chapter_cq_short_cards WHERE kind = 'KA'"),
+                chapterKha = shortCount("SELECT COUNT(*) FROM chapter_cq_short_cards WHERE kind = 'KHA'"),
             )
             return InspectResult(true, null, hash, counts, databaseVersion)
         } catch (e: Exception) {

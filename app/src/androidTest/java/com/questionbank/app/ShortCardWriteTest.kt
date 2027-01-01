@@ -111,6 +111,49 @@ class ShortCardWriteTest {
     }
 
     @Test
+    fun copyKeepsTheContentAndCutMovesTheCard() = runBlocking {
+        db.useWriterConnection {
+            it.exec("INSERT INTO type_cq_subjects(subject_id, name, sort_order, created_at, updated_at) VALUES('s1', 'বিষয়', 0, 1, 1)")
+            it.exec("INSERT INTO type_cq_chapters(chapter_id, subject_id, name, sort_order, created_at, updated_at) VALUES('c1', 's1', 'অধ্যায়', 0, 1, 1)")
+            it.exec("INSERT INTO type_cq_topics(topic_id, chapter_id, name, sort_order, created_at, updated_at) VALUES('t1', 'c1', 'টপিক ১', 0, 1, 1)")
+            it.exec("INSERT INTO type_cq_topics(topic_id, chapter_id, name, sort_order, created_at, updated_at) VALUES('t2', 'c1', 'টপিক ২', 1, 1, 1)")
+        }
+        val dao = db.shortCardDao()
+        dao.saveCard(false, "t1", "KA", null, 4L, listOf(Triple("", "এক", "উত্তর"), Triple("", "অথবা", "")), 1L, emptyList())
+        val first = dao.typeCardIds("t1", "KA").single()
+        val concepts = ConceptRepositoryImpl.typeCq(db.typeCqConceptDao(), db.mediaDataDao())
+        assertTrue(concepts.save(QuestionGroupKey.ofShortCard(first), listOf(ConceptPart(ConceptPartKind.TEXT, "ধারণা")), null) is ConceptSaveResult.Saved)
+        // copy before the original: a new card with the same content
+        assertTrue(dao.pasteCard(false, first, false, "t1", "KA", first, false, 2L))
+        val copy = dao.typeCardIds("t1", "KA").first()
+        assertTrue(copy != first)
+        assertEquals(listOf("এক", "অথবা"), dao.typeQuestions("t1", "KA").first().filter { it.cardId == copy }.map { it.text })
+        assertEquals(listOf<String?>("ধারণা"), concepts.load(QuestionGroupKey.ofShortCard(copy))?.parts?.map { it.text })
+        // not into the other kind
+        assertTrue(!dao.pasteCard(false, first, true, "t1", "KHA", null, true, 3L))
+        // cut moves the same card
+        assertTrue(dao.pasteCard(false, first, true, "t2", "KA", null, true, 4L))
+        assertEquals(listOf(first), dao.typeCardIds("t2", "KA"))
+        assertEquals(listOf(copy), dao.typeCardIds("t1", "KA"))
+    }
+
+    @Test
+    fun removingAMiddleAlternativeKeepsTheOthers() = runBlocking {
+        db.useWriterConnection {
+            it.exec("INSERT INTO chapter_cq_subjects(subject_id, name, sort_order, created_at, updated_at) VALUES('s1', 'বিষয়', 0, 1, 1)")
+            it.exec("INSERT INTO chapter_cq_chapters(chapter_id, subject_id, name, sort_order, created_at, updated_at) VALUES('c1', 's1', 'অধ্যায়', 0, 1, 1)")
+        }
+        val dao = db.shortCardDao()
+        dao.saveCard(true, "c1", "KA", null, null, listOf("ক১", "ক২", "ক৩", "ক৪").map { Triple("", it, "উ-$it") }, 1L, emptyList())
+        val card = dao.chapterCardIds("c1", "KA").single()
+        val old = dao.chapterQuestions("c1", "KA").first()
+        val kept = listOf(old[0], old[2], old[3]).map { Triple(it.questionId, it.text, "উ-${it.text}") }
+        dao.saveCard(true, "c1", "KA", card, null, kept + Triple("", "নতুন", ""), 2L, emptyList())
+        assertEquals(listOf("ক১", "ক৩", "ক৪", "নতুন"), dao.chapterQuestions("c1", "KA").first().map { it.text })
+        assertEquals(3L, count("SELECT COUNT(*) FROM chapter_cq_short_answer_parts"))
+    }
+
+    @Test
     fun deletingACustomBoardAlsoRemovesItsShortQuestionTags() = runBlocking {
         db.useWriterConnection {
             it.exec("INSERT INTO chapter_cq_subjects(subject_id, name, sort_order, created_at, updated_at) VALUES('s1', 'বিষয়', 0, 1, 1)")

@@ -59,6 +59,9 @@ import com.questionbank.app.ui.components.IconMenuItem
 import com.questionbank.app.ui.components.MenuIcons
 import com.questionbank.app.ui.components.NotYetMenuItem
 import com.questionbank.app.data.local.dao.ShortCardDao
+import com.questionbank.app.data.repository.ShortCardClipboard
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.MutableStateFlow
 import com.questionbank.app.media.ImagePipeline
 import com.questionbank.app.media.ImageScope
 import com.questionbank.app.ui.format.toBengali
@@ -72,7 +75,24 @@ data class ShortQuestion(val id: String, val text: String, val boards: List<Boar
 /** questions[0] is the question; the rest are its "অথবা" questions. */
 data class ShortCard(val id: String, val rating: Long?, val questions: List<ShortQuestion>, val categoryIds: List<String> = emptyList(), val concept: ConceptBadge? = null)
 
-class ShortCardSource(private val dao: () -> ShortCardDao, private val chapterScope: Boolean) {
+class ShortCardSource(private val dao: () -> ShortCardDao, private val chapterScope: Boolean, val clipboard: ShortCardClipboard = ShortCardClipboard()) {
+    fun copy(cardId: String, kind: ListKind, cut: Boolean) = clipboard.put(ShortCardClipboard.Entry(chapterScope, kind.name, cardId, cut))
+
+    /** Why [entry] cannot be pasted in the [kind] list of this scope, or null when it can. */
+    fun pasteBlocked(entry: ShortCardClipboard.Entry?, kind: ListKind): String? = when {
+        entry == null -> "আগে কার্ড কপি বা কাট করুন"
+        entry.chapter != chapterScope || entry.kind != kind.name -> "অন্য ধরনের কার্ড এখানে পেস্ট হবে না"
+        else -> null
+    }
+
+    /** Pastes the clipboard card; false when the card or the anchor is gone. A cut is spent, a copy can be pasted again. */
+    suspend fun paste(parentId: String, kind: ListKind, anchorId: String?, after: Boolean): Boolean {
+        val entry = clipboard.content.value?.takeIf { pasteBlocked(it, kind) == null } ?: return false
+        val pasted = dao().pasteCard(chapterScope, entry.cardId, entry.cut, parentId, kind.name, anchorId, after, System.currentTimeMillis())
+        if (pasted && entry.cut) clipboard.clear()
+        return pasted
+    }
+
     suspend fun save(parentId: String, kind: ListKind, cardId: String?, rating: Long?, questions: List<Triple<String, String, String>>, tags: List<List<BoardTag>>) =
         dao().saveCard(chapterScope, parentId, kind.name, cardId, rating, questions, System.currentTimeMillis(), tags)
 
@@ -104,6 +124,7 @@ class ShortCardSource(private val dao: () -> ShortCardDao, private val chapterSc
             },
             { dao().deleteCardAndDraft(chapterScope, cardId, draftKey) },
         )
+        clipboard.remove(cardId)
     }
 
     fun cards(parentId: String, kind: ListKind): Flow<List<ShortCard>> {
@@ -152,6 +173,7 @@ fun ShortCardList(
     onAddBoard: suspend (String, String) -> AddBoardResult,
     categories: List<CqCategory>,
     onConcept: ((String) -> Unit)?,
+    onMessage: (String) -> Unit,
 ) {
     // null = closed, "" = new card, otherwise the id of the card being edited
     var editing by rememberSaveable(kind, parentId) { mutableStateOf<String?>(null) }
@@ -176,12 +198,25 @@ fun ShortCardList(
             }
         }
     }
+    val noClip = remember { MutableStateFlow<ShortCardClipboard.Entry?>(null) }
+    val clip by (source?.clipboard?.content ?: noClip).collectAsStateWithLifecycle()
+    val pasteBlocked = source?.pasteBlocked(clip, kind)
+    fun paste(anchorId: String?, after: Boolean) {
+        val from = source ?: return
+        val parent = parentId ?: return
+        var pasted = false
+        write({ pasted = from.paste(parent, kind, anchorId, after) }) {
+            onMessage(if (pasted) "কার্ড পেস্ট হয়েছে।" else "কার্ড পেস্ট করা যায়নি। আবার কপি বা কাট করে চেষ্টা করুন।")
+        }
+    }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Column(Modifier.fillMaxWidth().padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (cards.isEmpty()) Text("এখানে এখনো ${kind.label} প্রশ্ন নেই।")
                 if (failed && editing == null && deleting == null) Text("সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।", color = MaterialTheme.colorScheme.error)
                 if (source != null && parentId != null) OutlinedButton(onClick = { failed = false; editing = "" }) { Text("+ ${kind.label} প্রশ্ন") }
+                // Also the way into an empty list, which has no card menu to paste from.
+                if (source != null && parentId != null && clip != null && pasteBlocked == null) TextButton(enabled = !busy, onClick = { paste(null, true) }) { Text("শেষে পেস্ট করুন") }
             }
         }
         itemsIndexed(cards, key = { _, c -> c.id }) { i, card ->
@@ -203,6 +238,14 @@ fun ShortCardList(
                     }
                 } },
                 onConcept = onConcept?.let { open -> { open(card.id) } },
+                isCut = clip?.let { it.cut && it.cardId == card.id } == true,
+                onCopy = source?.let { s -> { cut: Boolean ->
+                    s.copy(card.id, kind, cut)
+                    onMessage(if (cut) "কার্ডটি কাট হয়েছে। যেখানে বসাতে চান সেখানে পেস্ট করুন।" else "কার্ডটি কপি হয়েছে। যেখানে বসাতে চান সেখানে পেস্ট করুন।")
+                } },
+                onCancelCut = { source?.clipboard?.remove(card.id) },
+                pasteBlocked = if (clip?.cut == true && clip?.cardId == card.id) "কাট করা কার্ডের পাশে পেস্ট হয় না" else pasteBlocked,
+                onPaste = { after -> paste(card.id, after) },
                 onEdit = { failed = false; editing = card.id }, onDelete = { failed = false; deleting = card.id },
             )
         }
@@ -228,10 +271,16 @@ fun ShortCardList(
     }
 }
 
-// Saved as "year|code", so the chosen tags survive a screen rotation while the dialog is open.
-private val boardTagsSaver = listSaver<List<BoardTag>, String>(
-    save = { list -> list.map { "${it.year}|${it.boardCode}" } },
-    restore = { saved -> saved.map { BoardTag(it.substringAfter('|'), it.substringBefore('|').toInt()) } },
+private data class ShortEntry(val id: String = "", val text: String = "", val answer: String = "", val boards: List<BoardTag> = emptyList())
+
+// Four strings per entry (boards as "year|code" lines), so the dialog's text survives a screen rotation.
+private val entriesSaver = listSaver<List<ShortEntry>, String>(
+    save = { list -> list.flatMap { e -> listOf(e.id, e.text, e.answer, e.boards.joinToString("\n") { "${it.year}|${it.boardCode}" }) } },
+    restore = { saved ->
+        saved.chunked(4).map { (id, text, answer, boards) ->
+            ShortEntry(id, text, answer, boards.lines().filter { it.isNotEmpty() }.map { BoardTag(it.substringAfter('|'), it.substringBefore('|').toInt()) })
+        }
+    },
 )
 
 @Composable
@@ -245,29 +294,29 @@ private fun ShortCardDialog(
     onDismiss: () -> Unit,
     onSave: (Long?, List<Triple<String, String, String>>, List<List<BoardTag>>) -> Unit,
 ) {
-    val first = card?.questions?.getOrNull(0)
-    val second = card?.questions?.getOrNull(1)
-    fun answerOf(q: ShortQuestion?) = q?.answers.orEmpty().mapNotNull { it.text }.joinToString("\n")
-    var question by rememberSaveable { mutableStateOf(first?.text.orEmpty()) }
-    var answer by rememberSaveable { mutableStateOf(answerOf(first)) }
-    var orQuestion by rememberSaveable { mutableStateOf(second?.text.orEmpty()) }
-    var orAnswer by rememberSaveable { mutableStateOf(answerOf(second)) }
+    fun answerOf(q: ShortQuestion) = q.answers.mapNotNull { it.text }.joinToString("\n")
+    // entries[0] is the question; every later one is an "অথবা" question.
+    var entries by rememberSaveable(stateSaver = entriesSaver) {
+        mutableStateOf(card?.questions.orEmpty().map { ShortEntry(it.id, it.text, answerOf(it), it.boards) }.ifEmpty { listOf(ShortEntry()) })
+    }
     var rating by rememberSaveable { mutableStateOf(card?.rating?.toInt() ?: 0) }
-    var tags by rememberSaveable(stateSaver = boardTagsSaver) { mutableStateOf(first?.boards.orEmpty()) }
-    var orTags by rememberSaveable(stateSaver = boardTagsSaver) { mutableStateOf(second?.boards.orEmpty()) }
+    fun change(index: Int, value: ShortEntry) {
+        entries = entries.mapIndexed { i, old -> if (i == index) value else old }
+    }
     AlertDialog(
         onDismissRequest = {},
         title = { Text(if (card == null) "নতুন $mark প্রশ্ন" else "$mark প্রশ্ন সম্পাদনা") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(question, { question = it }, Modifier.fillMaxWidth(), label = { Text("প্রশ্ন") })
-                BoardTagsEditor("বোর্ড", tags, boards, !busy, { tags = it }, onAddBoard)
-                OutlinedTextField(answer, { answer = it }, Modifier.fillMaxWidth(), label = { Text("উত্তর") })
-                OutlinedTextField(orQuestion, { orQuestion = it }, Modifier.fillMaxWidth(), label = { Text("অথবা প্রশ্ন (ঐচ্ছিক)") })
-                if (orQuestion.isNotBlank()) {
-                    BoardTagsEditor("অথবার বোর্ড", orTags, boards, !busy, { orTags = it }, onAddBoard)
-                    OutlinedTextField(orAnswer, { orAnswer = it }, Modifier.fillMaxWidth(), label = { Text("অথবার উত্তর") })
+                entries.forEachIndexed { index, entry ->
+                    val isOr = index > 0
+                    if (isOr) HorizontalDivider()
+                    OutlinedTextField(entry.text, { change(index, entry.copy(text = it)) }, Modifier.fillMaxWidth(), label = { Text(if (isOr) "অথবা প্রশ্ন" else "প্রশ্ন") })
+                    BoardTagsEditor(if (isOr) "অথবার বোর্ড" else "বোর্ড", entry.boards, boards, !busy, { change(index, entry.copy(boards = it)) }, onAddBoard)
+                    OutlinedTextField(entry.answer, { change(index, entry.copy(answer = it)) }, Modifier.fillMaxWidth(), label = { Text(if (isOr) "অথবার উত্তর" else "উত্তর") })
+                    if (isOr) TextButton(enabled = !busy, onClick = { entries = entries.filterIndexed { i, _ -> i != index } }) { Text("এই অথবা বাদ দিন") }
                 }
+                TextButton(enabled = !busy, onClick = { entries = entries + ShortEntry() }) { Text("+ অথবা প্রশ্ন") }
                 TextButton(onClick = { rating = (rating + 1) % 6 }) {
                     Text(if (rating == 0) "Rating: ${QuestionCardRules.DEFAULT_RATING.toBengali()}★ (ডিফল্ট)" else "Rating: ${rating.toBengali()}★")
                 }
@@ -276,13 +325,11 @@ private fun ShortCardDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = !busy && question.isNotBlank(),
+                // An "অথবা" with an answer or a board but no question would be dropped silently, so it blocks saving.
+                enabled = !busy && entries.first().text.isNotBlank() && entries.none { it.text.isBlank() && (it.answer.isNotBlank() || it.boards.isNotEmpty()) },
                 onClick = {
-                    val rows = mutableListOf(Triple(first?.id.orEmpty(), question.trim(), answer.trim()))
-                    if (orQuestion.isNotBlank()) rows += Triple(second?.id.orEmpty(), orQuestion.trim(), orAnswer.trim())
-                    // further "অথবা" questions (none can be made here yet) are kept as they are
-                    if (orQuestion.isNotBlank()) card?.questions.orEmpty().drop(2).forEach { rows += Triple(it.id, it.text, answerOf(it)) }
-                    onSave(rating.takeIf { it > 0 }?.toLong(), rows, if (orQuestion.isNotBlank()) listOf(tags, orTags) else listOf(tags))
+                    val kept = entries.filter { it.text.isNotBlank() }
+                    onSave(rating.takeIf { it > 0 }?.toLong(), kept.map { Triple(it.id, it.text.trim(), it.answer.trim()) }, kept.map { it.boards })
                 },
             ) { Text("সংরক্ষণ") }
         },
@@ -304,6 +351,11 @@ private fun ShortQuestionCard(
     categories: List<CqCategory>,
     onCategory: ((String) -> Unit)?,
     onConcept: (() -> Unit)?,
+    isCut: Boolean,
+    onCopy: ((cut: Boolean) -> Unit)?,
+    onCancelCut: () -> Unit,
+    pasteBlocked: String?,
+    onPaste: (after: Boolean) -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -341,10 +393,17 @@ private fun ShortQuestionCard(
                 CardMenuButton { menu = true }
                 DropdownMenu(menu, { menu = false }) {
                     IconMenuItem("প্রশ্ন সম্পাদনা", MenuIcons.Edit) { menu = false; onEdit() }
-                    NotYetMenuItem("কপি", MenuIcons.Copy)
-                    NotYetMenuItem("কাট", MenuIcons.Cut)
-                    NotYetMenuItem("এর পরে পেস্ট", MenuIcons.PasteAfter)
-                    NotYetMenuItem("এর আগে পেস্ট", MenuIcons.PasteBefore)
+                    if (onCopy != null) {
+                        IconMenuItem("কপি", MenuIcons.Copy) { menu = false; onCopy(false) }
+                        if (isCut) IconMenuItem("কাট বাতিল", MenuIcons.CancelCut) { menu = false; onCancelCut() }
+                        else IconMenuItem("কাট", MenuIcons.Cut) { menu = false; onCopy(true) }
+                    }
+                    listOf(true, false).forEach { after ->
+                        val label = if (after) "এর পরে পেস্ট" else "এর আগে পেস্ট"
+                        val icon = if (after) MenuIcons.PasteAfter else MenuIcons.PasteBefore
+                        if (pasteBlocked == null) IconMenuItem(label, icon) { menu = false; onPaste(after) }
+                        else NotYetMenuItem(label, icon, pasteBlocked)
+                    }
                     IconMenuItem("মুছুন", MenuIcons.Delete, MaterialTheme.colorScheme.error) { menu = false; onDelete() }
                 }
             }
