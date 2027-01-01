@@ -35,6 +35,11 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.questionbank.app.domain.question.AddBoardResult
 import com.questionbank.app.domain.cq.CqCategory
+import com.questionbank.app.domain.cq.CqScopeSpec
+import com.questionbank.app.domain.concept.ConceptBadge
+import com.questionbank.app.domain.concept.conceptDraftImageIds
+import com.questionbank.app.domain.question.QuestionGroupKey
+import com.questionbank.app.ui.concept.ConceptButton
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,7 +70,7 @@ import kotlinx.coroutines.flow.combine
 data class ShortAnswer(val text: String?, val imageId: String?)
 data class ShortQuestion(val id: String, val text: String, val boards: List<BoardTag>, val answers: List<ShortAnswer>)
 /** questions[0] is the question; the rest are its "অথবা" questions. */
-data class ShortCard(val id: String, val rating: Long?, val questions: List<ShortQuestion>, val categoryIds: List<String> = emptyList())
+data class ShortCard(val id: String, val rating: Long?, val questions: List<ShortQuestion>, val categoryIds: List<String> = emptyList(), val concept: ConceptBadge? = null)
 
 class ShortCardSource(private val dao: () -> ShortCardDao, private val chapterScope: Boolean) {
     suspend fun save(parentId: String, kind: ListKind, cardId: String?, rating: Long?, questions: List<Triple<String, String, String>>, tags: List<List<BoardTag>>) =
@@ -87,14 +92,24 @@ class ShortCardSource(private val dao: () -> ShortCardDao, private val chapterSc
         }
     }
 
-    suspend fun delete(cardId: String) {
-        if (chapterScope) dao().deleteChapterCard(cardId) else dao().deleteTypeCard(cardId)
+    /** Also removes the card's concept draft, then the pictures that nothing else uses. */
+    suspend fun delete(cardId: String, imagePipeline: ImagePipeline, imageScope: ImageScope) {
+        val scopeSpec = if (chapterScope) CqScopeSpec.CHAPTER else CqScopeSpec.TYPE
+        val draftKey = scopeSpec.conceptDraftKey(QuestionGroupKey.ofShortCard(cardId))
+        imagePipeline.runMutationWithImageCleanup(
+            imageScope,
+            {
+                val stored = if (chapterScope) dao().chapterCardImageIds(cardId) else dao().typeCardImageIds(cardId)
+                (stored + conceptDraftImageIds(listOfNotNull(dao().draftJson(draftKey)))).distinct()
+            },
+            { dao().deleteCardAndDraft(chapterScope, cardId, draftKey) },
+        )
     }
 
     fun cards(parentId: String, kind: ListKind): Flow<List<ShortCard>> {
         val d = dao()
         val k = kind.name
-        return combine(
+        val rows = combine(
             if (chapterScope) d.chapterCards(parentId, k) else d.typeCards(parentId, k),
             if (chapterScope) d.chapterQuestions(parentId, k) else d.typeQuestions(parentId, k),
             if (chapterScope) d.chapterBoards(parentId, k) else d.typeBoards(parentId, k),
@@ -116,6 +131,10 @@ class ShortCardSource(private val dao: () -> ShortCardDao, private val chapterSc
                 }, categoriesOf[card.cardId].orEmpty())
             }
         }
+        return combine(rows, if (chapterScope) d.chapterConcepts(parentId, k) else d.typeConcepts(parentId, k)) { cards, concepts ->
+            val conceptOf = concepts.associateBy { it.cardId }
+            cards.map { card -> card.copy(concept = conceptOf[card.id]?.let { ConceptBadge(it.conceptId, it.categoryId, it.color) }) }
+        }
     }
 }
 
@@ -132,6 +151,7 @@ fun ShortCardList(
     parentId: String?,
     onAddBoard: suspend (String, String) -> AddBoardResult,
     categories: List<CqCategory>,
+    onConcept: ((String) -> Unit)?,
 ) {
     // null = closed, "" = new card, otherwise the id of the card being edited
     var editing by rememberSaveable(kind, parentId) { mutableStateOf<String?>(null) }
@@ -182,6 +202,7 @@ fun ShortCardList(
                         }
                     }
                 } },
+                onConcept = onConcept?.let { open -> { open(card.id) } },
                 onEdit = { failed = false; editing = card.id }, onDelete = { failed = false; deleting = card.id },
             )
         }
@@ -201,7 +222,7 @@ fun ShortCardList(
             onDismissRequest = { deleting = null },
             title = { Text("কার্ডটি মুছবেন?") },
             text = { Text(if (failed) "মোছা যায়নি। আবার চেষ্টা করুন।" else "প্রশ্ন, \"অথবা\" ও উত্তরসহ মুছে যাবে। ফেরানো যাবে না।") },
-            confirmButton = { TextButton(enabled = !busy, onClick = { write({ source?.delete(id) }) { deleting = null } }) { Text("মুছুন") } },
+            confirmButton = { TextButton(enabled = !busy, onClick = { write({ source?.delete(id, imagePipeline, imageScope) }) { deleting = null } }) { Text("মুছুন") } },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text("বাতিল") } },
         )
     }
@@ -282,6 +303,7 @@ private fun ShortQuestionCard(
     onRating: ((Int) -> Unit)?,
     categories: List<CqCategory>,
     onCategory: ((String) -> Unit)?,
+    onConcept: (() -> Unit)?,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -362,6 +384,10 @@ private fun ShortQuestionCard(
                         }
                     }
                 }
+            }
+            // As on a CQ card: the concept button sits at the bottom right.
+            if (onConcept != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                ConceptButton(card.concept, onConcept)
             }
         }
     }

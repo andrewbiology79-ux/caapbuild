@@ -18,6 +18,10 @@ import com.questionbank.app.data.local.entity.TypeCqConceptPartsEntity
 import com.questionbank.app.data.local.entity.TypeCqConceptsEntity
 import com.questionbank.app.data.local.entity.TypeCqTopicConceptPartsEntity
 import com.questionbank.app.data.local.entity.TypeCqTopicConceptsEntity
+import com.questionbank.app.data.local.entity.TypeCqShortConceptPartsEntity
+import com.questionbank.app.data.local.entity.TypeCqShortConceptsEntity
+import com.questionbank.app.data.local.entity.ChapterCqShortConceptPartsEntity
+import com.questionbank.app.data.local.entity.ChapterCqShortConceptsEntity
 import com.questionbank.app.domain.concept.ConceptCategory
 import com.questionbank.app.domain.question.QuestionGroupKey
 import kotlinx.coroutines.flow.Flow
@@ -87,6 +91,7 @@ internal class TypeCqConceptStore(
         is QuestionGroupKey.Parsed.Single -> dao.standAloneQuestionCount(card.id) == 1
         is QuestionGroupKey.Parsed.Topic -> dao.topicCount(card.id) == 1
         is QuestionGroupKey.Parsed.Chapter -> false
+        is QuestionGroupKey.Parsed.ShortCard -> dao.shortCardCount(card.id) == 1
     }
 
     override suspend fun imageExists(imageId: String) = media.typeImage(imageId) != null
@@ -102,15 +107,27 @@ internal class TypeCqConceptStore(
         is QuestionGroupKey.Parsed.Single -> dao.conceptByQuestion(card.id)?.let { ConceptRow(it.conceptId, card, it.categoryId, it.createdAt, it.updatedAt) }
         is QuestionGroupKey.Parsed.Topic -> dao.conceptByTopic(card.id)?.let { ConceptRow(it.conceptId, card, it.categoryId, it.createdAt, it.updatedAt) }
         is QuestionGroupKey.Parsed.Chapter -> null
+        is QuestionGroupKey.Parsed.ShortCard -> dao.conceptByShortCard(card.id)?.let { ConceptRow(it.conceptId, card, it.categoryId, it.createdAt, it.updatedAt) }
     }
 
     /** A concept id lives in exactly one of the two part tables. */
     override suspend fun parts(conceptId: String): List<ConceptPartRow> =
         dao.partsOf(conceptId).map { ConceptPartRow(it.partId, it.partType, it.textContent, it.imageId, it.createdAt) }
             .ifEmpty { dao.topicPartsOf(conceptId).map { ConceptPartRow(it.partId, it.partType, it.textContent, it.imageId, it.createdAt) } }
+            .ifEmpty { dao.shortPartsOf(conceptId).map { ConceptPartRow(it.partId, it.partType, it.textContent, it.imageId, it.createdAt) } }
 
     override suspend fun write(concept: ConceptRow, isNew: Boolean, parts: List<ConceptPartRow>) {
         val card = concept.card
+        if (card is QuestionGroupKey.Parsed.ShortCard) {
+            dao.writeShortConcept(
+                TypeCqShortConceptsEntity(concept.id, card.id, concept.categoryId, concept.createdAt, concept.updatedAt),
+                isNew,
+                parts.mapIndexed { index, part ->
+                    TypeCqShortConceptPartsEntity(part.id, concept.id, index.toLong(), part.type, part.text, part.imageId, part.createdAt)
+                },
+            )
+            return
+        }
         if (card is QuestionGroupKey.Parsed.Topic) {
             dao.writeTopicConcept(
                 TypeCqTopicConceptsEntity(concept.id, card.id, concept.categoryId, concept.createdAt, concept.updatedAt),
@@ -137,7 +154,7 @@ internal class TypeCqConceptStore(
         )
     }
 
-    override suspend fun deleteConcept(conceptId: String) = dao.deleteConcept(conceptId) + dao.deleteTopicConcept(conceptId)
+    override suspend fun deleteConcept(conceptId: String) = dao.deleteConcept(conceptId) + dao.deleteShortConcept(conceptId) + dao.deleteTopicConcept(conceptId)
 
     override suspend fun activeCategories() = dao.activeCategories().map { it.toDomain() }
     override suspend fun allCategories() = dao.allCategories().map { it.toDomain() }
@@ -171,6 +188,7 @@ internal class ChapterCqConceptStore(
         is QuestionGroupKey.Parsed.Single -> dao.standAloneQuestionCount(card.id) == 1
         is QuestionGroupKey.Parsed.Chapter -> dao.chapterCount(card.id) == 1
         is QuestionGroupKey.Parsed.Topic -> false
+        is QuestionGroupKey.Parsed.ShortCard -> dao.shortCardCount(card.id) == 1
     }
 
     override suspend fun imageExists(imageId: String) = media.chapterImage(imageId) != null
@@ -186,15 +204,27 @@ internal class ChapterCqConceptStore(
         is QuestionGroupKey.Parsed.Single -> dao.conceptByQuestion(card.id)?.let { ConceptRow(it.conceptId, card, it.categoryId, it.createdAt, it.updatedAt) }
         is QuestionGroupKey.Parsed.Chapter -> dao.conceptByChapter(card.id)?.let { ConceptRow(it.conceptId, card, it.categoryId, it.createdAt, it.updatedAt) }
         is QuestionGroupKey.Parsed.Topic -> null
+        is QuestionGroupKey.Parsed.ShortCard -> dao.conceptByShortCard(card.id)?.let { ConceptRow(it.conceptId, card, it.categoryId, it.createdAt, it.updatedAt) }
     }
 
     /** A concept id lives in exactly one of the two part tables. */
     override suspend fun parts(conceptId: String): List<ConceptPartRow> =
         dao.partsOf(conceptId).map { ConceptPartRow(it.partId, it.partType, it.textContent, it.imageId, it.createdAt) }
             .ifEmpty { dao.chapterPartsOf(conceptId).map { ConceptPartRow(it.partId, it.partType, it.textContent, it.imageId, it.createdAt) } }
+            .ifEmpty { dao.shortPartsOf(conceptId).map { ConceptPartRow(it.partId, it.partType, it.textContent, it.imageId, it.createdAt) } }
 
     override suspend fun write(concept: ConceptRow, isNew: Boolean, parts: List<ConceptPartRow>) {
         val card = concept.card
+        if (card is QuestionGroupKey.Parsed.ShortCard) {
+            dao.writeShortConcept(
+                ChapterCqShortConceptsEntity(concept.id, card.id, concept.categoryId, concept.createdAt, concept.updatedAt),
+                isNew,
+                parts.mapIndexed { index, part ->
+                    ChapterCqShortConceptPartsEntity(part.id, concept.id, index.toLong(), part.type, part.text, part.imageId, part.createdAt)
+                },
+            )
+            return
+        }
         if (card is QuestionGroupKey.Parsed.Chapter) {
             dao.writeChapterConcept(
                 ChapterCqChapterConceptsEntity(concept.id, card.id, concept.categoryId, concept.createdAt, concept.updatedAt),
@@ -221,7 +251,7 @@ internal class ChapterCqConceptStore(
         )
     }
 
-    override suspend fun deleteConcept(conceptId: String) = dao.deleteConcept(conceptId) + dao.deleteChapterConcept(conceptId)
+    override suspend fun deleteConcept(conceptId: String) = dao.deleteConcept(conceptId) + dao.deleteShortConcept(conceptId) + dao.deleteChapterConcept(conceptId)
 
     override suspend fun activeCategories() = dao.activeCategories().map { it.toDomain() }
     override suspend fun allCategories() = dao.allCategories().map { it.toDomain() }

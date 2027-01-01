@@ -605,6 +605,7 @@ fun AppNavHost() {
                         },
                         onAllConcepts = { navController.navigate(Routes.questionConcepts(topicId)) },
                         onContainerConcept = { navController.navigate(Routes.questionConcept(topicId, QuestionGroupKey.ofTopic(topicId))) },
+                        onShortConcept = { cardId -> navController.navigate(Routes.questionConcept(topicId, QuestionGroupKey.ofShortCard(cardId))) },
                         focusKey = listFocus.keyFor(topicId),
                         onFocusHandled = { listFocus.clear(topicId) },
                     )
@@ -1068,6 +1069,7 @@ com.questionbank.app.ui.question.ImportCategoryScope(container.typeCqData.observ
                         onContainerConcept = {
                             navController.navigate(Routes.chapterCqConcept(subjectId, chapterId, QuestionGroupKey.ofChapter(chapterId)))
                         },
+                        onShortConcept = { cardId -> navController.navigate(Routes.chapterCqConcept(subjectId, chapterId, QuestionGroupKey.ofShortCard(cardId))) },
                         focusKey = listFocus.keyFor(chapterId),
                         onFocusHandled = { listFocus.clear(chapterId) },
                     )

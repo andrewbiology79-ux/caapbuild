@@ -157,7 +157,7 @@ class ChapterCqQuestionStoreImpl(
         if (containerId.isBlank()) return null
         val parsed = QuestionGroupKey.parse(groupKey) ?: return null
         val rows = when (parsed) {
-            is QuestionGroupKey.Parsed.Topic, is QuestionGroupKey.Parsed.Chapter -> return null
+            is QuestionGroupKey.Parsed.Topic, is QuestionGroupKey.Parsed.Chapter, is QuestionGroupKey.Parsed.ShortCard -> return null
             is QuestionGroupKey.Parsed.Single -> {
                 val row = dao.questionCardForChapter(containerId, parsed.id) ?: return null
                 if (row.stimulusId != null) return null
@@ -621,7 +621,7 @@ class ChapterCqQuestionStoreImpl(
             null -> null
             is QuestionGroupKey.Parsed.Stimulus -> dao.conceptOfStimulus(key.id)
             is QuestionGroupKey.Parsed.Single -> dao.conceptOfQuestion(key.id)
-            is QuestionGroupKey.Parsed.Topic, is QuestionGroupKey.Parsed.Chapter -> null
+            is QuestionGroupKey.Parsed.Topic, is QuestionGroupKey.Parsed.Chapter, is QuestionGroupKey.Parsed.ShortCard -> null
         } ?: return null
         val parts = dao.conceptPartsOf(row.conceptId)
         if (parts.isEmpty()) return null
@@ -691,7 +691,7 @@ class ChapterCqQuestionStoreImpl(
             when (val parsed = QuestionGroupKey.parse(key) ?: return false) {
                 is QuestionGroupKey.Parsed.Single -> singleQuestionIds += parsed.id
                 is QuestionGroupKey.Parsed.Stimulus -> stimulusIds += parsed.id
-                is QuestionGroupKey.Parsed.Topic, is QuestionGroupKey.Parsed.Chapter -> return false
+                is QuestionGroupKey.Parsed.Topic, is QuestionGroupKey.Parsed.Chapter, is QuestionGroupKey.Parsed.ShortCard -> return false
             }
         }
         if (singleQuestionIds.distinct().size != singleQuestionIds.size ||

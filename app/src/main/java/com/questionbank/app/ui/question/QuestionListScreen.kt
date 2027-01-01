@@ -141,6 +141,7 @@ fun QuestionListScreen(
     onFocusHandled: () -> Unit = {},
     /** Opens the concept of this topic / chapter itself. Null = no button in the count row. */
     onContainerConcept: (() -> Unit)? = null,
+    onShortConcept: ((cardId: String) -> Unit)? = null,
 ) {
     val actions = scopeSpec.enabledMenuActions
     val profile = viewModel.profile
@@ -440,7 +441,7 @@ fun QuestionListScreen(
                 if (kind == ListKind.KA || kind == ListKind.KHA) ShortCardList(
                     shortList, boardCatalog, kind, shortSelected.toSet(),
                     { id -> shortSelected = if (id in shortSelected) shortSelected - id else shortSelected + id },
-                    imagePipeline, imageScope, shortCards, topicIdHere, viewModel::addBoard, neutralCategories,
+                    imagePipeline, imageScope, shortCards, topicIdHere, viewModel::addBoard, neutralCategories, onShortConcept,
                 )
                 else if (!cqShown) Message("${kind.label} প্রশ্ন যোগ করার ব্যবস্থা এখনো চালু হয়নি।")
                 else if (showSearch) SearchBody(

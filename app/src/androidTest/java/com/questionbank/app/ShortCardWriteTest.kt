@@ -9,6 +9,11 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.questionbank.app.data.local.QuestionBankDatabase
 import com.questionbank.app.data.repository.CategoryRepositoryImpl
+import com.questionbank.app.data.repository.ConceptRepositoryImpl
+import com.questionbank.app.domain.concept.ConceptPart
+import com.questionbank.app.domain.concept.ConceptPartKind
+import com.questionbank.app.domain.concept.ConceptSaveResult
+import com.questionbank.app.domain.question.QuestionGroupKey
 import com.questionbank.app.domain.question.BoardTag
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -82,6 +87,27 @@ class ShortCardWriteTest {
         assertEquals(listOf(second), dao.typeCategories("t1", "KA").first().map { it.categoryId })
         dao.removeTypeCategory(card, second)
         assertTrue(dao.typeCategories("t1", "KA").first().isEmpty())
+    }
+
+    @Test
+    fun conceptIsSavedReadAndGoesWithTheCard() = runBlocking {
+        db.useWriterConnection {
+            it.exec("INSERT INTO chapter_cq_subjects(subject_id, name, sort_order, created_at, updated_at) VALUES('s1', 'বিষয়', 0, 1, 1)")
+            it.exec("INSERT INTO chapter_cq_chapters(chapter_id, subject_id, name, sort_order, created_at, updated_at) VALUES('c1', 's1', 'অধ্যায়', 0, 1, 1)")
+        }
+        val dao = db.shortCardDao()
+        dao.saveCard(true, "c1", "KA", null, null, listOf(Triple("", "প্রশ্ন", "")), 1L, emptyList())
+        val card = dao.chapterCards("c1", "KA").first().single().cardId
+        val concepts = ConceptRepositoryImpl.chapterCq(db.chapterCqConceptDao(), db.mediaDataDao())
+        val key = QuestionGroupKey.ofShortCard(card)
+        assertTrue(concepts.cardExists(key))
+        assertTrue(concepts.save(key, listOf(ConceptPart(ConceptPartKind.TEXT, "ধারণা")), null) is ConceptSaveResult.Saved)
+        assertTrue(concepts.save(key, listOf(ConceptPart(ConceptPartKind.TEXT, "নতুন ধারণা")), null) is ConceptSaveResult.Saved)
+        assertEquals(listOf<String?>("নতুন ধারণা"), concepts.load(key)?.parts?.map { it.text })
+        assertEquals(1, dao.chapterConcepts("c1", "KA").first().size)
+        dao.deleteCardAndDraft(true, card, "draft:chapter_cq:concept:$key")
+        assertEquals(0L, count("SELECT COUNT(*) FROM chapter_cq_short_concepts"))
+        assertEquals(0L, count("SELECT COUNT(*) FROM chapter_cq_short_concept_parts"))
     }
 
     @Test

@@ -582,6 +582,14 @@ abstract class ChapterCqDataDao {
         JOIN chapter_cq_chapter_concepts tc ON tc.concept_id=tp.concept_id
         JOIN chapter_cq_chapters c ON c.chapter_id=tc.chapter_id
         WHERE tp.image_id IS NOT NULL AND c.subject_id IN (:ids)
+        UNION
+        SELECT kp.image_id FROM chapter_cq_short_concept_parts kp
+        JOIN chapter_cq_short_concepts kc ON kc.concept_id=kp.concept_id
+        WHERE kp.image_id IS NOT NULL AND kc.card_id IN (SELECT k.card_id FROM chapter_cq_short_cards k JOIN chapter_cq_chapters c ON c.chapter_id=k.chapter_id WHERE c.subject_id IN (:ids))
+        UNION
+        SELECT ka.image_id FROM chapter_cq_short_answer_parts ka
+        JOIN chapter_cq_short_questions kq ON kq.question_id=ka.question_id
+        WHERE ka.image_id IS NOT NULL AND kq.card_id IN (SELECT k.card_id FROM chapter_cq_short_cards k JOIN chapter_cq_chapters c ON c.chapter_id=k.chapter_id WHERE c.subject_id IN (:ids))
     """)
     abstract suspend fun imageIdsInSubjects(ids: List<String>): List<String>
 
@@ -727,6 +735,8 @@ abstract class ChapterCqDataDao {
             FROM chapter_cq_stimuli st JOIN chapter_cq_chapters c ON c.chapter_id=st.chapter_id WHERE c.subject_id IN (:ids)
           UNION SELECT 'draft:chapter_cq:editor:legacy:edit:' || q.question_id
             FROM chapter_cq_questions q JOIN chapter_cq_chapters c ON c.chapter_id=q.chapter_id WHERE c.subject_id IN (:ids)
+          UNION SELECT 'draft:chapter_cq:concept:k-' || k.card_id FROM chapter_cq_short_cards k
+            JOIN chapter_cq_chapters c ON c.chapter_id=k.chapter_id WHERE c.subject_id IN (:ids)
           UNION SELECT 'draft:chapter_cq:concept:c-' || c.chapter_id
             FROM chapter_cq_chapters c WHERE c.subject_id IN (:ids)
           UNION SELECT 'draft:chapter_cq:concept:s-' || st.stimulus_id
@@ -769,6 +779,13 @@ abstract class ChapterCqDataDao {
         return DeleteCounts(subjects, chapters, 0, questions)
     }
 
+    @Query("""
+        SELECT value_json FROM app_metadata WHERE `key` IN (
+          SELECT 'draft:chapter_cq:concept:k-' || k.card_id FROM chapter_cq_short_cards k
+            JOIN chapter_cq_chapters c ON c.chapter_id=k.chapter_id WHERE c.subject_id IN (:ids))
+    """)
+    abstract suspend fun shortConceptDraftJsonInSubjects(ids: List<String>): List<String>
+
     @Transaction
     open suspend fun deleteSubjectsWithContents(ids: List<String>): ChapterCqCascadeDeleted {
         val requestedIds = ids.distinct()
@@ -794,6 +811,7 @@ abstract class ChapterCqDataDao {
             val cards = countCardsInSubjects(chunk)
             deletedChapterIds += chapterIdsInSubjects(chunk)
             images += imageIdsInSubjects(chunk)
+            images += com.questionbank.app.domain.concept.conceptDraftImageIds(shortConceptDraftJsonInSubjects(chunk))
             deleteDraftsInSubjects(chunk)
             deleteSolutionPartsInSubjects(chunk)
             deleteStimulusImagesInSubjects(chunk)
@@ -1255,7 +1273,7 @@ abstract class ChapterCqDataDao {
         val currentRows = when (parsed) {
             is com.questionbank.app.domain.question.QuestionGroupKey.Parsed.Single -> listOfNotNull(question(parsed.id))
             is com.questionbank.app.domain.question.QuestionGroupKey.Parsed.Stimulus -> questionRowsForStimulusIds(listOf(parsed.id))
-            is com.questionbank.app.domain.question.QuestionGroupKey.Parsed.Topic, is com.questionbank.app.domain.question.QuestionGroupKey.Parsed.Chapter -> return false
+            is com.questionbank.app.domain.question.QuestionGroupKey.Parsed.Topic, is com.questionbank.app.domain.question.QuestionGroupKey.Parsed.Chapter, is com.questionbank.app.domain.question.QuestionGroupKey.Parsed.ShortCard -> return false
         }
         if (currentRows.size != expectedQuestionIds.size || currentRows.any { it.chapterId != chapterId } || currentRows.map { it.questionId }.toSet() != expectedQuestionIds.toSet()) return false
         val currentStimulusId = currentRows.first().stimulusId

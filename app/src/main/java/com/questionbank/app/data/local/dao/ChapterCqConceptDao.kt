@@ -5,6 +5,8 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import com.questionbank.app.data.local.entity.ChapterCqShortConceptPartsEntity
+import com.questionbank.app.data.local.entity.ChapterCqShortConceptsEntity
 import com.questionbank.app.data.local.entity.ChapterCqConceptCategoriesEntity
 import com.questionbank.app.data.local.entity.ChapterCqConceptPartsEntity
 import com.questionbank.app.data.local.entity.ChapterCqConceptsEntity
@@ -53,7 +55,7 @@ abstract class ChapterCqConceptDao {
     abstract suspend fun setCategoryArchived(id: String, archived: Long, now: Long): Int
 
     /** Used by the delete confirmation dialog ("N concepts will lose their category"). */
-    @Query("SELECT (SELECT COUNT(*) FROM chapter_cq_concepts WHERE category_id = :id) + (SELECT COUNT(*) FROM chapter_cq_chapter_concepts WHERE category_id = :id)")
+    @Query("SELECT (SELECT COUNT(*) FROM chapter_cq_concepts WHERE category_id = :id) + (SELECT COUNT(*) FROM chapter_cq_short_concepts WHERE category_id = :id) + (SELECT COUNT(*) FROM chapter_cq_chapter_concepts WHERE category_id = :id)")
     abstract suspend fun conceptCountInCategory(id: String): Int
 
     /** Concepts of the deleted category stay and lose the category (ON DELETE SET NULL). */
@@ -277,4 +279,41 @@ abstract class ChapterCqConceptDao {
             "ORDER BY c.concept_id, p.position"
     )
     abstract fun observeContainerLevelRows(subjectId: String?, chapterId: String?): Flow<List<ConceptLevelRowDb>>
+
+    // ---- ক / খ card concept (one per card) ----
+
+    @Query("SELECT COUNT(*) FROM chapter_cq_short_cards WHERE card_id = :cardId")
+    abstract suspend fun shortCardCount(cardId: String): Int
+
+    @Query("SELECT * FROM chapter_cq_short_concepts WHERE card_id = :cardId")
+    abstract suspend fun conceptByShortCard(cardId: String): ChapterCqShortConceptsEntity?
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    abstract suspend fun insertShortConcept(row: ChapterCqShortConceptsEntity)
+
+    @Query("UPDATE chapter_cq_short_concepts SET category_id = :categoryId, updated_at = :now WHERE concept_id = :conceptId")
+    abstract suspend fun setShortConceptCategory(conceptId: String, categoryId: String?, now: Long): Int
+
+    @Query("DELETE FROM chapter_cq_short_concepts WHERE concept_id = :conceptId")
+    abstract suspend fun deleteShortConcept(conceptId: String): Int
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    abstract suspend fun insertShortParts(rows: List<ChapterCqShortConceptPartsEntity>)
+
+    @Query("SELECT * FROM chapter_cq_short_concept_parts WHERE concept_id = :conceptId ORDER BY position")
+    abstract suspend fun shortPartsOf(conceptId: String): List<ChapterCqShortConceptPartsEntity>
+
+    @Query("DELETE FROM chapter_cq_short_concept_parts WHERE concept_id = :conceptId")
+    abstract suspend fun deleteShortParts(conceptId: String): Int
+
+    @Transaction
+    open suspend fun writeShortConcept(row: ChapterCqShortConceptsEntity, isNew: Boolean, parts: List<ChapterCqShortConceptPartsEntity>) {
+        if (isNew) {
+            insertShortConcept(row)
+        } else {
+            check(setShortConceptCategory(row.conceptId, row.categoryId, row.updatedAt) == 1) { "Concept is gone" }
+        }
+        deleteShortParts(row.conceptId)
+        if (parts.isNotEmpty()) insertShortParts(parts)
+    }
 }

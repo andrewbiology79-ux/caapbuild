@@ -14,7 +14,12 @@ object QuestionGroupKey {
 
         /** Not a card: the one concept of a Chapter CQ chapter ("c-<chapterId>"). */
         data class Chapter(val id: String) : Parsed
+
+        /** A ক or খ card ("k-<cardId>"); it has no question group, only a concept. */
+        data class ShortCard(val id: String) : Parsed
     }
+
+    fun ofShortCard(cardId: String): String = "k-$cardId"
 
     fun of(group: SavedGroup): String? =
         group.stimulusId?.let { "s-$it" } ?: group.subQuestions.firstOrNull()?.let { "q-${it.id}" }
@@ -35,6 +40,7 @@ object QuestionGroupKey {
             key.startsWith("q-") -> Parsed.Single(id)
             key.startsWith("t-") -> Parsed.Topic(id)
             key.startsWith("c-") -> Parsed.Chapter(id)
+            key.startsWith("k-") -> Parsed.ShortCard(id)
             else -> null
         }
     }

@@ -171,14 +171,21 @@ abstract class TypeCqSubjectDao {
             "OR co.question_id IN (SELECT question_id FROM type_cq_questions WHERE topic_id IN ($TOPICS_OF_SUBJECTS))) " +
             "UNION " +
             "SELECT tp.image_id FROM type_cq_topic_concept_parts tp JOIN type_cq_topic_concepts tc ON tc.concept_id = tp.concept_id " +
-            "WHERE tp.image_id IS NOT NULL AND tc.topic_id IN ($TOPICS_OF_SUBJECTS)"
+            "WHERE tp.image_id IS NOT NULL AND tc.topic_id IN ($TOPICS_OF_SUBJECTS) " +
+            "UNION " +
+            "SELECT kp.image_id FROM type_cq_short_concept_parts kp JOIN type_cq_short_concepts kc ON kc.concept_id = kp.concept_id " +
+            "WHERE kp.image_id IS NOT NULL AND kc.card_id IN (SELECT card_id FROM type_cq_short_cards WHERE topic_id IN ($TOPICS_OF_SUBJECTS)) " +
+            "UNION " +
+            "SELECT ka.image_id FROM type_cq_short_answer_parts ka JOIN type_cq_short_questions kq ON kq.question_id = ka.question_id " +
+            "WHERE ka.image_id IS NOT NULL AND kq.card_id IN (SELECT card_id FROM type_cq_short_cards WHERE topic_id IN ($TOPICS_OF_SUBJECTS))"
     )
     abstract suspend fun imageIdsIn(ids: List<String>): List<String>
 
     /** Unsaved topic-concept drafts below these subjects; their pictures are released after the delete. */
     @Query(
         "SELECT value_json FROM app_metadata WHERE \"key\" IN (" +
-            "SELECT 'draft:type_cq:concept:t-' || topic_id FROM type_cq_topics WHERE topic_id IN ($TOPICS_OF_SUBJECTS))"
+            "SELECT 'draft:type_cq:concept:t-' || topic_id FROM type_cq_topics WHERE topic_id IN ($TOPICS_OF_SUBJECTS) " +
+            "UNION ALL SELECT 'draft:type_cq:concept:k-' || card_id FROM type_cq_short_cards WHERE topic_id IN ($TOPICS_OF_SUBJECTS))"
     )
     abstract suspend fun topicConceptDraftJsonIn(ids: List<String>): List<String>
 
@@ -195,6 +202,7 @@ abstract class TypeCqSubjectDao {
             "UNION ALL SELECT 'draft:type_cq:edit:q-' || question_id FROM type_cq_questions WHERE topic_id IN ($TOPICS_OF_SUBJECTS) " +
             "UNION ALL SELECT 'draft:type_cq:editor:edit:q-' || question_id FROM type_cq_questions WHERE topic_id IN ($TOPICS_OF_SUBJECTS) " +
             "UNION ALL SELECT 'draft:type_cq:concept:t-' || topic_id FROM type_cq_topics WHERE topic_id IN ($TOPICS_OF_SUBJECTS) " +
+            "UNION ALL SELECT 'draft:type_cq:concept:k-' || card_id FROM type_cq_short_cards WHERE topic_id IN ($TOPICS_OF_SUBJECTS) " +
             "UNION ALL SELECT 'draft:type_cq:concept:s-' || stimulus_id FROM type_cq_stimuli WHERE topic_id IN ($TOPICS_OF_SUBJECTS) " +
             "UNION ALL SELECT 'draft:type_cq:concept:q-' || question_id FROM type_cq_questions WHERE topic_id IN ($TOPICS_OF_SUBJECTS))"
     )

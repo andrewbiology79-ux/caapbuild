@@ -12,6 +12,7 @@ data class ShortQuestionRow(val questionId: String, val cardId: String, val text
 data class ShortBoardRow(val questionId: String, val boardCode: String, val year: Long)
 data class ShortAnswerRow(val questionId: String, val text: String?, val imageId: String?)
 data class ShortCategoryRow(val cardId: String, val categoryId: String)
+data class ShortConceptRow(val cardId: String, val conceptId: String, val categoryId: String?, val color: String?)
 
 /** The ক and খ cards. The parent is a topic (Type Wise) or a chapter (Chapter Wise). */
 @Dao
@@ -117,6 +118,31 @@ interface ShortCardDao {
 
     @Query("DELETE FROM chapter_cq_short_category_links WHERE card_id = :cardId AND category_id = :categoryId")
     suspend fun removeChapterCategory(cardId: String, categoryId: String)
+
+    @Query("SELECT x.card_id AS cardId, x.concept_id AS conceptId, x.category_id AS categoryId, k.color AS color FROM type_cq_short_concepts x JOIN type_cq_short_cards c ON c.card_id = x.card_id LEFT JOIN type_cq_concept_categories k ON k.category_id = x.category_id WHERE c.topic_id = :parentId AND c.kind = :kind")
+    fun typeConcepts(parentId: String, kind: String): Flow<List<ShortConceptRow>>
+
+    @Query("SELECT image_id FROM (SELECT p.image_id AS image_id FROM type_cq_short_concept_parts p JOIN type_cq_short_concepts x ON x.concept_id = p.concept_id WHERE x.card_id = :cardId UNION SELECT a.image_id AS image_id FROM type_cq_short_answer_parts a JOIN type_cq_short_questions q ON q.question_id = a.question_id WHERE q.card_id = :cardId) WHERE image_id IS NOT NULL")
+    suspend fun typeCardImageIds(cardId: String): List<String>
+
+    @Query("SELECT x.card_id AS cardId, x.concept_id AS conceptId, x.category_id AS categoryId, k.color AS color FROM chapter_cq_short_concepts x JOIN chapter_cq_short_cards c ON c.card_id = x.card_id LEFT JOIN chapter_cq_concept_categories k ON k.category_id = x.category_id WHERE c.chapter_id = :parentId AND c.kind = :kind")
+    fun chapterConcepts(parentId: String, kind: String): Flow<List<ShortConceptRow>>
+
+    @Query("SELECT image_id FROM (SELECT p.image_id AS image_id FROM chapter_cq_short_concept_parts p JOIN chapter_cq_short_concepts x ON x.concept_id = p.concept_id WHERE x.card_id = :cardId UNION SELECT a.image_id AS image_id FROM chapter_cq_short_answer_parts a JOIN chapter_cq_short_questions q ON q.question_id = a.question_id WHERE q.card_id = :cardId) WHERE image_id IS NOT NULL")
+    suspend fun chapterCardImageIds(cardId: String): List<String>
+
+    @Query("SELECT value_json FROM app_metadata WHERE \"key\" = :key")
+    suspend fun draftJson(key: String): String?
+
+    @Query("DELETE FROM app_metadata WHERE \"key\" = :key")
+    suspend fun deleteDraft(key: String)
+
+    /** The card and its unsaved concept draft go together. */
+    @Transaction
+    suspend fun deleteCardAndDraft(chapter: Boolean, cardId: String, draftKey: String) {
+        if (chapter) deleteChapterCard(cardId) else deleteTypeCard(cardId)
+        deleteDraft(draftKey)
+    }
 
     /** One card in one transaction. [tags] holds the board tags by question position; a position without an entry keeps its tags. [questions] are (question id or "" for a new one, question text, answer text); "অথবা" ones follow the first. */
     @Transaction
