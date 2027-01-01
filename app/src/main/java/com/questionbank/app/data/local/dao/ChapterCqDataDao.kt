@@ -509,6 +509,9 @@ abstract class ChapterCqDataDao {
     @Query("SELECT COUNT(DISTINCT COALESCE(stimulus_id, question_id)) FROM chapter_cq_questions WHERE chapter_id=:chapterId")
     abstract suspend fun countQuestionsForChapter(chapterId: String): Int
 
+    @Query("SELECT COUNT(*) FROM chapter_cq_short_cards WHERE chapter_id = :chapterId")
+    abstract suspend fun countShortCards(chapterId: String): Int
+
     @Query("SELECT name FROM chapter_cq_subjects ORDER BY name, subject_id")
     abstract suspend fun allSubjectNames(): List<String>
 
@@ -548,8 +551,11 @@ abstract class ChapterCqDataDao {
     @Query("SELECT chapter_id FROM chapter_cq_chapters WHERE subject_id IN (:ids) ORDER BY chapter_id")
     abstract suspend fun chapterIdsInSubjects(ids: List<String>): List<String>
 
-    @Query("SELECT COUNT(DISTINCT COALESCE(stimulus_id, question_id)) FROM chapter_cq_questions WHERE chapter_id IN (SELECT chapter_id FROM chapter_cq_chapters WHERE subject_id IN (:ids))")
+    @Query("SELECT (SELECT COUNT(DISTINCT COALESCE(stimulus_id, question_id)) FROM chapter_cq_questions WHERE chapter_id IN (SELECT chapter_id FROM chapter_cq_chapters WHERE subject_id IN (:ids))) + (SELECT COUNT(*) FROM chapter_cq_short_cards WHERE chapter_id IN (SELECT chapter_id FROM chapter_cq_chapters WHERE subject_id IN (:ids)))")
     abstract suspend fun countCardsInSubjects(ids: List<String>): Int
+
+    @Query("DELETE FROM chapter_cq_short_cards WHERE chapter_id IN (SELECT chapter_id FROM chapter_cq_chapters WHERE subject_id IN (:ids))")
+    abstract suspend fun deleteShortCardsInSubjects(ids: List<String>): Int
 
     @Query("SELECT COUNT(*) FROM chapter_cq_questions WHERE chapter_id IN (SELECT chapter_id FROM chapter_cq_chapters WHERE subject_id IN (:ids))")
     abstract suspend fun countQuestionsInSubjects(ids: List<String>): Int
@@ -793,6 +799,7 @@ abstract class ChapterCqDataDao {
             deleteStimulusImagesInSubjects(chunk)
             check(deleteQuestionsInSubjects(chunk) == questions) { "Chapter_CQ question cascade count mismatch" }
             deleteStimuliInSubjects(chunk)
+            deleteShortCardsInSubjects(chunk)
             check(deleteChaptersInSubjects(chunk) == chapters) { "Chapter_CQ chapter cascade count mismatch" }
             check(deleteSubjectsIn(chunk) == subjects) { "Chapter_CQ subject cascade count mismatch" }
             check(countSubjectsIn(chunk) == 0) { "Chapter_CQ subject cascade read-back failed" }
@@ -887,7 +894,7 @@ abstract class ChapterCqDataDao {
     @Transaction
     open suspend fun deleteChapterIfEmpty(chapterId: String): DeleteOutcome {
         if (countChapter(chapterId) == 0) return DeleteOutcome.NotFound
-        val questions = countQuestionsForChapter(chapterId)
+        val questions = countQuestionsForChapter(chapterId) + countShortCards(chapterId)
         if (questions > 0) return DeleteOutcome.NotEmpty(0, questions)
         // Remove canonical plus isolated legacy new-editor drafts in the same DB transaction as the chapter.
         deleteNewDraftsForChapter(chapterId)

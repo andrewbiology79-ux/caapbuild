@@ -54,6 +54,9 @@ abstract class TypeCqTopicDao {
     @Query("SELECT COUNT(DISTINCT COALESCE(stimulus_id, question_id)) FROM type_cq_questions WHERE topic_id = :topicId")
     abstract suspend fun countQuestions(topicId: String): Int
 
+    @Query("SELECT COUNT(*) FROM type_cq_short_cards WHERE topic_id = :topicId")
+    abstract suspend fun countShortCards(topicId: String): Int
+
     @Query("DELETE FROM type_cq_topics WHERE topic_id = :topicId")
     abstract suspend fun deleteById(topicId: String): Int
 
@@ -86,7 +89,7 @@ abstract class TypeCqTopicDao {
     @Transaction
     open suspend fun deleteIfEmpty(topicId: String, draftKey: String, editorDraftKey: String? = null): DeleteOutcome {
         if (countById(topicId) == 0) return DeleteOutcome.NotFound
-        val questions = countQuestions(topicId)
+        val questions = countQuestions(topicId) + countShortCards(topicId)
         if (questions > 0) return DeleteOutcome.NotEmpty(0, questions)
         deleteById(topicId)
         deleteMeta(draftKey)

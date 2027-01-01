@@ -152,7 +152,7 @@ abstract class TypeCqSubjectDao {
     abstract suspend fun countTopicsIn(ids: List<String>): Int
 
     /** Question cards (a stimulus with its blocks is one), for what the person is told. */
-    @Query("SELECT COUNT(DISTINCT COALESCE(stimulus_id, question_id)) FROM type_cq_questions WHERE topic_id IN ($TOPICS_OF_SUBJECTS)")
+    @Query("SELECT (SELECT COUNT(DISTINCT COALESCE(stimulus_id, question_id)) FROM type_cq_questions WHERE topic_id IN ($TOPICS_OF_SUBJECTS)) + (SELECT COUNT(*) FROM type_cq_short_cards WHERE topic_id IN ($TOPICS_OF_SUBJECTS))")
     abstract suspend fun countCardsIn(ids: List<String>): Int
 
     @Query("SELECT COUNT(*) FROM type_cq_questions WHERE topic_id IN ($TOPICS_OF_SUBJECTS)")
@@ -219,6 +219,9 @@ abstract class TypeCqSubjectDao {
     @Query("DELETE FROM type_cq_stimuli WHERE topic_id IN ($TOPICS_OF_SUBJECTS)")
     abstract suspend fun deleteStimuliIn(ids: List<String>): Int
 
+    @Query("DELETE FROM type_cq_short_cards WHERE topic_id IN ($TOPICS_OF_SUBJECTS)")
+    abstract suspend fun deleteShortCardsIn(ids: List<String>): Int
+
     @Query("DELETE FROM type_cq_topics WHERE topic_id IN ($TOPICS_OF_SUBJECTS)")
     abstract suspend fun deleteTopicsIn(ids: List<String>): Int
 
@@ -271,6 +274,7 @@ abstract class TypeCqSubjectDao {
             val deletedQuestions = deleteQuestionsIn(chunk)
             check(deletedQuestions == questionCount) { "Question delete count mismatch" }
             deleteStimuliIn(chunk)
+            deleteShortCardsIn(chunk)
             check(deleteTopicsIn(chunk) == topicCount) { "Topic delete count mismatch" }
             check(deleteChaptersIn(chunk) == chapterCount) { "Chapter delete count mismatch" }
             check(deleteSubjectsIn(chunk) == existing) { "Subject delete count mismatch" }
