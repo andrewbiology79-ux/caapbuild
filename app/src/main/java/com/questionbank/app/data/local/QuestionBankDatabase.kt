@@ -14,6 +14,24 @@ import com.questionbank.app.data.local.dao.TypeCqConceptDao
 import com.questionbank.app.data.local.dao.TypeCqQuestionDao
 import com.questionbank.app.data.local.dao.TypeCqSubjectDao
 import com.questionbank.app.data.local.dao.TypeCqTopicDao
+import com.questionbank.app.data.local.entity.TypeCqMcqCardsEntity
+import com.questionbank.app.data.local.entity.TypeCqMcqStimulusPartsEntity
+import com.questionbank.app.data.local.entity.TypeCqMcqQuestionsEntity
+import com.questionbank.app.data.local.entity.TypeCqMcqQuestionPartsEntity
+import com.questionbank.app.data.local.entity.TypeCqMcqOptionsEntity
+import com.questionbank.app.data.local.entity.TypeCqMcqQuestionBoardsEntity
+import com.questionbank.app.data.local.entity.TypeCqMcqCategoryLinksEntity
+import com.questionbank.app.data.local.entity.TypeCqMcqConceptsEntity
+import com.questionbank.app.data.local.entity.TypeCqMcqConceptPartsEntity
+import com.questionbank.app.data.local.entity.ChapterCqMcqCardsEntity
+import com.questionbank.app.data.local.entity.ChapterCqMcqStimulusPartsEntity
+import com.questionbank.app.data.local.entity.ChapterCqMcqQuestionsEntity
+import com.questionbank.app.data.local.entity.ChapterCqMcqQuestionPartsEntity
+import com.questionbank.app.data.local.entity.ChapterCqMcqOptionsEntity
+import com.questionbank.app.data.local.entity.ChapterCqMcqQuestionBoardsEntity
+import com.questionbank.app.data.local.entity.ChapterCqMcqCategoryLinksEntity
+import com.questionbank.app.data.local.entity.ChapterCqMcqConceptsEntity
+import com.questionbank.app.data.local.entity.ChapterCqMcqConceptPartsEntity
 import com.questionbank.app.data.local.entity.TypeCqTopicConceptsEntity
 import com.questionbank.app.data.local.entity.TypeCqTopicConceptPartsEntity
 import com.questionbank.app.data.local.entity.ChapterCqChapterConceptsEntity
@@ -138,9 +156,27 @@ import com.questionbank.app.data.local.entity.TypeCqTopicsEntity
         ChapterCqShortQuestionBoardsEntity::class,
         ChapterCqShortCategoryLinksEntity::class,
         ChapterCqShortConceptsEntity::class,
-        ChapterCqShortConceptPartsEntity::class
+        ChapterCqShortConceptPartsEntity::class,
+        TypeCqMcqCardsEntity::class,
+        TypeCqMcqStimulusPartsEntity::class,
+        TypeCqMcqQuestionsEntity::class,
+        TypeCqMcqQuestionPartsEntity::class,
+        TypeCqMcqOptionsEntity::class,
+        TypeCqMcqQuestionBoardsEntity::class,
+        TypeCqMcqCategoryLinksEntity::class,
+        TypeCqMcqConceptsEntity::class,
+        TypeCqMcqConceptPartsEntity::class,
+        ChapterCqMcqCardsEntity::class,
+        ChapterCqMcqStimulusPartsEntity::class,
+        ChapterCqMcqQuestionsEntity::class,
+        ChapterCqMcqQuestionPartsEntity::class,
+        ChapterCqMcqOptionsEntity::class,
+        ChapterCqMcqQuestionBoardsEntity::class,
+        ChapterCqMcqCategoryLinksEntity::class,
+        ChapterCqMcqConceptsEntity::class,
+        ChapterCqMcqConceptPartsEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = true
 )
 abstract class QuestionBankDatabase : RoomDatabase() {
@@ -224,8 +260,15 @@ abstract class QuestionBankDatabase : RoomDatabase() {
             }
         }
 
+        /** Adds the MCQ tables for both scopes. Only CREATE TABLE / INDEX. */
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(connection: SQLiteConnection) {
+                McqSchema.migrationStatements.forEach { connection.execSQL(it) }
+            }
+        }
+
         /**
-         * Room owns the 61 ordinary application tables. FTS virtual tables and
+         * Room owns the 79 ordinary application tables. FTS virtual tables and
          * canonical triggers are installed separately because FTS shadow tables
          * are SQLite-managed objects and must not be Room @Entity declarations.
          */
@@ -244,7 +287,7 @@ abstract class QuestionBankDatabase : RoomDatabase() {
             Room.databaseBuilder(context, QuestionBankDatabase::class.java, "QuestionBank.db")
                 .setDriver(BundledSQLiteDriver())
                 .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 .addCallback(CANONICAL_OBJECTS_CALLBACK)
                 .build()
     }

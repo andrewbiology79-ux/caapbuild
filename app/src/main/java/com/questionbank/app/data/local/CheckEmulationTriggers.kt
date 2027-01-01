@@ -320,6 +320,118 @@ BEGIN SELECT RAISE(ABORT, 'CHECK failed: chapter_cq_short_concept_parts'); END""
         """CREATE TRIGGER IF NOT EXISTS trg_chk_chapter_cq_short_concept_parts_update
 BEFORE UPDATE ON chapter_cq_short_concept_parts
 WHEN (SELECT (part_type IN ('TEXT','IMAGE','HEADING')) IS 0 OR ((part_type IN ('TEXT','HEADING') AND text_content IS NOT NULL AND image_id IS NULL) OR (part_type = 'IMAGE' AND image_id IS NOT NULL AND text_content IS NULL)) IS 0 FROM (SELECT NEW.part_id AS part_id, NEW.concept_id AS concept_id, NEW.position AS position, NEW.part_type AS part_type, NEW.text_content AS text_content, NEW.image_id AS image_id, NEW.created_at AS created_at))
-BEGIN SELECT RAISE(ABORT, 'CHECK failed: chapter_cq_short_concept_parts'); END"""
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: chapter_cq_short_concept_parts'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_type_cq_mcq_cards_insert
+BEFORE INSERT ON type_cq_mcq_cards
+WHEN (SELECT (rating IS NULL OR rating BETWEEN 1 AND 5) IS 0 FROM (SELECT NEW.card_id AS card_id, NEW.topic_id AS topic_id, NEW.rating AS rating, NEW.sort_order AS sort_order, NEW.created_at AS created_at, NEW.updated_at AS updated_at))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: type_cq_mcq_cards'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_type_cq_mcq_cards_update
+BEFORE UPDATE ON type_cq_mcq_cards
+WHEN (SELECT (rating IS NULL OR rating BETWEEN 1 AND 5) IS 0 FROM (SELECT NEW.card_id AS card_id, NEW.topic_id AS topic_id, NEW.rating AS rating, NEW.sort_order AS sort_order, NEW.created_at AS created_at, NEW.updated_at AS updated_at))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: type_cq_mcq_cards'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_type_cq_mcq_stimulus_parts_insert
+BEFORE INSERT ON type_cq_mcq_stimulus_parts
+WHEN (SELECT (part_type IN ('TEXT','IMAGE')) IS 0 OR ((part_type = 'TEXT' AND text_content IS NOT NULL AND image_id IS NULL) OR (part_type = 'IMAGE' AND image_id IS NOT NULL AND text_content IS NULL)) IS 0 FROM (SELECT NEW.part_id AS part_id, NEW.card_id AS card_id, NEW.position AS position, NEW.part_type AS part_type, NEW.text_content AS text_content, NEW.image_id AS image_id, NEW.created_at AS created_at))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: type_cq_mcq_stimulus_parts'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_type_cq_mcq_stimulus_parts_update
+BEFORE UPDATE ON type_cq_mcq_stimulus_parts
+WHEN (SELECT (part_type IN ('TEXT','IMAGE')) IS 0 OR ((part_type = 'TEXT' AND text_content IS NOT NULL AND image_id IS NULL) OR (part_type = 'IMAGE' AND image_id IS NOT NULL AND text_content IS NULL)) IS 0 FROM (SELECT NEW.part_id AS part_id, NEW.card_id AS card_id, NEW.position AS position, NEW.part_type AS part_type, NEW.text_content AS text_content, NEW.image_id AS image_id, NEW.created_at AS created_at))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: type_cq_mcq_stimulus_parts'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_type_cq_mcq_questions_insert
+BEFORE INSERT ON type_cq_mcq_questions
+WHEN (SELECT (correct_option IS NULL OR correct_option BETWEEN 0 AND 3) IS 0 OR (no_correct_answer IN (0,1)) IS 0 OR ((no_correct_answer = 1 AND correct_option IS NULL) OR (no_correct_answer = 0 AND correct_option IS NOT NULL)) IS 0 FROM (SELECT NEW.question_id AS question_id, NEW.card_id AS card_id, NEW.position AS position, NEW.question_text AS question_text, NEW.correct_option AS correct_option, NEW.no_correct_answer AS no_correct_answer, NEW.created_at AS created_at, NEW.updated_at AS updated_at))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: type_cq_mcq_questions'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_type_cq_mcq_questions_update
+BEFORE UPDATE ON type_cq_mcq_questions
+WHEN (SELECT (correct_option IS NULL OR correct_option BETWEEN 0 AND 3) IS 0 OR (no_correct_answer IN (0,1)) IS 0 OR ((no_correct_answer = 1 AND correct_option IS NULL) OR (no_correct_answer = 0 AND correct_option IS NOT NULL)) IS 0 FROM (SELECT NEW.question_id AS question_id, NEW.card_id AS card_id, NEW.position AS position, NEW.question_text AS question_text, NEW.correct_option AS correct_option, NEW.no_correct_answer AS no_correct_answer, NEW.created_at AS created_at, NEW.updated_at AS updated_at))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: type_cq_mcq_questions'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_type_cq_mcq_question_parts_insert
+BEFORE INSERT ON type_cq_mcq_question_parts
+WHEN (SELECT (section IN ('BODY','EXPLANATION')) IS 0 OR (part_type IN ('TEXT','IMAGE')) IS 0 OR ((part_type = 'TEXT' AND text_content IS NOT NULL AND image_id IS NULL) OR (part_type = 'IMAGE' AND image_id IS NOT NULL AND text_content IS NULL)) IS 0 FROM (SELECT NEW.part_id AS part_id, NEW.question_id AS question_id, NEW.section AS section, NEW.position AS position, NEW.part_type AS part_type, NEW.text_content AS text_content, NEW.image_id AS image_id, NEW.created_at AS created_at))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: type_cq_mcq_question_parts'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_type_cq_mcq_question_parts_update
+BEFORE UPDATE ON type_cq_mcq_question_parts
+WHEN (SELECT (section IN ('BODY','EXPLANATION')) IS 0 OR (part_type IN ('TEXT','IMAGE')) IS 0 OR ((part_type = 'TEXT' AND text_content IS NOT NULL AND image_id IS NULL) OR (part_type = 'IMAGE' AND image_id IS NOT NULL AND text_content IS NULL)) IS 0 FROM (SELECT NEW.part_id AS part_id, NEW.question_id AS question_id, NEW.section AS section, NEW.position AS position, NEW.part_type AS part_type, NEW.text_content AS text_content, NEW.image_id AS image_id, NEW.created_at AS created_at))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: type_cq_mcq_question_parts'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_type_cq_mcq_options_insert
+BEFORE INSERT ON type_cq_mcq_options
+WHEN (SELECT (position BETWEEN 0 AND 3) IS 0 OR (option_text IS NOT NULL OR image_id IS NOT NULL) IS 0 FROM (SELECT NEW.question_id AS question_id, NEW.position AS position, NEW.option_text AS option_text, NEW.image_id AS image_id))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: type_cq_mcq_options'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_type_cq_mcq_options_update
+BEFORE UPDATE ON type_cq_mcq_options
+WHEN (SELECT (position BETWEEN 0 AND 3) IS 0 OR (option_text IS NOT NULL OR image_id IS NOT NULL) IS 0 FROM (SELECT NEW.question_id AS question_id, NEW.position AS position, NEW.option_text AS option_text, NEW.image_id AS image_id))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: type_cq_mcq_options'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_type_cq_mcq_question_boards_insert
+BEFORE INSERT ON type_cq_mcq_question_boards
+WHEN (SELECT (year BETWEEN 1900 AND 2200) IS 0 FROM (SELECT NEW.id AS id, NEW.question_id AS question_id, NEW.board_code AS board_code, NEW.year AS year, NEW.sort_order AS sort_order))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: type_cq_mcq_question_boards'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_type_cq_mcq_question_boards_update
+BEFORE UPDATE ON type_cq_mcq_question_boards
+WHEN (SELECT (year BETWEEN 1900 AND 2200) IS 0 FROM (SELECT NEW.id AS id, NEW.question_id AS question_id, NEW.board_code AS board_code, NEW.year AS year, NEW.sort_order AS sort_order))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: type_cq_mcq_question_boards'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_type_cq_mcq_concept_parts_insert
+BEFORE INSERT ON type_cq_mcq_concept_parts
+WHEN (SELECT (part_type IN ('TEXT','IMAGE','HEADING')) IS 0 OR ((part_type IN ('TEXT','HEADING') AND text_content IS NOT NULL AND image_id IS NULL) OR (part_type = 'IMAGE' AND image_id IS NOT NULL AND text_content IS NULL)) IS 0 FROM (SELECT NEW.part_id AS part_id, NEW.concept_id AS concept_id, NEW.position AS position, NEW.part_type AS part_type, NEW.text_content AS text_content, NEW.image_id AS image_id, NEW.created_at AS created_at))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: type_cq_mcq_concept_parts'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_type_cq_mcq_concept_parts_update
+BEFORE UPDATE ON type_cq_mcq_concept_parts
+WHEN (SELECT (part_type IN ('TEXT','IMAGE','HEADING')) IS 0 OR ((part_type IN ('TEXT','HEADING') AND text_content IS NOT NULL AND image_id IS NULL) OR (part_type = 'IMAGE' AND image_id IS NOT NULL AND text_content IS NULL)) IS 0 FROM (SELECT NEW.part_id AS part_id, NEW.concept_id AS concept_id, NEW.position AS position, NEW.part_type AS part_type, NEW.text_content AS text_content, NEW.image_id AS image_id, NEW.created_at AS created_at))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: type_cq_mcq_concept_parts'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_chapter_cq_mcq_cards_insert
+BEFORE INSERT ON chapter_cq_mcq_cards
+WHEN (SELECT (rating IS NULL OR rating BETWEEN 1 AND 5) IS 0 FROM (SELECT NEW.card_id AS card_id, NEW.chapter_id AS chapter_id, NEW.rating AS rating, NEW.sort_order AS sort_order, NEW.created_at AS created_at, NEW.updated_at AS updated_at))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: chapter_cq_mcq_cards'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_chapter_cq_mcq_cards_update
+BEFORE UPDATE ON chapter_cq_mcq_cards
+WHEN (SELECT (rating IS NULL OR rating BETWEEN 1 AND 5) IS 0 FROM (SELECT NEW.card_id AS card_id, NEW.chapter_id AS chapter_id, NEW.rating AS rating, NEW.sort_order AS sort_order, NEW.created_at AS created_at, NEW.updated_at AS updated_at))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: chapter_cq_mcq_cards'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_chapter_cq_mcq_stimulus_parts_insert
+BEFORE INSERT ON chapter_cq_mcq_stimulus_parts
+WHEN (SELECT (part_type IN ('TEXT','IMAGE')) IS 0 OR ((part_type = 'TEXT' AND text_content IS NOT NULL AND image_id IS NULL) OR (part_type = 'IMAGE' AND image_id IS NOT NULL AND text_content IS NULL)) IS 0 FROM (SELECT NEW.part_id AS part_id, NEW.card_id AS card_id, NEW.position AS position, NEW.part_type AS part_type, NEW.text_content AS text_content, NEW.image_id AS image_id, NEW.created_at AS created_at))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: chapter_cq_mcq_stimulus_parts'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_chapter_cq_mcq_stimulus_parts_update
+BEFORE UPDATE ON chapter_cq_mcq_stimulus_parts
+WHEN (SELECT (part_type IN ('TEXT','IMAGE')) IS 0 OR ((part_type = 'TEXT' AND text_content IS NOT NULL AND image_id IS NULL) OR (part_type = 'IMAGE' AND image_id IS NOT NULL AND text_content IS NULL)) IS 0 FROM (SELECT NEW.part_id AS part_id, NEW.card_id AS card_id, NEW.position AS position, NEW.part_type AS part_type, NEW.text_content AS text_content, NEW.image_id AS image_id, NEW.created_at AS created_at))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: chapter_cq_mcq_stimulus_parts'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_chapter_cq_mcq_questions_insert
+BEFORE INSERT ON chapter_cq_mcq_questions
+WHEN (SELECT (correct_option IS NULL OR correct_option BETWEEN 0 AND 3) IS 0 OR (no_correct_answer IN (0,1)) IS 0 OR ((no_correct_answer = 1 AND correct_option IS NULL) OR (no_correct_answer = 0 AND correct_option IS NOT NULL)) IS 0 FROM (SELECT NEW.question_id AS question_id, NEW.card_id AS card_id, NEW.position AS position, NEW.question_text AS question_text, NEW.correct_option AS correct_option, NEW.no_correct_answer AS no_correct_answer, NEW.created_at AS created_at, NEW.updated_at AS updated_at))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: chapter_cq_mcq_questions'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_chapter_cq_mcq_questions_update
+BEFORE UPDATE ON chapter_cq_mcq_questions
+WHEN (SELECT (correct_option IS NULL OR correct_option BETWEEN 0 AND 3) IS 0 OR (no_correct_answer IN (0,1)) IS 0 OR ((no_correct_answer = 1 AND correct_option IS NULL) OR (no_correct_answer = 0 AND correct_option IS NOT NULL)) IS 0 FROM (SELECT NEW.question_id AS question_id, NEW.card_id AS card_id, NEW.position AS position, NEW.question_text AS question_text, NEW.correct_option AS correct_option, NEW.no_correct_answer AS no_correct_answer, NEW.created_at AS created_at, NEW.updated_at AS updated_at))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: chapter_cq_mcq_questions'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_chapter_cq_mcq_question_parts_insert
+BEFORE INSERT ON chapter_cq_mcq_question_parts
+WHEN (SELECT (section IN ('BODY','EXPLANATION')) IS 0 OR (part_type IN ('TEXT','IMAGE')) IS 0 OR ((part_type = 'TEXT' AND text_content IS NOT NULL AND image_id IS NULL) OR (part_type = 'IMAGE' AND image_id IS NOT NULL AND text_content IS NULL)) IS 0 FROM (SELECT NEW.part_id AS part_id, NEW.question_id AS question_id, NEW.section AS section, NEW.position AS position, NEW.part_type AS part_type, NEW.text_content AS text_content, NEW.image_id AS image_id, NEW.created_at AS created_at))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: chapter_cq_mcq_question_parts'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_chapter_cq_mcq_question_parts_update
+BEFORE UPDATE ON chapter_cq_mcq_question_parts
+WHEN (SELECT (section IN ('BODY','EXPLANATION')) IS 0 OR (part_type IN ('TEXT','IMAGE')) IS 0 OR ((part_type = 'TEXT' AND text_content IS NOT NULL AND image_id IS NULL) OR (part_type = 'IMAGE' AND image_id IS NOT NULL AND text_content IS NULL)) IS 0 FROM (SELECT NEW.part_id AS part_id, NEW.question_id AS question_id, NEW.section AS section, NEW.position AS position, NEW.part_type AS part_type, NEW.text_content AS text_content, NEW.image_id AS image_id, NEW.created_at AS created_at))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: chapter_cq_mcq_question_parts'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_chapter_cq_mcq_options_insert
+BEFORE INSERT ON chapter_cq_mcq_options
+WHEN (SELECT (position BETWEEN 0 AND 3) IS 0 OR (option_text IS NOT NULL OR image_id IS NOT NULL) IS 0 FROM (SELECT NEW.question_id AS question_id, NEW.position AS position, NEW.option_text AS option_text, NEW.image_id AS image_id))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: chapter_cq_mcq_options'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_chapter_cq_mcq_options_update
+BEFORE UPDATE ON chapter_cq_mcq_options
+WHEN (SELECT (position BETWEEN 0 AND 3) IS 0 OR (option_text IS NOT NULL OR image_id IS NOT NULL) IS 0 FROM (SELECT NEW.question_id AS question_id, NEW.position AS position, NEW.option_text AS option_text, NEW.image_id AS image_id))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: chapter_cq_mcq_options'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_chapter_cq_mcq_question_boards_insert
+BEFORE INSERT ON chapter_cq_mcq_question_boards
+WHEN (SELECT (year BETWEEN 1900 AND 2200) IS 0 FROM (SELECT NEW.id AS id, NEW.question_id AS question_id, NEW.board_code AS board_code, NEW.year AS year, NEW.sort_order AS sort_order))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: chapter_cq_mcq_question_boards'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_chapter_cq_mcq_question_boards_update
+BEFORE UPDATE ON chapter_cq_mcq_question_boards
+WHEN (SELECT (year BETWEEN 1900 AND 2200) IS 0 FROM (SELECT NEW.id AS id, NEW.question_id AS question_id, NEW.board_code AS board_code, NEW.year AS year, NEW.sort_order AS sort_order))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: chapter_cq_mcq_question_boards'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_chapter_cq_mcq_concept_parts_insert
+BEFORE INSERT ON chapter_cq_mcq_concept_parts
+WHEN (SELECT (part_type IN ('TEXT','IMAGE','HEADING')) IS 0 OR ((part_type IN ('TEXT','HEADING') AND text_content IS NOT NULL AND image_id IS NULL) OR (part_type = 'IMAGE' AND image_id IS NOT NULL AND text_content IS NULL)) IS 0 FROM (SELECT NEW.part_id AS part_id, NEW.concept_id AS concept_id, NEW.position AS position, NEW.part_type AS part_type, NEW.text_content AS text_content, NEW.image_id AS image_id, NEW.created_at AS created_at))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: chapter_cq_mcq_concept_parts'); END""",
+        """CREATE TRIGGER IF NOT EXISTS trg_chk_chapter_cq_mcq_concept_parts_update
+BEFORE UPDATE ON chapter_cq_mcq_concept_parts
+WHEN (SELECT (part_type IN ('TEXT','IMAGE','HEADING')) IS 0 OR ((part_type IN ('TEXT','HEADING') AND text_content IS NOT NULL AND image_id IS NULL) OR (part_type = 'IMAGE' AND image_id IS NOT NULL AND text_content IS NULL)) IS 0 FROM (SELECT NEW.part_id AS part_id, NEW.concept_id AS concept_id, NEW.position AS position, NEW.part_type AS part_type, NEW.text_content AS text_content, NEW.image_id AS image_id, NEW.created_at AS created_at))
+BEGIN SELECT RAISE(ABORT, 'CHECK failed: chapter_cq_mcq_concept_parts'); END"""
     )
 }

@@ -67,7 +67,7 @@ class RoomMigration5To6Test {
         Room.databaseBuilder(context, QuestionBankDatabase::class.java, dbName)
             .setDriver(BundledSQLiteDriver())
             .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
-            .addMigrations(QuestionBankDatabase.MIGRATION_5_6)
+            .addMigrations(QuestionBankDatabase.MIGRATION_5_6, QuestionBankDatabase.MIGRATION_6_7)
             .addCallback(QuestionBankDatabase.CANONICAL_OBJECTS_CALLBACK)
             .build()
             .also { room = it }
@@ -83,7 +83,7 @@ class RoomMigration5To6Test {
         )
         val db = openWithMigration()
         db.useWriterConnection { c ->
-            assertEquals(6L, c.scalarLong("PRAGMA user_version"))
+            assertEquals(7L, c.scalarLong("PRAGMA user_version"))
             assertEquals(1L, c.scalarLong("SELECT COUNT(*) FROM type_cq_topics WHERE topic_id='t1'"))
             assertEquals(14L, c.scalarLong("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE '%\\_short\\_%' ESCAPE '\\'"))
             c.exec("INSERT INTO type_cq_short_cards(card_id, topic_id, kind, rating, sort_order, created_at, updated_at) VALUES('k1', 't1', 'KA', 2, 0, 1, 1)")

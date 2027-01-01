@@ -70,7 +70,7 @@ class RoomMigration1To2Test {
         Room.databaseBuilder(context, QuestionBankDatabase::class.java, dbName)
             .setDriver(BundledSQLiteDriver())
             .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
-            .addMigrations(QuestionBankDatabase.MIGRATION_1_2, QuestionBankDatabase.MIGRATION_2_3, QuestionBankDatabase.MIGRATION_3_4, QuestionBankDatabase.MIGRATION_4_5, QuestionBankDatabase.MIGRATION_5_6)
+            .addMigrations(QuestionBankDatabase.MIGRATION_1_2, QuestionBankDatabase.MIGRATION_2_3, QuestionBankDatabase.MIGRATION_3_4, QuestionBankDatabase.MIGRATION_4_5, QuestionBankDatabase.MIGRATION_5_6, QuestionBankDatabase.MIGRATION_6_7)
             .build()
             .also { room = it }
 
@@ -97,7 +97,7 @@ class RoomMigration1To2Test {
             assertEquals(1L, c.scalarLong("SELECT COUNT(*) FROM type_cq_question_category_links WHERE question_id = 'q1' AND category_id = 'cat1' AND assigned_at = 5"))
             assertEquals(0L, c.scalarLong("SELECT COUNT(*) FROM type_cq_stimulus_category_links"))
             assertEquals(1L, c.scalarLong("SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'index_type_cq_stimulus_category_links_category_id_stimulus_id'"))
-            assertEquals(6L, c.scalarLong("PRAGMA user_version"))
+            assertEquals(7L, c.scalarLong("PRAGMA user_version"))
             assertEquals(1L, c.scalarLong("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='chapter_cq_stimulus_category_links'"))
         }
         // the new table works and its foreign keys cascade

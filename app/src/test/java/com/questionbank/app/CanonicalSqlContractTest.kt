@@ -11,10 +11,10 @@ class CanonicalSqlContractTest {
     @Test
     fun canonicalInventoryMatchesReviewedBaseline() {
         val sql = javaClass.classLoader!!.getResource("QuestionBank_SQLite_Schema_v1_5.sql")!!.readText()
-        assertEquals(61, Regex("CREATE TABLE IF NOT EXISTS", RegexOption.IGNORE_CASE).findAll(sql).count())
+        assertEquals(79, Regex("CREATE TABLE IF NOT EXISTS", RegexOption.IGNORE_CASE).findAll(sql).count())
         assertEquals(2, Regex("CREATE VIRTUAL TABLE", RegexOption.IGNORE_CASE).findAll(sql).count())
         assertEquals(17, Regex("CREATE TRIGGER", RegexOption.IGNORE_CASE).findAll(sql).count())
-        assertEquals(74, Regex("\\bCHECK\\s*\\(", RegexOption.IGNORE_CASE).findAll(sql).count())
+        assertEquals(102, Regex("\\bCHECK\\s*\\(", RegexOption.IGNORE_CASE).findAll(sql).count())
 
         val requiredTriggers = setOf(
             "trg_paper_item_source_required_insert",

@@ -366,7 +366,7 @@ class ChapterCqQuestionStoreImpl(
                 },
             )
             if (saved) SaveResult.Saved(stimulusId, bundles.map { it.question.questionId })
-            else SaveResult.Failed("Chapter CQ কার্ড সংরক্ষণ যাচাইয়ে ব্যর্থ হয়েছে")
+            else SaveResult.Failed("Chapter Wise CQ কার্ড সংরক্ষণ যাচাইয়ে ব্যর্থ হয়েছে")
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {

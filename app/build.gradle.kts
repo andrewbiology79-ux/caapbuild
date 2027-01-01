@@ -13,8 +13,8 @@ android {
         applicationId = "com.questionbank.app"
         minSdk = 26
         targetSdk = 36
-versionCode = 253
-        versionName = "0.2.248-folder-sync-folders"
+versionCode = 254
+        versionName = "0.2.249-mcq-database"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

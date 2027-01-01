@@ -76,7 +76,7 @@ fun FolderSyncScreen(loadTrees: suspend () -> Pair<List<SyncNode>, List<SyncNode
                 else -> {
                     val result = withContext(Dispatchers.IO) { SyncFolders.create(current) }
                     refresh()
-                    if (result.failed.isEmpty()) "${result.created}টি ফোল্ডার তৈরি হয়েছে।"
+                    if (result.failed.isEmpty()) "${result.created}টি বিষয়/অধ্যায়/টপিকের ফোল্ডার তৈরি হয়েছে।"
                     else "${result.created}টি তৈরি হয়েছে, ${result.failed.size}টি যায়নি। প্রথমটি: ${result.failed.first()}"
                 }
             }
@@ -110,7 +110,7 @@ fun FolderSyncScreen(loadTrees: suspend () -> Pair<List<SyncNode>, List<SyncNode
             Text(
                 when {
                     plan == null -> "দেখা হচ্ছে…"
-                    pending > 0 -> "${pending}টি ফোল্ডার যোগ করা বাকি।"
+                    pending > 0 -> "${pending}টি বিষয়/অধ্যায়/টপিকের ফোল্ডার যোগ করা বাকি।"
                     else -> "যোগ করার মতো নতুন ফোল্ডার নেই।"
                 },
                 style = MaterialTheme.typography.titleMedium,

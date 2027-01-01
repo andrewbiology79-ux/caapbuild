@@ -32,7 +32,7 @@ internal suspend fun pasteCardsInto(
         message = if (containsTypeCards) {
             "একাধিক CQ scope-এর কার্ড একসঙ্গে পেস্ট করা যাবে না।"
         } else {
-            "এই ক্লিপবোর্ডে ${if (scopeId == CqScopeSpec.TYPE_CQ) "Type CQ" else "Chapter CQ"}-র কার্ড নেই।"
+            "এই ক্লিপবোর্ডে ${if (scopeId == CqScopeSpec.TYPE_CQ) "Type Wise" else "Chapter Wise"}-র কার্ড নেই।"
         }
         // Wrong-scope or mixed content must remain available to its owner.
         return PasteReport(message, false)

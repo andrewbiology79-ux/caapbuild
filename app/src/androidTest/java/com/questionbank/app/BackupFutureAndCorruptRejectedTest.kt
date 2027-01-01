@@ -89,8 +89,8 @@ class BackupFutureAndCorruptRejectedTest {
         return (result as PrepareResult.Rejected).why
     }
 
-    @Test fun aSchemaVersion7BackupFromANewerAppIsRejectedWithAMessage() {
-        val file = databaseFileWithVersion("future-backup-v7.db", 7)
+    @Test fun aSchemaVersion8BackupFromANewerAppIsRejectedWithAMessage() {
+        val file = databaseFileWithVersion("future-backup-v7.db", 8)
         val why = assertRejectedAndUntouched(file)
         assertTrue("The message must be readable and not blank: '$why'", why.isNotBlank())
     }
@@ -122,7 +122,7 @@ class BackupFutureAndCorruptRejectedTest {
     }
 
     @Test fun aTruncatedDatabaseFileIsRejected() {
-        val whole = databaseFileWithVersion("truncated-source.db", 6)
+        val whole = databaseFileWithVersion("truncated-source.db", 7)
         val cut = File(context.cacheDir, "corrupt-truncated.db").also { files += it }
         val bytes = whole.readBytes()
         assertTrue("template database must be larger than the cut", bytes.size > 4096)
@@ -131,7 +131,7 @@ class BackupFutureAndCorruptRejectedTest {
     }
 
     @Test fun aDatabaseWithDamagedPagesIsRejected() {
-        val whole = databaseFileWithVersion("damaged-source.db", 6)
+        val whole = databaseFileWithVersion("damaged-source.db", 7)
         val damaged = File(context.cacheDir, "corrupt-damaged.db").also { files += it }
         val bytes = whole.readBytes()
         assertTrue(bytes.size > 8192)
@@ -143,7 +143,7 @@ class BackupFutureAndCorruptRejectedTest {
 
     @Test fun aValidCurrentVersionBackupIsStillAccepted() {
         // Guard against the tests above passing only because EVERY file is rejected.
-        val file = databaseFileWithVersion("current-backup-v6.db", 6)
+        val file = databaseFileWithVersion("current-backup-v7.db", 7)
         val before = sha256(file)
         val result = runBlocking { service.prepareRestore(Uri.fromFile(file)) }
         assertTrue("A valid v6 backup must be accepted but was $result", result is PrepareResult.Ready)
