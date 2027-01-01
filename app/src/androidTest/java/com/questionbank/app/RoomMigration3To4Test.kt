@@ -10,6 +10,7 @@ import androidx.sqlite.execSQL
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.questionbank.app.data.local.CheckEmulationTriggers
 import com.questionbank.app.data.local.QuestionBankDatabase
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
@@ -117,7 +118,10 @@ class RoomMigration3To4Test {
             assertEquals(14L, c.scalarLong("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE '%\\_concept%' ESCAPE '\\'"))
             assertEquals(0L, c.scalarLong("SELECT (SELECT COUNT(*) FROM type_cq_concept_categories) + (SELECT COUNT(*) FROM chapter_cq_concept_categories) + (SELECT COUNT(*) FROM type_cq_concepts) + (SELECT COUNT(*) FROM chapter_cq_concepts)"))
             // the callback installed the CHECK-emulation triggers of the new tables
-            assertEquals(16L, c.scalarLong("SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name LIKE 'trg_chk_%concept%'"))
+            // expected number comes from the trigger list itself, so a new concept table cannot leave it stale
+            val conceptTriggers = CheckEmulationTriggers.statements.count { it.lineSequence().first().contains("concept") }
+            assertTrue(conceptTriggers > 0)
+            assertEquals(conceptTriggers.toLong(), c.scalarLong("SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name LIKE 'trg_chk_%concept%'"))
             assertEquals("ok", c.scalarText("PRAGMA integrity_check").lowercase())
             assertEquals(0L, c.scalarLong("SELECT COUNT(*) FROM pragma_foreign_key_check"))
         }
