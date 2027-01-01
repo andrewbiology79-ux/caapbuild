@@ -1,5 +1,7 @@
 package com.questionbank.app.ui.question
 
+import kotlinx.coroutines.flow.flowOf
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.zIndex
 import androidx.compose.foundation.background
 import com.questionbank.app.domain.question.PasteAnchor
@@ -109,6 +111,7 @@ fun QuestionListScreen(
     onDelete: (SavedGroup) -> Unit,
     onCopy: (SavedGroup) -> Unit,
     imagePipeline: ImagePipeline,
+    shortCards: ShortCardSource? = null,
     onBack: () -> Unit,
     onCrumbClick: (Int) -> Unit,
     onCreateFromFolder: (() -> Unit)? = null,
@@ -382,8 +385,14 @@ fun QuestionListScreen(
                         itemVerticalPadding = 0.dp,
                     )
                 }
-                val total = if (cqShown) groups?.let(::cardCount) else 0
-                val selectedInKind = if (cqShown) selectedHereKeys.size else 0
+                // ক and খ cards of this topic / chapter. Their selection is local to the screen until P4-গ.
+                val shortList by remember(topicIdHere, kind) {
+                    val here = topicIdHere
+                    if (here != null && (kind == ListKind.KA || kind == ListKind.KHA)) shortCards?.cards(here, kind) ?: flowOf(emptyList()) else flowOf(emptyList())
+                }.collectAsState(emptyList())
+                var shortSelected by rememberSaveable { mutableStateOf(emptyList<String>()) }
+                val total = if (cqShown) groups?.let(::cardCount) else shortList.size
+                val selectedInKind = if (cqShown) selectedHereKeys.size else shortList.count { it.id in shortSelected }
                 ListCountRow(
                     kind = kind,
                     onKind = {
@@ -425,7 +434,12 @@ fun QuestionListScreen(
                     LocalAddCardCategory provides viewModel::addCategory,
                 ) {
                 kindStates.SaveableStateProvider(kind.name) {
-                if (!cqShown) Message("${kind.label} প্রশ্ন যোগ করার ব্যবস্থা এখনো চালু হয়নি।")
+                if (kind == ListKind.KA || kind == ListKind.KHA) ShortCardList(
+                    shortList, kind, shortSelected.toSet(),
+                    { id -> shortSelected = if (id in shortSelected) shortSelected - id else shortSelected + id },
+                    imagePipeline, imageScope,
+                )
+                else if (!cqShown) Message("${kind.label} প্রশ্ন যোগ করার ব্যবস্থা এখনো চালু হয়নি।")
                 else if (showSearch) SearchBody(
                     searchState, boardCatalog, neutralCategories, onEdit, onDelete, copyAction,
                     selectedKeys, toggleSelection, visibleGroups, imagePipeline, saveCategories, imageScope,

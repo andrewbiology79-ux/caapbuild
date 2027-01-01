@@ -117,6 +117,7 @@ import com.questionbank.app.ui.question.ImportStorageAccess
 import com.questionbank.app.ui.question.QuestionEditorScreen
 import com.questionbank.app.ui.question.QuestionEditorViewModel
 import com.questionbank.app.ui.question.QuestionListScreen
+import com.questionbank.app.ui.question.ShortCardSource
 import com.questionbank.app.ui.question.QuestionListViewModel
 import com.questionbank.app.ui.question.QuestionDetailScreen
 import kotlinx.coroutines.flow.first
@@ -569,6 +570,7 @@ fun AppNavHost() {
                     val pickedKeys = remember(pickedQuestions) { SelectedQuestions.keysOf(pickedQuestions, SelectedQuestions.SCOPE_TYPE_CQ) }
                     QuestionListScreen(
                         viewModel = vm,
+                        shortCards = remember { ShortCardSource({ container.database.shortCardDao() }, chapterScope = false) },
                         barsHidden = container.appSettings.barsHidden,
                         onToggleBars = { container.appSettings.updateBarsHidden(!container.appSettings.barsHidden) },
                         savedCount = savedCount,
@@ -1031,6 +1033,7 @@ com.questionbank.app.ui.question.ImportCategoryScope(container.typeCqData.observ
                     }
                     QuestionListScreen(
                         viewModel = vm,
+                        shortCards = remember { ShortCardSource({ container.database.shortCardDao() }, chapterScope = true) },
                         barsHidden = container.appSettings.barsHidden,
                         onToggleBars = { container.appSettings.updateBarsHidden(!container.appSettings.barsHidden) },
                         savedCount = savedCount,

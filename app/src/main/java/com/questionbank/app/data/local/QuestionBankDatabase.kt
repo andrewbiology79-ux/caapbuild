@@ -145,6 +145,7 @@ import com.questionbank.app.data.local.entity.TypeCqTopicsEntity
 )
 abstract class QuestionBankDatabase : RoomDatabase() {
     abstract fun smokeDao(): RoomSmokeDao
+    abstract fun shortCardDao(): com.questionbank.app.data.local.dao.ShortCardDao
     abstract fun typeCqSubjectDao(): TypeCqSubjectDao
     abstract fun typeCqChapterDao(): TypeCqChapterDao
     abstract fun typeCqTopicDao(): TypeCqTopicDao
